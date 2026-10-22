@@ -27,7 +27,7 @@ test("fetchObservations requests series 18 with both dates", async () => {
 
   assert.deepEqual(urls, [SERIES_18_URL]);
   assert.equal(result.points.length, 1);
-  assert.equal(result.points[0]?.level, 7.77);
+  assert.equal(result.points[0]?.levelM, 7.77);
   assert.equal(result.points[0]?.source, "INA");
   assert.equal(result.points[0]?.stationId, 18);
   assert.equal(result.points[0]?.observedAt.toISOString(), "2026-10-22T03:00:00.000Z");
@@ -116,6 +116,64 @@ test("fetchObservations retries a transient HTTP 503", async () => {
   assert.deepEqual(result.points, []);
 });
 
+test("fetchObservations throws InaRequestError when the timeout aborts the request", async () => {
+  let calls = 0;
+  const fetchImpl: FetchLike = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      calls += 1;
+      const signal = init.signal;
+      assert.ok(signal);
+      // AbortSignal.timeout does not keep the event loop alive on its own.
+      const keepAlive = setInterval(() => {}, 1_000);
+      const fail = () => {
+        clearInterval(keepAlive);
+        reject(signal.reason);
+      };
+      if (signal.aborted) {
+        fail();
+        return;
+      }
+      signal.addEventListener("abort", fail, { once: true });
+    });
+  const client = createInaClient({
+    fetch: fetchImpl,
+    timeoutMs: 20,
+    maxRetries: 0,
+    retryDelayMs: 0,
+  });
+
+  await assert.rejects(
+    () => client.fetchObservations({ timestart: "2026-10-22", timeend: "2026-10-22" }),
+    (error: unknown) => {
+      assert.ok(error instanceof InaRequestError);
+      assert.ok(error.cause instanceof Error);
+      assert.equal(error.cause.name, "TimeoutError");
+      return true;
+    },
+  );
+  assert.equal(calls, 1);
+});
+
+test("fetchObservations throws InaRequestError after HTTP 503 retries are exhausted", async () => {
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls += 1;
+    return new Response("unavailable", { status: 503 });
+  };
+  const client = createInaClient({ fetch: fetchImpl, maxRetries: 2, retryDelayMs: 0 });
+
+  await assert.rejects(
+    () => client.fetchObservations({ timestart: "2026-10-22", timeend: "2026-10-22" }),
+    (error: unknown) => {
+      assert.ok(error instanceof InaRequestError);
+      assert.equal(error.status, 503);
+      assert.match(error.message, /503/);
+      return true;
+    },
+  );
+  assert.equal(calls, 3);
+});
+
 test("fetchObservations throws InaParseError when the JSON payload is not an array", async () => {
   const fetchImpl: FetchLike = async () => new Response("{}", { status: 200 });
   const client = createInaClient({ fetch: fetchImpl, maxRetries: 1, retryDelayMs: 0 });
@@ -143,6 +201,21 @@ test("fetchObservations throws after transient failures are exhausted", async ()
     },
   );
   assert.equal(calls, 2);
+});
+
+test("fetchObservations rejects a range whose timestart is after timeend", async () => {
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  };
+  const client = createInaClient({ fetch: fetchImpl, retryDelayMs: 0 });
+
+  await assert.rejects(
+    () => client.fetchObservations({ timestart: "2026-10-22", timeend: "2026-09-15" }),
+    InaRequestError,
+  );
+  assert.equal(calls, 0);
 });
 
 test("fetchObservations requires both YYYY-MM-DD dates before calling fetch", async () => {

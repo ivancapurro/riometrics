@@ -1,7 +1,9 @@
 export type InaSeries18Point = {
   source: "INA";
   stationId: 18;
-  level: number;
+  /** River level in metres. */
+  levelM: number;
+  /** INA's day stamp (00:00 ART); value = that day's morning reading. */
   observedAt: Date;
   fetchedAt: Date;
 };

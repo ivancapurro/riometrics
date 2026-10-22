@@ -3,7 +3,7 @@ import type { InaSeries18Point, Series18ParseResult, Series18SkipReason } from "
 
 /**
  * Paso de la Patria daily levels from INA a5 series 18.
- * observedAt stays on INA's timestart (03:00Z, Prefectura's 06:00 ART reading).
+ * observedAt is INA's day stamp (00:00 ART); value = that day's morning reading.
  * fetchedAt is the clock the caller supplies for this read.
  * Points are sorted by observedAt. A stale newest point is still returned;
  * latestObservation lets the caller compare it with their own clock.
@@ -38,7 +38,7 @@ function readPoint(
     point: {
       source: "INA",
       stationId: 18,
-      level: item.valor,
+      levelM: item.valor,
       observedAt,
       fetchedAt: new Date(fetchedAt.getTime()),
     },

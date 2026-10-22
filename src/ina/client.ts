@@ -47,6 +47,9 @@ function assertDateOnly(value: string, label: "timestart" | "timeend"): void {
 function series18ObservationsUrl(range: InaDateRange): string {
   assertDateOnly(range.timestart, "timestart");
   assertDateOnly(range.timeend, "timeend");
+  if (range.timestart > range.timeend) {
+    throw new InaRequestError("INA timestart must be on or before timeend");
+  }
   const url = new URL(SERIES_18_OBSERVATIONS_URL);
   url.searchParams.set("timestart", range.timestart);
   url.searchParams.set("timeend", range.timeend);
@@ -103,12 +106,16 @@ function resolveOptions(options: InaClientOptions | undefined): ResolvedClientOp
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new InaRequestError("INA timeoutMs must be a positive number");
   }
+  const retryDelayMs = options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  if (!Number.isFinite(retryDelayMs) || retryDelayMs < 0) {
+    throw new InaRequestError("INA retryDelayMs must be a non-negative number");
+  }
   return {
     fetch: options?.fetch ?? ((input, init) => globalThis.fetch(input, init)),
     now: options?.now ?? (() => new Date()),
     timeoutMs,
     maxRetries,
-    retryDelayMs: options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS,
+    retryDelayMs,
     userAgent: options?.userAgent ?? USER_AGENT,
   };
 }
