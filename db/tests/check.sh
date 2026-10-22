@@ -89,11 +89,34 @@ psql_owner() {
   psql_as rio_owner "$OWNER_PASSWORD" "$@"
 }
 
+# label and needle, then the command. The command must fail and print needle.
+expect_failure() {
+  local label="$1"
+  local needle="$2"
+  local log
+  shift 2
+  log="$(mktemp)"
+  if "$@" >"$log" 2>&1; then
+    echo "${label} did not fail" >&2
+    cat "$log" >&2
+    rm -f "$log"
+    exit 1
+  fi
+  if ! grep -F -q -- "$needle" "$log"; then
+    echo "${label} failed for an unexpected reason:" >&2
+    cat "$log" >&2
+    rm -f "$log"
+    exit 1
+  fi
+  rm -f "$log"
+}
+
 apply_migrations() {
   psql_owner -f db/migrations/0001_init.sql
   psql_owner -f db/migrations/0002_roles.sql
   psql_owner -f db/migrations/0003_hardening.sql
   psql_owner -f db/migrations/0004_guards.sql
+  psql_owner -f db/migrations/0005_guards_v2.sql
 }
 
 if grep -nE '^[[:space:]]*\\' db/migrations/*.sql db/manual/*.sql; then
@@ -132,49 +155,58 @@ if [[ "$owner_row" != "rio_owner=rio_owner:false" ]]; then
 fi
 echo "rio_owner is not a superuser and owns ${PGDATABASE}"
 
-guard_log="$(mktemp)"
-if psql_owner -f db/manual/create_login_roles.sql >"$guard_log" 2>&1; then
-  echo "placeholder guard did not fail" >&2
-  cat "$guard_log" >&2
-  exit 1
-fi
-if ! grep -q "replace the password placeholder" "$guard_log"; then
-  echo "placeholder guard failed for an unexpected reason:" >&2
-  cat "$guard_log" >&2
-  exit 1
-fi
+expect_failure \
+  "placeholder guard" \
+  "replace the password placeholder" \
+  psql_owner -f db/manual/create_login_roles.sql
 echo "placeholder guard rejects an unedited password"
 
 psql_admin -v ON_ERROR_STOP=1 -c "CREATE ROLE rio_not_owner LOGIN PASSWORD 'ci-only-not-a-secret-not-owner' NOSUPERUSER NOCREATEDB NOCREATEROLE"
-not_owner_log="$(mktemp)"
-if psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql >"$not_owner_log" 2>&1; then
-  echo "0004 allowed a role that is not a member of the database owner" >&2
-  cat "$not_owner_log" >&2
-  exit 1
-fi
-if ! grep -q "is not a member of the database owner" "$not_owner_log"; then
-  echo "0004 failed for an unexpected reason:" >&2
-  cat "$not_owner_log" >&2
-  exit 1
-fi
+owner_usage_error="cannot act as the database owner"
+expect_failure \
+  "0004 non-member" \
+  "is not a member of the database owner" \
+  psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql
+expect_failure \
+  "0005 non-member" \
+  "$owner_usage_error" \
+  psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0005_guards_v2.sql
+psql_admin -v ON_ERROR_STOP=1 -c "GRANT rio_owner TO rio_not_owner WITH INHERIT FALSE"
+psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql
+echo "0004 passes for an INHERIT FALSE member while datacl is NULL"
+expect_failure \
+  "0005 INHERIT FALSE member" \
+  "$owner_usage_error" \
+  psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0005_guards_v2.sql
+psql_admin -v ON_ERROR_STOP=1 -c "REVOKE rio_owner FROM rio_not_owner"
 psql_admin -v ON_ERROR_STOP=1 -c "DROP ROLE rio_not_owner"
 echo "0004 rejects a current_user that is not a member of the database owner"
+echo "0005 rejects a non-member and an INHERIT FALSE member"
+
+# While datacl is still NULL, prove 0005 fails closed. A NULL datacl means
+# default privileges, which give PUBLIC CONNECT and TEMP. 0004 alone passes
+# in that case (known gap fixed by 0005) because it reads datacl directly.
+# psql -At prints t for true.
+public_privileges_error="PUBLIC still has privileges"
+datacl_is_null="$(psql_owner -At -c "SELECT datacl IS NULL FROM pg_database WHERE datname = current_database()")"
+if [[ "$datacl_is_null" != "t" ]]; then
+  echo "expected NULL datacl before any database grant, got: ${datacl_is_null}" >&2
+  exit 1
+fi
+expect_failure \
+  "0005 NULL datacl" \
+  "$public_privileges_error" \
+  psql_owner -f db/migrations/0005_guards_v2.sql
+echo "0005 rejects a NULL datacl that still grants default PUBLIC privileges"
 
 psql_admin -v ON_ERROR_STOP=1 <<'SQL'
 SELECT format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC', current_database())
 \gexec
 SQL
-public_guard_log="$(mktemp)"
-if psql_owner -f db/migrations/0004_guards.sql >"$public_guard_log" 2>&1; then
-  echo "0004 allowed PUBLIC to keep a database privilege" >&2
-  cat "$public_guard_log" >&2
-  exit 1
-fi
-if ! grep -q "PUBLIC still has privileges" "$public_guard_log"; then
-  echo "0004 public assertion failed for an unexpected reason:" >&2
-  cat "$public_guard_log" >&2
-  exit 1
-fi
+expect_failure \
+  "0004 public ACL" \
+  "$public_privileges_error" \
+  psql_owner -f db/migrations/0004_guards.sql
 echo "0004 rejects a database ACL that still grants PUBLIC"
 
 snapshot_dir="$(mktemp -d)"
@@ -210,11 +242,20 @@ apply_owner_once
 psql_owner -At -f db/tests/snapshot.sql >"$snapshot_dir/after.txt"
 
 if ! diff -u "$snapshot_dir/before.txt" "$snapshot_dir/after.txt"; then
-  echo "second apply of 0001-0004 and the login script changed the catalog" >&2
+  echo "second apply of 0001-0005 and the login script changed the catalog" >&2
   exit 1
 fi
 echo "second migration apply is a no-op"
 echo "login script applied twice as rio_owner"
+
+drifted_attribute="CREATEDB"
+psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH ${drifted_attribute}"
+expect_failure \
+  "drift assert" \
+  "drifted attributes" \
+  psql_owner -v SHOW_CONTEXT=never -f "$snapshot_dir/login.sql"
+psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH NO${drifted_attribute}"
+echo "login script rejects drifted rio_ingest_gh attributes"
 
 python3 - "$snapshot_dir/read_role.sql" <<'PY'
 import os
@@ -249,18 +290,11 @@ PY
 psql_owner -v ON_ERROR_STOP=1 -f "$snapshot_dir/read_role.sql"
 echo "CI-only login rio_read_ci created"
 
-public_log="$(mktemp)"
 psql_admin -v ON_ERROR_STOP=1 -c "CREATE ROLE rio_public_only LOGIN PASSWORD 'ci-only-not-a-secret-public' NOSUPERUSER NOCREATEDB NOCREATEROLE"
-if psql_as rio_public_only "ci-only-not-a-secret-public" -c "SELECT 1" >"$public_log" 2>&1; then
-  echo "a login outside rio_ingest and rio_read was allowed to connect" >&2
-  cat "$public_log" >&2
-  exit 1
-fi
-if ! grep -q "permission denied for database" "$public_log"; then
-  echo "expected permission denied for database, got:" >&2
-  cat "$public_log" >&2
-  exit 1
-fi
+expect_failure \
+  "PUBLIC connect" \
+  "permission denied for database" \
+  psql_as rio_public_only "ci-only-not-a-secret-public" -c "SELECT 1"
 psql_admin -v ON_ERROR_STOP=1 -c "DROP ROLE rio_public_only"
 echo "PUBLIC has no CONNECT on the database"
 
