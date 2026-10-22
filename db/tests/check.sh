@@ -13,6 +13,7 @@ export PGDATABASE="${PGDATABASE:-riometrics}"
 export PGPASSWORD="${PGPASSWORD:-postgres}"
 
 # Throwaway passwords for this ephemeral database. They are not credentials.
+export OWNER_PASSWORD="${OWNER_PASSWORD:-ci-only-not-a-secret-owner}"
 export INGEST_PASSWORD="${INGEST_PASSWORD:-ci-only-not-a-secret-gh}"
 export READ_PASSWORD="${READ_PASSWORD:-ci-only-not-a-secret-read}"
 
@@ -84,10 +85,15 @@ psql_admin() {
   psql_as "$PGUSER" "$PGPASSWORD" "$@"
 }
 
+psql_owner() {
+  psql_as rio_owner "$OWNER_PASSWORD" "$@"
+}
+
 apply_migrations() {
-  psql_admin -v ON_ERROR_STOP=1 -f db/migrations/0001_init.sql
-  psql_admin -v ON_ERROR_STOP=1 -f db/migrations/0002_roles.sql
-  psql_admin -v ON_ERROR_STOP=1 -f db/migrations/0003_hardening.sql
+  psql_owner -f db/migrations/0001_init.sql
+  psql_owner -f db/migrations/0002_roles.sql
+  psql_owner -f db/migrations/0003_hardening.sql
+  psql_owner -f db/migrations/0004_guards.sql
 }
 
 if grep -nE '^[[:space:]]*\\' db/migrations/*.sql db/manual/*.sql; then
@@ -103,8 +109,31 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 psql_admin -c "SELECT current_database(), current_setting('server_version')"
 
+psql_admin -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PASSWORD" <<'SQL'
+SELECT format(
+  'CREATE ROLE rio_owner LOGIN CREATEDB CREATEROLE NOSUPERUSER PASSWORD %L',
+  :'owner_password'
+)
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rio_owner')
+\gexec
+SELECT format(
+  'ALTER ROLE rio_owner WITH LOGIN CREATEDB CREATEROLE NOSUPERUSER PASSWORD %L',
+  :'owner_password'
+)
+\gexec
+SELECT format('ALTER DATABASE %I OWNER TO rio_owner', current_database())
+\gexec
+SQL
+
+owner_row="$(psql_owner -At -c "SELECT current_user || '=' || pg_get_userbyid(d.datdba) || ':' || r.rolsuper::text FROM pg_database AS d JOIN pg_roles AS r ON r.rolname = current_user WHERE d.datname = current_database()")"
+if [[ "$owner_row" != "rio_owner=rio_owner:false" ]]; then
+  echo "expected non-superuser rio_owner to own the database, got: $owner_row" >&2
+  exit 1
+fi
+echo "rio_owner is not a superuser and owns ${PGDATABASE}"
+
 guard_log="$(mktemp)"
-if psql_admin -f db/manual/create_login_roles.sql >"$guard_log" 2>&1; then
+if psql_owner -f db/manual/create_login_roles.sql >"$guard_log" 2>&1; then
   echo "placeholder guard did not fail" >&2
   cat "$guard_log" >&2
   exit 1
@@ -116,19 +145,39 @@ if ! grep -q "replace the password placeholder" "$guard_log"; then
 fi
 echo "placeholder guard rejects an unedited password"
 
-apply_migrations
-
-snapshot_dir="$(mktemp -d)"
-psql_admin -At -f db/tests/snapshot.sql >"$snapshot_dir/before.txt"
-
-apply_migrations
-psql_admin -At -f db/tests/snapshot.sql >"$snapshot_dir/after.txt"
-
-if ! diff -u "$snapshot_dir/before.txt" "$snapshot_dir/after.txt"; then
-  echo "second migration apply changed the catalog" >&2
+psql_admin -v ON_ERROR_STOP=1 -c "CREATE ROLE rio_not_owner LOGIN PASSWORD 'ci-only-not-a-secret-not-owner' NOSUPERUSER NOCREATEDB NOCREATEROLE"
+not_owner_log="$(mktemp)"
+if psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql >"$not_owner_log" 2>&1; then
+  echo "0004 allowed a role that is not a member of the database owner" >&2
+  cat "$not_owner_log" >&2
   exit 1
 fi
-echo "second migration apply is a no-op"
+if ! grep -q "is not a member of the database owner" "$not_owner_log"; then
+  echo "0004 failed for an unexpected reason:" >&2
+  cat "$not_owner_log" >&2
+  exit 1
+fi
+psql_admin -v ON_ERROR_STOP=1 -c "DROP ROLE rio_not_owner"
+echo "0004 rejects a current_user that is not a member of the database owner"
+
+psql_admin -v ON_ERROR_STOP=1 <<'SQL'
+SELECT format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC', current_database())
+\gexec
+SQL
+public_guard_log="$(mktemp)"
+if psql_owner -f db/migrations/0004_guards.sql >"$public_guard_log" 2>&1; then
+  echo "0004 allowed PUBLIC to keep a database privilege" >&2
+  cat "$public_guard_log" >&2
+  exit 1
+fi
+if ! grep -q "PUBLIC still has privileges" "$public_guard_log"; then
+  echo "0004 public assertion failed for an unexpected reason:" >&2
+  cat "$public_guard_log" >&2
+  exit 1
+fi
+echo "0004 rejects a database ACL that still grants PUBLIC"
+
+snapshot_dir="$(mktemp -d)"
 
 python3 - "$ROOT/db/manual/create_login_roles.sql" "$snapshot_dir/login.sql" <<'PY'
 import os
@@ -149,9 +198,23 @@ if "rio_ingest_vercel" in source or "pwd_vercel" in source:
 destination.write_text(source)
 PY
 
-psql_admin -v ON_ERROR_STOP=1 -f "$snapshot_dir/login.sql"
-psql_admin -v ON_ERROR_STOP=1 -f "$snapshot_dir/login.sql"
-echo "login role rio_ingest_gh created (second run succeeded)"
+apply_owner_once() {
+  apply_migrations
+  psql_owner -f "$snapshot_dir/login.sql"
+}
+
+apply_owner_once
+psql_owner -At -f db/tests/snapshot.sql >"$snapshot_dir/before.txt"
+
+apply_owner_once
+psql_owner -At -f db/tests/snapshot.sql >"$snapshot_dir/after.txt"
+
+if ! diff -u "$snapshot_dir/before.txt" "$snapshot_dir/after.txt"; then
+  echo "second apply of 0001-0004 and the login script changed the catalog" >&2
+  exit 1
+fi
+echo "second migration apply is a no-op"
+echo "login script applied twice as rio_owner"
 
 python3 - "$snapshot_dir/read_role.sql" <<'PY'
 import os
@@ -172,7 +235,7 @@ BEGIN
     );
   ELSE
     EXECUTE format(
-      'ALTER ROLE rio_read_ci WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L',
+      'ALTER ROLE rio_read_ci WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE',
       pwd
     );
   END IF;
@@ -183,7 +246,7 @@ GRANT rio_read TO rio_read_ci WITH INHERIT TRUE;
 )
 PY
 
-psql_admin -v ON_ERROR_STOP=1 -f "$snapshot_dir/read_role.sql"
+psql_owner -v ON_ERROR_STOP=1 -f "$snapshot_dir/read_role.sql"
 echo "CI-only login rio_read_ci created"
 
 public_log="$(mktemp)"

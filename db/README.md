@@ -2,7 +2,7 @@
 
 Ivan applies this schema. Nothing in this repository connects to Neon, and there are no database passwords or GitHub secrets here.
 
-The migrations are plain SQL. Paste them into the Neon SQL editor as the database owner, or apply each file in its own transaction with `psql -1 -f`. The editor is not one transaction. The migration files do not use psql meta-commands.
+The migrations are plain SQL. Paste them into the Neon SQL editor as the database owner, or apply each file in its own transaction with `psql -1 -f`. The editor is not one transaction. SQL-editor history may keep anything typed there. The migration files do not use psql meta-commands.
 
 Future table changes go in new migration files only. Do not edit a migration that is already on main.
 
@@ -16,6 +16,7 @@ In the Neon SQL editor, connected as the owner, paste and run these files in ord
 1. `db/migrations/0001_init.sql`
 2. `db/migrations/0002_roles.sql`
 3. `db/migrations/0003_hardening.sql`
+4. `db/migrations/0004_guards.sql`
 
 From `psql`, one transaction per file:
 
@@ -23,9 +24,10 @@ From `psql`, one transaction per file:
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f db/migrations/0001_init.sql
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f db/migrations/0002_roles.sql
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f db/migrations/0003_hardening.sql
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f db/migrations/0004_guards.sql
 ```
 
-Running the files again is a no-op. Tables use `CREATE TABLE IF NOT EXISTS`, roles are created only when missing, `GRANT` / `REVOKE` can be repeated, and `0003_hardening.sql` adds each new check only when that constraint name is absent. CI applies all three files twice and checks that the catalog snapshot is unchanged.
+Running the files again is a no-op. Tables use `CREATE TABLE IF NOT EXISTS`, roles are created only when missing, `GRANT` / `REVOKE` can be repeated, `0003_hardening.sql` adds each new check only when that constraint name is absent, and `0004_guards.sql` only asserts that `current_user` is a member of the database owner and that `PUBLIC` has no row in `aclexplode(datacl)`. CI applies `0001` through `0004` twice as `rio_owner`, a non-superuser role that owns the database, and checks that the catalog snapshot is unchanged. It also runs the login script twice as that owner.
 
 `0003_hardening.sql` requires every existing `ingest_runs` row to already have `finished_at` and `ok`. The ingestor writes one complete row at the end, so a new database is empty here.
 
@@ -78,7 +80,7 @@ Primary key: `(source, station_id, observed_at)`.
 
 ### Check database privileges
 
-After `0003_hardening.sql`, `PUBLIC` must not appear, and `rio_ingest` and `rio_read` must have `CONNECT` only.
+After `0003_hardening.sql`, `PUBLIC` must not appear, and `rio_ingest` and `rio_read` must have `CONNECT` only. `0004_guards.sql` raises if `PUBLIC` still appears there, and it raises if `current_user` is not a member of the database owner.
 
 From `psql`, as the owner:
 
@@ -100,9 +102,11 @@ ORDER BY grantee, priv.privilege_type;
 
 ## 3. Create the login role
 
-Create login roles only by running `db/manual/create_login_roles.sql`. Do not create them from the Neon Console, the Neon CLI, or the Neon API. Roles created that way are members of `neon_superuser`.
+Create the login role with `psql`, as the database owner, by running `db/manual/create_login_roles.sql`. Do not paste that script into the Neon SQL editor. The SQL editor is only for pasting the migrations in section 2. SQL-editor history may keep anything typed there, including a password.
 
-Generate a password for `rio_ingest_gh`. Do not commit it, and do not put it in this pull request. The password is the 64 hex characters from the command below (32 random bytes). Do not include the trailing newline in the connection string.
+Do not create login roles from the Neon Console, the Neon CLI, or the Neon API. Roles created that way are members of `neon_superuser`.
+
+Generate a password for `rio_ingest_gh`. Do not commit it, and do not put it in this pull request. The password is the 64 hex characters (32 random bytes). Do not include a trailing newline in the connection string.
 
 ```bash
 openssl rand -hex 32
@@ -114,7 +118,13 @@ Windows PowerShell 5.1:
 $b=New-Object byte[] 32;[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b);-join($b|%{$_.ToString('x2')})
 ```
 
-Open `db/manual/create_login_roles.sql`. Replace the `REPLACE_WITH_GENERATED_PASSWORD` assignment (`pwd_gh`) with that password. Leave the guard alone. The script stops if the placeholder is still there. Run it in the SQL editor as the owner. Running it again updates the password and membership.
+Copy `db/manual/create_login_roles.sql` to a private file. Replace the `REPLACE_WITH_GENERATED_PASSWORD` assignment (`pwd_gh`) with that password. Leave the guard alone. The script stops if the placeholder is still there. Run the private copy with `psql` as the owner:
+
+```bash
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -f create_login_roles.sql
+```
+
+Running it again updates the membership and sets the password with `ALTER ROLE ... LOGIN PASSWORD` only. It does not set `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, or any other attribute, so a non-superuser owner can rotate the password. Delete the private copy after the connection string in the next section is stored.
 
 `rio_ingest_gh` is `LOGIN` and a member of `rio_ingest` (`IN ROLE rio_ingest`, `WITH INHERIT TRUE`).
 
@@ -122,29 +132,28 @@ Neon does not accept a hashed password. Pass this hex text in the `PASSWORD` cla
 
 ### psql `:'password'` variant
 
-The Neon SQL editor does not expand psql variables. From `psql`, as the owner, write the password to a file only your user can read, then pass that file. `$(cat pw.txt)` drops the trailing newline `openssl` writes. Keep `pw.txt` until the connection string in the next section is copied, then delete it.
+This variant does not edit the login script and has no placeholder guard. It only creates the role. When the role already exists, run the private copy of `db/manual/create_login_roles.sql` with `psql` again. That re-run uses `ALTER ROLE ... LOGIN PASSWORD` only.
+
+Create the password file with `umask 077`. `\set` reads it from inside the heredoc, so the password is not a `psql` process argument. `\set` strips the trailing newline. Delete the file after the connection string is stored.
 
 ```bash
 umask 077
 openssl rand -hex 32 > pw.txt
-psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 \
-  -v password="$(cat pw.txt)" \
-  <<'SQL'
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+\set password `cat pw.txt`
 CREATE ROLE rio_ingest_gh LOGIN PASSWORD :'password' IN ROLE rio_ingest;
 SQL
 ```
 
-This variant has no placeholder guard. If the role already exists, use `db/manual/create_login_roles.sql` instead.
-
 ## 4. Build the GitHub connection string later
 
-The ingest connection string is for `rio_ingest_gh`, with `sslmode=require`. Use the same hex password from `pw.txt`:
+The ingest connection string is for `rio_ingest_gh`, with `sslmode=require`. Use the same hex password:
 
 ```text
 postgresql://rio_ingest_gh:PASSWORD@HOST/DATABASE?sslmode=require
 ```
 
-`HOST` and `DATABASE` come from the Neon dashboard's owner connection string. Do not disable certificate verification. Delete the password file once the string is stored somewhere else:
+`HOST` and `DATABASE` come from the Neon dashboard's owner connection string. Do not disable certificate verification. Delete the private SQL file, and delete `pw.txt` if the psql variant created it, once the string is stored somewhere else:
 
 ```bash
 rm -f pw.txt
@@ -165,7 +174,7 @@ An unchanged level does not bump `fetched_at` and does not return a row.
 
 ## Migration runner
 
-`scripts/migrate.ts` is for local or owner use. It reads `DATABASE_URL` and applies `db/migrations/*.sql` in filename order, including `0003_hardening.sql`. It records each file in `schema_migrations (filename primary key, applied_at)` and skips filenames that are already there. Each file commits in one transaction together with that row, including `CREATE ROLE`.
+`scripts/migrate.ts` is for local or owner use. It reads `DATABASE_URL` and applies `db/migrations/*.sql` in filename order, `0001` through `0004`. It records each file in `schema_migrations (filename primary key, applied_at)` and skips filenames that are already there. Each file commits in one transaction together with that row, including `CREATE ROLE`.
 
 CI does not run this script. The script refuses to start when `CI=true`, so it cannot be pointed at Neon from GitHub Actions.
 
