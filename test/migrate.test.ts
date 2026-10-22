@@ -97,9 +97,13 @@ test("0005 guards require USAGE of the owner and expand a NULL datacl", () => {
   const guards = readRepoFile("db/migrations/0005_guards_v2.sql");
   const guardStatements = splitSql(guards);
   assert.equal(guardStatements.length, 2);
-  assert.match(guardStatements[0] ?? "", /usage_privilege constant text := 'USAGE'/);
-  assert.match(guardStatements[0] ?? "", /pg_has_role\(current_user, datdba, usage_privilege\)/);
+  assert.match(guardStatements[0] ?? "", /pg_has_role\(current_user, owner_oid, 'USAGE'\)/);
+  assert.match(
+    guardStatements[0] ?? "",
+    /cannot act as the database owner % \(needs a membership with INHERIT TRUE\)/,
+  );
   assert.doesNotMatch(guardStatements[0] ?? "", /owner_name IS NULL/);
+  assert.doesNotMatch(guardStatements[0] ?? "", /usage_privilege/);
   assert.doesNotMatch(guards, /'MEMBER'/);
   assert.match(guardStatements[1] ?? "", /database_acl_kind constant "char" := 'd'/);
   assert.match(guardStatements[1] ?? "", /public_grantee constant oid := 0/);
@@ -113,7 +117,10 @@ test("login script keeps a placeholder guard and does not embed a real password"
   const sql = readRepoFile("db/manual/create_login_roles.sql");
   assert.equal(sql.split("REPLACE_WITH_GENERATED_PASSWORD").length - 1, 1);
   assert.match(sql, /'REPLACE_WITH_' \|\| 'GENERATED_PASSWORD'/);
-  assert.match(sql, /CREATE ROLE rio_ingest_gh LOGIN/);
+  assert.match(
+    sql,
+    /CREATE ROLE rio_ingest_gh LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS/,
+  );
   assert.match(sql, /ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD %L/);
   assert.doesNotMatch(sql, /ALTER ROLE rio_ingest_gh WITH[^']*NOSUPERUSER/);
   assert.doesNotMatch(sql, /ALTER ROLE rio_ingest_gh WITH[^']*NOCREATEDB/);
@@ -129,10 +136,14 @@ test("login script keeps a placeholder guard and does not embed a real password"
 
 test("login script raises when rio_ingest_gh attributes have drifted", () => {
   const sql = readRepoFile("db/manual/create_login_roles.sql");
+  const predicate =
+    /IF EXISTS \([\s\S]*?rolname = 'rio_ingest_gh'[\s\S]*?OR rolbypassrls[\s\S]*?\) THEN\s+RAISE EXCEPTION/;
+  const found = sql.match(predicate);
+  assert.ok(found);
+  const predicateSql = found[0] ?? "";
   for (const attribute of driftedRoleAttributes) {
-    assert.match(sql, new RegExp(attribute));
+    assert.match(predicateSql, new RegExp(attribute));
   }
-  assert.match(sql, /rio_ingest_gh has drifted attributes/);
 });
 
 test("readme lists migrations from 0001 through 0005", () => {
@@ -144,6 +155,8 @@ test("readme lists migrations from 0001 through 0005", () => {
     position = next;
   }
   assert.match(readme, /SQL-editor history may keep anything typed there/);
+  assert.match(readme, /`0005_guards_v2\.sql` replaces `0004_guards\.sql`/);
+  assert.match(readme, /migrations already on main are not edited/);
 });
 
 test("readme explains that a NULL datacl still grants PUBLIC", () => {
@@ -158,19 +171,37 @@ test("readme explains that a NULL datacl still grants PUBLIC", () => {
   assert.match(readme, /pg_has_role\(current_user, datdba, 'USAGE'\)/);
 });
 
-test("readme rotation block keeps the password file private", () => {
+test("readme says a failed login script leaves the password in Neon logs", () => {
+  const readme = readRepoFile("db/README.md");
+  assert.match(readme, /password stays in Neon's logs \(`SHOW_CONTEXT=never` does not remove it\)/);
+});
+
+test("private login-script copy is chmod 600 and outside git", () => {
   const readme = readRepoFile("db/README.md");
   assert.match(readme, /outside any git working tree/);
   assert.match(readme, /chmod 600/);
   assert.match(readme, /umask 077/);
-  assert.match(readme, /\\set password `cat pw\.txt`/);
-  assert.match(readme, /use the rotation block below/);
-  assert.match(readme, /ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password'/);
-  assert.match(readme, /rm -f pw\.txt/);
+  assert.match(readme, /edit pwd_gh in "\$HOME\/create_login_roles\.sql" now/);
   assert.match(
     readme,
     /psql "\$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -f "\$HOME\/create_login_roles\.sql"/,
   );
+});
+
+test("readme rotation block points at section 4 and rolls back drift", () => {
+  const readme = readRepoFile("db/README.md");
+  const start = readme.indexOf("### Rotate an existing password");
+  const end = readme.indexOf("\n## ", start);
+  const rotation = readme.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(rotation, /deleted after the GitHub secret is updated \(section 4\)/);
+  assert.match(rotation, /rebuild the connection string \(section 4\)/);
+  assert.doesNotMatch(rotation, /^rm -f pw\.txt$/m);
+  assert.match(rotation, /-v SHOW_CONTEXT=never -1 <</);
+  assert.match(rotation, /ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password'/);
+  for (const attribute of driftedRoleAttributes) {
+    assert.match(rotation, new RegExp(attribute));
+  }
 });
 
 test("readme psql commands hide error context", () => {
@@ -215,8 +246,23 @@ test("check.sh rejects a NULL datacl and a drifted login role", () => {
   assert.match(check, /0004 alone passes/);
   assert.match(check, /datacl IS NULL/);
   assert.match(check, /drifted attributes/);
-  assert.match(check, /ALTER ROLE rio_ingest_gh WITH NOCREATEDB/);
+  assert.match(check, /drifted_attribute="CREATEDB"/);
+  assert.match(check, /ALTER ROLE rio_ingest_gh WITH NO\$\{drifted_attribute\}/);
   assert.match(snapshot, /'rio_ingest', 'rio_read', 'rio_ingest_gh'/);
+  assert.match(snapshot, /rolreplication::text, rolbypassrls::text/);
+});
+
+test("check.sh shows 0004 passing INHERIT FALSE and 0005 failing it", () => {
+  const check = readRepoFile("db/tests/check.sh");
+  const nonMember = check.indexOf('expect_failure \\\n  "0005 non-member"');
+  const grant = check.indexOf("GRANT rio_owner TO rio_not_owner WITH INHERIT FALSE");
+  const pass0004 = check.indexOf(
+    'psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql\necho "0004 passes for an INHERIT FALSE member while datacl is NULL"',
+  );
+  const inheritFalse = check.indexOf('expect_failure \\\n  "0005 INHERIT FALSE member"');
+  assert.ok(nonMember >= 0 && grant > nonMember && pass0004 > grant && inheritFalse > pass0004);
+  assert.match(check, /owner_usage_error="cannot act as the database owner"/);
+  assert.doesNotMatch(check, /owner_usage_error="[^"]*is not a member/);
 });
 
 test("upsert SQL matches the conflict and count contract", () => {

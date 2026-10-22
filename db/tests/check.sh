@@ -162,20 +162,34 @@ expect_failure \
 echo "placeholder guard rejects an unedited password"
 
 psql_admin -v ON_ERROR_STOP=1 -c "CREATE ROLE rio_not_owner LOGIN PASSWORD 'ci-only-not-a-secret-not-owner' NOSUPERUSER NOCREATEDB NOCREATEROLE"
+owner_usage_error="cannot act as the database owner"
 expect_failure \
   "0004 non-member" \
   "is not a member of the database owner" \
   psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql
+expect_failure \
+  "0005 non-member" \
+  "$owner_usage_error" \
+  psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0005_guards_v2.sql
+psql_admin -v ON_ERROR_STOP=1 -c "GRANT rio_owner TO rio_not_owner WITH INHERIT FALSE"
+psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0004_guards.sql
+echo "0004 passes for an INHERIT FALSE member while datacl is NULL"
+expect_failure \
+  "0005 INHERIT FALSE member" \
+  "$owner_usage_error" \
+  psql_as rio_not_owner "ci-only-not-a-secret-not-owner" -f db/migrations/0005_guards_v2.sql
+psql_admin -v ON_ERROR_STOP=1 -c "REVOKE rio_owner FROM rio_not_owner"
 psql_admin -v ON_ERROR_STOP=1 -c "DROP ROLE rio_not_owner"
 echo "0004 rejects a current_user that is not a member of the database owner"
+echo "0005 rejects a non-member and an INHERIT FALSE member"
 
 # While datacl is still NULL, prove 0005 fails closed. A NULL datacl means
 # default privileges, which give PUBLIC CONNECT and TEMP. 0004 alone passes
 # in that case (known gap fixed by 0005) because it reads datacl directly.
-psql_true=t
+# psql -At prints t for true.
 public_privileges_error="PUBLIC still has privileges"
 datacl_is_null="$(psql_owner -At -c "SELECT datacl IS NULL FROM pg_database WHERE datname = current_database()")"
-if [[ "$datacl_is_null" != "$psql_true" ]]; then
+if [[ "$datacl_is_null" != "t" ]]; then
   echo "expected NULL datacl before any database grant, got: ${datacl_is_null}" >&2
   exit 1
 fi
@@ -235,13 +249,12 @@ echo "second migration apply is a no-op"
 echo "login script applied twice as rio_owner"
 
 drifted_attribute="CREATEDB"
-drifted_attributes_error="drifted attributes"
 psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH ${drifted_attribute}"
 expect_failure \
   "drift assert" \
-  "$drifted_attributes_error" \
+  "drifted attributes" \
   psql_owner -v SHOW_CONTEXT=never -f "$snapshot_dir/login.sql"
-psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH NOCREATEDB"
+psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH NO${drifted_attribute}"
 echo "login script rejects drifted rio_ingest_gh attributes"
 
 python3 - "$snapshot_dir/read_role.sql" <<'PY'

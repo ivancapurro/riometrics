@@ -3,10 +3,10 @@
 -- transaction. This file only checks state. It does not change schema or
 -- privileges.
 --
--- current_user must be able to use the database owner. pg_has_role passes
+-- current_user must be able to act as the database owner. pg_has_role passes
 -- pg_database.datdba for current_database() as an OID, with USAGE, so a
 -- membership recorded INHERIT FALSE does not pass. There is no owner-name
--- null branch: datdba is the owner OID.
+-- null branch: the owner OID is read into owner_oid.
 --
 -- A NULL datacl means default privileges, which give PUBLIC CONNECT and
 -- TEMP. PUBLIC, grantee 0, must not appear in
@@ -14,17 +14,16 @@
 
 DO $$
 DECLARE
-  datdba oid;
-  usage_privilege constant text := 'USAGE';
+  owner_oid oid;
 BEGIN
   SELECT database.datdba
-  INTO datdba
+  INTO owner_oid
   FROM pg_database AS database
   WHERE database.datname = current_database();
 
-  IF NOT pg_has_role(current_user, datdba, usage_privilege) THEN
-    RAISE EXCEPTION 'current_user % is not a member of the database owner %',
-      current_user, pg_get_userbyid(datdba);
+  IF NOT pg_has_role(current_user, owner_oid, 'USAGE') THEN
+    RAISE EXCEPTION 'current_user % cannot act as the database owner % (needs a membership with INHERIT TRUE)',
+      current_user, pg_get_userbyid(owner_oid);
   END IF;
 END
 $$;

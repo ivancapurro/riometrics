@@ -29,12 +29,16 @@ psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -1 -f db/mig
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -1 -f db/migrations/0005_guards_v2.sql
 ```
 
+`0005_guards_v2.sql` replaces `0004_guards.sql`.
+`0004_guards.sql` stays only because migrations already on main are not edited.
+
 Running the files again is a no-op. Tables use `CREATE TABLE IF NOT EXISTS`, roles are created only when missing, `GRANT` / `REVOKE` can be repeated, `0003_hardening.sql` adds each new check only when that constraint name is absent, and `0004_guards.sql` only asserts that `current_user` is a member of the database owner and that `PUBLIC` has no row in `aclexplode(datacl)`.
 `0005_guards_v2.sql` repeats both guards.
 A NULL `datacl` means default privileges, which give `PUBLIC` `CONNECT` and `TEMP`.
 `0004_guards.sql` reads `datacl` directly, so that NULL passes: the guard does not see the default `PUBLIC` grants.
 `0005_guards_v2.sql` uses `aclexplode(coalesce(datacl, acldefault('d', datdba)))`, so a NULL ACL fails closed.
-It uses `pg_has_role(current_user, datdba, 'USAGE')` with the owner OID so a membership with `INHERIT FALSE` does not pass. CI applies `0001` through `0005` twice as `rio_owner`, a non-superuser role that owns the database, and checks that the catalog snapshot is unchanged. It also runs the login script twice as that owner.
+It uses `pg_has_role(current_user, datdba, 'USAGE')` with the owner OID so a membership with `INHERIT FALSE` does not pass.
+CI applies `0001` through `0005` twice as `rio_owner`, a non-superuser role that owns the database, and checks that the catalog snapshot is unchanged. It also runs the login script twice as that owner.
 
 `0003_hardening.sql` requires every existing `ingest_runs` row to already have `finished_at` and `ok`. The ingestor writes one complete row at the end, so a new database is empty here.
 
@@ -131,19 +135,24 @@ $b=New-Object byte[] 32;[Security.Cryptography.RandomNumberGenerator]::Create().
 
 Copy `db/manual/create_login_roles.sql` to a private file outside any git working tree.
 Create that copy with `umask 077` and `chmod 600` before writing the password into it.
+Editor swap and backup files, such as a vim `~` file or a `.swp` file, sit next to that password. Remove those too.
 Replace the `REPLACE_WITH_GENERATED_PASSWORD` assignment (`pwd_gh`) with that password.
 Leave the guard alone. The script stops if the placeholder is still there.
-Run the private copy with `psql` as the owner:
+Run the private copy with `psql` as the owner. The `umask` is inside a subshell so it does not stick to the session:
 
 ```bash
-umask 077
-cp db/manual/create_login_roles.sql "$HOME/create_login_roles.sql"
-chmod 600 "$HOME/create_login_roles.sql"
+(
+  umask 077
+  cp db/manual/create_login_roles.sql "$HOME/create_login_roles.sql"
+  chmod 600 "$HOME/create_login_roles.sql"
+)
+# edit pwd_gh in "$HOME/create_login_roles.sql" now
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -f "$HOME/create_login_roles.sql"
 ```
 
 Running it again updates the membership and sets the password with `ALTER ROLE ... LOGIN PASSWORD` only. It does not set `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, or any other attribute, so a non-superuser owner can rotate the password.
 After that create-or-alter branch the script raises if `rio_ingest_gh` has `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolreplication`, or `rolbypassrls`.
+If the login script fails after the password is already set, the password stays in Neon's logs (`SHOW_CONTEXT=never` does not remove it), so rotate it.
 Delete the private copy after the connection string in the next section is stored.
 
 `rio_ingest_gh` is `LOGIN` and a member of `rio_ingest` (`IN ROLE rio_ingest`, `WITH INHERIT TRUE`).
@@ -169,17 +178,38 @@ SQL
 ### Rotate an existing password
 
 When `rio_ingest_gh` already exists, set a new password without editing the login script.
-The password file is created under `umask 077` and deleted afterwards.
+The password file is created under `umask 077` and deleted after the GitHub secret is updated (section 4).
 This block sets `LOGIN PASSWORD` only.
+`psql -1` runs the password change and the drift check in one transaction, so a drifted role rolls the password change back.
 
 ```bash
 umask 077
 openssl rand -hex 32 > pw.txt
-psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never <<'SQL'
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -1 <<'SQL'
 \set password `cat pw.txt`
 ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_roles
+    WHERE rolname = 'rio_ingest_gh'
+      AND (
+        rolsuper
+        OR rolcreatedb
+        OR rolcreaterole
+        OR rolreplication
+        OR rolbypassrls
+      )
+  ) THEN
+    RAISE EXCEPTION
+      'rio_ingest_gh has drifted attributes (rolsuper, rolcreatedb, rolcreaterole, rolreplication, or rolbypassrls)';
+  END IF;
+END
+$$;
 SQL
-rm -f pw.txt
+# Now rebuild the connection string (section 4) with the password in pw.txt,
+# update the GitHub secret, then: rm -f pw.txt
 ```
 
 ## 4. Build the GitHub connection string later
