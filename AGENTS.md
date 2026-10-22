@@ -25,7 +25,6 @@ Clean Code and SOLID apply everywhere, including tests.
 ### PR self-check
 
 Every PR body includes this checklist, ticked against the diff:
-
 - [ ] 1. Async. The rules above. No floating promises. No `.then()` mixed with `async` / `await`.
 - [ ] 2. SRP. Functions stay around 20 lines, at one level of abstraction.
 - [ ] 3. DIP. Depend on interfaces and injected collaborators. Do not construct services inside the logic that uses them.
