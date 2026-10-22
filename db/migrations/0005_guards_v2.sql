@@ -15,13 +15,14 @@
 DO $$
 DECLARE
   datdba oid;
+  usage_privilege constant text := 'USAGE';
 BEGIN
   SELECT database.datdba
   INTO datdba
   FROM pg_database AS database
   WHERE database.datname = current_database();
 
-  IF NOT pg_has_role(current_user, datdba, 'USAGE') THEN
+  IF NOT pg_has_role(current_user, datdba, usage_privilege) THEN
     RAISE EXCEPTION 'current_user % is not a member of the database owner %',
       current_user, pg_get_userbyid(datdba);
   END IF;
@@ -29,13 +30,18 @@ END
 $$;
 
 DO $$
+DECLARE
+  database_acl_kind constant "char" := 'd';
+  public_grantee constant oid := 0;
 BEGIN
   IF EXISTS (
     SELECT 1
     FROM pg_database AS database
-    CROSS JOIN LATERAL aclexplode(coalesce(database.datacl, acldefault('d', database.datdba))) AS priv
+    CROSS JOIN LATERAL aclexplode(
+      coalesce(database.datacl, acldefault(database_acl_kind, database.datdba))
+    ) AS priv
     WHERE database.datname = current_database()
-      AND priv.grantee = 0
+      AND priv.grantee = public_grantee
   ) THEN
     RAISE EXCEPTION 'PUBLIC still has privileges on database %', current_database();
   END IF;
