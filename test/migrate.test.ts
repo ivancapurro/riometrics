@@ -22,6 +22,7 @@ test("migration files sort in filename order and split without cutting dollar qu
     "0002_roles.sql",
     "0003_hardening.sql",
     "0004_guards.sql",
+    "0005_guards_v2.sql",
   ]);
 
   const initStatements = splitSql(readRepoFile("db/migrations/0001_init.sql"));
@@ -57,16 +58,38 @@ test("migration files sort in filename order and split without cutting dollar qu
   assert.match(hardening, /pg_constraint/);
   assert.doesNotMatch(hardening, /pg_has_role/);
   assert.doesNotMatch(hardening, /grantee = 0/);
+});
 
+test("0004 guards assert owner membership and the stored database ACL", () => {
   const guards = readRepoFile("db/migrations/0004_guards.sql");
   const guardStatements = splitSql(guards);
   assert.equal(guardStatements.length, 2);
   assert.match(guardStatements[0] ?? "", /pg_has_role\(current_user, owner_name, 'MEMBER'\)/);
   assert.match(guardStatements[0] ?? "", /pg_database/);
   assert.match(guardStatements[0] ?? "", /datdba/);
+  assert.match(guardStatements[0] ?? "", /owner_name IS NULL/);
   assert.match(guardStatements[1] ?? "", /aclexplode\(database\.datacl\)/);
   assert.match(guardStatements[1] ?? "", /priv\.grantee = 0/);
-  assert.doesNotMatch(guards, /\b(CREATE|ALTER|DROP|GRANT|REVOKE)\b/);
+  assert.doesNotMatch(guards, /acldefault/);
+  assert.doesNotMatch(guards, /\b(CREATE|ALTER|DROP|GRANT|REVOKE)\b/i);
+});
+
+test("0005 guards repeat both checks with USAGE and the default ACL", () => {
+  const guards = readRepoFile("db/migrations/0005_guards_v2.sql");
+  const guardStatements = splitSql(guards);
+  assert.equal(guardStatements.length, 2);
+  assert.match(guardStatements[0] ?? "", /pg_has_role\(current_user, datdba, 'USAGE'\)/);
+  assert.match(guardStatements[0] ?? "", /pg_database/);
+  assert.match(guardStatements[0] ?? "", /database\.datdba/);
+  assert.doesNotMatch(guardStatements[0] ?? "", /owner_name IS NULL/);
+  assert.doesNotMatch(guards, /'MEMBER'/);
+  assert.match(
+    guardStatements[1] ?? "",
+    /aclexplode\(coalesce\(database\.datacl, acldefault\('d', database\.datdba\)\)\)/,
+  );
+  assert.match(guardStatements[1] ?? "", /priv\.grantee = 0/);
+  assert.match(guards, /A NULL datacl means default privileges/);
+  assert.doesNotMatch(guards, /\b(CREATE|ALTER|DROP|GRANT|REVOKE)\b/i);
 });
 
 test("login script keeps a placeholder guard and does not embed a real password", () => {
@@ -80,22 +103,59 @@ test("login script keeps a placeholder guard and does not embed a real password"
   assert.doesNotMatch(sql, /ALTER ROLE rio_ingest_gh WITH[^']*NOCREATEROLE/);
   assert.match(sql, /IN ROLE rio_ingest/);
   assert.match(sql, /openssl rand -hex 32/);
-  const readme = readRepoFile("db/README.md");
-  let position = -1;
-  for (const name of ["0001_init.sql", "0002_roles.sql", "0003_hardening.sql", "0004_guards.sql"]) {
-    const next = readme.indexOf(name);
-    assert.ok(next > position, name);
-    position = next;
-  }
-  assert.match(readme, /SQL-editor history may keep anything typed there/);
-  assert.match(readme, /umask 077/);
-  assert.match(readme, /\\set password `cat pw\.txt`/);
-  assert.match(readme, /psql "\$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -f create_login_roles\.sql/);
+  assert.match(sql, /rolsuper/);
+  assert.match(sql, /rolcreatedb/);
+  assert.match(sql, /rolcreaterole/);
+  assert.match(sql, /rolreplication/);
+  assert.match(sql, /rolbypassrls/);
+  assert.match(sql, /rio_ingest_gh has drifted attributes/);
   assert.doesNotMatch(sql, /rio_ingest_vercel/);
   assert.doesNotMatch(sql, /pwd_vercel/);
   assert.doesNotMatch(sql, /rio_read/);
   assert.doesNotMatch(sql, /base64/);
   assert.doesNotMatch(sql, /postgres(ql)?:\/\//);
+});
+
+test("readme lists 0001 through 0005 and the NULL datacl gap", () => {
+  const readme = readRepoFile("db/README.md");
+  let position = -1;
+  for (const name of [
+    "0001_init.sql",
+    "0002_roles.sql",
+    "0003_hardening.sql",
+    "0004_guards.sql",
+    "0005_guards_v2.sql",
+  ]) {
+    const next = readme.indexOf(name);
+    assert.ok(next > position, name);
+    position = next;
+  }
+  assert.match(readme, /SQL-editor history may keep anything typed there/);
+  assert.match(
+    readme,
+    /A NULL `datacl` means default privileges, which give `PUBLIC` `CONNECT` and `TEMP`/,
+  );
+  assert.match(
+    readme,
+    /aclexplode\(coalesce\(database\.datacl, acldefault\('d', database\.datdba\)\)\)/,
+  );
+  assert.match(readme, /pg_has_role\(current_user, datdba, 'USAGE'\)/);
+  assert.match(readme, /outside any git working tree/);
+  assert.match(readme, /chmod 600/);
+  assert.match(readme, /umask 077/);
+  assert.match(readme, /\\set password `cat pw\.txt`/);
+  assert.match(readme, /use the rotation block below/);
+  assert.match(readme, /ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password'/);
+  assert.match(readme, /rm -f pw\.txt/);
+  assert.match(
+    readme,
+    /psql "\$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -f "\$HOME\/create_login_roles\.sql"/,
+  );
+  const psqlCommands = readme.match(/^psql .+$/gm) ?? [];
+  assert.ok(psqlCommands.length >= 8);
+  for (const command of psqlCommands) {
+    assert.match(command, /SHOW_CONTEXT=never/);
+  }
 });
 
 test("ci read login is created only in the db tests", () => {
@@ -111,7 +171,14 @@ test("ci read login is created only in the db tests", () => {
   assert.match(check, /CREATE ROLE rio_owner LOGIN CREATEDB CREATEROLE NOSUPERUSER/);
   assert.match(check, /psql_as rio_owner/);
   assert.match(check, /db\/migrations\/0004_guards\.sql/);
+  assert.match(check, /db\/migrations\/0005_guards_v2\.sql/);
+  assert.match(check, /0004 alone passes/);
+  assert.match(check, /datacl IS NULL/);
+  assert.match(check, /drifted attributes/);
+  assert.match(check, /ALTER ROLE rio_ingest_gh WITH NOCREATEDB/);
   assert.match(check, /login script applied twice as rio_owner/);
+  const snapshot = readRepoFile("db/tests/snapshot.sql");
+  assert.match(snapshot, /rolname IN \('rio_ingest', 'rio_read', 'rio_ingest_gh'\)/);
   assert.equal(workflow.split("persist-credentials: false").length - 1, 2);
   assert.match(workflow, /image: postgres:17@sha256:[0-9a-f]{64} # postgres:17/);
   assert.doesNotMatch(workflow, /apt-get/);

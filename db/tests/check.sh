@@ -94,6 +94,7 @@ apply_migrations() {
   psql_owner -f db/migrations/0002_roles.sql
   psql_owner -f db/migrations/0003_hardening.sql
   psql_owner -f db/migrations/0004_guards.sql
+  psql_owner -f db/migrations/0005_guards_v2.sql
 }
 
 if grep -nE '^[[:space:]]*\\' db/migrations/*.sql db/manual/*.sql; then
@@ -160,6 +161,28 @@ fi
 psql_admin -v ON_ERROR_STOP=1 -c "DROP ROLE rio_not_owner"
 echo "0004 rejects a current_user that is not a member of the database owner"
 
+# While datacl is still NULL, prove 0005 fails closed. A NULL datacl means
+# default privileges, which give PUBLIC CONNECT and TEMP. 0004 alone passes
+# in that case (known gap fixed by 0005) because it reads datacl directly.
+datacl_is_null="$(psql_owner -At -c "SELECT datacl IS NULL FROM pg_database WHERE datname = current_database()")"
+if [[ "$datacl_is_null" != "t" ]]; then
+  echo "expected NULL datacl before any database grant, got: ${datacl_is_null}" >&2
+  exit 1
+fi
+null_acl_log="$(mktemp)"
+if psql_owner -f db/migrations/0005_guards_v2.sql >"$null_acl_log" 2>&1; then
+  echo "0005 allowed a NULL datacl, which still grants PUBLIC CONNECT and TEMP" >&2
+  cat "$null_acl_log" >&2
+  exit 1
+fi
+if ! grep -q "PUBLIC still has privileges" "$null_acl_log"; then
+  echo "0005 NULL-datacl assertion failed for an unexpected reason:" >&2
+  cat "$null_acl_log" >&2
+  exit 1
+fi
+rm -f "$null_acl_log"
+echo "0005 rejects a NULL datacl that still grants default PUBLIC privileges"
+
 psql_admin -v ON_ERROR_STOP=1 <<'SQL'
 SELECT format('GRANT TEMPORARY ON DATABASE %I TO PUBLIC', current_database())
 \gexec
@@ -210,11 +233,27 @@ apply_owner_once
 psql_owner -At -f db/tests/snapshot.sql >"$snapshot_dir/after.txt"
 
 if ! diff -u "$snapshot_dir/before.txt" "$snapshot_dir/after.txt"; then
-  echo "second apply of 0001-0004 and the login script changed the catalog" >&2
+  echo "second apply of 0001-0005 and the login script changed the catalog" >&2
   exit 1
 fi
 echo "second migration apply is a no-op"
 echo "login script applied twice as rio_owner"
+
+psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH CREATEDB"
+drift_log="$(mktemp)"
+if psql_owner -v SHOW_CONTEXT=never -f "$snapshot_dir/login.sql" >"$drift_log" 2>&1; then
+  echo "drift assert allowed rio_ingest_gh to keep CREATEDB" >&2
+  cat "$drift_log" >&2
+  exit 1
+fi
+if ! grep -q "drifted attributes" "$drift_log"; then
+  echo "drift assert failed for an unexpected reason:" >&2
+  cat "$drift_log" >&2
+  exit 1
+fi
+rm -f "$drift_log"
+psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH NOCREATEDB"
+echo "login script rejects drifted rio_ingest_gh attributes"
 
 python3 - "$snapshot_dir/read_role.sql" <<'PY'
 import os

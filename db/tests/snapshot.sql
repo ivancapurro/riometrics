@@ -14,7 +14,7 @@ ORDER BY 2, 3;
 SELECT 'role', rolname, rolcanlogin::text, rolinherit::text, rolsuper::text,
        rolcreatedb::text, rolcreaterole::text
 FROM pg_roles
-WHERE rolname IN ('rio_ingest', 'rio_read')
+WHERE rolname IN ('rio_ingest', 'rio_read', 'rio_ingest_gh')
 ORDER BY rolname;
 
 SELECT 'schema_acl', COALESCE(r.rolname, 'PUBLIC'), priv.privilege_type, priv.is_grantable::text
