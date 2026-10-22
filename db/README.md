@@ -165,10 +165,13 @@ This variant does not edit the login script and has no placeholder guard. It onl
 That block runs `ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password'`.
 
 Create the password file with `umask 077`. `\set` reads it from inside the heredoc, so the password is not a `psql` process argument. `\set` strips the trailing newline. Delete the file after the connection string is stored.
+The `umask` is inside a subshell so it does not stick to the session.
 
 ```bash
-umask 077
-openssl rand -hex 32 > pw.txt
+(
+  umask 077
+  openssl rand -hex 32 > pw.txt
+)
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never <<'SQL'
 \set password `cat pw.txt`
 CREATE ROLE rio_ingest_gh LOGIN PASSWORD :'password' IN ROLE rio_ingest;
@@ -179,13 +182,16 @@ SQL
 
 When `rio_ingest_gh` already exists, set a new password without editing the login script.
 The password file is created under `umask 077` and deleted after the GitHub secret is updated (section 4).
+The `umask` is inside a subshell so it does not stick to the session.
 This block sets `LOGIN PASSWORD` only.
-`psql -1` runs the password change and the drift check in one transaction, so a drifted role rolls the password change back.
+`psql -1 -f -` runs the password change and the drift check in one transaction, so a drifted role rolls the password change back.
 
 ```bash
-umask 077
-openssl rand -hex 32 > pw.txt
-psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -1 <<'SQL'
+(
+  umask 077
+  openssl rand -hex 32 > pw.txt
+)
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -1 -f - <<'SQL'
 \set password `cat pw.txt`
 ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password';
 DO $$

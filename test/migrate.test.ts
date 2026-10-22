@@ -27,6 +27,9 @@ const driftedRoleAttributes = [
   "rolbypassrls",
 ] as const;
 
+const driftPredicate =
+  /IF EXISTS \([\s\S]*?rolname = 'rio_ingest_gh'[\s\S]*?OR rolbypassrls[\s\S]*?\) THEN\s+RAISE EXCEPTION/;
+
 function readRepoFile(path: string): string {
   return readFileSync(new URL(path, root), "utf8");
 }
@@ -50,7 +53,7 @@ test("0002 creates both group roles once", () => {
   const roleStatements = sqlStatements("db/migrations/0002_roles.sql");
   assert.match(roleStatements[0] ?? "", /CREATE ROLE rio_ingest NOLOGIN/);
   assert.match(roleStatements[0] ?? "", /CREATE ROLE rio_read NOLOGIN/);
-  assert.ok(roleStatements.length >= 3);
+  assert.equal(roleStatements.length, 9);
   for (const statement of roleStatements.slice(1)) {
     assert.doesNotMatch(statement, /\bcreate\s+role\b/i);
   }
@@ -58,7 +61,7 @@ test("0002 creates both group roles once", () => {
 
 test("0003 revokes PUBLIC database access and sequence usage", () => {
   const hardening = readRepoFile("db/migrations/0003_hardening.sql");
-  assert.ok(sqlStatements("db/migrations/0003_hardening.sql").length >= 4);
+  assert.equal(sqlStatements("db/migrations/0003_hardening.sql").length, 6);
   assert.match(hardening, /REVOKE ALL ON DATABASE/);
   assert.match(hardening, /GRANT CONNECT ON DATABASE/);
   assert.match(hardening, /pg_get_serial_sequence\('ingest_runs', 'id'\)/);
@@ -136,9 +139,7 @@ test("login script keeps a placeholder guard and does not embed a real password"
 
 test("login script raises when rio_ingest_gh attributes have drifted", () => {
   const sql = readRepoFile("db/manual/create_login_roles.sql");
-  const predicate =
-    /IF EXISTS \([\s\S]*?rolname = 'rio_ingest_gh'[\s\S]*?OR rolbypassrls[\s\S]*?\) THEN\s+RAISE EXCEPTION/;
-  const found = sql.match(predicate);
+  const found = sql.match(driftPredicate);
   assert.ok(found);
   const predicateSql = found[0] ?? "";
   for (const attribute of driftedRoleAttributes) {
@@ -197,10 +198,32 @@ test("readme rotation block points at section 4 and rolls back drift", () => {
   assert.match(rotation, /deleted after the GitHub secret is updated \(section 4\)/);
   assert.match(rotation, /rebuild the connection string \(section 4\)/);
   assert.doesNotMatch(rotation, /^rm -f pw\.txt$/m);
-  assert.match(rotation, /-v SHOW_CONTEXT=never -1 <</);
+  assert.match(rotation, /-1 -f - <</);
   assert.match(rotation, /ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password'/);
-  for (const attribute of driftedRoleAttributes) {
-    assert.match(rotation, new RegExp(attribute));
+  assert.match(rotation, driftPredicate);
+});
+
+test("password creation and rotation set umask 077 inside a subshell", () => {
+  const readme = readRepoFile("db/README.md");
+  const creationStart = readme.indexOf("### psql `:'password'` variant");
+  const rotationStart = readme.indexOf("### Rotate an existing password");
+  const rotationEnd = readme.indexOf("\n## ", rotationStart);
+  const privateUmask = /\(\n {2}umask 077\n {2}openssl rand -hex 32 > pw\.txt\n\)/;
+  const blocks = [
+    readme.slice(creationStart, rotationStart),
+    readme.slice(rotationStart, rotationEnd),
+  ];
+  for (const block of blocks) {
+    assert.match(block, privateUmask);
+  }
+});
+
+test("readme single-transaction stdin uses psql -1 -f -", () => {
+  const readme = readRepoFile("db/README.md");
+  const commands = readme.match(/^psql .*-1 .*<<.+$/gm) ?? [];
+  assert.equal(commands.length, 1);
+  for (const command of commands) {
+    assert.match(command, /-1 -f - <</);
   }
 });
 
