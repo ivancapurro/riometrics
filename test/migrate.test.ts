@@ -17,7 +17,12 @@ function readRepoFile(path: string): string {
 
 test("migration files sort in filename order and split without cutting dollar quotes", () => {
   const filenames = listMigrationFilenames(readdirSync(new URL("db/migrations/", root)));
-  assert.deepEqual(filenames, ["0001_init.sql", "0002_roles.sql", "0003_hardening.sql"]);
+  assert.deepEqual(filenames, [
+    "0001_init.sql",
+    "0002_roles.sql",
+    "0003_hardening.sql",
+    "0004_guards.sql",
+  ]);
 
   const initStatements = splitSql(readRepoFile("db/migrations/0001_init.sql"));
   assert.equal(initStatements.length, 3);
@@ -50,6 +55,18 @@ test("migration files sort in filename order and split without cutting dollar qu
   assert.match(hardening, /ALTER COLUMN station_id DROP NOT NULL/);
   assert.match(hardening, /length\(reason\) <= 500/);
   assert.match(hardening, /pg_constraint/);
+  assert.doesNotMatch(hardening, /pg_has_role/);
+  assert.doesNotMatch(hardening, /grantee = 0/);
+
+  const guards = readRepoFile("db/migrations/0004_guards.sql");
+  const guardStatements = splitSql(guards);
+  assert.equal(guardStatements.length, 2);
+  assert.match(guardStatements[0] ?? "", /pg_has_role\(current_user, owner_name, 'MEMBER'\)/);
+  assert.match(guardStatements[0] ?? "", /pg_database/);
+  assert.match(guardStatements[0] ?? "", /datdba/);
+  assert.match(guardStatements[1] ?? "", /aclexplode\(database\.datacl\)/);
+  assert.match(guardStatements[1] ?? "", /priv\.grantee = 0/);
+  assert.doesNotMatch(guards, /\b(CREATE|ALTER|DROP|GRANT|REVOKE)\b/);
 });
 
 test("login script keeps a placeholder guard and does not embed a real password", () => {
@@ -57,8 +74,23 @@ test("login script keeps a placeholder guard and does not embed a real password"
   assert.equal(sql.split("REPLACE_WITH_GENERATED_PASSWORD").length - 1, 1);
   assert.match(sql, /'REPLACE_WITH_' \|\| 'GENERATED_PASSWORD'/);
   assert.match(sql, /CREATE ROLE rio_ingest_gh LOGIN/);
+  assert.match(sql, /ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD %L/);
+  assert.doesNotMatch(sql, /ALTER ROLE rio_ingest_gh WITH[^']*NOSUPERUSER/);
+  assert.doesNotMatch(sql, /ALTER ROLE rio_ingest_gh WITH[^']*NOCREATEDB/);
+  assert.doesNotMatch(sql, /ALTER ROLE rio_ingest_gh WITH[^']*NOCREATEROLE/);
   assert.match(sql, /IN ROLE rio_ingest/);
   assert.match(sql, /openssl rand -hex 32/);
+  const readme = readRepoFile("db/README.md");
+  let position = -1;
+  for (const name of ["0001_init.sql", "0002_roles.sql", "0003_hardening.sql", "0004_guards.sql"]) {
+    const next = readme.indexOf(name);
+    assert.ok(next > position, name);
+    position = next;
+  }
+  assert.match(readme, /SQL-editor history may keep anything typed there/);
+  assert.match(readme, /umask 077/);
+  assert.match(readme, /\\set password `cat pw\.txt`/);
+  assert.match(readme, /psql "\$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -f create_login_roles\.sql/);
   assert.doesNotMatch(sql, /rio_ingest_vercel/);
   assert.doesNotMatch(sql, /pwd_vercel/);
   assert.doesNotMatch(sql, /rio_read/);
@@ -76,6 +108,10 @@ test("ci read login is created only in the db tests", () => {
   assert.doesNotMatch(manual, /rio_read_ci/);
   assert.doesNotMatch(readTest, /rio_ingest_vercel/);
   assert.match(check, /psql_as rio_read_ci/);
+  assert.match(check, /CREATE ROLE rio_owner LOGIN CREATEDB CREATEROLE NOSUPERUSER/);
+  assert.match(check, /psql_as rio_owner/);
+  assert.match(check, /db\/migrations\/0004_guards\.sql/);
+  assert.match(check, /login script applied twice as rio_owner/);
   assert.equal(workflow.split("persist-credentials: false").length - 1, 2);
   assert.match(workflow, /image: postgres:17@sha256:[0-9a-f]{64} # postgres:17/);
   assert.doesNotMatch(workflow, /apt-get/);
