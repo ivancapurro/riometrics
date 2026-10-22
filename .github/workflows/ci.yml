@@ -34,7 +34,7 @@ jobs:
 
   db:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe # postgres:17
@@ -49,6 +49,18 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      neon-proxy:
+        image: ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a # main
+        env:
+          PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/riometrics
+        ports:
+          - 4444:4444
+        options: >-
+          --restart on-failure
+          --health-cmd "curl -s -o /dev/null --max-time 2 http://127.0.0.1:4444/sql"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
     env:
       # Throwaway password for the local service container. Not a secret.
       PGHOST: 127.0.0.1
@@ -63,3 +75,31 @@ jobs:
 
       - name: Prove migrations, upsert, and role restrictions
         run: bash db/tests/check.sh
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Wait for the Neon HTTP proxy
+        run: |
+          set -euo pipefail
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+            if curl -s -o /dev/null --max-time 2 http://127.0.0.1:4444/sql; then
+              echo "neon http proxy is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "neon http proxy did not start" >&2
+          docker ps -a >&2
+          exit 1
+
+      - name: Ingest HTTP adapter
+        env:
+          NEON_FETCH_ENDPOINT: http://127.0.0.1:4444/sql
+          INGEST_DATABASE_URL: postgresql://rio_ingest_gh:ci-only-not-a-secret-gh@db.localtest.me:5432/riometrics
+          INGEST_ADMIN_DATABASE_URL: postgresql://postgres:postgres@db.localtest.me:5432/riometrics
+        run: node --test --test-reporter spec test/neon-store.integration.test.ts

@@ -1,6 +1,6 @@
 # Database
 
-Ivan applies this schema. Nothing in this repository connects to Neon, and there are no database passwords or GitHub secrets here.
+Ivan applies this schema. CI does not connect to Neon. There are no database passwords or GitHub secrets in this repository. `scripts/ingest.ts` connects with `DATABASE_URL` only when someone runs it locally.
 
 The migrations are plain SQL. Paste them into the Neon SQL editor as the database owner, or apply each file in its own transaction with `psql -1 -f`. The editor is not one transaction. SQL-editor history may keep anything typed there. The migration files do not use psql meta-commands.
 
