@@ -1,0 +1,48 @@
+-- Stable catalog text used to prove a second migration apply changes nothing.
+
+SELECT 'column', table_name, column_name, data_type, is_nullable, column_default,
+       numeric_precision::text, numeric_scale::text
+FROM information_schema.columns
+WHERE table_schema = 'public'
+ORDER BY table_name, ordinal_position;
+
+SELECT 'constraint', conrelid::regclass::text, conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE connamespace = 'public'::regnamespace
+ORDER BY 2, 3;
+
+SELECT 'role', rolname, rolcanlogin::text, rolinherit::text, rolsuper::text,
+       rolcreatedb::text, rolcreaterole::text
+FROM pg_roles
+WHERE rolname IN ('rio_ingest', 'rio_read')
+ORDER BY rolname;
+
+SELECT 'schema_acl', COALESCE(r.rolname, 'PUBLIC'), priv.privilege_type, priv.is_grantable::text
+FROM pg_namespace AS namespace
+CROSS JOIN LATERAL aclexplode(namespace.nspacl) AS priv
+LEFT JOIN pg_roles AS r ON r.oid = priv.grantee
+WHERE namespace.nspname = 'public'
+ORDER BY 2, 3, 4;
+
+SELECT 'relation_acl', class.relname, COALESCE(r.rolname, 'PUBLIC'), priv.privilege_type,
+       priv.is_grantable::text
+FROM pg_class AS class
+JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+CROSS JOIN LATERAL aclexplode(COALESCE(class.relacl, acldefault(class.relkind, class.relowner))) AS priv
+LEFT JOIN pg_roles AS r ON r.oid = priv.grantee
+WHERE namespace.nspname = 'public'
+  AND class.relkind IN ('r', 'S')
+  AND COALESCE(r.rolname, 'PUBLIC') IN ('rio_ingest', 'rio_read', 'PUBLIC')
+ORDER BY 2, 3, 4, 5;
+
+SELECT 'column_acl', class.relname, attribute.attname, COALESCE(r.rolname, 'PUBLIC'),
+       priv.privilege_type
+FROM pg_attribute AS attribute
+JOIN pg_class AS class ON class.oid = attribute.attrelid
+JOIN pg_namespace AS namespace ON namespace.oid = class.relnamespace
+CROSS JOIN LATERAL aclexplode(attribute.attacl) AS priv
+LEFT JOIN pg_roles AS r ON r.oid = priv.grantee
+WHERE namespace.nspname = 'public'
+  AND attribute.attacl IS NOT NULL
+  AND NOT attribute.attisdropped
+ORDER BY 2, 3, 4, 5;

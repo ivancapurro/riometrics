@@ -8,7 +8,11 @@
   "scripts": {
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-reporter spec test/parse-series18.test.ts test/ina-client.test.ts"
+    "test": "node --test --test-reporter spec test/parse-series18.test.ts test/ina-client.test.ts test/migrate.test.ts",
+    "migrate": "node scripts/migrate.ts"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.5",
