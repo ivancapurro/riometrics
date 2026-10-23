@@ -15,7 +15,7 @@ export function reading(overrides: Partial<MorningReading> = {}): MorningReading
 export function pageInput(overrides: Partial<BuildRiverPageInput> = {}): BuildRiverPageInput {
   return {
     reading: reading(),
-    previousDay: null,
+    trendBase: null,
     now: msAfterMorning(FRESH_READING_AGE_HOURS * MS_PER_HOUR),
     verification: succeededVerification(),
     ...overrides,

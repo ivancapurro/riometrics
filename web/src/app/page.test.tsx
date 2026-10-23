@@ -67,7 +67,7 @@ function noop(): void {}
 test("the title is visible above the reading and is the document title", () => {
   const view = buildRiverPageView(
     pageInput({
-      previousDay: reading({ height: "7,65", calendarDate: "2026-10-21" }),
+      trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
       verification: null,
     }),
   );
@@ -127,7 +127,7 @@ test("sin dato has its own text and never shows 0 m", () => {
 test("a reading renders height, status, age, and trend as text in that order", () => {
   const view = buildRiverPageView(
     pageInput({
-      previousDay: reading({ height: "7,65", calendarDate: "2026-10-21" }),
+      trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
       verification: null,
     }),
   );
