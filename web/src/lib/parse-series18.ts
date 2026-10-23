@@ -11,7 +11,7 @@ export function parseSeries18Text(body: string, now: Date): readonly SeriesReadi
   if (!Array.isArray(payload)) {
     throw new InaPayloadError("INA series 18 payload must be an array");
   }
-  return acceptedReadings(payload, now);
+  return collectReadings(payload, now);
 }
 
 function parsePayload(body: string): unknown {
@@ -23,14 +23,6 @@ function parsePayload(body: string): unknown {
     }
     throw new InaPayloadError("INA response was not valid JSON", error);
   }
-}
-
-function acceptedReadings(payload: readonly unknown[], now: Date): SeriesReading[] {
-  const readings = collectReadings(payload, now);
-  if (payload.length > 0 && readings.length === 0) {
-    throw new InaPayloadError("INA series 18 payload failed validation");
-  }
-  return readings;
 }
 
 function collectReadings(payload: readonly unknown[], now: Date): SeriesReading[] {

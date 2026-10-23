@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
 import { rawObservation, rawSeries } from "../test/builders";
-import { MS_PER_HOUR } from "./constants";
+import { EMPTY_READINGS_TEXT, INA_UNAVAILABLE_TEXT, MS_PER_HOUR } from "./constants";
+import { formatHeightMeters } from "./height-centimeters";
 import { type LoadRiverPageDeps, loadRiverPage, runRiverLoad } from "./load-river-page";
 import type { FetchLike, RiverContentView } from "./types";
 
@@ -89,7 +90,7 @@ describe("loadRiverPage", () => {
       const html = renderReading(view);
 
       expect(view.kind).toBe("unavailable");
-      expect(html).toContain("INA no responde");
+      expect(html).toContain(INA_UNAVAILABLE_TEXT);
       expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\d/);
       expect(consoleError).not.toHaveBeenCalled();
     } finally {
@@ -111,35 +112,52 @@ describe("loadRiverPage", () => {
     expect(oversized.kind).toBe("unavailable");
   });
 
-  test("a valid response with no readings is sin dato", async () => {
+  test("an empty array is sin dato", async () => {
     const view = await loadRiverPage(loadDeps(okFetch("[]")));
     const html = renderReading(view);
 
-    expect(view).toMatchObject({
-      kind: "empty",
-      emptyMessage: "el INA no tiene lecturas recientes",
-    });
-    expect(html).toContain("el INA no tiene lecturas recientes");
-    expect(html).not.toContain("INA no responde");
-    expect(html).not.toContain("0,00\u00A0m");
+    expect(view).toMatchObject({ kind: "empty", emptyMessage: EMPTY_READINGS_TEXT });
+    expect(html).toContain(EMPTY_READINGS_TEXT);
+    expect(html).not.toContain(INA_UNAVAILABLE_TEXT);
+    expect(html).not.toContain(formatHeightMeters(0));
   });
 
-  test("invalid JSON and a payload that fails validation are INA no responde", async () => {
+  test("an array whose rows are all invalid is sin dato", async () => {
+    const view = await loadRiverPage(
+      loadDeps(okFetch(rawSeries([rawObservation({ valorText: "1e1" })]))),
+    );
+    const html = renderReading(view);
+
+    expect(view).toMatchObject({ kind: "empty", emptyMessage: EMPTY_READINGS_TEXT });
+    expect(html).toContain(EMPTY_READINGS_TEXT);
+    expect(html).not.toContain(INA_UNAVAILABLE_TEXT);
+    expect(html).not.toContain(formatHeightMeters(0));
+  });
+
+  test("broken JSON is INA no responde", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      const invalidJson = await loadRiverPage(loadDeps(okFetch("{")));
-      const notArray = await loadRiverPage(loadDeps(okFetch('{"valor":7.77}')));
-      const failed = await loadRiverPage(
-        loadDeps(okFetch(rawSeries([rawObservation({ valorText: "1e1" })]))),
-      );
+      const view = await loadRiverPage(loadDeps(okFetch("{")));
+      const html = renderReading(view);
 
-      for (const view of [invalidJson, notArray, failed]) {
-        const html = renderReading(view);
-        expect(view.kind).toBe("unavailable");
-        expect(html).toContain("INA no responde");
-        expect(html).not.toContain("el INA no tiene lecturas recientes");
-        expect(html).not.toContain("0,00\u00A0m");
-      }
+      expect(view.kind).toBe("unavailable");
+      expect(html).toContain(INA_UNAVAILABLE_TEXT);
+      expect(html).not.toContain(EMPTY_READINGS_TEXT);
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  test("JSON that is not an array is INA no responde", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const view = await loadRiverPage(loadDeps(okFetch('{"valor":7.77}')));
+      const html = renderReading(view);
+
+      expect(view.kind).toBe("unavailable");
+      expect(html).toContain(INA_UNAVAILABLE_TEXT);
+      expect(html).not.toContain(EMPTY_READINGS_TEXT);
       expect(consoleError).not.toHaveBeenCalled();
     } finally {
       consoleError.mockRestore();

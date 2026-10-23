@@ -126,9 +126,9 @@ describe("parseSeries18Text", () => {
     expect(parseSeries18Text("[]", NOW)).toEqual([]);
   });
 
-  test("rejects a payload whose rows all fail validation", () => {
+  test("an array whose rows are all invalid has no readings", () => {
     const invalid = rawSeries([rawObservation({ valorText: "1e1" })]);
-    expect(() => parseSeries18Text(invalid, NOW)).toThrow(InaPayloadError);
+    expect(parseSeries18Text(invalid, NOW)).toEqual([]);
   });
 
   test("a payload that is not an array is rejected", () => {
