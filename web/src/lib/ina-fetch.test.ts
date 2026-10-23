@@ -16,6 +16,7 @@ const BODY = rawSeries([rawObservation({ valorText: "7.77" })]);
 const ATTEMPTS_WITH_ONE_RETRY = 2;
 const SINGLE_ATTEMPT = 1;
 const SHORT_TIMEOUT_MS = 20;
+const HANG_TIMEOUT_MULTIPLIER = 5;
 const STREAM_CAP_BYTES = 16;
 const DECLARED_LENGTH_CAP_BYTES = 100;
 const EXACT_CAP_BYTES = 2;
@@ -241,7 +242,7 @@ describe("fetchSeries18Text", () => {
 });
 
 describe("fetchSeries18Text without AbortSignal.any", () => {
-  const hangMs = SHORT_TIMEOUT_MS * 5;
+  const hangMs = SHORT_TIMEOUT_MS * HANG_TIMEOUT_MULTIPLIER;
 
   test("fetches when AbortSignal.any is missing and removes the abort listeners", async () => {
     await withoutAbortSignalAny(() =>

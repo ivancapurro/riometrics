@@ -16,7 +16,8 @@ import {
 import { formatReferenceLevelsLine } from "../lib/reference-levels";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
-import { msAfterMorning, pageInput, reading } from "../test/builders";
+import { formatVerificationLine } from "../lib/verification-line";
+import { msAfterMorning, pageInput, reading, succeededVerification } from "../test/builders";
 import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
 
@@ -141,6 +142,16 @@ test("a reading renders height, status, age, and trend as text in that order", (
   expect(html).not.toContain("dangerouslySetInnerHTML");
   expect(html).not.toContain(VERIFICATION_LABEL);
   expect(html).not.toContain(STALE_WARNING_LEAD);
+});
+
+test("a succeeded verification comes after the reference levels", () => {
+  const verification = succeededVerification();
+  const view = buildRiverPageView(pageInput({ verification }));
+  const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
+  const reference = indexOfText(html, formatReferenceLevelsLine());
+  const verified = indexOfText(html, formatVerificationLine(verification));
+
+  expect(verified).toBeGreaterThan(reference);
 });
 
 test("a stale reading renders the warning above the height", () => {
