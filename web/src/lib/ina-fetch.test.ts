@@ -14,6 +14,11 @@ import type { FetchLike } from "./types";
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const BODY = rawSeries([rawObservation({ valorText: "7.77" })]);
 const ATTEMPTS_WITH_ONE_RETRY = 2;
+const SINGLE_ATTEMPT = 1;
+const SHORT_TIMEOUT_MS = 20;
+const STREAM_CAP_BYTES = 16;
+const DECLARED_LENGTH_CAP_BYTES = 100;
+const EXACT_CAP_BYTES = 2;
 
 type Captured = { url: string; init: RequestInit };
 
@@ -79,7 +84,18 @@ describe("fetchSeries18Text", () => {
     };
 
     await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
-    expect(calls).toBe(1);
+    expect(calls).toBe(SINGLE_ATTEMPT);
+  });
+
+  test("does not retry an HTTP 404", async () => {
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return new Response("missing", { status: 404 });
+    };
+
+    await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
+    expect(calls).toBe(SINGLE_ATTEMPT);
   });
 
   test("times out through AbortSignal and retries once", async () => {
@@ -90,9 +106,9 @@ describe("fetchSeries18Text", () => {
       throw new Error("the abort should have rejected first");
     };
 
-    await expect(fetchSeries18Text(deps(fetch, { timeoutMs: 20 }))).rejects.toBeInstanceOf(
-      InaTimeoutError,
-    );
+    await expect(
+      fetchSeries18Text(deps(fetch, { timeoutMs: SHORT_TIMEOUT_MS })),
+    ).rejects.toBeInstanceOf(InaTimeoutError);
     expect(calls).toBe(ATTEMPTS_WITH_ONE_RETRY);
   });
 
@@ -121,7 +137,7 @@ describe("fetchSeries18Text", () => {
     await expect(fetchSeries18Text(deps(fetch, { signal: controller.signal }))).rejects.toThrow(
       TypeError,
     );
-    expect(calls).toBe(1);
+    expect(calls).toBe(SINGLE_ATTEMPT);
   });
 
   test("rejects an oversized body before JSON.parse", async () => {
@@ -135,9 +151,9 @@ describe("fetchSeries18Text", () => {
       });
       const fetch: FetchLike = async () => new Response(stream, { status: 200 });
 
-      await expect(fetchSeries18Text(deps(fetch, { maxBytes: 16 }))).rejects.toBeInstanceOf(
-        InaBodyTooLargeError,
-      );
+      await expect(
+        fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
+      ).rejects.toBeInstanceOf(InaBodyTooLargeError);
       expect(parse).not.toHaveBeenCalled();
     } finally {
       parse.mockRestore();
@@ -150,9 +166,9 @@ describe("fetchSeries18Text", () => {
       const fetch: FetchLike = async () =>
         new Response("[]", { status: 200, headers: { "content-length": "999999" } });
 
-      await expect(fetchSeries18Text(deps(fetch, { maxBytes: 100 }))).rejects.toBeInstanceOf(
-        InaBodyTooLargeError,
-      );
+      await expect(
+        fetchSeries18Text(deps(fetch, { maxBytes: DECLARED_LENGTH_CAP_BYTES })),
+      ).rejects.toBeInstanceOf(InaBodyTooLargeError);
       expect(parse).not.toHaveBeenCalled();
     } finally {
       parse.mockRestore();
@@ -162,7 +178,7 @@ describe("fetchSeries18Text", () => {
   test("accepts a body that is exactly at the cap", async () => {
     const fetch: FetchLike = async () => new Response("[]", { status: 200 });
 
-    await expect(fetchSeries18Text(deps(fetch, { maxBytes: 2 }))).resolves.toBe("[]");
+    await expect(fetchSeries18Text(deps(fetch, { maxBytes: EXACT_CAP_BYTES }))).resolves.toBe("[]");
   });
 
   test("reports bytes that are not UTF-8 as a payload error", async () => {
@@ -174,15 +190,40 @@ describe("fetchSeries18Text", () => {
     });
     const fetch: FetchLike = async () => new Response(stream, { status: 200 });
 
-    await expect(fetchSeries18Text(deps(fetch, { maxBytes: 16 }))).rejects.toBeInstanceOf(
-      InaPayloadError,
-    );
+    await expect(
+      fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
+    ).rejects.toBeInstanceOf(InaPayloadError);
+  });
+
+  test("does not retry an oversized body", async () => {
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return new Response("[]", { status: 200, headers: { "content-length": "999999" } });
+    };
+
+    await expect(
+      fetchSeries18Text(deps(fetch, { maxBytes: DECLARED_LENGTH_CAP_BYTES })),
+    ).rejects.toBeInstanceOf(InaBodyTooLargeError);
+    expect(calls).toBe(SINGLE_ATTEMPT);
+  });
+
+  test("does not retry a payload that is not UTF-8", async () => {
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return new Response(invalidUtf8(), { status: 200 });
+    };
+
+    await expect(
+      fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
+    ).rejects.toBeInstanceOf(InaPayloadError);
+    expect(calls).toBe(SINGLE_ATTEMPT);
   });
 });
 
 describe("fetchSeries18Text without AbortSignal.any", () => {
-  const shortTimeoutMs = 20;
-  const hangMs = shortTimeoutMs * 5;
+  const hangMs = SHORT_TIMEOUT_MS * 5;
 
   test("fetches when AbortSignal.any is missing and removes the abort listeners", async () => {
     await withoutAbortSignalAny(() =>
@@ -199,7 +240,7 @@ describe("fetchSeries18Text without AbortSignal.any", () => {
     await withoutAbortSignalAny(() =>
       withAbortSpies(async ({ listeners }) => {
         const fetch = hangingFetch(hangMs);
-        await expect(fetchLinked(fetch, { timeoutMs: shortTimeoutMs })).rejects.toBeInstanceOf(
+        await expect(fetchLinked(fetch, { timeoutMs: SHORT_TIMEOUT_MS })).rejects.toBeInstanceOf(
           InaTimeoutError,
         );
         expect(listeners.added).toBeGreaterThan(0);
@@ -221,7 +262,7 @@ describe("fetchSeries18Text without AbortSignal.any", () => {
         await expect(fetchLinked(fetch, { signal: controller.signal })).rejects.toThrow(
           "cancelled",
         );
-        expect(calls).toBe(1);
+        expect(calls).toBe(SINGLE_ATTEMPT);
         expect(listeners.added).toBeGreaterThan(0);
         expect(listeners.removed).toBe(listeners.added);
       }),
@@ -363,6 +404,15 @@ function listenerSpy(
     },
     restore,
   };
+}
+
+function invalidUtf8(): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([0xff]));
+      controller.close();
+    },
+  });
 }
 
 function recordingFetch(captured: Captured[], body: string): FetchLike {

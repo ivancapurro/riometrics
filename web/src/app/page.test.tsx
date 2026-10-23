@@ -45,6 +45,8 @@ test("the live page starts in Spanish without sample data or a height", () => {
   expect(html).toContain("Cargando la lectura del INA");
   expect(html).not.toContain("Datos de ejemplo");
   expect(html).not.toContain("7,77 m");
+  expect(html).not.toContain("Última verificación");
+  expect(html).not.toContain("Dato viejo");
   expect(html).not.toContain("dangerouslySetInnerHTML");
 });
 
@@ -128,6 +130,8 @@ test("a reading renders height, status, age, and trend as text in that order", (
 
   expect([...positions].sort((left, right) => left - right)).toEqual(positions);
   expect(html).not.toContain("dangerouslySetInnerHTML");
+  expect(html).not.toContain("Última verificación");
+  expect(html).not.toContain("Dato viejo");
 });
 
 test("a stale reading renders the warning above the height", () => {
