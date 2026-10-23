@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { formatDailyTrend } from "./trend";
+import { formatTrend } from "./trend";
 
-describe("formatDailyTrend", () => {
+describe("formatTrend", () => {
   test("sube names the centimeters and the previous date", () => {
     expect(
-      formatDailyTrend({
+      formatTrend({
         latestCm: 777,
         latestDate: "2026-10-22",
         previousCm: 765,
@@ -16,7 +16,7 @@ describe("formatDailyTrend", () => {
 
   test("baja names the centimeters and the previous date", () => {
     expect(
-      formatDailyTrend({
+      formatTrend({
         latestCm: 777,
         latestDate: "2026-10-22",
         previousCm: 782,
@@ -27,7 +27,7 @@ describe("formatDailyTrend", () => {
 
   test("igual does not invent a centimeter delta", () => {
     expect(
-      formatDailyTrend({
+      formatTrend({
         latestCm: 700,
         latestDate: "2026-10-22",
         previousCm: 700,

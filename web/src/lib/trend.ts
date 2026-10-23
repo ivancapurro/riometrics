@@ -4,19 +4,19 @@ import { heightCentimeters } from "./height-centimeters";
 import { formatNumberUnit } from "./number-unit";
 import type { SeriesReading } from "./types";
 
-export type DailyComparison = {
+export type TrendComparison = {
   latest: SeriesReading | null;
-  previousDay: SeriesReading | null;
+  trendBase: SeriesReading | null;
 };
 
-export type DailyTrendInput = {
+export type TrendInput = {
   latestCm: number;
   latestDate: string;
   previousCm: number;
   previousDate: string;
 };
 
-export function formatDailyTrend(input: DailyTrendInput): string | null {
+export function formatTrend(input: TrendInput): string | null {
   const ageDays = calendarDaysBetween(input.latestDate, input.previousDate);
   if (!isTrendBaseAge(ageDays)) {
     return null;
@@ -29,11 +29,11 @@ export function formatTrendSpan(ageDays: number): string {
   return `(en ${formatNumberUnit(ageDays, TREND_SPAN_UNIT)})`;
 }
 
-export function compareWithPreviousDay(readings: readonly SeriesReading[]): DailyComparison {
+export function compareWithTrendBase(readings: readonly SeriesReading[]): TrendComparison {
   const byDate = latestPerDay(readings);
   const latestDate = newestDate(byDate);
   if (latestDate === null) {
-    return { latest: null, previousDay: null };
+    return { latest: null, trendBase: null };
   }
   return comparisonOn(byDate, latestDate);
 }
@@ -60,19 +60,39 @@ function isTrendBaseAge(ageDays: number): boolean {
   return ageDays >= TREND_YESTERDAY_AGE_DAYS && ageDays <= TREND_MAX_BASE_AGE_DAYS;
 }
 
-function comparisonOn(byDate: Map<string, SeriesReading>, latestDate: string): DailyComparison {
+function comparisonOn(byDate: Map<string, SeriesReading>, latestDate: string): TrendComparison {
   return {
     latest: byDate.get(latestDate) ?? null,
-    previousDay: earlierBase(byDate, latestDate),
+    trendBase: earlierBase(byDate, latestDate),
   };
 }
 
 function earlierBase(byDate: Map<string, SeriesReading>, latestDate: string): SeriesReading | null {
-  const earlierDate = newestEarlierDate(byDate, latestDate);
-  if (earlierDate === null || !isTrendBaseAge(calendarDaysBetween(latestDate, earlierDate))) {
+  const earlier = readingAt(byDate, newestEarlierDate(byDate, latestDate));
+  const latest = byDate.get(latestDate);
+  if (earlier === null || latest === undefined) {
     return null;
   }
-  return byDate.get(earlierDate) ?? null;
+  if (formatTrend(trendInput(latest, earlier)) === null) {
+    return null;
+  }
+  return earlier;
+}
+
+function trendInput(latest: SeriesReading, earlier: SeriesReading): TrendInput {
+  return {
+    latestCm: latest.centimeters,
+    latestDate: latest.calendarDate,
+    previousCm: earlier.centimeters,
+    previousDate: earlier.calendarDate,
+  };
+}
+
+function readingAt(byDate: Map<string, SeriesReading>, date: string | null): SeriesReading | null {
+  if (date === null) {
+    return null;
+  }
+  return byDate.get(date) ?? null;
 }
 
 function newestEarlierDate(byDate: Map<string, SeriesReading>, latestDate: string): string | null {

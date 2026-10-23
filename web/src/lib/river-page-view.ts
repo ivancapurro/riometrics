@@ -9,7 +9,7 @@ import { formatReadingAge, isStaleReading, readingAgeMs } from "./reading-age";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { riverStatus } from "./river-status";
 import { formatStaleWarning } from "./stale-warning";
-import { formatDailyTrend } from "./trend";
+import { formatTrend } from "./trend";
 import type {
   BuildRiverPageInput,
   EmptyPageView,
@@ -28,7 +28,7 @@ type SharedLines = {
 
 type ReadingInput = SharedLines & {
   reading: MorningReading;
-  previousDay: MorningReading | null;
+  trendBase: MorningReading | null;
   now: Date;
 };
 
@@ -44,7 +44,7 @@ export function buildRiverPageView(input: BuildRiverPageInput): ReadingPageView 
   }
   return readingView({
     reading: input.reading,
-    previousDay: input.previousDay,
+    trendBase: input.previousDay,
     now: input.now,
     ...shared,
   });
@@ -99,14 +99,14 @@ function morningLine(calendarDate: string, ageMs: number): string {
 }
 
 function trendOf(input: ReadingInput, latestCm: number): string | null {
-  if (input.previousDay === null) {
+  if (input.trendBase === null) {
     return null;
   }
-  return formatDailyTrend({
+  return formatTrend({
     latestCm,
     latestDate: input.reading.calendarDate,
-    previousCm: centimetersOf(input.previousDay.height),
-    previousDate: input.previousDay.calendarDate,
+    previousCm: centimetersOf(input.trendBase.height),
+    previousDate: input.trendBase.calendarDate,
   });
 }
 

@@ -17,6 +17,7 @@ const LEVEL_774 = "7.74";
 const LEVEL_770 = "7.70";
 const LEVEL_765 = "7.65";
 const LEVEL_775 = "7.75";
+const LEVEL_750 = "7.50";
 const REJECTED_LEVEL = "15.01";
 const ONE_MS_PAST_STALE = 1;
 const STALE_SHOWN_DATE = "2026-10-20";
@@ -86,17 +87,55 @@ test("Lectura mostrada vieja (aviso de 34 h) → tendencia contra la anterior a 
 
   const view = await readingOn(body, now);
   const html = renderReading(view);
-  const warning = indexOfText(html, formatStaleWarning(STALE_SHOWN_DATE));
-  const height = indexOfText(html, view.heightLabel);
-  const trend = indexOfText(html, view.trendLine ?? "");
+  const trendLine = view.trendLine;
 
   expect(view.morningReadingLine).toBe(
     `Lectura matinal del 20/10 · hace ~${formatNumberUnit(STALE_READING_AFTER_HOURS, "h")}`,
   );
   expect(view.staleWarning).toBe(formatStaleWarning(STALE_SHOWN_DATE));
-  expect(view.trendLine).toBe(`sube 12${NBSP}cm desde el 17/10 (en 3${NBSP}días)`);
+  expect(trendLine).not.toBeNull();
+  if (trendLine === null) {
+    throw new Error("expected a trend line");
+  }
+  const warning = indexOfText(html, formatStaleWarning(STALE_SHOWN_DATE));
+  const height = indexOfText(html, view.heightLabel);
+  const trend = indexOfText(html, trendLine);
+
+  expect(trendLine).toBe(`sube 12${NBSP}cm desde el 17/10 (en 3${NBSP}días)`);
   expect(warning).toBeLessThan(height);
   expect(height).toBeLessThan(trend);
+});
+
+test("la base se cuenta por fecha ART: 14/10 23:30 ART está a 8 días del 22/10 → sin tendencia", async () => {
+  const body = rawSeries([
+    rawObservation({ timestart: "2026-10-15T02:30:00.000Z", valorText: LEVEL_775 }),
+    point(SHOWN_ON_22_OCT, LEVEL_770),
+  ]);
+
+  const view = await readingOn(body, NOW_ON_22_OCT);
+  const html = renderReading(view);
+
+  expect(view.trendLine).toBeNull();
+  expect(html).not.toContain('data-testid="river-trend"');
+});
+
+test("la base se cuenta por fecha ART: 15/10 00:00 ART está a 7 días del 22/10 → baja 5 cm desde el 15/10 (en 7 días)", async () => {
+  const body = rawSeries([
+    rawObservation({ timestart: "2026-10-15T03:00:00.000Z", valorText: LEVEL_775 }),
+    point(SHOWN_ON_22_OCT, LEVEL_770),
+  ]);
+
+  const view = await readingOn(body, NOW_ON_22_OCT);
+
+  expect(view.trendLine).toBe(`baja 5${NBSP}cm desde el 15/10 (en 7${NBSP}días)`);
+});
+
+test("base 20/10 a 7,50 m → sube 27 cm desde el 20/10 (en 2 días)", async () => {
+  const body = rawSeries([point("2026-10-20", LEVEL_750), point(SHOWN_ON_22_OCT, LEVEL_777)]);
+
+  const view = await readingOn(body, NOW_ON_22_OCT);
+
+  expect(view.trendLine).toBe(`sube 27${NBSP}cm desde el 20/10 (en 2${NBSP}días)`);
 });
 
 test("Una lectura rechazada entre medio no sirve de base; se usa la anterior válida", async () => {
