@@ -9,7 +9,7 @@ import {
 import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
 import { parseSeries18Text } from "./parse-series18";
 import { buildRiverPageView, unavailablePageView } from "./river-page-view";
-import { compareWithPreviousDay } from "./trend";
+import { compareWithTrendBase } from "./trend";
 import type {
   EmptyPageView,
   FetchLike,
@@ -65,13 +65,13 @@ function presentReadings(
   readings: readonly SeriesReading[],
   deps: LoadRiverPageDeps,
 ): RiverContentView {
-  const chosen = compareWithPreviousDay(readings);
+  const chosen = compareWithTrendBase(readings);
   if (chosen.latest === null) {
     return emptyAt(deps.now());
   }
   const view = buildRiverPageView({
     reading: toMorning(chosen.latest),
-    previousDay: toMorningOrNull(chosen.previousDay),
+    trendBase: toMorningOrNull(chosen.trendBase),
     now: deps.now(),
     verification: null,
   });
@@ -82,7 +82,7 @@ function presentReadings(
 function emptyAt(now: Date): EmptyPageView {
   return buildRiverPageView({
     reading: null,
-    previousDay: null,
+    trendBase: null,
     now,
     verification: null,
   });

@@ -4,7 +4,7 @@ import { rawObservation, rawSeries } from "../test/builders";
 import { InaPayloadError } from "./errors";
 import { parseSeries18Text } from "./parse-series18";
 import { quoteValorNumbers } from "./quote-valor";
-import { compareWithPreviousDay } from "./trend";
+import { compareWithTrendBase } from "./trend";
 import { toUtcIso } from "./utc-instant";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -102,14 +102,14 @@ describe("parseSeries18Text", () => {
       ]),
       NOW,
     );
-    const comparison = compareWithPreviousDay(readings);
+    const comparison = compareWithTrendBase(readings);
 
     expect(comparison.latest?.centimeters).toBe(740);
     expect(comparison.latest?.calendarDate).toBe("2026-10-22");
-    expect(comparison.previousDay?.centimeters).toBe(700);
+    expect(comparison.trendBase?.centimeters).toBe(700);
   });
 
-  test("hides the trend when the previous calendar day has no reading", () => {
+  test("uses the last earlier reading within 7 days when yesterday is missing", () => {
     const readings = parseSeries18Text(
       rawSeries([
         rawObservation({ timestart: "2026-10-20T03:00:00.000Z", valorText: "7.50" }),
@@ -117,9 +117,11 @@ describe("parseSeries18Text", () => {
       ]),
       NOW,
     );
+    const comparison = compareWithTrendBase(readings);
 
-    expect(compareWithPreviousDay(readings).previousDay).toBeNull();
-    expect(compareWithPreviousDay(readings).latest?.centimeters).toBe(777);
+    expect(comparison.latest?.centimeters).toBe(777);
+    expect(comparison.trendBase?.calendarDate).toBe("2026-10-20");
+    expect(comparison.trendBase?.centimeters).toBe(750);
   });
 
   test("an empty array has no readings", () => {

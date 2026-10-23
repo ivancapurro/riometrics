@@ -1,3 +1,4 @@
+import { MS_PER_DAY } from "./constants";
 import { InvalidCalendarDateError } from "./errors";
 import { parseDigits } from "./parse-digits";
 
@@ -31,11 +32,24 @@ export function shiftCalendarDate(value: string, deltaDays: number): string {
   return formatUtcDate(shifted);
 }
 
+export function calendarDaysBetween(later: string, earlier: string): number {
+  return Math.round(elapsedMs(later, earlier) / MS_PER_DAY);
+}
+
 export function formatUtcDate(instant: Date): string {
   const year = pad4(instant.getUTCFullYear());
   const month = pad2(instant.getUTCMonth() + 1);
   const day = pad2(instant.getUTCDate());
   return `${year}-${month}-${day}`;
+}
+
+function elapsedMs(later: string, earlier: string): number {
+  return utcMidnightMs(later) - utcMidnightMs(earlier);
+}
+
+function utcMidnightMs(value: string): number {
+  const date = parseCalendarDate(value);
+  return Date.UTC(date.year, date.month - 1, date.day);
 }
 
 function isRealDate(year: number, month: number, day: number): boolean {
