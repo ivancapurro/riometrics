@@ -16,7 +16,6 @@ Se despliega el export estático de `web/`. `web/next.config.ts` tiene `output: 
 ## Pasos, solo con el OK de Ivan
 
 La doc de Git describe el alta así: botón **New Project**, elegir el repo, y en la pantalla de configuración elegir el preset, el root directory, la salida del build y las variables de entorno. El botón **Deploy** de esa pantalla inicia un deployment ([Deploying Git Repositories](https://vercel.com/docs/git)). En esas páginas no hay un paso para guardar el proyecto sin deployar. Si la pantalla ofrece otra acción que no despliega: **verificar en el dashboard**. Si la única acción es Deploy, apretarla es el deploy.
-
 1. Importá `ivancapurro/riometrics`.
 2. Root Directory: `web`. En la pantalla de import se elige el root directory ([misma página](https://vercel.com/docs/git)). Si Vercel trata el repo como monorepo, la doc dice usar **Edit** para elegir el directorio ([Managing projects](https://vercel.com/docs/projects/managing-projects)). Después, el valor se ve en **Build and Deployment → Root Directory** ([Configuring a Build](https://vercel.com/docs/builds/configure-a-build)). Si el control no se llama Root Directory: **verificar en el dashboard**. El valor es `web`. Con otro root, el build usa el `package.json` de la raíz, que no es el de Next.
 3. Framework Preset: **Next.js**. Si la detección ya dice Next.js, dejalo.
@@ -31,7 +30,6 @@ La doc de Git describe el alta así: botón **New Project**, elegir el repo, y e
 `next build` con `output: 'export'` escribe el sitio en `out/`. Esta config no cambia `distDir`, así que el directorio sigue siendo `out` ([static exports](https://nextjs.org/docs/app/guides/static-exports)). El test `web/src/lib/static-export.test.ts` lee `web/out`.
 
 La única ruta de la app es `/` (`web/src/app/page.tsx`). No hay `web/public/`. Un `next build` de este `main` (Next.js 16.4.2) deja en `web/out/`:
-
 - `index.html`, para `/`
 - `404.html`
 - `_not-found.html` y los `.txt` del payload de esa ruta y de `/`
@@ -61,7 +59,6 @@ default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alert
 ```
 
 También:
-
 - `Referrer-Policy: no-referrer`
 - `X-Content-Type-Options: nosniff`
 
@@ -74,7 +71,6 @@ Strict-Transport-Security: max-age=63072000; includeSubDomains; preload;
 Fuente: [Encryption and TLS](https://vercel.com/docs/cdn-security/encryption). Si el valor no es ese, anotalo.
 
 En el navegador, abrí la misma URL. Primero puede decir «Cargando la lectura del INA…». Después tienen que verse:
-
 - la altura
 - el estado: Normal, Alerta o Evacuación
 - la antigüedad, en la línea «Lectura matinal del …»
@@ -115,7 +111,6 @@ Para cortar la conexión con Git: **Settings → Git → Connected Git Repositor
 Conectar el repo hace que cada push despliegue. Es el default ([Git](https://vercel.com/docs/git), [Ignored Build Step](https://vercel.com/docs/project-configuration/project-settings): **Automatic**). Cómo apagarlo queda abierto. Este doc no elige.
 
 Opciones que documenta Vercel:
-
 1. **Ignored Build Step → Don't build anything.** **Settings → Build and Deployment → Ignored Build Step**. Si el comando sale con `0`, el deployment queda `CANCELED`. Esos builds cancelados cuentan para la cuota ([Project settings](https://vercel.com/docs/project-configuration/project-settings)).
 2. `git.deploymentEnabled: false` en `vercel.json`, para todas las ramas ([Git Configuration](https://vercel.com/docs/project-configuration/git-configuration)). Este PR no toca `web/vercel.json`. Sería un cambio de config aparte.
 3. Desconectar el repo, con los pasos de [Git settings](https://vercel.com/docs/project-configuration/git-settings).
