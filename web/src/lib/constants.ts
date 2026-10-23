@@ -35,6 +35,8 @@ const KIBIBYTES_PER_MEBIBYTE = 1024;
 /** 2 MiB, the same INA body cap pinned for the server client. */
 export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
 
+export const PAGE_TITLE = "Río Paraná en Paso de la Patria";
+
 export const REFERENCE_SOURCE = "INA";
 export const RECENT_AGE_LABEL = "recién";
 export const EMPTY_READINGS_TEXT = "el INA no tiene lecturas recientes";

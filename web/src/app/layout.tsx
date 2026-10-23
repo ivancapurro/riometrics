@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { PAGE_TITLE } from "../lib/constants";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Río en Paso de la Patria",
+  title: PAGE_TITLE,
   description: "Altura del río, estado frente a los niveles del INA y antigüedad de la lectura.",
 };
 

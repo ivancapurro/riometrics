@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { MS_PER_HOUR } from "../lib/constants";
+import { MS_PER_HOUR, PAGE_TITLE } from "../lib/constants";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { msAfterMorning, pageInput, reading } from "../test/builders";
-import RootLayout, { viewport } from "./layout";
+import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
 
 const STALE = "Dato viejo: el INA no publicó la lectura de hoy. La altura real puede ser otra.";
@@ -41,7 +41,7 @@ test("the live page starts in Spanish without sample data or a height", () => {
   );
 
   expect(html).toContain('lang="es"');
-  expect(html).toContain("Río en Paso de la Patria");
+  expect(html).toContain(PAGE_TITLE);
   expect(html).toContain("Cargando la lectura del INA");
   expect(html).not.toContain("Datos de ejemplo");
   expect(html).not.toContain("7,77 m");
@@ -49,6 +49,28 @@ test("the live page starts in Spanish without sample data or a height", () => {
 });
 
 function noop(): void {}
+
+test("the title is visible above the reading and is the document title", () => {
+  const view = buildRiverPageView(
+    pageInput({
+      previousDay: reading({ height: "7,65", calendarDate: "2026-10-21" }),
+      verification: null,
+    }),
+  );
+  const html = renderToStaticMarkup(
+    <>
+      <HomePage />
+      <RiverStatusPage view={view} onRetry={noop} />
+    </>,
+  );
+  const title = indexOfText(html, PAGE_TITLE);
+  const height = indexOfText(html, "7,77 m");
+
+  expect(html).toContain(`<h1 class="river-title">${PAGE_TITLE}</h1>`);
+  expect(html).not.toContain("sr-only");
+  expect(title).toBeLessThan(height);
+  expect(metadata.title).toBe(PAGE_TITLE);
+});
 
 test("loading shows no numbers", () => {
   const html = renderToStaticMarkup(<RiverStatusPage view={loadingPageView()} onRetry={noop} />);
