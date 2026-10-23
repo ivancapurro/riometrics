@@ -2,26 +2,26 @@
 
 Estos pasos son para Ivan, y solo cuando él decide deployar. Cada click lo hace Ivan. Este archivo no crea el proyecto, no conecta el repo y no guarda secretos. Ningún agente usa la MCP, la CLI ni la API de Vercel. No hay `VERCEL_TOKEN` ni Deploy Hook.
 
-El texto describe `main` después de mergear #18 (tendencia, issue #15) y #19 (issue #17). Esos PR siguen abiertos: este branch no se rebasea encima.
+En `main` ya están #18 (tendencia, issue #15) y #19 (issue #17). `git.deploymentEnabled: false` en `web/vercel.json` y `engines.node` `^22.18.0` ya están en `main`. Cuando esta guía esté mergeada, Ivan puede importar el proyecto.
 
 ## Qué se despliega
 
 Se despliega el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. No hay backend: la página lee la serie 18 del INA en el navegador, desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna.
 
-Después de #19, `web/vercel.json` sigue con los mismos headers y suma `"git": { "deploymentEnabled": false }`.
+En `main`, `web/vercel.json` tiene los mismos headers y `"git": { "deploymentEnabled": false }`.
 
 ## Requisitos
 
 - Plan [Vercel Hobby](https://vercel.com/docs/plans/hobby): es gratis, no tiene ciclo de facturación, y el [uso comercial](https://vercel.com/docs/limits/fair-use-guidelines) no entra. Uso personal, no comercial.
 - Repo privado `ivancapurro/riometrics`, de la cuenta personal de GitHub. En Hobby, un repo privado de una organización de GitHub no se puede deployar ([Git](https://vercel.com/docs/git)).
-- La regla de autor del commit en Hobby aplica a repos de una organización de GitHub, no a una cuenta personal ([Git](https://vercel.com/docs/git)). `riometrics` es de `ivancapurro`, así que no aplica.
+- La página de Git es ambigua sobre la regla de autor del commit en un repo personal: una frase la limita a organizaciones de GitHub y otra exige que el autor sea el dueño del team Hobby ([Git](https://vercel.com/docs/git)). Con los deploys automáticos apagados, acá no importa.
 - Sin tarjeta y sin método de pago. Si el alta pide una tarjeta: **verificar en el dashboard** y frenar.
 - Sin add-on pago y sin uso on-demand. Hobby no permite comprar uso extra; al pasar el cupo, el uso se pausa ([planes](https://vercel.com/docs/plans), [precios](https://vercel.com/pricing)). No pases a Pro. No compres un dominio. No actives Web Analytics, Speed Insights ni otro add-on. Drains son de Pro y Enterprise ([Project settings](https://vercel.com/docs/project-configuration/project-settings)).
 - La GitHub App de Vercel la instala solo Ivan: **Only select repositories** → `riometrics`.
 
 ## Decisión de Ivan (1a+2a)
 
-Ivan eligió 1a+2a. Los deploys automáticos quedan apagados con `git.deploymentEnabled: false` en `web/vercel.json` ([Git Configuration](https://vercel.com/docs/project-configuration/git-configuration)). Ese cambio, y `engines.node` en `^22.18.0`, entran con el issue #17 / PR #19. Los textos de tendencia entran con #18. El paso 1 no se hace hasta que #18 y #19 estén mergeados en `main`.
+Ivan eligió 1a+2a. Los deploys automáticos quedan apagados con `git.deploymentEnabled: false` en `web/vercel.json` ([Git Configuration](https://vercel.com/docs/project-configuration/git-configuration)). Ese cambio, y `engines.node` en `^22.18.0`, ya están en `main` (issue #17 / PR #19). Los textos de tendencia también (PR #18). Cuando esta guía esté mergeada, Ivan puede importar el proyecto.
 
 El deploy manual lo hace Ivan desde **Create Deployment**, eligiendo el commit ([Deploying Git Repositories](https://vercel.com/docs/git): **Deployments** → **Create Deployment**, con el SHA). La etiqueta exacta de esa pantalla: **verificar en el dashboard**. Que **Create Deployment** funcione con `deploymentEnabled: false`, y si un commit de `main` desplegado así va a producción o a preview: **verificar en el primer deploy manual**.
 
@@ -30,7 +30,7 @@ El deploy manual lo hace Ivan desde **Create Deployment**, eligiendo el commit (
 La doc de Git describe el alta así: botón **New Project**, elegir el repo, y en la pantalla de configuración elegir el preset, el root directory, la salida del build y las variables de entorno ([Deploying Git Repositories](https://vercel.com/docs/git)). El botón **Deploy** de esa pantalla crea el primer deployment. Es siempre de producción, también al importar el repo, y en cuanto termina bien Vercel lo publica en el dominio de producción ([First deployment](https://vercel.com/docs/deployments/environments#first-deployment)). `git.deploymentEnabled: false` apaga los deploys automáticos de cada commit ([Git Configuration](https://vercel.com/docs/project-configuration/git-configuration)); no cancela ese primer **Deploy**. Si la pantalla ofrece otra acción que no despliega: **verificar en el dashboard**.
 
 Antes de apretar Deploy, confirmá que el HEAD de main es el SHA revisado.
-1. Esperá el merge de #18 (tendencia, issue #15) y de #19 (issue #17). Después importá `ivancapurro/riometrics`. Si la GitHub App todavía no está, instalala vos, con **Only select repositories** y solo `riometrics`.
+1. Con #18 y #19 ya en `main`, importá `ivancapurro/riometrics` cuando esta guía esté mergeada. Si la GitHub App todavía no está, instalala vos, con **Only select repositories** y solo `riometrics`.
 2. Root Directory: `web`. En la pantalla de import se elige el root directory ([misma página](https://vercel.com/docs/git)). Si Vercel trata el repo como monorepo, la doc dice usar **Edit** para elegir el directorio ([Managing projects](https://vercel.com/docs/projects/managing-projects)). Después, el valor se ve en **Build and Deployment → Root Directory** ([Configuring a Build](https://vercel.com/docs/builds/configure-a-build)). Si el control no se llama Root Directory: **verificar en el dashboard**. El valor es `web`. Con otro root, el build usa el `package.json` de la raíz, que no es el de Next.
 3. Framework Preset: **Next.js**. Si la detección ya dice Next.js, dejalo.
 4. Dejá los comandos que completa el preset. No actives **Override**.
@@ -42,7 +42,7 @@ Antes de apretar Deploy, confirmá que el HEAD de main es el SHA revisado.
 
 ## Después del primer deploy
 
-En **Settings → Deployment Protection** ([Deployment Protection](https://vercel.com/docs/deployment-protection)): **Standard Protection** y **Vercel Authentication**. Standard Protection protege todo menos los dominios de producción. Password Protection no está en Hobby y es de pago ([methods](https://vercel.com/docs/deployment-protection/methods-to-protect-deployments)). No la actives. No actives Protection Bypass for Automation: eso crea un secret ([bypass](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)).
+Un proyecto nuevo hereda el default de Deployment Protection del team ([Deployment Protection](https://vercel.com/docs/deployment-protection)). Antes de cualquier **Create Deployment** de un commit que no sea de `main`, en **Settings → Deployment Protection** confirmá **Standard Protection** y **Vercel Authentication**: **verificar en el dashboard**. Standard Protection protege todo menos los dominios de producción. Password Protection no está en Hobby y es de pago ([methods](https://vercel.com/docs/deployment-protection/methods-to-protect-deployments)). No la actives. No actives Protection Bypass for Automation: eso crea un secret ([bypass](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)).
 
 ## Qué queda en `web/out`
 
