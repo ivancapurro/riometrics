@@ -49,6 +49,18 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      neon-proxy:
+        image: ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a # main
+        env:
+          PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/riometrics
+        ports:
+          - 4444:4444
+        options: >-
+          --restart on-failure
+          --health-cmd "curl -s -o /dev/null --max-time 2 http://127.0.0.1:4444/sql"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
     env:
       # Throwaway password for the local service container. Not a secret.
       PGHOST: 127.0.0.1
@@ -63,3 +75,17 @@ jobs:
 
       - name: Prove migrations, upsert, and role restrictions
         run: bash db/tests/check.sh
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Ingest HTTP adapter
+        env:
+          NEON_FETCH_ENDPOINT: http://127.0.0.1:4444/sql
+          INGEST_DATABASE_URL: postgresql://rio_ingest_gh:ci-only-not-a-secret-gh@db.localtest.me:5432/riometrics
+          INGEST_ADMIN_DATABASE_URL: postgresql://postgres:postgres@db.localtest.me:5432/riometrics
+        run: node --test --test-reporter spec test/neon-store.integration.test.ts
