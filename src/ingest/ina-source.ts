@@ -1,27 +1,36 @@
+import {
+  INA_MAX_BYTES,
+  INA_MAX_RETRIES,
+  INA_RETRY_DELAY_MS,
+  INA_TIMEOUT_MS,
+} from "../ina/constants.ts";
+import { InaRequestError } from "../ina/errors.ts";
+import { requestText } from "../ina/request-text.ts";
+import { INA_USER_AGENT, series18Url } from "../ina/series18-url.ts";
 import type { FetchLike } from "../ina/types.ts";
-import { INGEST_SOURCE } from "./constants.ts";
+import { INGEST_SOURCE, SERIES_18_ID } from "./constants.ts";
 import type { DateRange } from "./date-range.ts";
 import { IngestError } from "./errors.ts";
 import type { FetchedReading, InaClient } from "./ports.ts";
 
-const SERIES_18_OBSERVATIONS_URL =
-  "https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones";
-const USER_AGENT = "riometrics (github.com/ivancapurro/riometrics)";
-
 export function createSeries18Source(options: { range: DateRange; fetch: FetchLike }): InaClient {
   return {
     async fetchReadings(signal: AbortSignal): Promise<readonly FetchedReading[]> {
-      return await readSeries18(options.range, options.fetch, signal);
+      try {
+        return await readSeries18(options.range, options.fetch, signal);
+      } catch (error) {
+        throw asIngestError(error);
+      }
     },
   };
 }
 
 export function parseSeries18Body(body: string): readonly FetchedReading[] {
-  const payload: unknown = JSON.parse(quoteValorNumbers(body));
+  const payload = parsePayload(body);
   if (!Array.isArray(payload)) {
     throw new IngestError("INA series 18 payload must be an array");
   }
-  return payload.map((item, index) => toFetchedReading(item, index));
+  return payload.map((item) => toFetchedReading(item));
 }
 
 export function quoteValorNumbers(body: string): string {
@@ -36,38 +45,42 @@ async function readSeries18(
   fetchImpl: FetchLike,
   signal: AbortSignal,
 ): Promise<readonly FetchedReading[]> {
-  const response = await fetchImpl(series18Url(range), {
-    method: "GET",
-    headers: {
-      accept: "application/json",
-      "user-agent": USER_AGENT,
-    },
+  const response = await requestText(series18Url(range), {
+    fetch: fetchImpl,
+    userAgent: INA_USER_AGENT,
+    timeoutMs: INA_TIMEOUT_MS,
+    maxRetries: INA_MAX_RETRIES,
+    retryDelayMs: INA_RETRY_DELAY_MS,
+    maxBytes: INA_MAX_BYTES,
     signal,
   });
-  if (!response.ok) {
+  if (response.status < 200 || response.status >= 300) {
     throw new IngestError(`INA responded with HTTP ${response.status}`);
   }
-  return parseSeries18Body(await response.text());
+  return parseSeries18Body(response.text);
 }
 
-function series18Url(range: DateRange): string {
-  const url = new URL(SERIES_18_OBSERVATIONS_URL);
-  url.searchParams.set("timestart", range.timestart);
-  url.searchParams.set("timeend", range.timeend);
-  return url.toString();
-}
-
-function toFetchedReading(item: unknown, index: number): FetchedReading {
-  if (!isRecord(item)) {
-    return emptyReading(`index ${index}`);
+function parsePayload(body: string): unknown {
+  try {
+    return JSON.parse(quoteValorNumbers(body));
+  } catch (error) {
+    const kind = error instanceof Error ? error.name : "Error";
+    throw new IngestError(`INA payload is malformed JSON (${kind}, ${body.length} bytes)`);
   }
+}
+
+function toFetchedReading(item: unknown): FetchedReading {
+  if (!isRecord(item)) {
+    return emptyReading(JSON.stringify(item) ?? "null");
+  }
+  const seriesId = integerOrNull(item.series_id);
   return {
     source: INGEST_SOURCE,
-    seriesId: integerOrNull(item.series_id),
-    stationId: integerOrNull(item.series_id),
+    seriesId,
+    stationId: seriesId === SERIES_18_ID ? SERIES_18_ID : null,
     level: typeof item.valor === "string" ? item.valor : "",
     observedAt: typeof item.timestart === "string" ? item.timestart : "",
-    raw: rawJson(item),
+    raw: JSON.stringify(item),
   };
 }
 
@@ -89,8 +102,14 @@ function integerOrNull(value: unknown): number | null {
   return value;
 }
 
-function rawJson(item: Record<string, unknown>): string {
-  return JSON.stringify(item);
+function asIngestError(error: unknown): IngestError {
+  if (error instanceof IngestError) {
+    return error;
+  }
+  if (error instanceof InaRequestError) {
+    return new IngestError(error.message);
+  }
+  return new IngestError("INA request failed");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

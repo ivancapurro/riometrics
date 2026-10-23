@@ -6,15 +6,12 @@ import { LEVEL_MAX_HUNDREDTHS, LEVEL_MIN_HUNDREDTHS } from "./constants.ts";
  */
 const LEVEL_TEXT = /^-?(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/;
 
-export function parseLevel(text: string): string | null {
-  if (!LEVEL_TEXT.test(text)) {
-    return null;
-  }
-  return text;
+export function isLevelText(text: string): boolean {
+  return LEVEL_TEXT.test(text);
 }
 
 export function levelHundredths(text: string): bigint | null {
-  if (parseLevel(text) === null) {
+  if (!isLevelText(text)) {
     return null;
   }
   return hundredthsOf(text);
@@ -28,15 +25,12 @@ export function isLevelInRange(text: string): boolean {
   return hundredths >= LEVEL_MIN_HUNDREDTHS && hundredths <= LEVEL_MAX_HUNDREDTHS;
 }
 
-function hundredthsOf(text: string): bigint | null {
+function hundredthsOf(text: string): bigint {
   const negative = text.startsWith("-");
   const unsigned = negative ? text.slice(1) : text;
-  const parts = unsigned.split(".");
-  const whole = parts[0];
-  const fraction = parts[1] ?? "";
-  if (whole === undefined || !/^\d+$/.test(whole) || !/^\d{0,2}$/.test(fraction)) {
-    return null;
-  }
+  const dot = unsigned.indexOf(".");
+  const whole = dot === -1 ? unsigned : unsigned.slice(0, dot);
+  const fraction = dot === -1 ? "" : unsigned.slice(dot + 1);
   const padded = `${fraction}00`.slice(0, 2);
   const scale = BigInt(whole) * 100n + BigInt(padded);
   return negative ? -scale : scale;

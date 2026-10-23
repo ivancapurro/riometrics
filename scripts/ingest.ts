@@ -1,15 +1,22 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { FetchLike } from "../src/ina/types.ts";
-import { INGEST_TIMEOUT_MS } from "../src/ingest/constants.ts";
-import { assertTlsDatabaseUrl } from "../src/ingest/database-url.ts";
-import { readDateRange } from "../src/ingest/date-range.ts";
+import { FETCH_PHASE_MS, PERSIST_PHASE_MS, RECORD_PHASE_MS } from "../src/ingest/constants.ts";
+import { databaseSecrets, readTlsDatabaseUrl } from "../src/ingest/database-url.ts";
+import { rangeFromEnv } from "../src/ingest/date-range.ts";
 import { IngestError } from "../src/ingest/errors.ts";
 import { createSeries18Source } from "../src/ingest/ina-source.ts";
 import { createNeonReadingsStore } from "../src/ingest/neon-store.ts";
 import { ingestReadings } from "../src/ingest/orchestrate.ts";
-import type { Clock, InaClient, IngestRunRecord, ReadingsStore } from "../src/ingest/ports.ts";
-import { redactError } from "../src/ingest/redact.ts";
+import type {
+  Clock,
+  InaClient,
+  IngestPorts,
+  IngestRunRecord,
+  PhaseDeadlines,
+  ReadingsStore,
+} from "../src/ingest/ports.ts";
+import { createRedactor, redactError } from "../src/ingest/redact.ts";
 
 export type CliInput = {
   env: Record<string, string | undefined>;
@@ -37,12 +44,22 @@ export async function runCli(input: CliInput): Promise<number> {
 }
 
 async function executeCli(input: CliInput): Promise<number> {
-  const databaseUrl = requiredDatabaseUrl(input.env.DATABASE_URL);
-  assertTlsDatabaseUrl(databaseUrl);
-  const run = await ingestReadings(
-    portsFor(input, databaseUrl),
-    AbortSignal.timeout(INGEST_TIMEOUT_MS),
-  );
+  const database = readTlsDatabaseUrl(requiredDatabaseUrl(input.env.DATABASE_URL));
+  const redact = createRedactor({ knownSecrets: databaseSecrets(database) });
+  try {
+    return await reportRun(input, database.href, redact);
+  } catch (error) {
+    input.stderr(redact(error));
+    return 1;
+  }
+}
+
+async function reportRun(
+  input: CliInput,
+  databaseUrl: string,
+  redact: ReturnType<typeof createRedactor>,
+): Promise<number> {
+  const run = await ingestReadings(portsFor(input, databaseUrl, redact));
   input.stdout(formatRun(run));
   if (!run.ok) {
     input.stderr(run.error ?? "ingest failed");
@@ -52,19 +69,38 @@ async function executeCli(input: CliInput): Promise<number> {
 }
 
 function requiredDatabaseUrl(value: string | undefined): string {
-  if (value === undefined || value.trim() === "") {
+  const trimmed = value?.trim() ?? "";
+  if (trimmed === "") {
     throw new IngestError("DATABASE_URL is required");
   }
-  return value;
+  return trimmed;
 }
 
-function portsFor(input: CliInput, databaseUrl: string) {
+function portsFor(
+  input: CliInput,
+  databaseUrl: string,
+  redact: IngestPorts["redact"],
+): IngestPorts {
+  const clock = input.clock ?? systemClock;
   return {
     ina:
       input.ina ??
-      createSeries18Source({ range: readDateRange(input.env), fetch: input.fetch ?? globalFetch }),
+      createSeries18Source({
+        range: rangeFromEnv(input.env, clock.now()),
+        fetch: input.fetch ?? globalFetch,
+      }),
     store: input.store ?? createNeonReadingsStore({ connectionString: databaseUrl }),
-    clock: input.clock ?? systemClock,
+    clock,
+    deadlines: phaseDeadlines(),
+    redact,
+  };
+}
+
+function phaseDeadlines(): PhaseDeadlines {
+  return {
+    fetch: () => AbortSignal.timeout(FETCH_PHASE_MS),
+    persist: () => AbortSignal.timeout(PERSIST_PHASE_MS),
+    record: () => AbortSignal.timeout(RECORD_PHASE_MS),
   };
 }
 
@@ -89,18 +125,13 @@ function isDirectRun(): boolean {
 }
 
 if (isDirectRun()) {
-  try {
-    process.exitCode = await runCli({
-      env: process.env,
-      stdout: (line) => {
-        console.log(line);
-      },
-      stderr: (line) => {
-        console.error(line);
-      },
-    });
-  } catch (error) {
-    console.error(redactError(error));
-    process.exitCode = 1;
-  }
+  process.exitCode = await runCli({
+    env: process.env,
+    stdout: (line) => {
+      console.log(line);
+    },
+    stderr: (line) => {
+      console.error(line);
+    },
+  });
 }

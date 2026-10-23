@@ -21,7 +21,9 @@ export class FakeReadingsStore implements ReadingsStore {
   readonly rejected: RejectedReading[] = [];
   readonly runs: IngestRunRecord[] = [];
   persistCalls = 0;
+  recordCalls = 0;
   persistError: unknown = null;
+  recordError: unknown = null;
 
   seed(reading: StoredReading): void {
     this.readings.push(reading);
@@ -39,6 +41,10 @@ export class FakeReadingsStore implements ReadingsStore {
 
   async recordRun(run: IngestRunRecord, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
+    this.recordCalls += 1;
+    if (this.recordError !== null) {
+      throw this.recordError;
+    }
     this.runs.push(run);
   }
 }

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+
+import { isLevelText, levelHundredths } from "../src/ingest/decimal.ts";
+import { quoteValorNumbers } from "../src/ingest/ina-source.ts";
 
 const root = new URL("..", import.meta.url);
 
@@ -10,18 +11,11 @@ function readRepoFile(path: string): string {
   return readFileSync(new URL(path, root), "utf8");
 }
 
-function ingestSource(): string {
-  const dir = fileURLToPath(new URL("../src/ingest/", import.meta.url));
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".ts"))
-    .map((name) => readFileSync(join(dir, name), "utf8"))
-    .join("\n");
-}
-
-test("ingest source does not parse levels with parseFloat or Number", () => {
-  const source = ingestSource();
-  assert.doesNotMatch(source, /parseFloat/);
-  assert.doesNotMatch(source, /Number\(/);
+test("keeps a level whose float form would drop a trailing zero", () => {
+  assert.equal(quoteValorNumbers('{"valor":4.10}'), '{"valor":"4.10"}');
+  assert.equal(isLevelText("4.10"), true);
+  assert.equal(levelHundredths("4.10"), 410n);
+  assert.equal(levelHundredths("1.50"), levelHundredths("1.5"));
 });
 
 test("neon store puts upsert and rejected rows in one transaction array", () => {
@@ -41,6 +35,8 @@ test("neon store puts upsert and rejected rows in one transaction array", () => 
   assert.doesNotMatch(source, /sslmode=disable/);
   assert.doesNotMatch(source, /localtest\.me/);
   assert.doesNotMatch(source, /4444/);
+  assert.doesNotMatch(source, /neonConfig/);
+  assert.doesNotMatch(source, /fetchEndpoint/);
 });
 
 test("ci db job pins the local neon http proxy by digest on ubuntu", () => {
@@ -56,7 +52,7 @@ test("ci db job pins the local neon http proxy by digest on ubuntu", () => {
 
 test("ingest cli does not disable tls or print the database url", () => {
   const cli = readRepoFile("scripts/ingest.ts");
-  assert.match(cli, /assertTlsDatabaseUrl/);
+  assert.match(cli, /readTlsDatabaseUrl/);
   assert.doesNotMatch(cli, /fetchEndpoint/);
   assert.doesNotMatch(cli, /neonConfig/);
   assert.doesNotMatch(cli, /rejectUnauthorized/);

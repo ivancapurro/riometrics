@@ -4,10 +4,32 @@ const STRONG_SSL_MODES: ReadonlySet<string> = new Set(["require", "verify-ca", "
 
 const TLS_MESSAGE = "DATABASE_URL must set sslmode to require, verify-ca, or verify-full";
 
-export function assertTlsDatabaseUrl(databaseUrl: string): void {
-  const url = parseDatabaseUrl(databaseUrl);
+export type TlsDatabaseUrl = {
+  href: string;
+  password: string;
+  decodedPassword: string;
+  userHost: string;
+};
+
+export function assertTlsDatabaseUrl(databaseUrl: string): string {
+  return readTlsDatabaseUrl(databaseUrl).href;
+}
+
+export function readTlsDatabaseUrl(databaseUrl: string): TlsDatabaseUrl {
+  const href = databaseUrl.trim();
+  const url = parseDatabaseUrl(href);
   assertConnectionShape(url);
   assertStrongTls(sslModes(url));
+  return {
+    href,
+    password: encodedPassword(href),
+    decodedPassword: url.password,
+    userHost: `${url.username}@${url.hostname}`,
+  };
+}
+
+export function databaseSecrets(database: TlsDatabaseUrl): string[] {
+  return [database.password, database.decodedPassword, database.href, database.userHost];
 }
 
 function parseDatabaseUrl(databaseUrl: string): URL {
@@ -41,4 +63,9 @@ function assertStrongTls(modes: readonly string[]): void {
   if (modes.length === 0 || modes.some((mode) => !STRONG_SSL_MODES.has(mode))) {
     throw new IngestError(TLS_MESSAGE);
   }
+}
+
+function encodedPassword(href: string): string {
+  const match = /:\/\/[^:/?#]*:([^@/]*)@/.exec(href);
+  return match?.[1] ?? "";
 }

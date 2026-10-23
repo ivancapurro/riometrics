@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { NeonQueryFunction } from "@neondatabase/serverless";
-import { neon, neonConfig } from "@neondatabase/serverless";
+import { neon } from "@neondatabase/serverless";
 
 import { IngestError } from "./errors.ts";
 import type { IngestRunRecord, PersistBatch, PersistCounts, ReadingsStore } from "./ports.ts";
@@ -41,67 +41,43 @@ type Sql = NeonQueryFunction<false, false>;
 
 export type NeonStoreOptions = {
   connectionString: string;
-  /** Injected HTTP endpoint. Production Neon uses the driver default. */
-  fetchEndpoint?: string;
 };
 
 export function createNeonReadingsStore(options: NeonStoreOptions): ReadingsStore {
   const sql = neon(options.connectionString);
   return {
     async persist(batch: PersistBatch, signal: AbortSignal): Promise<PersistCounts> {
-      return await persistBatch({ sql, endpoint: options.fetchEndpoint, batch, signal });
+      return await persistBatch({ sql, batch, signal });
     },
     async recordRun(run: IngestRunRecord, signal: AbortSignal): Promise<void> {
-      await insertRun({ sql, endpoint: options.fetchEndpoint, run, signal });
+      await insertRun({ sql, run, signal });
     },
   };
 }
 
 async function persistBatch(input: {
   sql: Sql;
-  endpoint: string | undefined;
   batch: PersistBatch;
   signal: AbortSignal;
 }): Promise<PersistCounts> {
-  const results = await withFetchEndpoint(input.endpoint, async () => {
-    return await input.sql.transaction(
-      [
-        input.sql.query(UPSERT_SQL, acceptedParams(input.batch)),
-        input.sql.query(INSERT_REJECTED_SQL, rejectedParams(input.batch)),
-      ],
-      { fetchOptions: { signal: input.signal } },
-    );
-  });
+  const results = await input.sql.transaction(
+    [
+      input.sql.query(UPSERT_SQL, acceptedParams(input.batch)),
+      input.sql.query(INSERT_REJECTED_SQL, rejectedParams(input.batch)),
+    ],
+    { fetchOptions: { signal: input.signal } },
+  );
   return countsFrom(results);
 }
 
 async function insertRun(input: {
   sql: Sql;
-  endpoint: string | undefined;
   run: IngestRunRecord;
   signal: AbortSignal;
 }): Promise<void> {
-  await withFetchEndpoint(input.endpoint, async () => {
-    await input.sql.query(INSERT_RUN_SQL, runParams(input.run), {
-      fetchOptions: { signal: input.signal },
-    });
+  await input.sql.query(INSERT_RUN_SQL, runParams(input.run), {
+    fetchOptions: { signal: input.signal },
   });
-}
-
-async function withFetchEndpoint<T>(
-  endpoint: string | undefined,
-  run: () => Promise<T>,
-): Promise<T> {
-  if (endpoint === undefined) {
-    return await run();
-  }
-  const previous = neonConfig.fetchEndpoint;
-  neonConfig.fetchEndpoint = endpoint;
-  try {
-    return await run();
-  } finally {
-    neonConfig.fetchEndpoint = previous;
-  }
 }
 
 function acceptedParams(batch: PersistBatch): unknown[] {

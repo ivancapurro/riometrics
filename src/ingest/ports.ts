@@ -29,13 +29,14 @@ export type RejectReason =
   | "wrong-series"
   | "future-date"
   | "bad-level"
-  | "bad-time";
+  | "bad-time"
+  | "bad-source";
 
 export type RejectedReading = {
   source: string;
   stationId: number | null;
   raw: string;
-  reason: string;
+  reason: RejectReason;
   fetchedAt: string;
 };
 
@@ -65,8 +66,18 @@ export type ReadingsStore = {
   recordRun(run: IngestRunRecord, signal: AbortSignal): Promise<void>;
 };
 
+export type PhaseDeadlines = {
+  fetch(): AbortSignal;
+  persist(): AbortSignal;
+  record(): AbortSignal;
+};
+
+export type Redactor = (error: unknown) => string;
+
 export type IngestPorts = {
   ina: InaClient;
   store: ReadingsStore;
   clock: Clock;
+  deadlines: PhaseDeadlines;
+  redact: Redactor;
 };

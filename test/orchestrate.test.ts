@@ -4,10 +4,9 @@ import { test } from "node:test";
 import { ingestReadings } from "../src/ingest/orchestrate.ts";
 import type { InaClient } from "../src/ingest/ports.ts";
 import { FakeReadingsStore } from "./helpers/fake-readings-store.ts";
-import { fetchedReading, fixedClock } from "./helpers/readings.ts";
+import { fetchedReading, fixedClock, ingestPorts, openDeadlines } from "./helpers/readings.ts";
 
 const NOW = "2026-10-22T18:00:00.000Z";
-const SIGNAL = new AbortController().signal;
 
 function client(readings: ReturnType<typeof fetchedReading>[]): InaClient {
   return {
@@ -30,8 +29,7 @@ function failingClient(error: Error): InaClient {
 test("inserts a new reading", async () => {
   const store = new FakeReadingsStore();
   const run = await ingestReadings(
-    { ina: client([fetchedReading()]), store, clock: fixedClock(NOW) },
-    SIGNAL,
+    ingestPorts({ ina: client([fetchedReading()]), store, clock: fixedClock(NOW) }),
   );
 
   assert.equal(run.ok, true);
@@ -56,12 +54,11 @@ test("leaves a reading unchanged when the stored level is equal", async () => {
   });
 
   const run = await ingestReadings(
-    {
+    ingestPorts({
       ina: client([fetchedReading({ level: "1.5" })]),
       store,
       clock: fixedClock(NOW),
-    },
-    SIGNAL,
+    }),
   );
 
   assert.equal(run.pointsInserted, 0);
@@ -81,12 +78,11 @@ test("counts an update when the level changes", async () => {
   });
 
   const run = await ingestReadings(
-    {
+    ingestPorts({
       ina: client([fetchedReading({ level: "2.25" })]),
       store,
       clock: fixedClock(NOW),
-    },
-    SIGNAL,
+    }),
   );
 
   assert.equal(run.pointsInserted, 0);
@@ -98,7 +94,7 @@ test("counts an update when the level changes", async () => {
 test("rejects a reading that is out of range, from a different series, or in the future", async () => {
   const store = new FakeReadingsStore();
   const run = await ingestReadings(
-    {
+    ingestPorts({
       ina: client([
         fetchedReading({ level: "15.01", raw: "high" }),
         fetchedReading({ seriesId: 19, stationId: 19, raw: "other-series" }),
@@ -106,8 +102,7 @@ test("rejects a reading that is out of range, from a different series, or in the
       ]),
       store,
       clock: fixedClock(NOW),
-    },
-    SIGNAL,
+    }),
   );
 
   assert.equal(run.ok, true);
@@ -126,7 +121,7 @@ test("records the run with a redacted error when INA fails", async () => {
   const databaseUrl = `postgresql://rio_ingest_gh:${password}@ep-example.neon.tech/riometrics?sslmode=require`;
   const store = new FakeReadingsStore();
   const run = await ingestReadings(
-    {
+    ingestPorts({
       ina: failingClient(
         new Error(
           `connect ${databaseUrl} password=${password} rio_ingest_gh:${password}@ep-example.neon.tech`,
@@ -134,8 +129,7 @@ test("records the run with a redacted error when INA fails", async () => {
       ),
       store,
       clock: fixedClock(NOW),
-    },
-    SIGNAL,
+    }),
   );
 
   assert.equal(store.persistCalls, 0);
@@ -159,8 +153,7 @@ test("records the run when the readings transaction fails", async () => {
   store.persistError = new Error(`transaction failed ${databaseUrl} password=${password}`);
 
   const run = await ingestReadings(
-    { ina: client([fetchedReading()]), store, clock: fixedClock(NOW) },
-    SIGNAL,
+    ingestPorts({ ina: client([fetchedReading()]), store, clock: fixedClock(NOW) }),
   );
 
   assert.equal(store.persistCalls, 1);
@@ -170,4 +163,25 @@ test("records the run when the readings transaction fails", async () => {
   assert.equal(error.includes(password), false);
   assert.equal(error.includes("postgres://"), false);
   assert.equal(error.includes("password="), false);
+});
+
+test("records ok false when the fetch signal is already aborted", async () => {
+  const store = new FakeReadingsStore();
+
+  const run = await ingestReadings(
+    ingestPorts({
+      ina: client([]),
+      store,
+      clock: fixedClock(NOW),
+      deadlines: openDeadlines({
+        fetch: () => AbortSignal.abort(),
+      }),
+    }),
+  );
+
+  assert.equal(run.ok, false);
+  assert.equal(store.persistCalls, 0);
+  assert.equal(store.recordCalls, 1);
+  assert.equal(store.runs.length, 1);
+  assert.equal(store.runs[0]?.ok, false);
 });

@@ -10,7 +10,7 @@ import {
   throwingClient,
 } from "./helpers/edge-fixtures.ts";
 import { FakeReadingsStore } from "./helpers/fake-readings-store.ts";
-import { fixedClock } from "./helpers/readings.ts";
+import { fixedClock, ingestPorts, openDeadlines } from "./helpers/readings.ts";
 
 const BLANK_THROWN_VALUE = " \n\t";
 
@@ -18,12 +18,11 @@ test("stores ingest failed when the thrown value is blank", async () => {
   const store = new FakeReadingsStore();
 
   const run = await ingestReadings(
-    {
+    ingestPorts({
       ina: throwingClient(BLANK_THROWN_VALUE),
       store,
       clock: fixedClock(EDGE_NOW_ISO),
-    },
-    new AbortController().signal,
+    }),
   );
 
   assert.equal(run.ok, false);
@@ -38,12 +37,11 @@ test("keeps finishedAt at the start when the clock moves backward", async () => 
   const store = new FakeReadingsStore();
 
   const run = await ingestReadings(
-    {
+    ingestPorts({
       ina: readingsClient([]),
       store,
       clock: sequenceClock([EDGE_NOW_ISO, HOUR_BEFORE_EDGE_NOW]),
-    },
-    new AbortController().signal,
+    }),
   );
 
   assert.equal(run.ok, true);
@@ -54,24 +52,19 @@ test("keeps finishedAt at the start when the clock moves backward", async () => 
   assert.equal(run.error, null);
 });
 
-test("lets an already aborted signal escape instead of recording a run", async () => {
+test("records ok false when fetch is already aborted", async () => {
   const store = new FakeReadingsStore();
-  const controller = new AbortController();
-  controller.abort();
 
-  await assert.rejects(
-    () =>
-      ingestReadings(
-        { ina: readingsClient([]), store, clock: fixedClock(EDGE_NOW_ISO) },
-        controller.signal,
-      ),
-    (error: unknown) => {
-      assert.ok(error instanceof Error);
-      assert.equal(error.name, "AbortError");
-      return true;
-    },
+  const run = await ingestReadings(
+    ingestPorts({
+      ina: readingsClient([]),
+      store,
+      clock: fixedClock(EDGE_NOW_ISO),
+      deadlines: openDeadlines({ fetch: () => AbortSignal.abort() }),
+    }),
   );
 
+  assert.equal(run.ok, false);
   assert.equal(store.persistCalls, 0);
-  assert.equal(store.runs.length, 0);
+  assert.equal(store.runs.length, 1);
 });

@@ -22,7 +22,6 @@ import {
   seriesReading,
 } from "./helpers/edge-fixtures.ts";
 
-const KNOWN_BUG = "fails on current production behavior";
 const ERROR_PREFIX = "Error: ";
 const EMOJI = "😀";
 const MALFORMED_LEVEL = "not-a-level";
@@ -38,7 +37,7 @@ const JSON_SNIPPET_SECRET = "edge-secret";
 const EMPTY_SOURCE = "";
 const REJECTED_RAW = "payload";
 
-test("rejects February 31 instead of storing a later day", { todo: KNOWN_BUG }, () => {
+test("rejects February 31 instead of storing a later day", () => {
   const reading = seriesReading({ observedAt: IMPOSSIBLE_FEBRUARY });
 
   const decision = decideReading(reading, EDGE_NOW);
@@ -46,7 +45,7 @@ test("rejects February 31 instead of storing a later day", { todo: KNOWN_BUG }, 
   assert.deepEqual(decision, { kind: "reject", reason: "bad-time" });
 });
 
-test("rejects April 31 instead of storing a later day", { todo: KNOWN_BUG }, () => {
+test("rejects April 31 instead of storing a later day", () => {
   const reading = seriesReading({ observedAt: IMPOSSIBLE_APRIL });
 
   const decision = decideReading(reading, EDGE_NOW);
@@ -54,7 +53,7 @@ test("rejects April 31 instead of storing a later day", { todo: KNOWN_BUG }, () 
   assert.deepEqual(decision, { kind: "reject", reason: "bad-time" });
 });
 
-test("rejects hour 24 instead of storing the next day", { todo: KNOWN_BUG }, () => {
+test("rejects hour 24 instead of storing the next day", () => {
   const reading = seriesReading({ observedAt: HOUR_24, level: DEFAULT_LEVEL });
 
   const decision = decideReading(reading, new Date(AFTER_HOUR_24));
@@ -62,7 +61,7 @@ test("rejects hour 24 instead of storing the next day", { todo: KNOWN_BUG }, () 
   assert.deepEqual(decision, { kind: "reject", reason: "bad-time" });
 });
 
-test("keeps an empty source on the rejected row", { todo: KNOWN_BUG }, () => {
+test("keeps an empty source on the rejected row", () => {
   const reading = seriesReading({
     source: EMPTY_SOURCE,
     level: MALFORMED_LEVEL,
@@ -78,11 +77,11 @@ test("keeps an empty source on the rejected row", { todo: KNOWN_BUG }, () => {
 
   assert.equal(batch.rejected.length, 1);
   assert.equal(batch.rejected[0]?.source, EMPTY_SOURCE);
-  assert.equal(batch.rejected[0]?.reason, "wrong-series");
+  assert.equal(batch.rejected[0]?.reason, "bad-source");
   assert.equal(batch.rejected[0]?.raw, REJECTED_RAW);
 });
 
-test("redacts a password nested in JSON and leaves the station id", { todo: KNOWN_BUG }, () => {
+test("redacts a password nested in JSON and leaves the station id", () => {
   const payload = JSON.stringify({
     station: SERIES_18,
     connection: { password: LONG_PASSWORD, host: DATABASE_HOST },
@@ -97,7 +96,7 @@ test("redacts a password nested in JSON and leaves the station id", { todo: KNOW
   assert.equal(text.includes(DEFAULT_LEVEL), true);
 });
 
-test("redacts a bearer token and leaves the station note", { todo: KNOWN_BUG }, () => {
+test("redacts a bearer token and leaves the station note", () => {
   const message = `Authorization: Bearer ${LONG_PASSWORD}\n${STATION_NOTE}`;
 
   const text = redactError(new Error(message));
@@ -106,7 +105,7 @@ test("redacts a bearer token and leaves the station note", { todo: KNOWN_BUG }, 
   assert.equal(text.includes(STATION_NOTE), true);
 });
 
-test("does not nest the marker when the password is the word redacted", { todo: KNOWN_BUG }, () => {
+test("does not nest the marker when the password is the word redacted", () => {
   const message = `password=${MARKER_WORD} ${STATION_NOTE}`;
 
   const text = redactError(new Error(message));
@@ -114,13 +113,13 @@ test("does not nest the marker when the password is the word redacted", { todo: 
   assert.equal(text, `${ERROR_PREFIX}${REDACTION_MARKER} ${STATION_NOTE}`);
 });
 
-test("drops a secret quoted in a malformed JSON error", { todo: KNOWN_BUG }, () => {
+test("drops a secret quoted in a malformed JSON error", () => {
   const text = redactError(thrownBy(() => parseSeries18Body(JSON_SNIPPET_SECRET)));
 
   assert.equal(text.includes(JSON_SNIPPET_SECRET), false);
 });
 
-test("does not end a capped error on a split emoji", { todo: KNOWN_BUG }, () => {
+test("does not end a capped error on a split emoji", () => {
   const room = ERROR_CHAR_LIMIT - ERROR_PREFIX.length;
   const message = `${"a".repeat(room - 1)}${EMOJI}`;
 
@@ -130,7 +129,7 @@ test("does not end a capped error on a split emoji", { todo: KNOWN_BUG }, () => 
   assert.equal(endsOnHighSurrogate(text), false);
 });
 
-test("does not end a capped raw payload on a split emoji", { todo: KNOWN_BUG }, () => {
+test("does not end a capped raw payload on a split emoji", () => {
   const raw = `${"a".repeat(RAW_CHAR_LIMIT - 1)}${EMOJI}`;
   const reading = seriesReading({ level: MALFORMED_LEVEL, raw });
 

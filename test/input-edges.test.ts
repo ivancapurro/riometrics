@@ -67,7 +67,7 @@ test("rejects a non-postgres scheme, a missing user, a missing database, and a n
 test("accepts a strong url surrounded by whitespace", () => {
   const url = ` ${databaseUrl({ sslmode: "require" })}\n`;
 
-  assert.doesNotThrow(() => assertTlsDatabaseUrl(url));
+  assert.equal(assertTlsDatabaseUrl(url), url.trim());
 });
 
 test("accepts a range that starts and ends on the same real date", () => {

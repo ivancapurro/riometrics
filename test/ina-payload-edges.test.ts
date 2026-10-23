@@ -34,12 +34,12 @@ test("turns a null valor into an empty level and keeps series 18", () => {
   assert.equal(reading?.observedAt, EDGE_NOW_ISO);
 });
 
-test("labels a non-object item with its index and an empty level", () => {
+test("stores JSON text for a non-object item and an empty level", () => {
   const readings = parseSeries18Body("[1, null]");
 
   assert.equal(readings.length, 2);
-  assert.equal(readings[0]?.raw, "index 0");
-  assert.equal(readings[1]?.raw, "index 1");
+  assert.equal(readings[0]?.raw, "1");
+  assert.equal(readings[1]?.raw, "null");
   assert.equal(readings[0]?.level, "");
   assert.equal(readings[0]?.seriesId, null);
   assert.equal(readings[0]?.stationId, null);

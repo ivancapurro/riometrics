@@ -4,7 +4,7 @@ import type { NeonQueryFunction } from "@neondatabase/serverless";
 import { neon, neonConfig } from "@neondatabase/serverless";
 
 import { createNeonReadingsStore } from "../src/ingest/neon-store.ts";
-import type { PersistBatch } from "../src/ingest/ports.ts";
+import type { PersistBatch, ReadingsStore } from "../src/ingest/ports.ts";
 import { redactError } from "../src/ingest/redact.ts";
 
 const fetchEndpoint = process.env.NEON_FETCH_ENDPOINT;
@@ -16,143 +16,167 @@ const ready =
 const OBSERVED_AT = "2024-03-01T03:00:00.000Z";
 const FETCHED_AT = "2024-03-02T12:00:00.000Z";
 const LATER_FETCHED_AT = "2024-03-03T12:00:00.000Z";
-const SIGNAL = AbortSignal.timeout(20_000);
+const RUN_STARTED_AT = "2024-03-04T12:00:00.000Z";
+const TOO_EARLY_FETCHED_AT = "2024-01-01T00:00:00.000Z";
 
-describe("neon http adapter", { skip: ready ? false : "NEON_FETCH_ENDPOINT is not set" }, () => {
-  test("writes upsert and rejected rows in one transaction and records the run separately", async () => {
-    const endpoint = required("NEON_FETCH_ENDPOINT");
-    const databaseUrl = required("INGEST_DATABASE_URL");
-    const adminUrl = required("INGEST_ADMIN_DATABASE_URL");
-    const previous = neonConfig.fetchEndpoint;
-    neonConfig.fetchEndpoint = endpoint;
-    try {
-      await runAdapterCase(databaseUrl, adminUrl, endpoint);
-    } catch (error) {
-      throw new Error(redactError(error));
-    } finally {
-      neonConfig.fetchEndpoint = previous;
-    }
+describe("neon http adapter", {
+  skip: ready ? false : "NEON_FETCH_ENDPOINT is not set",
+  concurrency: false,
+}, () => {
+  test("connects as rio_ingest_gh", async () => {
+    await withProxy(async (databaseUrl) => {
+      const ingest = neon(databaseUrl);
+      const rows = await ingest.query("SELECT (current_user = $1) AS same", ["rio_ingest_gh"]);
+      assert.equal(flagIsTrue(rows), true);
+    });
+  });
+
+  test("inserts a new reading", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      await clearCase(admin);
+      const counts = await storeFor(databaseUrl).persist(
+        batch([accepted("1.50", FETCHED_AT)], []),
+        signal(),
+      );
+      assert.deepEqual(counts, { inserted: 1, updated: 0 });
+      assert.equal(await levelIs(admin, "1.50"), true);
+      assert.equal(await fetchedAtIs(admin, FETCHED_AT), true);
+      await clearCase(admin);
+    });
+  });
+
+  test("leaves a reading unchanged when the stored level is equal", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      const store = storeFor(databaseUrl);
+      await clearCase(admin);
+      await store.persist(batch([accepted("1.50", FETCHED_AT)], []), signal());
+      const unchanged = await store.persist(
+        batch([accepted("1.5", LATER_FETCHED_AT)], []),
+        signal(),
+      );
+      assert.deepEqual(unchanged, { inserted: 0, updated: 0 });
+      assert.equal(await levelIs(admin, "1.50"), true);
+      assert.equal(await fetchedAtIs(admin, FETCHED_AT), true);
+      await clearCase(admin);
+    });
+  });
+
+  test("counts an update when the level changes", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      const store = storeFor(databaseUrl);
+      await clearCase(admin);
+      await store.persist(batch([accepted("1.50", FETCHED_AT)], []), signal());
+      const updated = await store.persist(
+        batch([accepted("2.25", LATER_FETCHED_AT)], []),
+        signal(),
+      );
+      assert.deepEqual(updated, { inserted: 0, updated: 1 });
+      assert.equal(await levelIs(admin, "2.25"), true);
+      assert.equal(await fetchedAtIs(admin, LATER_FETCHED_AT), true);
+      await clearCase(admin);
+    });
+  });
+
+  test("records the run outside the readings transaction", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      await clearCase(admin);
+      await storeFor(databaseUrl).recordRun(
+        {
+          source: "INA",
+          startedAt: FETCHED_AT,
+          finishedAt: LATER_FETCHED_AT,
+          ok: true,
+          pointsInserted: 1,
+          pointsUpdated: 1,
+          pointsRejected: 0,
+          error: null,
+        },
+        signal(),
+      );
+      assert.equal(await runExists(admin, FETCHED_AT), true);
+      await clearCase(admin);
+    });
+  });
+
+  test("inserts a rejected row without an accepted reading", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      await clearCase(admin);
+      const counts = await storeFor(databaseUrl).persist(
+        batch(
+          [],
+          [
+            {
+              source: "INA",
+              stationId: null,
+              raw: '{"series_id":19}',
+              reason: "wrong-series",
+              fetchedAt: FETCHED_AT,
+            },
+          ],
+        ),
+        signal(),
+      );
+      assert.deepEqual(counts, { inserted: 0, updated: 0 });
+      assert.equal(await rejectedExists(admin), true);
+      await clearCase(admin);
+    });
+  });
+
+  test("rolls back the readings write when the batch violates a check and still records the run", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      const store = storeFor(databaseUrl);
+      await clearCase(admin);
+      await store.persist(batch([accepted("2.25", LATER_FETCHED_AT)], []), signal());
+      await assert.rejects(() => store.persist(impossibleBatch(), signal()));
+      assert.equal(await levelIs(admin, "2.25"), true);
+      await store.recordRun(
+        {
+          source: "INA",
+          startedAt: RUN_STARTED_AT,
+          finishedAt: "2024-03-04T12:00:01.000Z",
+          ok: false,
+          pointsInserted: 0,
+          pointsUpdated: 0,
+          pointsRejected: 0,
+          error: "rolled back",
+        },
+        signal(),
+      );
+      assert.equal(await runExists(admin, RUN_STARTED_AT), true);
+      await clearCase(admin);
+    });
   });
 });
 
-async function runAdapterCase(
-  databaseUrl: string,
-  adminUrl: string,
-  endpoint: string,
-): Promise<void> {
-  const store = createNeonReadingsStore({ connectionString: databaseUrl, fetchEndpoint: endpoint });
-  const admin = neon(adminUrl);
-  await clearCase(admin);
-  await assertInsertUpdateNoop(store, admin);
-  await assertRejectedOnly(store, admin);
-  await assertTransactionRollsBack(store, admin);
-  await clearCase(admin);
+function signal(): AbortSignal {
+  return AbortSignal.timeout(20_000);
 }
 
-async function assertInsertUpdateNoop(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
-): Promise<void> {
-  await assertInserted(store, admin);
-  await assertUnchanged(store, admin);
-  await assertUpdated(store, admin);
-  await assertSuccessRun(store, admin);
+function storeFor(databaseUrl: string): ReadingsStore {
+  return createNeonReadingsStore({ connectionString: databaseUrl });
 }
 
-async function assertInserted(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
+async function withProxy(
+  run: (databaseUrl: string, adminUrl: string) => Promise<void>,
 ): Promise<void> {
-  const inserted = await store.persist(batch([accepted("1.50", FETCHED_AT)], []), SIGNAL);
-  assert.deepEqual(inserted, { inserted: 1, updated: 0 });
-  assert.equal(await levelIs(admin, "1.50"), true);
-  assert.equal(await fetchedAtIs(admin, FETCHED_AT), true);
-}
-
-async function assertUnchanged(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
-): Promise<void> {
-  const unchanged = await store.persist(batch([accepted("1.5", LATER_FETCHED_AT)], []), SIGNAL);
-  assert.deepEqual(unchanged, { inserted: 0, updated: 0 });
-  assert.equal(await levelIs(admin, "1.50"), true);
-  assert.equal(await fetchedAtIs(admin, FETCHED_AT), true);
-}
-
-async function assertUpdated(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
-): Promise<void> {
-  const updated = await store.persist(batch([accepted("2.25", LATER_FETCHED_AT)], []), SIGNAL);
-  assert.deepEqual(updated, { inserted: 0, updated: 1 });
-  assert.equal(await levelIs(admin, "2.25"), true);
-  assert.equal(await fetchedAtIs(admin, LATER_FETCHED_AT), true);
-}
-
-async function assertSuccessRun(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
-): Promise<void> {
-  await store.recordRun(
-    {
-      source: "INA",
-      startedAt: FETCHED_AT,
-      finishedAt: LATER_FETCHED_AT,
-      ok: true,
-      pointsInserted: 1,
-      pointsUpdated: 1,
-      pointsRejected: 0,
-      error: null,
-    },
-    SIGNAL,
-  );
-  assert.equal(await runExists(admin, FETCHED_AT), true);
-}
-
-async function assertRejectedOnly(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
-): Promise<void> {
-  const counts = await store.persist(
-    batch(
-      [],
-      [
-        {
-          source: "INA",
-          stationId: null,
-          raw: '{"series_id":19}',
-          reason: "wrong-series",
-          fetchedAt: FETCHED_AT,
-        },
-      ],
-    ),
-    SIGNAL,
-  );
-  assert.deepEqual(counts, { inserted: 0, updated: 0 });
-  assert.equal(await rejectedExists(admin), true);
-}
-
-async function assertTransactionRollsBack(
-  store: ReturnType<typeof createNeonReadingsStore>,
-  admin: NeonQueryFunction<false, false>,
-): Promise<void> {
-  const before = await levelIs(admin, "2.25");
-  await assert.rejects(() => store.persist(overlongBatch(), SIGNAL));
-  assert.equal(await levelIs(admin, "2.25"), before);
-  await store.recordRun(
-    {
-      source: "INA",
-      startedAt: "2024-03-04T12:00:00.000Z",
-      finishedAt: "2024-03-04T12:00:01.000Z",
-      ok: false,
-      pointsInserted: 0,
-      pointsUpdated: 0,
-      pointsRejected: 0,
-      error: "rolled back",
-    },
-    SIGNAL,
-  );
-  assert.equal(await runExists(admin, "2024-03-04T12:00:00.000Z"), true);
+  const endpoint = required("NEON_FETCH_ENDPOINT");
+  const databaseUrl = required("INGEST_DATABASE_URL");
+  const adminUrl = required("INGEST_ADMIN_DATABASE_URL");
+  const previous = neonConfig.fetchEndpoint;
+  neonConfig.fetchEndpoint = endpoint;
+  try {
+    await run(databaseUrl, adminUrl);
+  } catch (error) {
+    throw new Error(redactError(error));
+  } finally {
+    neonConfig.fetchEndpoint = previous;
+  }
 }
 
 function batch(
@@ -172,34 +196,34 @@ function accepted(level: string, fetchedAt: string): PersistBatch["accepted"][nu
   };
 }
 
+function impossibleBatch(): PersistBatch {
+  return batch(
+    [accepted("3.00", TOO_EARLY_FETCHED_AT)],
+    [
+      {
+        source: "INA",
+        stationId: 18,
+        raw: "too-early",
+        reason: "bad-time",
+        fetchedAt: TOO_EARLY_FETCHED_AT,
+      },
+    ],
+  );
+}
+
 async function clearCase(admin: NeonQueryFunction<false, false>): Promise<void> {
   await admin.query(
     "DELETE FROM readings WHERE source = $1 AND station_id = $2 AND observed_at = $3",
     ["INA", 18, OBSERVED_AT],
   );
-  await admin.query("DELETE FROM rejected_readings WHERE fetched_at = $1 AND reason = $2", [
+  await admin.query("DELETE FROM rejected_readings WHERE fetched_at = $1 OR fetched_at = $2", [
     FETCHED_AT,
-    "wrong-series",
+    TOO_EARLY_FETCHED_AT,
   ]);
   await admin.query("DELETE FROM ingest_runs WHERE started_at = $1 OR started_at = $2", [
     FETCHED_AT,
-    "2024-03-04T12:00:00.000Z",
+    RUN_STARTED_AT,
   ]);
-}
-
-function overlongBatch(): PersistBatch {
-  return batch(
-    [accepted("3.00", "2024-03-04T12:00:00.000Z")],
-    [
-      {
-        source: "INA",
-        stationId: 18,
-        raw: "too-long",
-        reason: "x".repeat(501),
-        fetchedAt: "2024-03-04T12:00:00.000Z",
-      },
-    ],
-  );
 }
 
 async function levelIs(admin: NeonQueryFunction<false, false>, expected: string): Promise<boolean> {

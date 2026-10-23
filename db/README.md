@@ -2,6 +2,8 @@
 
 Ivan applies this schema. CI does not connect to Neon. There are no database passwords or GitHub secrets in this repository. `scripts/ingest.ts` connects with `DATABASE_URL` only when someone runs it locally.
 
+The db job's client URL uses the host `db.localtest.me`. That name is public DNS published by the local-neon-http-proxy image so the proxy can set the TLS server name, and it resolves to a loopback address. The HTTP fetch does not use that name: the integration test injects `NEON_FETCH_ENDPOINT`.
+
 The migrations are plain SQL. Paste them into the Neon SQL editor as the database owner, or apply each file in its own transaction with `psql -1 -f`. The editor is not one transaction. SQL-editor history may keep anything typed there. The migration files do not use psql meta-commands.
 
 Future table changes go in new migration files only. Do not edit a migration that is already on main.

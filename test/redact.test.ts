@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { redactError } from "../src/ingest/redact.ts";
+import { ERROR_MAX_CHARS } from "../src/ingest/constants.ts";
+import { createRedactor, redactError } from "../src/ingest/redact.ts";
 
 const PASSWORD = "pw-ingest-core-should-not-leak";
 const DATABASE_URL = `postgresql://rio_ingest_gh:${PASSWORD}@ep-example.neon.tech/riometrics?sslmode=require`;
@@ -29,10 +30,20 @@ test("redacts a postgres connection string, a password, and a password= or useri
 });
 
 test("redacts a secret that sits past the stored error cap", () => {
-  const message = `${"x".repeat(2500)} postgres://user:${PASSWORD}@db.example/riometrics`;
+  const message = `${"x".repeat(ERROR_MAX_CHARS + 500)} postgres://user:${PASSWORD}@db.example/riometrics`;
   const redacted = redactError(new Error(message));
 
   assert.equal(redacted.includes(PASSWORD), false);
   assert.equal(redacted.includes("postgres://"), false);
-  assert.equal(redacted.length <= 2000, true);
+  assert.equal(redacted.length <= ERROR_MAX_CHARS, true);
+});
+
+test("redacts a bare 64 hex password supplied as a known secret", () => {
+  const password = "ab".repeat(32);
+  const redactor = createRedactor({ knownSecrets: [password] });
+
+  const text = redactor(new Error(`token ${password} station=18`));
+
+  assert.equal(text.includes(password), false);
+  assert.equal(text.includes("station=18"), true);
 });

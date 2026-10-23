@@ -1,5 +1,6 @@
+import { capCodePoints } from "./cap.ts";
 import { INGEST_SOURCE, RAW_MAX_CHARS, SERIES_18_ID } from "./constants.ts";
-import { isLevelInRange, parseLevel } from "./decimal.ts";
+import { isLevelInRange, isLevelText } from "./decimal.ts";
 import { IngestError } from "./errors.ts";
 import type {
   AcceptedReading,
@@ -15,8 +16,9 @@ export type ReadingDecision =
   | { kind: "reject"; reason: RejectReason };
 
 export function decideReading(reading: FetchedReading, now: Date): ReadingDecision {
-  if (!isSeries18(reading)) {
-    return { kind: "reject", reason: "wrong-series" };
+  const series = seriesDecision(reading);
+  if (series !== null) {
+    return series;
   }
   const observedAt = toUtcIso(reading.observedAt);
   if (observedAt === null) {
@@ -33,18 +35,26 @@ export function classifyReadings(input: {
   now: Date;
   fetchedAt: string;
 }): PersistBatch {
-  const batch: PersistBatch & { accepted: AcceptedReading[]; rejected: RejectedReading[] } = {
-    accepted: [],
-    rejected: [],
-  };
+  const accepted: AcceptedReading[] = [];
+  const rejected: RejectedReading[] = [];
   for (const reading of input.readings) {
-    pushDecision({ batch, reading, now: input.now, fetchedAt: input.fetchedAt });
+    pushDecision({ accepted, rejected, reading, now: input.now, fetchedAt: input.fetchedAt });
   }
-  return batch;
+  return { accepted, rejected };
+}
+
+function seriesDecision(reading: FetchedReading): ReadingDecision | null {
+  if (reading.source === "") {
+    return { kind: "reject", reason: "bad-source" };
+  }
+  if (!isSeries18(reading)) {
+    return { kind: "reject", reason: "wrong-series" };
+  }
+  return null;
 }
 
 function decideLevel(level: string, observedAt: string): ReadingDecision {
-  if (parseLevel(level) === null) {
+  if (!isLevelText(level)) {
     return { kind: "reject", reason: "bad-level" };
   }
   if (!isLevelInRange(level)) {
@@ -62,7 +72,8 @@ function isSeries18(reading: FetchedReading): boolean {
 }
 
 function pushDecision(input: {
-  batch: { accepted: AcceptedReading[]; rejected: RejectedReading[] };
+  accepted: AcceptedReading[];
+  rejected: RejectedReading[];
   reading: FetchedReading;
   now: Date;
   fetchedAt: string;
@@ -70,7 +81,7 @@ function pushDecision(input: {
   const decision = decideReading(input.reading, input.now);
   switch (decision.kind) {
     case "accept":
-      input.batch.accepted.push(
+      input.accepted.push(
         acceptedReading({
           reading: input.reading,
           level: decision.level,
@@ -80,7 +91,7 @@ function pushDecision(input: {
       );
       return;
     case "reject":
-      input.batch.rejected.push(rejectedReading(input.reading, decision.reason, input.fetchedAt));
+      input.rejected.push(rejectedReading(input.reading, decision.reason, input.fetchedAt));
       return;
     default: {
       const unreachable: never = decision;
@@ -110,7 +121,7 @@ function rejectedReading(
   fetchedAt: string,
 ): RejectedReading {
   return {
-    source: reading.source === "" ? INGEST_SOURCE : reading.source,
+    source: reading.source,
     stationId: reading.stationId,
     raw: capRaw(reading.raw),
     reason,
@@ -119,8 +130,5 @@ function rejectedReading(
 }
 
 function capRaw(raw: string): string {
-  if (raw.length <= RAW_MAX_CHARS) {
-    return raw;
-  }
-  return raw.slice(0, RAW_MAX_CHARS);
+  return capCodePoints(raw, RAW_MAX_CHARS);
 }
