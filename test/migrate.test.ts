@@ -254,7 +254,7 @@ test("ci read login is created only in the db tests", () => {
 
 test("ci workflow pins postgres 17 and stays read-only", () => {
   const workflow = readRepoFile(".github/workflows/ci.yml");
-  const credentialOptOuts = 2;
+  const credentialOptOuts = 3;
   assert.equal(workflow.split("persist-credentials: false").length - 1, credentialOptOuts);
   assert.match(workflow, /image: postgres:17@sha256:[0-9a-f]{64} # postgres:17/);
   assert.doesNotMatch(workflow, /apt-get/);
