@@ -11,6 +11,7 @@ const CSP = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
+  "form-action 'none'",
 ].join("; ");
 
 test("vercel.json pins the CSP and Referrer-Policy", () => {
@@ -21,6 +22,7 @@ test("vercel.json pins the CSP and Referrer-Policy", () => {
   expect(headers).toEqual([
     { key: "Content-Security-Policy", value: CSP },
     { key: "Referrer-Policy", value: "no-referrer" },
+    { key: "X-Content-Type-Options", value: "nosniff" },
   ]);
   expect(CSP).toContain(`connect-src ${SERIES_18_ORIGIN}`);
   expect(CSP).not.toContain("*");

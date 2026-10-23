@@ -5,6 +5,22 @@ import { expect, test } from "vitest";
 
 const sourceRoot = fileURLToPath(new URL("..", import.meta.url));
 
+const BANNED_SOURCE = [
+  "dangerouslySetInnerHTML",
+  "innerHTML",
+  "use server",
+  "SAMPLE_",
+  "Datos de ejemplo",
+  ".then(",
+  "new Function",
+  "insertAdjacentHTML",
+  "outerHTML",
+  "document.write",
+  "srcDoc",
+  "javascript:",
+  'setTimeout("',
+];
+
 test("the sample page module is gone", () => {
   const sample = fileURLToPath(new URL("./sample-page.ts", import.meta.url));
   expect(existsSync(sample)).toBe(false);
@@ -14,12 +30,9 @@ test("production source renders text and has no server entrypoints", () => {
   const files = listSources(sourceRoot);
   const source = files.map((file) => readFileSync(file, "utf8")).join("\n");
 
-  expect(source).not.toContain("dangerouslySetInnerHTML");
-  expect(source).not.toContain("innerHTML");
-  expect(source).not.toContain("use server");
-  expect(source).not.toContain("SAMPLE_");
-  expect(source).not.toContain("Datos de ejemplo");
-  expect(source).not.toContain(".then(");
+  for (const banned of BANNED_SOURCE) {
+    expect(source).not.toContain(banned);
+  }
   expect(files.some((file) => file.endsWith("/route.ts") || file.endsWith("/route.tsx"))).toBe(
     false,
   );
