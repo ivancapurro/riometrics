@@ -12,14 +12,31 @@ export type Verification = {
   outcome: VerificationOutcome;
 };
 
+export type BuildRiverPageInput = {
+  reading: MorningReading | null;
+  previousDay: MorningReading | null;
+  now: Date;
+  verification: Verification | null;
+};
+
+export type SeriesReading = {
+  centimeters: number;
+  observedAtUtc: string;
+  calendarDate: string;
+};
+
+export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+
 export type ReadingPageView = {
   kind: "reading";
   heightLabel: string;
   statusLabel: RiverStatusLabel;
   morningReadingLine: string;
+  trendLine: string | null;
   referenceLevelsLine: string;
   verificationLine: string | null;
   staleWarning: string | null;
+  clockSkewMs: number | null;
 };
 
 export type EmptyPageView = {
@@ -29,4 +46,17 @@ export type EmptyPageView = {
   verificationLine: string | null;
 };
 
-export type RiverPageView = ReadingPageView | EmptyPageView;
+export type LoadingPageView = {
+  kind: "loading";
+  message: string;
+};
+
+export type UnavailablePageView = {
+  kind: "unavailable";
+  message: string;
+  retryLabel: string;
+};
+
+export type RiverContentView = ReadingPageView | EmptyPageView | UnavailablePageView;
+
+export type RiverPageView = RiverContentView | LoadingPageView;

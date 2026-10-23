@@ -3,9 +3,11 @@ import {
   DAY_AGE_FROM_HOURS,
   MS_PER_DAY,
   MS_PER_HOUR,
+  RECENT_AGE_LABEL,
   STALE_READING_AFTER_HOURS,
 } from "./constants";
-import { FutureMorningReadingError, InvalidClockError } from "./errors";
+import { InvalidClockError } from "./errors";
+import { formatNumberUnit } from "./number-unit";
 
 export function readingAgeMs(calendarDate: string, now: Date): number {
   return clockMs(now) - morningAnchor(calendarDate).getTime();
@@ -13,10 +15,13 @@ export function readingAgeMs(calendarDate: string, now: Date): number {
 
 export function formatReadingAge(ageMs: number): string {
   assertAgeMs(ageMs);
-  if (ageMs < DAY_AGE_FROM_HOURS * MS_PER_HOUR) {
-    return `hace ~${roundedHourCount(ageMs)} h`;
+  if (ageMs < 0) {
+    return RECENT_AGE_LABEL;
   }
-  return `hace ${wholeDayCount(ageMs)} días`;
+  if (ageMs < DAY_AGE_FROM_HOURS * MS_PER_HOUR) {
+    return `hace ~${formatNumberUnit(roundedHourCount(ageMs), "h")}`;
+  }
+  return `hace ${formatNumberUnit(wholeDayCount(ageMs), "días")}`;
 }
 
 export function isStaleReading(ageMs: number): boolean {
@@ -26,9 +31,6 @@ export function isStaleReading(ageMs: number): boolean {
 function assertAgeMs(ageMs: number): void {
   if (!Number.isInteger(ageMs)) {
     throw new InvalidClockError("Reading age must be a whole number of milliseconds");
-  }
-  if (ageMs < 0) {
-    throw new FutureMorningReadingError();
   }
 }
 

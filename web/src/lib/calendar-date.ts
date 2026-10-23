@@ -25,6 +25,19 @@ export function formatDayMonth(value: string): string {
   return `${pad2(date.day)}/${pad2(date.month)}`;
 }
 
+export function shiftCalendarDate(value: string, deltaDays: number): string {
+  const date = parseCalendarDate(value);
+  const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + deltaDays));
+  return formatUtcDate(shifted);
+}
+
+export function formatUtcDate(instant: Date): string {
+  const year = pad4(instant.getUTCFullYear());
+  const month = pad2(instant.getUTCMonth() + 1);
+  const day = pad2(instant.getUTCDate());
+  return `${year}-${month}-${day}`;
+}
+
 function isRealDate(year: number, month: number, day: number): boolean {
   const utc = new Date(Date.UTC(year, month - 1, day));
   return (
@@ -34,4 +47,8 @@ function isRealDate(year: number, month: number, day: number): boolean {
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
+}
+
+function pad4(value: number): string {
+  return String(value).padStart(4, "0");
 }

@@ -1,11 +1,16 @@
 import { describe, expect, test } from "vitest";
 
-import { formatArtStamp, instantAtArt, morningAnchor } from "./art-time";
+import { artCalendarDate, formatArtStamp, instantAtArt, morningAnchor } from "./art-time";
 import { InvalidArtClockError, InvalidCalendarDateError } from "./errors";
 
 describe("morning anchor in ART", () => {
   test("06:00 ART on the reading date is 09:00 UTC", () => {
     expect(morningAnchor("2026-10-22").toISOString()).toBe("2026-10-22T09:00:00.000Z");
+  });
+
+  test("the ART calendar date changes at 03:00 UTC", () => {
+    expect(artCalendarDate(new Date("2026-10-23T02:59:00.000Z"))).toBe("2026-10-22");
+    expect(artCalendarDate(new Date("2026-10-23T03:00:00.000Z"))).toBe("2026-10-23");
   });
 
   test("22:00 ART rolls into the next UTC day", () => {

@@ -1,26 +1,44 @@
 import type { ReactNode } from "react";
 
-import type { EmptyPageView, ReadingPageView, RiverPageView } from "../lib/types";
+import type {
+  EmptyPageView,
+  ReadingPageView,
+  RiverPageView,
+  UnavailablePageView,
+} from "../lib/types";
 
-type RiverStatusPageProps = {
+export type RiverStatusPageProps = {
   view: RiverPageView;
+  onRetry: () => void;
 };
 
-export function RiverStatusPage({ view }: RiverStatusPageProps) {
-  return <section className="river">{renderView(view)}</section>;
+export function RiverStatusPage(props: RiverStatusPageProps) {
+  return <section className="river">{renderView(props)}</section>;
 }
 
-function renderView(view: RiverPageView): ReactNode {
-  switch (view.kind) {
+function renderView(props: RiverStatusPageProps): ReactNode {
+  switch (props.view.kind) {
+    case "loading":
+      return <Loading message={props.view.message} />;
     case "empty":
-      return <EmptyReading view={view} />;
+      return <EmptyReading view={props.view} />;
     case "reading":
-      return <Reading view={view} />;
+      return <Reading view={props.view} />;
+    case "unavailable":
+      return <Unavailable view={props.view} onRetry={props.onRetry} />;
     default: {
-      const exhaustive: never = view;
+      const exhaustive: never = props.view;
       return exhaustive;
     }
   }
+}
+
+function Loading({ message }: { message: string }) {
+  return (
+    <p className="river-loading" role="status" data-testid="river-loading">
+      {message}
+    </p>
+  );
 }
 
 function EmptyReading({ view }: { view: EmptyPageView }) {
@@ -46,9 +64,34 @@ function Reading({ view }: { view: ReadingPageView }) {
         {view.statusLabel}
       </p>
       <p className="river-morning">{view.morningReadingLine}</p>
+      <TrendLine text={view.trendLine} />
       <p className="river-reference">{view.referenceLevelsLine}</p>
       <VerificationLine text={view.verificationLine} />
     </>
+  );
+}
+
+function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: () => void }) {
+  return (
+    <>
+      <p className="river-unavailable" role="alert" data-testid="ina-unavailable">
+        {view.message}
+      </p>
+      <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-reading">
+        {view.retryLabel}
+      </button>
+    </>
+  );
+}
+
+function TrendLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-trend" data-testid="river-trend">
+      {text}
+    </p>
   );
 }
 

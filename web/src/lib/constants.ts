@@ -1,4 +1,9 @@
 export const CENTIMETERS_PER_METER = 100;
+export const LEVEL_MIN_METERS = -2;
+export const LEVEL_MAX_METERS = 15;
+export const LEVEL_MIN_CM = LEVEL_MIN_METERS * CENTIMETERS_PER_METER;
+export const LEVEL_MAX_CM = LEVEL_MAX_METERS * CENTIMETERS_PER_METER;
+
 export const ALERT_HEIGHT_CM = 650;
 export const EVACUATION_HEIGHT_CM = 700;
 
@@ -11,12 +16,33 @@ export const MORNING_READING_MINUTE_ART = 0;
 export const ART_OFFSET_MINUTES = 180;
 export const ART_TIME_ZONE = "America/Argentina/Buenos_Aires";
 
-export const MS_PER_MINUTE = 60_000;
+export const MS_PER_SECOND = 1_000;
+export const MS_PER_MINUTE = 60 * MS_PER_SECOND;
 export const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
+export const SERIES_18_ID = 18;
+export const SERIES_18_ORIGIN = "https://alerta.ina.gob.ar";
+export const SERIES_18_OBSERVATIONS_PATH = "/a5/obs/puntual/series/18/observaciones";
+export const SERIES_18_LOOKBACK_DAYS = 90;
+
+export const INA_TIMEOUT_SECONDS = 15;
+export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;
+/** One extra attempt after a network failure or timeout. Not used for HTTP errors. */
+export const INA_NETWORK_RETRIES = 1;
+const BYTES_PER_KIBIBYTE = 1024;
+const KIBIBYTES_PER_MEBIBYTE = 1024;
+/** 2 MiB, the same INA body cap pinned for the server client. */
+export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
+
+export const PAGE_TITLE = "Río Paraná en Paso de la Patria";
+
 export const REFERENCE_SOURCE = "INA";
-export const EMPTY_READINGS_TEXT = "Todavía no hay lecturas";
-export const EXAMPLE_DATA_LABEL = "Datos de ejemplo";
-export const STALE_WARNING_TEXT =
-  "Dato viejo: el INA no publicó la lectura de hoy. La altura real puede ser otra.";
+export const RECENT_AGE_LABEL = "recién";
+export const EMPTY_READINGS_TEXT = "El INA no tiene lecturas recientes";
+export const VERIFICATION_LABEL = "Última verificación";
+export const LOADING_TEXT = "Cargando la lectura del INA…";
+export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura del río.";
+export const RETRY_LABEL = "Reintentar";
+export const STALE_WARNING_LEAD = "Dato viejo";
+export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
