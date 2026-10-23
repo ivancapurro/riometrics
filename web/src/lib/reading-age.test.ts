@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { msAfterMorning } from "../test/builders";
-import { FutureMorningReadingError, InvalidClockError } from "./errors";
+import { RECENT_AGE_LABEL } from "./constants";
+import { InvalidClockError } from "./errors";
 import { formatReadingAge, isStaleReading, readingAgeMs } from "./reading-age";
 
 const HOUR_MS = 3_600_000;
@@ -23,8 +24,13 @@ describe("formatReadingAge", () => {
     expect(formatReadingAge(72 * HOUR_MS)).toBe("hace 3 días");
   });
 
-  test("rejects a morning reading that has not started", () => {
-    expect(() => formatReadingAge(-1)).toThrow(FutureMorningReadingError);
+  test("a client clock behind the morning reading says recién", () => {
+    expect(formatReadingAge(-1)).toBe(RECENT_AGE_LABEL);
+    expect(formatReadingAge(-HOUR_MS)).toBe("recién");
+  });
+
+  test("rejects an age that is not a whole number of milliseconds", () => {
+    expect(() => formatReadingAge(1.5)).toThrow(InvalidClockError);
   });
 });
 

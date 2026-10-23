@@ -1,5 +1,11 @@
 import { formatDayMonth } from "./calendar-date";
-import { EMPTY_READINGS_TEXT, STALE_WARNING_TEXT } from "./constants";
+import {
+  EMPTY_READINGS_TEXT,
+  INA_UNAVAILABLE_TEXT,
+  LOADING_TEXT,
+  RETRY_LABEL,
+  STALE_WARNING_TEXT,
+} from "./constants";
 import {
   formatHeightMeters,
   heightCentimeters,
@@ -8,11 +14,14 @@ import {
 import { formatReadingAge, isStaleReading, readingAgeMs } from "./reading-age";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { riverStatus } from "./river-status";
+import { formatDailyTrend } from "./trend";
 import type {
+  BuildRiverPageInput,
   EmptyPageView,
+  LoadingPageView,
   MorningReading,
   ReadingPageView,
-  RiverPageView,
+  UnavailablePageView,
   Verification,
 } from "./types";
 import { formatVerificationLine } from "./verification-line";
@@ -24,19 +33,38 @@ type SharedLines = {
 
 type ReadingInput = SharedLines & {
   reading: MorningReading;
+  previousDay: MorningReading | null;
   now: Date;
 };
 
 export function buildRiverPageView(
-  reading: MorningReading | null,
-  now: Date,
-  verification: Verification | null,
-): RiverPageView {
-  const shared = sharedLines(verification);
-  if (reading === null) {
+  input: BuildRiverPageInput & { reading: MorningReading },
+): ReadingPageView;
+export function buildRiverPageView(input: BuildRiverPageInput & { reading: null }): EmptyPageView;
+export function buildRiverPageView(input: BuildRiverPageInput): ReadingPageView | EmptyPageView;
+export function buildRiverPageView(input: BuildRiverPageInput): ReadingPageView | EmptyPageView {
+  const shared = sharedLines(input.verification);
+  if (input.reading === null) {
     return emptyView(shared);
   }
-  return readingView({ reading, now, ...shared });
+  return readingView({
+    reading: input.reading,
+    previousDay: input.previousDay,
+    now: input.now,
+    ...shared,
+  });
+}
+
+export function loadingPageView(): LoadingPageView {
+  return { kind: "loading", message: LOADING_TEXT };
+}
+
+export function unavailablePageView(): UnavailablePageView {
+  return {
+    kind: "unavailable",
+    message: INA_UNAVAILABLE_TEXT,
+    retryLabel: RETRY_LABEL,
+  };
 }
 
 function sharedLines(verification: Verification | null): SharedLines {
@@ -63,14 +91,27 @@ function readingView(input: ReadingInput): ReadingPageView {
     heightLabel: formatHeightMeters(centimeters),
     statusLabel: riverStatus(centimeters),
     morningReadingLine: morningLine(input.reading.calendarDate, ageMs),
+    trendLine: trendOf(input, centimeters),
     referenceLevelsLine: input.referenceLevelsLine,
     verificationLine: input.verificationLine,
     staleWarning: isStaleReading(ageMs) ? STALE_WARNING_TEXT : null,
+    clockSkewMs: ageMs < 0 ? -ageMs : null,
   };
 }
 
 function morningLine(calendarDate: string, ageMs: number): string {
   return `Lectura matinal del ${formatDayMonth(calendarDate)} · ${formatReadingAge(ageMs)}`;
+}
+
+function trendOf(input: ReadingInput, latestCm: number): string | null {
+  if (input.previousDay === null) {
+    return null;
+  }
+  return formatDailyTrend({
+    latestCm,
+    previousCm: centimetersOf(input.previousDay.height),
+    previousDate: input.previousDay.calendarDate,
+  });
 }
 
 function centimetersOf(height: string | number): number {

@@ -1,4 +1,4 @@
-import { parseCalendarDate } from "./calendar-date";
+import { formatUtcDate, parseCalendarDate } from "./calendar-date";
 import {
   ART_OFFSET_MINUTES,
   ART_TIME_ZONE,
@@ -19,6 +19,12 @@ const artStamp = new Intl.DateTimeFormat("en-GB", {
 
 export function morningAnchor(calendarDate: string): Date {
   return instantAtArt(calendarDate, MORNING_READING_HOUR_ART, MORNING_READING_MINUTE_ART);
+}
+
+export function artCalendarDate(instant: Date): string {
+  assertInstant(instant);
+  const shifted = new Date(instant.getTime() - ART_OFFSET_MINUTES * MS_PER_MINUTE);
+  return formatUtcDate(shifted);
 }
 
 export function instantAtArt(calendarDate: string, hour: number, minute: number): Date {
