@@ -39,7 +39,8 @@ export const PAGE_TITLE = "Río Paraná en Paso de la Patria";
 
 export const REFERENCE_SOURCE = "INA";
 export const RECENT_AGE_LABEL = "recién";
-export const EMPTY_READINGS_TEXT = "el INA no tiene lecturas recientes";
+export const EMPTY_READINGS_TEXT = "El INA no tiene lecturas recientes";
+export const VERIFICATION_LABEL = "Última verificación";
 export const LOADING_TEXT = "Cargando la lectura del INA…";
 export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura del río.";
 export const RETRY_LABEL = "Reintentar";

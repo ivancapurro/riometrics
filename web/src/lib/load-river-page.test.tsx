@@ -3,7 +3,12 @@ import { describe, expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
 import { rawObservation, rawSeries } from "../test/builders";
-import { EMPTY_READINGS_TEXT, INA_UNAVAILABLE_TEXT, MS_PER_HOUR } from "./constants";
+import {
+  EMPTY_READINGS_TEXT,
+  INA_UNAVAILABLE_TEXT,
+  MS_PER_HOUR,
+  RECENT_AGE_LABEL,
+} from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
 import { type LoadRiverPageDeps, loadRiverPage, runRiverLoad } from "./load-river-page";
 import type { FetchLike, RiverContentView } from "./types";
@@ -70,7 +75,7 @@ describe("loadRiverPage", () => {
       if (view.kind !== "reading") {
         return;
       }
-      expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · recién");
+      expect(view.morningReadingLine).toBe(`Lectura matinal del 22/10 · ${RECENT_AGE_LABEL}`);
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(warnings).toEqual([`Client clock is behind the morning reading by ${MS_PER_HOUR} ms`]);
       expect(consoleWarn).not.toHaveBeenCalled();

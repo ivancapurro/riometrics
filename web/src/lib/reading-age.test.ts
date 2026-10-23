@@ -23,7 +23,7 @@ describe("formatReadingAge", () => {
 
   test("a client clock behind the morning reading says recién", () => {
     expect(formatReadingAge(-1)).toBe(RECENT_AGE_LABEL);
-    expect(formatReadingAge(-MS_PER_HOUR)).toBe("recién");
+    expect(formatReadingAge(-MS_PER_HOUR)).toBe(RECENT_AGE_LABEL);
   });
 
   test("rejects an age that is not a whole number of milliseconds", () => {

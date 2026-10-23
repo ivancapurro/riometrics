@@ -3,7 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { MS_PER_HOUR, PAGE_TITLE } from "../lib/constants";
+import {
+  EMPTY_READINGS_TEXT,
+  INA_UNAVAILABLE_TEXT,
+  LOADING_TEXT,
+  MS_PER_HOUR,
+  PAGE_TITLE,
+  RETRY_LABEL,
+  STALE_WARNING_LEAD,
+  VERIFICATION_LABEL,
+} from "../lib/constants";
+import { formatReferenceLevelsLine } from "../lib/reference-levels";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
 import { msAfterMorning, pageInput, reading } from "../test/builders";
@@ -41,11 +51,11 @@ test("the live page starts in Spanish without sample data or a height", () => {
 
   expect(html).toContain('lang="es"');
   expect(html).toContain(PAGE_TITLE);
-  expect(html).toContain("Cargando la lectura del INA");
+  expect(html).toContain(LOADING_TEXT);
   expect(html).not.toContain("Datos de ejemplo");
   expect(html).not.toContain("7,77 m");
-  expect(html).not.toContain("Última verificación");
-  expect(html).not.toContain("Dato viejo");
+  expect(html).not.toContain(VERIFICATION_LABEL);
+  expect(html).not.toContain(STALE_WARNING_LEAD);
   expect(html).not.toContain("dangerouslySetInnerHTML");
 });
 
@@ -76,9 +86,9 @@ test("the title is visible above the reading and is the document title", () => {
 test("loading shows no numbers", () => {
   const html = renderToStaticMarkup(<RiverStatusPage view={loadingPageView()} onRetry={noop} />);
 
-  expect(html).toContain("Cargando la lectura del INA");
+  expect(html).toContain(LOADING_TEXT);
   expect(visibleText(html)).not.toMatch(/\d/);
-  expect(html).not.toContain("Reintentar");
+  expect(html).not.toContain(RETRY_LABEL);
 });
 
 test("INA no responde shows no numbers and a retry button", () => {
@@ -86,8 +96,8 @@ test("INA no responde shows no numbers and a retry button", () => {
     <RiverStatusPage view={unavailablePageView()} onRetry={noop} />,
   );
 
-  expect(html).toContain("INA no responde");
-  expect(html).toContain("Reintentar");
+  expect(html).toContain(INA_UNAVAILABLE_TEXT);
+  expect(html).toContain(RETRY_LABEL);
   expect(html).toContain('type="button"');
   expect(visibleText(html)).not.toMatch(/\d/);
   expect(html).not.toContain("0,00 m");
@@ -103,12 +113,12 @@ test("sin dato has its own text and never shows 0 m", () => {
   );
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
 
-  expect(html).toContain("el INA no tiene lecturas recientes");
+  expect(html).toContain(EMPTY_READINGS_TEXT);
   expect(html).not.toContain("0,00 m");
   expect(html).not.toContain('data-testid="river-height"');
   expect(html).not.toContain('data-testid="river-status"');
-  expect(html).not.toContain("Reintentar");
-  expect(html).toContain("Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)");
+  expect(html).not.toContain(RETRY_LABEL);
+  expect(html).toContain(formatReferenceLevelsLine());
 });
 
 test("a reading renders height, status, age, and trend as text in that order", () => {
@@ -124,13 +134,13 @@ test("a reading renders height, status, age, and trend as text in that order", (
     indexOfText(html, "Evacuación"),
     indexOfText(html, "Lectura matinal del 22/10 · hace ~16 h"),
     indexOfText(html, "sube 12 cm desde el 21/10"),
-    indexOfText(html, "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)"),
+    indexOfText(html, formatReferenceLevelsLine()),
   ];
 
   expect([...positions].sort((left, right) => left - right)).toEqual(positions);
   expect(html).not.toContain("dangerouslySetInnerHTML");
-  expect(html).not.toContain("Última verificación");
-  expect(html).not.toContain("Dato viejo");
+  expect(html).not.toContain(VERIFICATION_LABEL);
+  expect(html).not.toContain(STALE_WARNING_LEAD);
 });
 
 test("a stale reading renders the warning above the height", () => {

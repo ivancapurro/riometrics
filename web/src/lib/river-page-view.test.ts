@@ -1,13 +1,19 @@
 import { describe, expect, test, vi } from "vitest";
 import { msAfterMorning, pageInput, reading } from "../test/builders";
 import { morningAnchor } from "./art-time";
-import { MS_PER_DAY, MS_PER_HOUR } from "./constants";
+import {
+  EMPTY_READINGS_TEXT,
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  RECENT_AGE_LABEL,
+  VERIFICATION_LABEL,
+} from "./constants";
 import { formatNumberUnit } from "./number-unit";
+import { formatReferenceLevelsLine } from "./reference-levels";
 import { buildRiverPageView } from "./river-page-view";
 import { formatStaleWarning } from "./stale-warning";
 import type { RiverPageView } from "./types";
 
-const REFERENCE = "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)";
 const READING_DATE = "2026-10-22";
 const FIFTY_ONE_DAY_READING = "2026-09-01";
 const FIFTY_ONE_DAYS = 51;
@@ -30,8 +36,8 @@ describe("buildRiverPageView", () => {
     expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~16 h");
     expect(view.trendLine).toBeNull();
     expect(view.clockSkewMs).toBeNull();
-    expect(view.referenceLevelsLine).toBe(REFERENCE);
-    expect(view.verificationLine).toBe("Última verificación: 22/10 15:17 (ART)");
+    expect(view.referenceLevelsLine).toBe(formatReferenceLevelsLine());
+    expect(view.verificationLine).toBe(`${VERIFICATION_LABEL}: 22/10 15:17 (ART)`);
     expect(view.staleWarning).toBeNull();
   });
 
@@ -125,7 +131,7 @@ describe("buildRiverPageView", () => {
         ),
       );
 
-      expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · recién");
+      expect(view.morningReadingLine).toBe(`Lectura matinal del 22/10 · ${RECENT_AGE_LABEL}`);
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(view.staleWarning).toBeNull();
       expect(view.heightLabel).toBe("7,77 m");
@@ -148,7 +154,7 @@ describe("buildRiverPageView", () => {
     expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
     expect(view.staleWarning).toBeNull();
-    expect(view.verificationLine).toBe("Última verificación falló: 22/10 15:17 (ART)");
+    expect(view.verificationLine).toBe(`${VERIFICATION_LABEL} falló: 22/10 15:17 (ART)`);
   });
 
   test("a check with no new INA rows says so", () => {
@@ -162,7 +168,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.verificationLine).toBe(
-      "Última verificación: sin datos nuevos del INA (22/10 15:17 ART)",
+      `${VERIFICATION_LABEL}: sin datos nuevos del INA (22/10 15:17 ART)`,
     );
     expect(view.staleWarning).toBeNull();
   });
@@ -177,7 +183,7 @@ describe("buildRiverPageView", () => {
       ),
     );
 
-    expect(view.verificationLine).toBe("Última verificación con problemas: 22/10 15:17 (ART)");
+    expect(view.verificationLine).toBe(`${VERIFICATION_LABEL} con problemas: 22/10 15:17 (ART)`);
   });
 
   test("no reading says the INA has no recent readings and hides height and status", () => {
@@ -187,8 +193,8 @@ describe("buildRiverPageView", () => {
 
     expect(view).toEqual({
       kind: "empty",
-      emptyMessage: "el INA no tiene lecturas recientes",
-      referenceLevelsLine: REFERENCE,
+      emptyMessage: EMPTY_READINGS_TEXT,
+      referenceLevelsLine: formatReferenceLevelsLine(),
       verificationLine: null,
     });
   });
