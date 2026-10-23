@@ -1,6 +1,6 @@
 # Database
 
-Ivan applies this schema. CI does not connect to Neon. There are no database passwords or GitHub secrets in this repository. `scripts/ingest.ts` connects with `DATABASE_URL` only when someone runs it locally.
+Ivan applies this schema. CI does not connect to Neon. There are no database passwords or GitHub secret values in this repository. The Actions secret `RIO_INGEST_DATABASE_URL` is stored in GitHub, and `.github/workflows/ingest.yml` passes it to `scripts/ingest.ts` as `DATABASE_URL`.
 
 The db job's client URL uses the host `db.localtest.me`. That name is public DNS published by the local-neon-http-proxy image so the proxy can set the TLS server name, and it resolves to a loopback address. The HTTP fetch does not use that name: the integration test injects `NEON_FETCH_ENDPOINT`.
 
@@ -152,8 +152,8 @@ Run the private copy with `psql` as the owner. The `umask` is inside a subshell 
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -f "$HOME/create_login_roles.sql"
 ```
 
-Running it again updates the membership and sets the password with `ALTER ROLE ... LOGIN PASSWORD` only. It does not set `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, or any other attribute, so a non-superuser owner can rotate the password.
-After that create-or-alter branch the script raises if `rio_ingest_gh` has `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolreplication`, or `rolbypassrls`.
+Running it again sets the password with `ALTER ROLE ... LOGIN PASSWORD`, sets `CONNECTION LIMIT 2`, and sets `statement_timeout` to `30s`. It does not set `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, or `NOBYPASSRLS`, so a non-superuser owner can rotate the password.
+After that create-or-alter branch the script raises if `rio_ingest_gh` has `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolreplication`, or `rolbypassrls`, or if its memberships have drifted.
 If the login script fails after the password is already set, the password stays in Neon's logs (`SHOW_CONTEXT=never` does not remove it), so rotate it.
 Delete the private copy after the connection string in the next section is stored.
 
@@ -172,10 +172,10 @@ The `umask` is inside a subshell so it does not stick to the session.
 ```bash
 (
   umask 077
-  openssl rand -hex 32 > pw.txt
+  openssl rand -hex 32 > "$HOME/rio_ingest_gh.pw"
 )
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never <<'SQL'
-\set password `cat pw.txt`
+\set password `cat "$HOME/rio_ingest_gh.pw"`
 CREATE ROLE rio_ingest_gh LOGIN PASSWORD :'password' IN ROLE rio_ingest;
 SQL
 ```
@@ -191,10 +191,10 @@ This block sets `LOGIN PASSWORD` only.
 ```bash
 (
   umask 077
-  openssl rand -hex 32 > pw.txt
+  openssl rand -hex 32 > "$HOME/rio_ingest_gh.pw"
 )
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -1 -f - <<'SQL'
-\set password `cat pw.txt`
+\set password `cat "$HOME/rio_ingest_gh.pw"`
 ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password';
 DO $$
 BEGIN
@@ -213,11 +213,32 @@ BEGIN
     RAISE EXCEPTION
       'rio_ingest_gh has drifted attributes (rolsuper, rolcreatedb, rolcreaterole, rolreplication, or rolbypassrls)';
   END IF;
+  IF (
+    (SELECT count(DISTINCT roleid)
+     FROM pg_auth_members
+     WHERE member = 'rio_ingest_gh'::regrole) <> 1
+    OR NOT EXISTS (
+      SELECT 1
+      FROM pg_auth_members
+      WHERE member = 'rio_ingest_gh'::regrole
+        AND roleid = 'rio_ingest'::regrole
+        AND inherit_option
+        AND NOT admin_option
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM pg_auth_members
+      WHERE member = 'rio_ingest_gh'::regrole
+        AND admin_option
+    )
+  ) THEN
+    RAISE EXCEPTION 'rio_ingest_gh has drifted memberships';
+  END IF;
 END
 $$;
 SQL
-# Now rebuild the connection string (section 4) with the password in pw.txt,
-# update the GitHub secret, then: rm -f pw.txt
+# Now rebuild the connection string (section 4) with the password in "$HOME/rio_ingest_gh.pw",
+# update the GitHub secret, then: rm -f "$HOME/rio_ingest_gh.pw"
 ```
 
 ## 4. Build the GitHub connection string later
@@ -228,10 +249,10 @@ The ingest connection string is for `rio_ingest_gh`, with `sslmode=require`. Use
 postgresql://rio_ingest_gh:PASSWORD@HOST/DATABASE?sslmode=require
 ```
 
-`HOST` and `DATABASE` come from the Neon dashboard's owner connection string. Do not disable certificate verification. Delete the private SQL file, and delete `pw.txt` if a psql variant created it, once the string is stored somewhere else:
+`HOST` and `DATABASE` come from the Neon dashboard's owner connection string. Use the direct host, the one whose name does not contain `-pooler`. Do not disable certificate verification. Delete the private SQL file, and delete `"$HOME/rio_ingest_gh.pw"` if a psql variant created it, once the string is stored somewhere else:
 
 ```bash
-rm -f "$HOME/create_login_roles.sql" pw.txt
+rm -f "$HOME/create_login_roles.sql" "$HOME/rio_ingest_gh.pw"
 ```
 
 That string goes to GitHub as a secret later, through a secure form. It does not belong in this pull request, and this repository does not create the secret.

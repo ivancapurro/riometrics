@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   ingest:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -37,7 +38,7 @@ jobs:
         with:
           node-version: "22"
 
-      - run: npm ci
+      - run: npm ci --omit=dev --ignore-scripts
 
       - name: Ingest
         env:

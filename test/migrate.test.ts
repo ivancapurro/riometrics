@@ -208,7 +208,8 @@ test("password creation and rotation set umask 077 inside a subshell", () => {
   const creationStart = readme.indexOf("### psql `:'password'` variant");
   const rotationStart = readme.indexOf("### Rotate an existing password");
   const rotationEnd = readme.indexOf("\n## ", rotationStart);
-  const privateUmask = /\(\n {2}umask 077\n {2}openssl rand -hex 32 > pw\.txt\n\)/;
+  const privateUmask =
+    /\(\n {2}umask 077\n {2}openssl rand -hex 32 > "\$HOME\/rio_ingest_gh\.pw"\n\)/;
   const blocks = [
     readme.slice(creationStart, rotationStart),
     readme.slice(rotationStart, rotationEnd),

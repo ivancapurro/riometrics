@@ -10,11 +10,12 @@
 -- or the PowerShell 5.1 one-liner in db/README.md. Leave the guard's split
 -- literal alone: it still spells the placeholder after a global replace of
 -- the full token.
--- Re-running sets LOGIN PASSWORD only.
+-- Re-running sets LOGIN PASSWORD, CONNECTION LIMIT 2, and statement_timeout.
 -- It does not change SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, or
 -- BYPASSRLS, so a non-superuser owner can rotate the password.
--- After the create-or-alter branch, the script raises if rio_ingest_gh has
--- rolsuper, rolcreatedb, rolcreaterole, rolreplication, or rolbypassrls.
+-- After that, the script raises if rio_ingest_gh has rolsuper, rolcreatedb,
+-- rolcreaterole, rolreplication, or rolbypassrls, or if its memberships
+-- have drifted.
 -- A psql :'password' variant is documented in db/README.md.
 
 DO $$
@@ -27,7 +28,7 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rio_ingest_gh') THEN
     EXECUTE format(
-      'CREATE ROLE rio_ingest_gh LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L IN ROLE rio_ingest',
+      'CREATE ROLE rio_ingest_gh LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2 PASSWORD %L IN ROLE rio_ingest',
       pwd_gh
     );
   ELSE
@@ -36,6 +37,9 @@ BEGIN
       pwd_gh
     );
   END IF;
+
+  ALTER ROLE rio_ingest_gh CONNECTION LIMIT 2;
+  ALTER ROLE rio_ingest_gh SET statement_timeout = '30s';
 
   IF EXISTS (
     SELECT 1
@@ -54,5 +58,27 @@ BEGIN
   END IF;
 
   GRANT rio_ingest TO rio_ingest_gh WITH INHERIT TRUE;
+
+  IF (
+    (SELECT count(DISTINCT roleid)
+     FROM pg_auth_members
+     WHERE member = 'rio_ingest_gh'::regrole) <> 1
+    OR NOT EXISTS (
+      SELECT 1
+      FROM pg_auth_members
+      WHERE member = 'rio_ingest_gh'::regrole
+        AND roleid = 'rio_ingest'::regrole
+        AND inherit_option
+        AND NOT admin_option
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM pg_auth_members
+      WHERE member = 'rio_ingest_gh'::regrole
+        AND admin_option
+    )
+  ) THEN
+    RAISE EXCEPTION 'rio_ingest_gh has drifted memberships';
+  END IF;
 END
 $$;

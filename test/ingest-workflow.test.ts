@@ -6,21 +6,33 @@ const root = new URL("..", import.meta.url);
 const WORKFLOW_PATH = ".github/workflows/ingest.yml";
 const INGEST_CRON = "17 14,16,18,22 * * *";
 const ACTION_SHA_LENGTH = 40;
-const PINNED_USE = /^ +- uses: \S+@[0-9a-f]{40} # \S+$/;
-const STEP_START = /^ {6}- /;
+const STEP_INDENT_SPACES = 6;
+const INGEST_TIMEOUT_MINUTES = 5;
+const NODE_MAJOR = "22";
+const PINNED_USE = new RegExp(`^ +- uses: \\S+@[0-9a-f]{${ACTION_SHA_LENGTH}} # \\S+$`);
+const STEP_START = new RegExp(`^ {${STEP_INDENT_SPACES}}- `);
+const ON_KEY = /^ {2}([A-Za-z0-9_]+):/;
+const TOP_LEVEL = /^\S/;
 const SECRET_REFERENCE = "secrets.RIO_INGEST_DATABASE_URL";
 const TOP_PERMISSIONS = "permissions: {}";
 const JOB_PERMISSIONS = "    permissions:\n      contents: read\n";
 const CONCURRENCY = "concurrency:\n  group: ingest\n  cancel-in-progress: false\n";
+const MAIN_REF_GUARD = "if: github.ref == 'refs/heads/main'";
+const PROD_INSTALL = "npm ci --omit=dev --ignore-scripts";
+const SCHEDULED_TRIGGERS = ["schedule", "workflow_dispatch"];
+const FORBIDDEN_TRIGGERS = ["push", "pull_request", "pull_request_target"];
+const MISSING_REPO_FILE = "missing repo file";
+const MEMBERSHIP_DRIFT = "rio_ingest_gh has drifted memberships";
+const PASSWORD_FILE = '"$HOME/rio_ingest_gh.pw"';
 
 function readRepoFile(path: string): string {
   try {
     return readFileSync(new URL(path, root), "utf8");
   } catch (error) {
-    if (isEnoent(error)) {
-      return "";
+    if (!isEnoent(error)) {
+      throw error;
     }
-    throw error;
+    throw new Error(`${MISSING_REPO_FILE}: ${path}`, { cause: error });
   }
 }
 
@@ -81,6 +93,33 @@ function section(text: string, heading: string, nextHeading: string): string {
   return text.slice(start, end);
 }
 
+function keysUnder(source: string, heading: string): string[] {
+  const lines = source.split("\n");
+  const start = lines.indexOf(heading);
+  if (start < 0) {
+    return [];
+  }
+  return collectKeys(lines.slice(start + 1));
+}
+
+function collectKeys(lines: readonly string[]): string[] {
+  const keys: string[] = [];
+  for (const line of lines) {
+    if (TOP_LEVEL.test(line)) {
+      return keys;
+    }
+    const key = ON_KEY.exec(line)?.[1];
+    if (key !== undefined) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+function mentionsWord(source: string, word: string): boolean {
+  return new RegExp(`\\b${word}\\b`).test(source);
+}
+
 function fencedBash(sectionText: string): string {
   const start = sectionText.indexOf("```bash\n");
   const end = sectionText.indexOf("```", start + "```bash\n".length);
@@ -123,12 +162,12 @@ test("a non-zero ingest CLI fails the job", () => {
   assert.equal(cliStep(source).includes("run: npm run ingest"), true);
   assert.equal(source.includes("continue-on-error"), false);
   assert.equal(source.includes("|| true"), false);
+  assert.equal(source.includes("exit 0"), false);
 });
 
 test("the workflow does not print the environment", () => {
   const source = readRepoFile(WORKFLOW_PATH);
 
-  assert.equal(cliStep(source).includes("run: npm run ingest"), true);
   assert.equal(source.includes("set -x"), false);
   assert.equal(source.includes("printenv"), false);
   assert.equal(/\becho\b/.test(source), false);
@@ -152,13 +191,38 @@ test("ingest reuses the checkout and setup-node SHAs from ci", () => {
   assert.equal(actionPin(ingest, "actions/setup-node"), actionPin(ci, "actions/setup-node"));
 });
 
-test("setup-node does not enable a cache", () => {
+test("setup-node uses Node 22 and does not enable a cache", () => {
   const setup = stepsOf(readRepoFile(WORKFLOW_PATH)).find((step) =>
     step.includes("actions/setup-node@"),
   );
 
   assert.equal(setup?.includes("cache:"), false);
-  assert.equal(setup?.includes('node-version: "22"'), true);
+  assert.equal(setup?.includes(`node-version: "${NODE_MAJOR}"`), true);
+});
+
+test("ingest triggers are only the schedule and a manual dispatch", () => {
+  const source = readRepoFile(WORKFLOW_PATH);
+
+  assert.deepEqual(keysUnder(source, "on:"), SCHEDULED_TRIGGERS);
+  assert.equal(linesContaining(source, "cron:").length, 1);
+  for (const trigger of FORBIDDEN_TRIGGERS) {
+    assert.equal(mentionsWord(source, trigger), false);
+  }
+});
+
+test("every checkout drops persisted credentials", () => {
+  const source = readRepoFile(WORKFLOW_PATH);
+
+  assert.equal(countOf(source, "persist-credentials: false"), countOf(source, "actions/checkout@"));
+});
+
+test("the word secrets appears only in the ingest step", () => {
+  const source = readRepoFile(WORKFLOW_PATH);
+  const cli = cliStep(source);
+  const outside = source.replace(cli, "");
+
+  assert.equal(outside.includes("secrets"), false);
+  assert.equal(cli.includes("secrets"), true);
 });
 
 test("ingest is scheduled at 14, 16, 18, and 22 UTC", () => {
@@ -167,13 +231,25 @@ test("ingest is scheduled at 14, 16, 18, and 22 UTC", () => {
   assert.equal(source.includes(`cron: "${INGEST_CRON}"`), true);
 });
 
-test("ingest runs on ubuntu-latest and stops after five minutes", () => {
+test("ingest runs on main, on ubuntu-latest, for at most five minutes", () => {
   const source = readRepoFile(WORKFLOW_PATH);
 
   assert.equal(source.includes("runs-on: ubuntu-latest"), true);
-  assert.deepEqual(linesContaining(source, "timeout-minutes:"), ["    timeout-minutes: 5"]);
+  assert.equal(source.includes(MAIN_REF_GUARD), true);
+  assert.deepEqual(linesContaining(source, "timeout-minutes:"), [
+    `    timeout-minutes: ${INGEST_TIMEOUT_MINUTES}`,
+  ]);
   assert.equal(source.includes("windows-"), false);
   assert.equal(source.includes("macos-"), false);
+});
+
+test("ingest installs production dependencies without lifecycle scripts", () => {
+  const ingest = readRepoFile(WORKFLOW_PATH);
+  const ci = readRepoFile(".github/workflows/ci.yml");
+
+  assert.equal(ingest.includes(PROD_INSTALL), true);
+  assert.equal(ci.includes(PROD_INSTALL), true);
+  assert.equal(ci.includes("DATABASE_URL is required"), true);
 });
 
 test("manual dispatch passes optional dates straight through", () => {
@@ -185,6 +261,19 @@ test("manual dispatch passes optional dates straight through", () => {
   assert.equal(countOf(source, "type: string"), 2);
   assert.match(cli, /INGEST_TIMESTART: \$\{\{ inputs\.INGEST_TIMESTART \}\}/);
   assert.match(cli, /INGEST_TIMEEND: \$\{\{ inputs\.INGEST_TIMEEND \}\}/);
+});
+
+test("readRepoFile names a missing file", () => {
+  const missing = "does-not-exist.yml";
+
+  assert.throws(
+    () => readRepoFile(missing),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message, `${MISSING_REPO_FILE}: ${missing}`);
+      return true;
+    },
+  );
 });
 
 test("npm run ingest starts scripts/ingest.ts", () => {
@@ -208,4 +297,30 @@ test("readme states the write-access risk and reuses the rotation block", () => 
   assert.match(readme, /least privilege/);
   assert.equal(fence.length > 0, true);
   assert.equal(readme.includes(fence), true);
+  assert.equal(readme.includes("`db/README.md` section 4"), true);
+});
+
+test("password files stay outside the repo", () => {
+  const ignore = readRepoFile(".gitignore");
+  const dbReadme = readRepoFile("db/README.md");
+
+  assert.equal(ignore.includes("\npw.txt\n"), true);
+  assert.equal(ignore.includes("\n*.pw\n"), true);
+  assert.equal(dbReadme.includes(PASSWORD_FILE), true);
+  assert.equal(dbReadme.includes("> pw.txt"), false);
+  assert.equal(readRepoFile("README.md").includes("> pw.txt"), false);
+});
+
+test("rio_ingest_gh rejects a drifted membership in the login script and both rotation blocks", () => {
+  const login = readRepoFile("db/manual/create_login_roles.sql");
+  const dbReadme = readRepoFile("db/README.md");
+  const readme = readRepoFile("README.md");
+
+  for (const source of [login, dbReadme, readme]) {
+    assert.equal(source.includes(MEMBERSHIP_DRIFT), true);
+    assert.equal(source.includes("count(DISTINCT roleid)"), true);
+    assert.equal(source.includes("inherit_option"), true);
+    assert.equal(source.includes("admin_option"), true);
+    assert.equal(source.includes("'rio_ingest'::regrole"), true);
+  }
 });

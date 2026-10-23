@@ -32,6 +32,23 @@ jobs:
 
       - run: npm test
 
+      - name: Prove ingest loads without devDependencies
+        run: |
+          workdir="$(mktemp -d)"
+          cp package.json package-lock.json "$workdir/"
+          cp -a scripts src "$workdir/"
+          cd "$workdir"
+          npm ci --omit=dev --ignore-scripts
+          node --input-type=module -e "await import('./scripts/ingest.ts')"
+          code=0
+          node scripts/ingest.ts >cli-out.txt 2>cli-err.txt || code=$?
+          if [[ "$code" -ne 1 ]]; then
+            echo "expected exit 1 without DATABASE_URL, got ${code}" >&2
+            cat cli-err.txt >&2
+            exit 1
+          fi
+          grep -F -q "DATABASE_URL is required" cli-err.txt
+
   db:
     runs-on: ubuntu-latest
     timeout-minutes: 10
