@@ -18,6 +18,7 @@ const SKEW_NOW = new Date("2026-10-22T08:00:00.000Z");
 const SHORT_TIMEOUT_MS = 20;
 const EMPTY_BODY_CAP_BYTES = 0;
 const ATTEMPTS_WITH_ONE_RETRY = 2;
+const INVALID_UTF8_LEAD_BYTE = 0xff;
 
 function okFetch(body: string): FetchLike {
   return async () => new Response(body, { status: 200 });
@@ -163,8 +164,6 @@ describe("loadRiverPage", () => {
     expect(seen.map((view) => view.kind)).toEqual(["unavailable", "unavailable"]);
   });
 });
-
-const INVALID_UTF8_LEAD_BYTE = 0xff;
 
 async function expectUnavailable(fetch: FetchLike): Promise<void> {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
