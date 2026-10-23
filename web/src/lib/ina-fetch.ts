@@ -61,11 +61,27 @@ async function readResponse(
 ): Promise<string> {
   const response = await deps.fetch(url, requestInit(signal));
   if (!response.ok) {
-    await response.body?.cancel();
+    await discardBody(response);
     throw new InaHttpError(response.status);
   }
   const bytes = await readCappedBytes(response, deps.maxBytes ?? INA_MAX_BYTES);
   return decodeUtf8(bytes);
+}
+
+async function discardBody(response: Response): Promise<void> {
+  try {
+    return await cancelResponseBody(response);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+async function cancelResponseBody(response: Response): Promise<void> {
+  const body = response.body;
+  if (body === null) {
+    return;
+  }
+  return await body.cancel();
 }
 
 function requestInit(signal: AbortSignal): RequestInit {

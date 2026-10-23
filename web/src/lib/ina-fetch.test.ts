@@ -19,6 +19,7 @@ const SHORT_TIMEOUT_MS = 20;
 const STREAM_CAP_BYTES = 16;
 const DECLARED_LENGTH_CAP_BYTES = 100;
 const EXACT_CAP_BYTES = 2;
+const HTTP_ERROR_STATUS = 503;
 
 type Captured = { url: string; init: RequestInit };
 
@@ -96,6 +97,23 @@ describe("fetchSeries18Text", () => {
 
     await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
     expect(calls).toBe(SINGLE_ATTEMPT);
+  });
+
+  test("a rejected body cancel still throws InaHttpError", async () => {
+    const cancelError = new Error("cancel failed");
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return responseWithFailingCancel(cancelError);
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
+      expect(calls).toBe(SINGLE_ATTEMPT);
+      expect(logged).toHaveBeenCalledWith(cancelError);
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   test("times out through AbortSignal and retries once", async () => {
@@ -290,6 +308,15 @@ function fetchLinked(fetch: FetchLike, extra: Partial<Series18FetchDeps> = {}): 
 
 function okFetch(): FetchLike {
   return async () => new Response(BODY, { status: 200 });
+}
+
+function responseWithFailingCancel(cancelError: Error): Response {
+  const stream = new ReadableStream<Uint8Array>({
+    async cancel() {
+      throw cancelError;
+    },
+  });
+  return new Response(stream, { status: HTTP_ERROR_STATUS });
 }
 
 function hangingFetch(hangMs: number): FetchLike {
