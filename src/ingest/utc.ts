@@ -1,3 +1,5 @@
+import { parseDigits } from "../parse-digits.ts";
+
 const INSTANT =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -41,12 +43,12 @@ function readFields(match: RegExpExecArray | null): InstantFields | null {
 function calendarFields(
   match: RegExpExecArray,
 ): Omit<InstantFields, "millis" | "offsetMinutes"> | null {
-  const year = digits(match[1]);
-  const month = digits(match[2]);
-  const day = digits(match[3]);
-  const hour = digits(match[4]);
-  const minute = digits(match[5]);
-  const second = digits(match[6]);
+  const year = parseDigits(match[1]);
+  const month = parseDigits(match[2]);
+  const day = parseDigits(match[3]);
+  const hour = parseDigits(match[4]);
+  const minute = parseDigits(match[5]);
+  const second = parseDigits(match[6]);
   if (
     year === null ||
     month === null ||
@@ -81,7 +83,7 @@ function millisOf(fraction: string | undefined): number | null {
   if (extra.length > 0 && /[^0]/.test(extra)) {
     return null;
   }
-  return digits(`${fraction}000`.slice(0, 3));
+  return parseDigits(`${fraction}000`.slice(0, 3));
 }
 
 function offsetOf(zone: string | undefined): number | null {
@@ -92,21 +94,10 @@ function offsetOf(zone: string | undefined): number | null {
     return 0;
   }
   const sign = zone.startsWith("-") ? -1 : 1;
-  const hours = digits(zone.slice(1, 3));
-  const minutes = digits(zone.slice(4, 6));
+  const hours = parseDigits(zone.slice(1, 3));
+  const minutes = parseDigits(zone.slice(4, 6));
   if (hours === null || minutes === null) {
     return null;
   }
   return sign * (hours * 60 + minutes);
-}
-
-function digits(value: string | undefined): number | null {
-  if (value === undefined || !/^\d+$/.test(value)) {
-    return null;
-  }
-  let parsed = 0;
-  for (const char of value) {
-    parsed = parsed * 10 + (char.charCodeAt(0) - 48);
-  }
-  return parsed;
 }

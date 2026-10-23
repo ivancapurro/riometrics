@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { runCli } from "../scripts/ingest.ts";
-import { assertTlsDatabaseUrl } from "../src/ingest/database-url.ts";
+import { readTlsDatabaseUrl } from "../src/ingest/database-url.ts";
 import { readDateRange } from "../src/ingest/date-range.ts";
 import { IngestError } from "../src/ingest/errors.ts";
 import {
@@ -23,20 +23,20 @@ test("accepts require and verify-full when the parameter case differs", () => {
   const requireUrl = databaseUrl({ extraQuery: "SSLMODE=REQUIRE" });
   const verifyUrl = databaseUrl({ extraQuery: "sslmode=Verify-Full" });
 
-  assert.doesNotThrow(() => assertTlsDatabaseUrl(requireUrl));
-  assert.doesNotThrow(() => assertTlsDatabaseUrl(verifyUrl));
+  assert.doesNotThrow(() => readTlsDatabaseUrl(requireUrl));
+  assert.doesNotThrow(() => readTlsDatabaseUrl(verifyUrl));
 });
 
 test("accepts a url when every sslmode value is strong", () => {
   const url = databaseUrl({ extraQuery: "sslmode=require&sslmode=verify-full" });
 
-  assert.doesNotThrow(() => assertTlsDatabaseUrl(url));
+  assert.doesNotThrow(() => readTlsDatabaseUrl(url));
 });
 
 test("rejects a weak sslmode regardless of letter case and does not echo the password", () => {
   const url = databaseUrl({ extraQuery: "sslmode=DISABLE" });
 
-  const message = ingestMessage(() => assertTlsDatabaseUrl(url));
+  const message = ingestMessage(() => readTlsDatabaseUrl(url));
 
   assert.match(message, /require, verify-ca, or verify-full/);
   assert.equal(message.includes(LONG_PASSWORD), false);
@@ -51,7 +51,7 @@ test("rejects a non-postgres scheme, a missing user, a missing database, and a n
     "not a url",
   ];
 
-  const messages = urls.map((url) => ingestMessage(() => assertTlsDatabaseUrl(url)));
+  const messages = urls.map((url) => ingestMessage(() => readTlsDatabaseUrl(url)));
 
   for (const message of messages) {
     assert.equal(message.includes(LONG_PASSWORD), false);
@@ -67,7 +67,7 @@ test("rejects a non-postgres scheme, a missing user, a missing database, and a n
 test("accepts a strong url surrounded by whitespace", () => {
   const url = ` ${databaseUrl({ sslmode: "require" })}\n`;
 
-  assert.equal(assertTlsDatabaseUrl(url), url.trim());
+  assert.equal(readTlsDatabaseUrl(url).href, url.trim());
 });
 
 test("accepts a range that starts and ends on the same real date", () => {

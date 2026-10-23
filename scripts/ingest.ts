@@ -1,13 +1,18 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { FetchLike } from "../src/ina/types.ts";
+import {
+  allFetchedRowsRejected,
+  allRejectedMessage,
+  type FetchOutcome,
+} from "../src/ingest/all-rows-rejected.ts";
 import { FETCH_PHASE_MS, PERSIST_PHASE_MS, RECORD_PHASE_MS } from "../src/ingest/constants.ts";
 import { databaseSecrets, readTlsDatabaseUrl } from "../src/ingest/database-url.ts";
 import { rangeFromEnv } from "../src/ingest/date-range.ts";
 import { IngestError } from "../src/ingest/errors.ts";
 import { createSeries18Source } from "../src/ingest/ina-source.ts";
 import { createNeonReadingsStore } from "../src/ingest/neon-store.ts";
-import { ingestReadings } from "../src/ingest/orchestrate.ts";
+import { type IngestOutcome, ingestReadings } from "../src/ingest/orchestrate.ts";
 import type {
   Clock,
   InaClient,
@@ -15,6 +20,7 @@ import type {
   IngestRunRecord,
   PhaseDeadlines,
   ReadingsStore,
+  Redactor,
 } from "../src/ingest/ports.ts";
 import { createRedactor, redactError } from "../src/ingest/redact.ts";
 
@@ -61,11 +67,32 @@ async function reportRun(
 ): Promise<number> {
   const run = await ingestReadings(portsFor(input, databaseUrl, redact));
   input.stdout(formatRun(run));
+  return exitCode(run, redact, input.stderr);
+}
+
+function exitCode(run: IngestOutcome, redact: Redactor, stderr: (line: string) => void): number {
   if (!run.ok) {
-    input.stderr(run.error ?? "ingest failed");
+    stderr(run.error ?? "ingest failed");
     return 1;
   }
-  return 0;
+  return rejectedExit(run, redact, stderr);
+}
+
+function rejectedExit(
+  run: IngestOutcome,
+  redact: Redactor,
+  stderr: (line: string) => void,
+): number {
+  const outcome = fetchOutcome(run);
+  if (!allFetchedRowsRejected(outcome)) {
+    return 0;
+  }
+  stderr(redact(allRejectedMessage(outcome.fetched)));
+  return 1;
+}
+
+function fetchOutcome(run: IngestOutcome): FetchOutcome {
+  return { fetched: run.fetched, accepted: run.accepted };
 }
 
 function requiredDatabaseUrl(value: string | undefined): string {

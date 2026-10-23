@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ERROR_MAX_CHARS } from "../src/ingest/constants.ts";
+import { databaseSecrets, readTlsDatabaseUrl } from "../src/ingest/database-url.ts";
 import { createRedactor, redactError } from "../src/ingest/redact.ts";
 
 const PASSWORD = "pw-ingest-core-should-not-leak";
@@ -29,8 +30,10 @@ test("redacts a postgres connection string, a password, and a password= or useri
   assertSecretFree(redactError(error));
 });
 
+const CHARACTERS_PAST_THE_CAP = 500;
+
 test("redacts a secret that sits past the stored error cap", () => {
-  const message = `${"x".repeat(ERROR_MAX_CHARS + 500)} postgres://user:${PASSWORD}@db.example/riometrics`;
+  const message = `${"x".repeat(ERROR_MAX_CHARS + CHARACTERS_PAST_THE_CAP)} postgres://user:${PASSWORD}@db.example/riometrics`;
   const redacted = redactError(new Error(message));
 
   assert.equal(redacted.includes(PASSWORD), false);
@@ -45,5 +48,32 @@ test("redacts a bare 64 hex password supplied as a known secret", () => {
   const text = redactor(new Error(`token ${password} station=18`));
 
   assert.equal(text.includes(password), false);
+  assert.equal(text.includes("station=18"), true);
+});
+
+test("redacts a percent-encoded database password from its decoded form", () => {
+  const encoded = "pw%40edge%2Fsecret";
+  const decoded = "pw@edge/secret";
+  const href = `postgresql://rio:${encoded}@db.example/riometrics?sslmode=require`;
+  const database = readTlsDatabaseUrl(href);
+  const redactor = createRedactor({ knownSecrets: databaseSecrets(database) });
+
+  const text = redactor(new Error(decoded));
+
+  assert.equal(database.decodedPassword, decoded);
+  assert.equal(text.includes(decoded), false);
+  assert.equal(text.includes(encoded), false);
+  assert.equal(text.includes("password="), false);
+  assert.doesNotMatch(text, /[^\s/:@]+:[^\s/:@]+@/);
+  assert.match(text, /\[redacted\]/);
+});
+
+test("redacts a json password that contains an escaped quote", () => {
+  const secret = String.raw`pw\"edge-should-not-leak`;
+  const message = `{"password":"${secret}"} station=18`;
+
+  const text = redactError(new Error(message));
+
+  assert.equal(text.includes("edge-should-not-leak"), false);
   assert.equal(text.includes("station=18"), true);
 });

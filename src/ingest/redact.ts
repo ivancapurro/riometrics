@@ -36,7 +36,7 @@ function redactPatterns(text: string): string {
   );
   const withoutUserinfo = withoutPasswords.replace(/[^\s/:@]+:[^\s/:@]+@/g, REDACTED);
   const withoutJson = withoutUserinfo.replace(
-    /"password"\s*:\s*"[^"\\]*"/gi,
+    /"password"\s*:\s*"(?:[^"\\]|\\.)*"/gi,
     `"password":"${REDACTED}"`,
   );
   return withoutJson.replace(/Bearer\s+[^\s]+/gi, `Bearer ${REDACTED}`);
@@ -49,7 +49,7 @@ function extractedSecrets(text: string): string[] {
   }
   collect(secrets, text, /password\s*=\s*([^\s&'"<>]+)/gi);
   collect(secrets, text, /[^\s/:@]+:([^\s/:@]+)@/g);
-  collect(secrets, text, /"password"\s*:\s*"([^"\\]*)"/gi);
+  collect(secrets, text, /"password"\s*:\s*"((?:[^"\\]|\\.)*)"/gi);
   collect(secrets, text, /Bearer\s+([^\s]+)/gi);
   return secrets;
 }

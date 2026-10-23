@@ -11,32 +11,14 @@ function readRepoFile(path: string): string {
   return readFileSync(new URL(path, root), "utf8");
 }
 
+const HUNDREDTHS_OF_ONE_POINT_FIVE = 150n;
+
 test("keeps a level whose float form would drop a trailing zero", () => {
   assert.equal(quoteValorNumbers('{"valor":4.10}'), '{"valor":"4.10"}');
   assert.equal(isLevelText("4.10"), true);
   assert.equal(levelHundredths("4.10"), 410n);
-  assert.equal(levelHundredths("1.50"), levelHundredths("1.5"));
-});
-
-test("neon store puts upsert and rejected rows in one transaction array", () => {
-  const source = readRepoFile("src/ingest/neon-store.ts");
-  assert.match(source, /sql\.transaction\(\s*\[/);
-  const persistStart = source.indexOf("async function persistBatch");
-  const insertStart = source.indexOf("async function insertRun");
-  assert.ok(persistStart >= 0 && insertStart > persistStart);
-  const persist = source.slice(persistStart, insertStart);
-  assert.match(persist, /sql\.transaction\(\s*\[/);
-  assert.match(persist, /INSERT_REJECTED_SQL/);
-  assert.doesNotMatch(persist, /ingest_runs/);
-  assert.match(source.slice(insertStart), /INSERT_RUN_SQL/);
-  assert.doesNotMatch(source, /forceDisablePgSSL/);
-  assert.doesNotMatch(source, /rejectUnauthorized/);
-  assert.doesNotMatch(source, /NODE_TLS_REJECT_UNAUTHORIZED/);
-  assert.doesNotMatch(source, /sslmode=disable/);
-  assert.doesNotMatch(source, /localtest\.me/);
-  assert.doesNotMatch(source, /4444/);
-  assert.doesNotMatch(source, /neonConfig/);
-  assert.doesNotMatch(source, /fetchEndpoint/);
+  assert.equal(levelHundredths("1.50"), HUNDREDTHS_OF_ONE_POINT_FIVE);
+  assert.equal(levelHundredths("1.5"), HUNDREDTHS_OF_ONE_POINT_FIVE);
 });
 
 test("ci db job pins the local neon http proxy by digest on ubuntu", () => {

@@ -127,7 +127,7 @@ describe("neon http adapter", {
     });
   });
 
-  test("rolls back the readings write when the batch violates a check and still records the run", async () => {
+  test("rolls back the readings write when the batch violates a check", async () => {
     await withProxy(async (databaseUrl, adminUrl) => {
       const admin = neon(adminUrl);
       const store = storeFor(databaseUrl);
@@ -135,6 +135,16 @@ describe("neon http adapter", {
       await store.persist(batch([accepted("2.25", LATER_FETCHED_AT)], []), signal());
       await assert.rejects(() => store.persist(impossibleBatch(), signal()));
       assert.equal(await levelIs(admin, "2.25"), true);
+      await clearCase(admin);
+    });
+  });
+
+  test("records the run after the readings transaction fails", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      const store = storeFor(databaseUrl);
+      await clearCase(admin);
+      await assert.rejects(() => store.persist(impossibleBatch(), signal()));
       await store.recordRun(
         {
           source: "INA",

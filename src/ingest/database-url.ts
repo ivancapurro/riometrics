@@ -11,10 +11,6 @@ export type TlsDatabaseUrl = {
   userHost: string;
 };
 
-export function assertTlsDatabaseUrl(databaseUrl: string): string {
-  return readTlsDatabaseUrl(databaseUrl).href;
-}
-
 export function readTlsDatabaseUrl(databaseUrl: string): TlsDatabaseUrl {
   const href = databaseUrl.trim();
   const url = parseDatabaseUrl(href);
@@ -23,7 +19,7 @@ export function readTlsDatabaseUrl(databaseUrl: string): TlsDatabaseUrl {
   return {
     href,
     password: encodedPassword(href),
-    decodedPassword: url.password,
+    decodedPassword: decodePercent(url.password),
     userHost: `${url.username}@${url.hostname}`,
   };
 }
@@ -68,4 +64,12 @@ function assertStrongTls(modes: readonly string[]): void {
 function encodedPassword(href: string): string {
   const match = /:\/\/[^:/?#]*:([^@/]*)@/.exec(href);
   return match?.[1] ?? "";
+}
+
+function decodePercent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }

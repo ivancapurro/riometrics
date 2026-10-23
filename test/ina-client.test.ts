@@ -240,3 +240,41 @@ test("fetchObservations requires both YYYY-MM-DD dates before calling fetch", as
   );
   assert.equal(calls, 0);
 });
+
+test("fetchObservations says YYYY-MM-DD when the date format is wrong", async () => {
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  };
+  const client = createInaClient({ fetch: fetchImpl, retryDelayMs: 0 });
+
+  await assert.rejects(
+    () => client.fetchObservations({ timestart: "22-10-2026", timeend: "2026-10-22" }),
+    (error: unknown) => {
+      assert.ok(error instanceof InaRequestError);
+      assert.equal(error.message, "INA timestart must be YYYY-MM-DD");
+      return true;
+    },
+  );
+  assert.equal(calls, 0);
+});
+
+test("fetchObservations says a real calendar date when the day does not exist", async () => {
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  };
+  const client = createInaClient({ fetch: fetchImpl, retryDelayMs: 0 });
+
+  await assert.rejects(
+    () => client.fetchObservations({ timestart: "2026-02-31", timeend: "2026-10-22" }),
+    (error: unknown) => {
+      assert.ok(error instanceof InaRequestError);
+      assert.equal(error.message, "INA timestart must be a real calendar date");
+      return true;
+    },
+  );
+  assert.equal(calls, 0);
+});

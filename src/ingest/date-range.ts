@@ -2,6 +2,8 @@ import { isRealCalendarDate } from "../ina/calendar-date.ts";
 import { ART_OFFSET_MINUTES, LOOKBACK_DAYS } from "./constants.ts";
 import { IngestError } from "./errors.ts";
 
+const DAY_MS = 86_400_000;
+
 export type DateRange = {
   timestart: string;
   timeend: string;
@@ -17,10 +19,13 @@ export function readDateRange(env: Record<string, string | undefined>): DateRang
 }
 
 export function rangeFromEnv(env: Record<string, string | undefined>, now: Date): DateRange {
-  if (env.INGEST_TIMESTART === undefined && env.INGEST_TIMEEND === undefined) {
+  if (absent(env.INGEST_TIMESTART) && absent(env.INGEST_TIMEEND)) {
     return lookbackRange(now);
   }
-  return readDateRange(env);
+  return readDateRange({
+    INGEST_TIMESTART: absent(env.INGEST_TIMESTART) ? undefined : env.INGEST_TIMESTART,
+    INGEST_TIMEEND: absent(env.INGEST_TIMEEND) ? undefined : env.INGEST_TIMEEND,
+  });
 }
 
 /** `timeend` is the ART calendar date. `timestart` is that date minus `days`. */
@@ -41,18 +46,11 @@ function artDate(now: Date): string {
   return shifted.toISOString().slice(0, 10);
 }
 
-function shiftDate(isoDate: string, deltaDays: number): string {
-  const year = digits(isoDate.slice(0, 4));
-  const month = digits(isoDate.slice(5, 7));
-  const day = digits(isoDate.slice(8, 10));
-  const utc = new Date(Date.UTC(year, month - 1, day + deltaDays));
-  return utc.toISOString().slice(0, 10);
+function absent(value: string | undefined): boolean {
+  return value === undefined || value === "";
 }
 
-function digits(value: string): number {
-  let parsed = 0;
-  for (const char of value) {
-    parsed = parsed * 10 + (char.charCodeAt(0) - 48);
-  }
-  return parsed;
+function shiftDate(isoDate: string, deltaDays: number): string {
+  const start = Date.parse(`${isoDate}T00:00:00Z`);
+  return new Date(start + deltaDays * DAY_MS).toISOString().slice(0, 10);
 }

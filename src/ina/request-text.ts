@@ -1,3 +1,4 @@
+import { parseDigits } from "../parse-digits.ts";
 import { INA_MAX_BYTES } from "./constants.ts";
 import { InaRequestError } from "./errors.ts";
 import type { FetchLike } from "./types.ts";
@@ -29,7 +30,7 @@ export async function requestText(url: string, options: RequestTextOptions): Pro
   let failure: unknown;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (attempt > 0) {
-      await pause(options.retryDelayMs, options.signal);
+      await pause(options.retryDelayMs, options.signal, attempt + 1);
     }
     const outcome = await oneAttempt(url, options);
     if (outcome.kind === "error" && options.signal?.aborted === true) {
@@ -110,9 +111,9 @@ function isTransient(status: number): boolean {
   return TRANSIENT_STATUSES.has(status);
 }
 
-async function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
+async function pause(ms: number, signal: AbortSignal | undefined, attempt: number): Promise<void> {
   if (signal?.aborted === true) {
-    throw failedRequest(1, signal.reason);
+    throw failedRequest(attempt, signal.reason);
   }
   if (ms <= 0) {
     return;
@@ -120,7 +121,7 @@ async function pause(ms: number, signal: AbortSignal | undefined): Promise<void>
   try {
     await wait(ms, signal);
   } catch (error) {
-    throw failedRequest(1, error);
+    throw failedRequest(attempt, error);
   }
 }
 
@@ -180,19 +181,7 @@ async function readStream(
 }
 
 function declaredLength(response: Response): number | null {
-  const header = response.headers.get("content-length");
-  if (header === null || !/^\d+$/.test(header)) {
-    return null;
-  }
-  return digits(header);
-}
-
-function digits(value: string): number {
-  let parsed = 0;
-  for (const char of value) {
-    parsed = parsed * 10 + (char.charCodeAt(0) - 48);
-  }
-  return parsed;
+  return parseDigits(response.headers.get("content-length") ?? undefined);
 }
 
 function concatBytes(chunks: readonly Uint8Array[], total: number): Uint8Array {

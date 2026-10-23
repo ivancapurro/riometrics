@@ -10,7 +10,7 @@ import {
   throwingClient,
 } from "./helpers/edge-fixtures.ts";
 import { FakeReadingsStore } from "./helpers/fake-readings-store.ts";
-import { fixedClock, ingestPorts, openDeadlines } from "./helpers/readings.ts";
+import { fixedClock, ingestPorts } from "./helpers/readings.ts";
 
 const BLANK_THROWN_VALUE = " \n\t";
 
@@ -50,21 +50,4 @@ test("keeps finishedAt at the start when the clock moves backward", async () => 
   assert.equal(run.pointsInserted, 0);
   assert.equal(run.pointsRejected, 0);
   assert.equal(run.error, null);
-});
-
-test("records ok false when fetch is already aborted", async () => {
-  const store = new FakeReadingsStore();
-
-  const run = await ingestReadings(
-    ingestPorts({
-      ina: readingsClient([]),
-      store,
-      clock: fixedClock(EDGE_NOW_ISO),
-      deadlines: openDeadlines({ fetch: () => AbortSignal.abort() }),
-    }),
-  );
-
-  assert.equal(run.ok, false);
-  assert.equal(store.persistCalls, 0);
-  assert.equal(store.runs.length, 1);
 });

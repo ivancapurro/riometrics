@@ -6,6 +6,8 @@ export const SERIES_18_OBSERVATIONS_URL =
   "https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones";
 export const INA_USER_AGENT = "riometrics (github.com/ivancapurro/riometrics)";
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 export function series18ObservationsUrl(range: InaDateRange): string {
   assertDateOnly(range.timestart, "timestart");
   assertDateOnly(range.timeend, "timeend");
@@ -23,6 +25,9 @@ export function series18Url(range: InaDateRange): string {
 }
 
 function assertDateOnly(value: string, label: "timestart" | "timeend"): void {
+  if (!DATE_ONLY.test(value)) {
+    throw new InaRequestError(`INA ${label} must be YYYY-MM-DD`);
+  }
   if (!isRealCalendarDate(value)) {
     throw new InaRequestError(`INA ${label} must be a real calendar date`);
   }

@@ -1,6 +1,5 @@
 /**
- * These tests state behavior the ingest should have. They fail on the current
- * production code, so each one is marked todo and stays out of the passing set.
+ * Regression tests for validation and redaction. Each one must pass.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
