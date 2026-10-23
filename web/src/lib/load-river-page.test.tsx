@@ -117,8 +117,11 @@ describe("loadRiverPage", () => {
     expect(oversized.kind).toBe("unavailable");
   });
 
-  test("an empty array is sin dato", async () => {
-    const view = await loadRiverPage(loadDeps(okFetch("[]")));
+  test.each([
+    ["an empty array", "[]"],
+    ["an array whose rows are all invalid", rawSeries([rawObservation({ valorText: "1e1" })])],
+  ])("%s is sin dato", async (_label, body) => {
+    const view = await loadRiverPage(loadDeps(okFetch(body)));
     const html = renderReading(view);
 
     expect(view).toMatchObject({ kind: "empty", emptyMessage: EMPTY_READINGS_TEXT });
@@ -127,46 +130,15 @@ describe("loadRiverPage", () => {
     expect(html).not.toContain(formatHeightMeters(0));
   });
 
-  test("an array whose rows are all invalid is sin dato", async () => {
-    const view = await loadRiverPage(
-      loadDeps(okFetch(rawSeries([rawObservation({ valorText: "1e1" })]))),
-    );
-    const html = renderReading(view);
-
-    expect(view).toMatchObject({ kind: "empty", emptyMessage: EMPTY_READINGS_TEXT });
-    expect(html).toContain(EMPTY_READINGS_TEXT);
-    expect(html).not.toContain(INA_UNAVAILABLE_TEXT);
-    expect(html).not.toContain(formatHeightMeters(0));
+  test.each([
+    ["broken JSON", "{"],
+    ["JSON that is not an array", '{"valor":7.77}'],
+  ])("%s is INA no responde", async (_label, body) => {
+    await expectUnavailable(okFetch(body));
   });
 
-  test("broken JSON is INA no responde", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      const view = await loadRiverPage(loadDeps(okFetch("{")));
-      const html = renderReading(view);
-
-      expect(view.kind).toBe("unavailable");
-      expect(html).toContain(INA_UNAVAILABLE_TEXT);
-      expect(html).not.toContain(EMPTY_READINGS_TEXT);
-      expect(consoleError).not.toHaveBeenCalled();
-    } finally {
-      consoleError.mockRestore();
-    }
-  });
-
-  test("JSON that is not an array is INA no responde", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      const view = await loadRiverPage(loadDeps(okFetch('{"valor":7.77}')));
-      const html = renderReading(view);
-
-      expect(view.kind).toBe("unavailable");
-      expect(html).toContain(INA_UNAVAILABLE_TEXT);
-      expect(html).not.toContain(EMPTY_READINGS_TEXT);
-      expect(consoleError).not.toHaveBeenCalled();
-    } finally {
-      consoleError.mockRestore();
-    }
+  test("a body that is not UTF-8 is INA no responde", async () => {
+    await expectUnavailable(notUtf8Fetch());
   });
 
   test("running the load again reads INA again and the promise settles", async () => {
@@ -191,6 +163,27 @@ describe("loadRiverPage", () => {
     expect(seen.map((view) => view.kind)).toEqual(["unavailable", "unavailable"]);
   });
 });
+
+const INVALID_UTF8_LEAD_BYTE = 0xff;
+
+async function expectUnavailable(fetch: FetchLike): Promise<void> {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    const view = await loadRiverPage(loadDeps(fetch));
+    const html = renderReading(view);
+    expect(view.kind).toBe("unavailable");
+    expect(html).toContain(INA_UNAVAILABLE_TEXT);
+    expect(html).not.toContain(EMPTY_READINGS_TEXT);
+    expect(consoleError).not.toHaveBeenCalled();
+  } finally {
+    consoleError.mockRestore();
+  }
+}
+
+function notUtf8Fetch(): FetchLike {
+  const bytes = new Uint8Array([INVALID_UTF8_LEAD_BYTE]);
+  return async () => new Response(bytes, { status: 200 });
+}
 
 function renderReading(view: RiverContentView): string {
   return renderToStaticMarkup(<RiverStatusPage view={view} onRetry={() => undefined} />);

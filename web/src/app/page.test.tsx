@@ -21,6 +21,8 @@ import { msAfterMorning, pageInput, reading, succeededVerification } from "../te
 import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
 
+const READING_DATE = "2026-10-22";
+
 function indexOfText(html: string, text: string): number {
   const index = html.indexOf(text);
   expect(index).toBeGreaterThanOrEqual(0);
@@ -157,7 +159,7 @@ test("a succeeded verification comes after the reference levels", () => {
 test("a stale reading renders the warning above the height", () => {
   const view = buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR) }));
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
-  const warning = indexOfText(html, formatStaleWarning("2026-10-22"));
+  const warning = indexOfText(html, formatStaleWarning(READING_DATE));
   const height = indexOfText(html, "7,77 m");
 
   expect(warning).toBeLessThan(height);
