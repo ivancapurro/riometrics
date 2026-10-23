@@ -4,6 +4,7 @@ import {
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
+  PAGE_TITLE,
   RECENT_AGE_LABEL,
   RETRY_LABEL,
   VERIFICATION_LABEL,
@@ -15,6 +16,10 @@ const STALE_EXAMPLE_DATE = "2026-09-01";
 const REFERENCE_LINE = "Alerta 6,50\u00A0m · Evacuación 7,00\u00A0m (fuente: INA)";
 const STALE_WARNING_ON_1_SEPTEMBER =
   "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.";
+
+test("the page title is Río Paraná en Paso de la Patria", () => {
+  expect(PAGE_TITLE).toBe("Río Paraná en Paso de la Patria");
+});
 
 test("the empty state says El INA no tiene lecturas recientes", () => {
   expect(EMPTY_READINGS_TEXT).toBe("El INA no tiene lecturas recientes");
