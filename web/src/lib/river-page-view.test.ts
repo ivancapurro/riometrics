@@ -4,7 +4,7 @@ import { MS_PER_HOUR } from "./constants";
 import { buildRiverPageView } from "./river-page-view";
 import type { RiverPageView } from "./types";
 
-const REFERENCE = "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)";
+const REFERENCE = "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)";
 const STALE = "Dato viejo: el INA no publicó la lectura de hoy. La altura real puede ser otra.";
 const PREVIOUS = reading({ height: "7,65", calendarDate: "2026-10-21" });
 
@@ -20,9 +20,9 @@ describe("buildRiverPageView", () => {
   test("shows the fresh 7,77 m evacuation reading without a stale warning", () => {
     const view = asReading(buildRiverPageView(pageInput()));
 
-    expect(view.heightLabel).toBe("7,77 m");
+    expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~16 h");
+    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~16 h");
     expect(view.trendLine).toBeNull();
     expect(view.clockSkewMs).toBeNull();
     expect(view.referenceLevelsLine).toBe(REFERENCE);
@@ -33,7 +33,7 @@ describe("buildRiverPageView", () => {
   test("says the river rose 12 cm since the previous day", () => {
     const view = asReading(buildRiverPageView(pageInput({ previousDay: PREVIOUS })));
 
-    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
+    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
   });
 
   test("says the river fell 5 cm since the previous day", () => {
@@ -43,7 +43,7 @@ describe("buildRiverPageView", () => {
       ),
     );
 
-    expect(view.trendLine).toBe("baja 5 cm desde el 21/10");
+    expect(view.trendLine).toBe("baja 5 cm desde el 21/10");
   });
 
   test("says the river is level with the previous day", () => {
@@ -64,10 +64,10 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.staleWarning).toBe(STALE);
-    expect(view.heightLabel).toBe("7,77 m");
+    expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~34 h");
-    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
+    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~34 h");
+    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
   });
 
   test("does not warn at exactly 34 h", () => {
@@ -76,7 +76,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.staleWarning).toBeNull();
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~34 h");
+    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~34 h");
   });
 
   test("from 48 h the morning line is in days and the reading is stale", () => {
@@ -84,7 +84,7 @@ describe("buildRiverPageView", () => {
       buildRiverPageView(pageInput({ now: msAfterMorning(48 * MS_PER_HOUR) })),
     );
 
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace 2 días");
+    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace 2 días");
     expect(view.staleWarning).toBe(STALE);
   });
 
@@ -100,7 +100,7 @@ describe("buildRiverPageView", () => {
       expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · recién");
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(view.staleWarning).toBeNull();
-      expect(view.heightLabel).toBe("7,77 m");
+      expect(view.heightLabel).toBe("7,77 m");
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
@@ -117,7 +117,7 @@ describe("buildRiverPageView", () => {
       ),
     );
 
-    expect(view.heightLabel).toBe("7,77 m");
+    expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
     expect(view.staleWarning).toBeNull();
     expect(view.verificationLine).toBe("Última verificación falló: 22/10 15:17 (ART)");
@@ -166,10 +166,10 @@ describe("buildRiverPageView", () => {
   });
 
   test.each([
-    ["6,49", "6,49 m", "Normal"],
-    ["6,50", "6,50 m", "Alerta"],
-    ["6,99", "6,99 m", "Alerta"],
-    ["7,00", "7,00 m", "Evacuación"],
+    ["6,49", "6,49 m", "Normal"],
+    ["6,50", "6,50 m", "Alerta"],
+    ["6,99", "6,99 m", "Alerta"],
+    ["7,00", "7,00 m", "Evacuación"],
   ] as const)("maps %s to %s and %s", (height, heightLabel, statusLabel) => {
     const view = asReading(
       buildRiverPageView(

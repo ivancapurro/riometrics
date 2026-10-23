@@ -34,13 +34,13 @@ describe("loadRiverPage", () => {
     if (view.kind !== "reading") {
       return;
     }
-    expect(view.heightLabel).toBe("7,77 m");
+    expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~9 h");
-    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
+    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~9 h");
+    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
     expect(view.staleWarning).toBeNull();
     expect(warnings).toEqual([]);
-    expect(html).toContain("7,77 m");
+    expect(html).toContain("7,77 m");
     expect(html).not.toContain("<script>alert");
     expect(html).not.toContain("alert(1)");
   });
@@ -141,7 +141,7 @@ describe("loadRiverPage", () => {
     for (const view of [empty, invalid, discarded]) {
       const html = renderReading(view);
       expect(html).toContain("el INA no tiene lecturas recientes");
-      expect(html).not.toContain("0,00 m");
+      expect(html).not.toContain("0,00 m");
     }
   });
 

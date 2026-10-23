@@ -1,5 +1,6 @@
 import { formatDayMonth, shiftCalendarDate } from "./calendar-date";
 import { heightCentimeters } from "./height-centimeters";
+import { formatNumberUnit } from "./number-unit";
 import type { SeriesReading } from "./types";
 
 export type DailyComparison = {
@@ -27,10 +28,10 @@ export function compareWithPreviousDay(readings: readonly SeriesReading[]): Dail
 
 function trendText(deltaCm: number, when: string): string {
   if (deltaCm > 0) {
-    return `sube ${deltaCm} cm desde el ${when}`;
+    return `sube ${formatNumberUnit(deltaCm, "cm")} desde el ${when}`;
   }
   if (deltaCm < 0) {
-    return `baja ${Math.abs(deltaCm)} cm desde el ${when}`;
+    return `baja ${formatNumberUnit(Math.abs(deltaCm), "cm")} desde el ${when}`;
   }
   return `igual desde el ${when}`;
 }

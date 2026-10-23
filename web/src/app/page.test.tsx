@@ -44,7 +44,7 @@ test("the live page starts in Spanish without sample data or a height", () => {
   expect(html).toContain(PAGE_TITLE);
   expect(html).toContain("Cargando la lectura del INA");
   expect(html).not.toContain("Datos de ejemplo");
-  expect(html).not.toContain("7,77 m");
+  expect(html).not.toContain("7,77 m");
   expect(html).not.toContain("dangerouslySetInnerHTML");
 });
 
@@ -64,7 +64,7 @@ test("the title is visible above the reading and is the document title", () => {
     </>,
   );
   const title = indexOfText(html, PAGE_TITLE);
-  const height = indexOfText(html, "7,77 m");
+  const height = indexOfText(html, "7,77 m");
 
   expect(html).toContain(`<h1 class="river-title">${PAGE_TITLE}</h1>`);
   expect(html).not.toContain("sr-only");
@@ -89,7 +89,7 @@ test("INA no responde shows no numbers and a retry button", () => {
   expect(html).toContain("Reintentar");
   expect(html).toContain('type="button"');
   expect(visibleText(html)).not.toMatch(/\d/);
-  expect(html).not.toContain("0,00 m");
+  expect(html).not.toContain("0,00 m");
   expect(html).not.toContain("Normal");
   expect(html).not.toContain("Alerta");
   expect(html).not.toContain("Evacuación");
@@ -103,11 +103,11 @@ test("sin dato has its own text and never shows 0 m", () => {
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
 
   expect(html).toContain("el INA no tiene lecturas recientes");
-  expect(html).not.toContain("0,00 m");
+  expect(html).not.toContain("0,00 m");
   expect(html).not.toContain('data-testid="river-height"');
   expect(html).not.toContain('data-testid="river-status"');
   expect(html).not.toContain("Reintentar");
-  expect(html).toContain("Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)");
+  expect(html).toContain("Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)");
 });
 
 test("a reading renders height, status, age, and trend as text in that order", () => {
@@ -119,11 +119,11 @@ test("a reading renders height, status, age, and trend as text in that order", (
   );
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
   const positions = [
-    indexOfText(html, "7,77 m"),
+    indexOfText(html, "7,77 m"),
     indexOfText(html, "Evacuación"),
-    indexOfText(html, "Lectura matinal del 22/10 · hace ~16 h"),
-    indexOfText(html, "sube 12 cm desde el 21/10"),
-    indexOfText(html, "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)"),
+    indexOfText(html, "Lectura matinal del 22/10 · hace ~16 h"),
+    indexOfText(html, "sube 12 cm desde el 21/10"),
+    indexOfText(html, "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)"),
   ];
 
   expect([...positions].sort((left, right) => left - right)).toEqual(positions);
@@ -134,7 +134,7 @@ test("a stale reading renders the warning above the height", () => {
   const view = buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR) }));
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
   const warning = indexOfText(html, STALE);
-  const height = indexOfText(html, "7,77 m");
+  const height = indexOfText(html, "7,77 m");
 
   expect(warning).toBeLessThan(height);
   expect(html).toContain("Evacuación");

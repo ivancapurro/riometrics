@@ -1,5 +1,6 @@
 import { CENTIMETERS_PER_METER } from "./constants";
 import { InvalidHeightError } from "./errors";
+import { formatNumberUnit } from "./number-unit";
 import { parseDigits } from "./parse-digits";
 
 const HEIGHT_TEXT = /^-?(?:0|[1-9]\d{0,2})(?:[.,]\d{1,2})?$/;
@@ -24,7 +25,8 @@ export function formatHeightMeters(centimeters: number): string {
   const absolute = Math.abs(cm);
   const whole = Math.trunc(absolute / CENTIMETERS_PER_METER);
   const fraction = absolute % CENTIMETERS_PER_METER;
-  return `${sign}${whole},${String(fraction).padStart(2, "0")} m`;
+  const meters = `${sign}${whole},${String(fraction).padStart(2, "0")}`;
+  return formatNumberUnit(meters, "m");
 }
 
 function signedCentimeters(text: string): number {

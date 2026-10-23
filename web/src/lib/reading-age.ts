@@ -7,6 +7,7 @@ import {
   STALE_READING_AFTER_HOURS,
 } from "./constants";
 import { InvalidClockError } from "./errors";
+import { formatNumberUnit } from "./number-unit";
 
 export function readingAgeMs(calendarDate: string, now: Date): number {
   return clockMs(now) - morningAnchor(calendarDate).getTime();
@@ -18,9 +19,9 @@ export function formatReadingAge(ageMs: number): string {
     return RECENT_AGE_LABEL;
   }
   if (ageMs < DAY_AGE_FROM_HOURS * MS_PER_HOUR) {
-    return `hace ~${roundedHourCount(ageMs)} h`;
+    return `hace ~${formatNumberUnit(roundedHourCount(ageMs), "h")}`;
   }
-  return `hace ${wholeDayCount(ageMs)} días`;
+  return `hace ${formatNumberUnit(wholeDayCount(ageMs), "días")}`;
 }
 
 export function isStaleReading(ageMs: number): boolean {
