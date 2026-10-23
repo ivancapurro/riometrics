@@ -1,11 +1,5 @@
 import { formatDayMonth } from "./calendar-date";
-import {
-  EMPTY_READINGS_TEXT,
-  INA_UNAVAILABLE_TEXT,
-  LOADING_TEXT,
-  RETRY_LABEL,
-  STALE_WARNING_TEXT,
-} from "./constants";
+import { EMPTY_READINGS_TEXT, INA_UNAVAILABLE_TEXT, LOADING_TEXT, RETRY_LABEL } from "./constants";
 import {
   formatHeightMeters,
   heightCentimeters,
@@ -14,6 +8,7 @@ import {
 import { formatReadingAge, isStaleReading, readingAgeMs } from "./reading-age";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { riverStatus } from "./river-status";
+import { formatStaleWarning } from "./stale-warning";
 import { formatDailyTrend } from "./trend";
 import type {
   BuildRiverPageInput,
@@ -94,7 +89,7 @@ function readingView(input: ReadingInput): ReadingPageView {
     trendLine: trendOf(input, centimeters),
     referenceLevelsLine: input.referenceLevelsLine,
     verificationLine: input.verificationLine,
-    staleWarning: isStaleReading(ageMs) ? STALE_WARNING_TEXT : null,
+    staleWarning: isStaleReading(ageMs) ? formatStaleWarning(input.reading.calendarDate) : null,
     clockSkewMs: ageMs < 0 ? -ageMs : null,
   };
 }

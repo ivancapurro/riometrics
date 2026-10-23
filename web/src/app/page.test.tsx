@@ -5,11 +5,10 @@ import { expect, test } from "vitest";
 import { RiverStatusPage } from "../components/river-status-page";
 import { MS_PER_HOUR, PAGE_TITLE } from "../lib/constants";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
+import { formatStaleWarning } from "../lib/stale-warning";
 import { msAfterMorning, pageInput, reading } from "../test/builders";
 import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
-
-const STALE = "Dato viejo: el INA no publicó la lectura de hoy. La altura real puede ser otra.";
 
 function indexOfText(html: string, text: string): number {
   const index = html.indexOf(text);
@@ -137,7 +136,7 @@ test("a reading renders height, status, age, and trend as text in that order", (
 test("a stale reading renders the warning above the height", () => {
   const view = buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR) }));
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
-  const warning = indexOfText(html, STALE);
+  const warning = indexOfText(html, formatStaleWarning("2026-10-22"));
   const height = indexOfText(html, "7,77 m");
 
   expect(warning).toBeLessThan(height);

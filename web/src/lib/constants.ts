@@ -43,5 +43,5 @@ export const EMPTY_READINGS_TEXT = "el INA no tiene lecturas recientes";
 export const LOADING_TEXT = "Cargando la lectura del INA…";
 export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura del río.";
 export const RETRY_LABEL = "Reintentar";
-export const STALE_WARNING_TEXT =
-  "Dato viejo: el INA no publicó la lectura de hoy. La altura real puede ser otra.";
+export const STALE_WARNING_LEAD = "Dato viejo";
+export const STALE_WARNING_TAIL = "La altura real puede ser otra.";

@@ -1,11 +1,16 @@
 import { describe, expect, test, vi } from "vitest";
 import { msAfterMorning, pageInput, reading } from "../test/builders";
-import { MS_PER_HOUR } from "./constants";
+import { morningAnchor } from "./art-time";
+import { MS_PER_DAY, MS_PER_HOUR } from "./constants";
+import { formatNumberUnit } from "./number-unit";
 import { buildRiverPageView } from "./river-page-view";
+import { formatStaleWarning } from "./stale-warning";
 import type { RiverPageView } from "./types";
 
 const REFERENCE = "Alerta 6,50 m · Evacuación 7,00 m (fuente: INA)";
-const STALE = "Dato viejo: el INA no publicó la lectura de hoy. La altura real puede ser otra.";
+const READING_DATE = "2026-10-22";
+const FIFTY_ONE_DAY_READING = "2026-09-01";
+const FIFTY_ONE_DAYS = 51;
 const PREVIOUS = reading({ height: "7,65", calendarDate: "2026-10-21" });
 
 function asReading(view: RiverPageView) {
@@ -63,7 +68,7 @@ describe("buildRiverPageView", () => {
       ),
     );
 
-    expect(view.staleWarning).toBe(STALE);
+    expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
     expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
     expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~34 h");
@@ -85,7 +90,30 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace 2 días");
-    expect(view.staleWarning).toBe(STALE);
+    expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
+  });
+
+  test("a reading 51 days old names that ART date in the stale warning", () => {
+    const now = new Date(
+      morningAnchor(FIFTY_ONE_DAY_READING).getTime() + FIFTY_ONE_DAYS * MS_PER_DAY,
+    );
+    const view = asReading(
+      buildRiverPageView(
+        pageInput({
+          reading: reading({ calendarDate: FIFTY_ONE_DAY_READING }),
+          now,
+          previousDay: null,
+          verification: null,
+        }),
+      ),
+    );
+
+    expect(view.staleWarning).toBe(
+      "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.",
+    );
+    expect(view.morningReadingLine).toBe(
+      `Lectura matinal del 01/09 · hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")}`,
+    );
   });
 
   test("a client clock behind the morning reading says recién without logging", () => {
