@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, type MockInstance, test, vi } from "vitest";
 
 import { rawObservation, rawSeries } from "../test/builders";
 import {
@@ -179,6 +179,191 @@ describe("fetchSeries18Text", () => {
     );
   });
 });
+
+describe("fetchSeries18Text without AbortSignal.any", () => {
+  const shortTimeoutMs = 20;
+  const hangMs = shortTimeoutMs * 5;
+
+  test("fetches when AbortSignal.any is missing and removes the abort listeners", async () => {
+    await withoutAbortSignalAny(() =>
+      withAbortSpies(async ({ listeners, cleared }) => {
+        await expect(fetchLinked(okFetch())).resolves.toBe(BODY);
+        expect(listeners.added).toBeGreaterThan(0);
+        expect(listeners.removed).toBe(listeners.added);
+        expect(cleared).toHaveBeenCalled();
+      }),
+    );
+  });
+
+  test("a timeout still becomes InaTimeoutError when AbortSignal.any is missing", async () => {
+    await withoutAbortSignalAny(() =>
+      withAbortSpies(async ({ listeners }) => {
+        const fetch = hangingFetch(hangMs);
+        await expect(fetchLinked(fetch, { timeoutMs: shortTimeoutMs })).rejects.toBeInstanceOf(
+          InaTimeoutError,
+        );
+        expect(listeners.added).toBeGreaterThan(0);
+        expect(listeners.removed).toBe(listeners.added);
+      }),
+    );
+  });
+
+  test("an external cancel still aborts when AbortSignal.any is missing", async () => {
+    await withoutAbortSignalAny(() =>
+      withAbortSpies(async ({ listeners }) => {
+        const controller = new AbortController();
+        let calls = 0;
+        const fetch: FetchLike = async () => {
+          calls += 1;
+          controller.abort(new DOMException("cancelled", "AbortError"));
+          throw controller.signal.reason;
+        };
+        await expect(fetchLinked(fetch, { signal: controller.signal })).rejects.toThrow(
+          "cancelled",
+        );
+        expect(calls).toBe(1);
+        expect(listeners.added).toBeGreaterThan(0);
+        expect(listeners.removed).toBe(listeners.added);
+      }),
+    );
+  });
+});
+
+async function withAbortSpies(
+  run: (spies: { listeners: AbortListenerSpy; cleared: MockInstance }) => Promise<void>,
+): Promise<void> {
+  const listeners = spyAbortListeners();
+  const cleared = vi.spyOn(globalThis, "clearTimeout");
+  try {
+    await run({ listeners, cleared });
+  } finally {
+    cleared.mockRestore();
+    listeners.restore();
+  }
+}
+
+function fetchLinked(fetch: FetchLike, extra: Partial<Series18FetchDeps> = {}): Promise<string> {
+  const controller = new AbortController();
+  return fetchSeries18Text(deps(fetch, { signal: controller.signal, ...extra }));
+}
+
+function okFetch(): FetchLike {
+  return async () => new Response(BODY, { status: 200 });
+}
+
+function hangingFetch(hangMs: number): FetchLike {
+  return async (_url, init) => {
+    await delay(hangMs);
+    if (init.signal?.aborted === true) {
+      throw init.signal.reason;
+    }
+    return new Response(BODY, { status: 200 });
+  };
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function withoutAbortSignalAny(run: () => Promise<void>): Promise<void> {
+  const descriptor = Object.getOwnPropertyDescriptor(AbortSignal, "any");
+  Object.defineProperty(AbortSignal, "any", {
+    configurable: true,
+    value: undefined,
+    writable: true,
+  });
+  try {
+    await run();
+  } finally {
+    restoreAbortSignalAny(descriptor);
+  }
+}
+
+function restoreAbortSignalAny(descriptor: PropertyDescriptor | undefined): void {
+  if (descriptor === undefined) {
+    return;
+  }
+  Object.defineProperty(AbortSignal, "any", descriptor);
+}
+
+type AbortListenerSpy = {
+  added: number;
+  removed: number;
+  restore: () => void;
+};
+
+type AbortListener = EventListenerOrEventListenerObject | null;
+type AbortListenerOptions = boolean | AddEventListenerOptions;
+
+function spyAbortListeners(): AbortListenerSpy {
+  const proto = AbortSignal.prototype;
+  const originalAdd = proto.addEventListener;
+  const originalRemove = proto.removeEventListener;
+  const counts = { added: 0, removed: 0 };
+  proto.addEventListener = countAbortAdds(counts, originalAdd);
+  proto.removeEventListener = countAbortRemoves(counts, originalRemove);
+  return listenerSpy(counts, () => {
+    proto.addEventListener = originalAdd;
+    proto.removeEventListener = originalRemove;
+  });
+}
+
+function countAbortAdds(
+  counts: { added: number },
+  original: AbortSignal["addEventListener"],
+): AbortSignal["addEventListener"] {
+  return function (
+    this: AbortSignal,
+    type: string,
+    listener: AbortListener,
+    options?: AbortListenerOptions,
+  ) {
+    if (listener === null) {
+      return;
+    }
+    if (type === "abort") {
+      counts.added += 1;
+    }
+    return original.call(this, type, listener, options);
+  };
+}
+
+function countAbortRemoves(
+  counts: { removed: number },
+  original: AbortSignal["removeEventListener"],
+): AbortSignal["removeEventListener"] {
+  return function (
+    this: AbortSignal,
+    type: string,
+    listener: AbortListener,
+    options?: AbortListenerOptions,
+  ) {
+    if (listener === null) {
+      return;
+    }
+    if (type === "abort") {
+      counts.removed += 1;
+    }
+    return original.call(this, type, listener, options);
+  };
+}
+
+function listenerSpy(
+  counts: { added: number; removed: number },
+  restore: () => void,
+): AbortListenerSpy {
+  return {
+    get added() {
+      return counts.added;
+    },
+    get removed() {
+      return counts.removed;
+    },
+    restore,
+  };
+}
 
 function recordingFetch(captured: Captured[], body: string): FetchLike {
   return async (url, init) => {
