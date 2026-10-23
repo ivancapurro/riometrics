@@ -26,6 +26,14 @@ function parsePayload(body: string): unknown {
 }
 
 function acceptedReadings(payload: readonly unknown[], now: Date): SeriesReading[] {
+  const readings = collectReadings(payload, now);
+  if (payload.length > 0 && readings.length === 0) {
+    throw new InaPayloadError("INA series 18 payload failed validation");
+  }
+  return readings;
+}
+
+function collectReadings(payload: readonly unknown[], now: Date): SeriesReading[] {
   const readings: SeriesReading[] = [];
   for (const item of payload) {
     const reading = acceptItem(item, now);

@@ -4,14 +4,21 @@ import { describe, expect, test, vi } from "vitest";
 import { RiverStatusPage } from "../components/river-status-page";
 import { rawObservation, rawSeries } from "../test/builders";
 import { MS_PER_HOUR } from "./constants";
-import { loadRiverPage, runRiverLoad } from "./load-river-page";
+import { type LoadRiverPageDeps, loadRiverPage, runRiverLoad } from "./load-river-page";
 import type { FetchLike, RiverContentView } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const SKEW_NOW = new Date("2026-10-22T08:00:00.000Z");
+const SHORT_TIMEOUT_MS = 20;
+const EMPTY_BODY_CAP_BYTES = 0;
+const ATTEMPTS_WITH_ONE_RETRY = 2;
 
 function okFetch(body: string): FetchLike {
   return async () => new Response(body, { status: 200 });
+}
+
+function loadDeps(fetch: FetchLike, extra: Partial<LoadRiverPageDeps> = {}): LoadRiverPageDeps {
+  return { fetch, now: () => NOW, warn: () => undefined, ...extra };
 }
 
 describe("loadRiverPage", () => {
@@ -21,13 +28,13 @@ describe("loadRiverPage", () => {
       rawObservation({ timestart: "2026-10-21T03:00:00.000Z", valorText: "7.65" }),
       rawObservation({ valorText: "7.77", nombre: "<script>alert(1)</script>" }),
     ]);
-    const view = await loadRiverPage({
-      fetch: okFetch(body),
-      now: () => NOW,
-      warn: (message) => {
-        warnings.push(message);
-      },
-    });
+    const view = await loadRiverPage(
+      loadDeps(okFetch(body), {
+        warn: (message) => {
+          warnings.push(message);
+        },
+      }),
+    );
     const html = renderReading(view);
 
     expect(view.kind).toBe("reading");
@@ -49,13 +56,14 @@ describe("loadRiverPage", () => {
     const warnings: string[] = [];
     const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      const view = await loadRiverPage({
-        fetch: okFetch(rawSeries([rawObservation({ valorText: "7.77" })])),
-        now: () => SKEW_NOW,
-        warn: (message) => {
-          warnings.push(message);
-        },
-      });
+      const view = await loadRiverPage(
+        loadDeps(okFetch(rawSeries([rawObservation({ valorText: "7.77" })])), {
+          now: () => SKEW_NOW,
+          warn: (message) => {
+            warnings.push(message);
+          },
+        }),
+      );
 
       expect(view.kind).toBe("reading");
       if (view.kind !== "reading") {
@@ -73,13 +81,11 @@ describe("loadRiverPage", () => {
   test("a network failure is INA no responde and shows no numbers", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      const view = await loadRiverPage({
-        fetch: async () => {
+      const view = await loadRiverPage(
+        loadDeps(async () => {
           throw new TypeError("offline");
-        },
-        now: () => NOW,
-        warn: () => undefined,
-      });
+        }),
+      );
       const html = renderReading(view);
 
       expect(view.kind).toBe("unavailable");
@@ -92,56 +98,51 @@ describe("loadRiverPage", () => {
   });
 
   test("an HTTP error, a timeout, and an oversized body are INA no responde", async () => {
-    const http = await loadRiverPage({
-      fetch: async () => new Response("no", { status: 502 }),
-      now: () => NOW,
-      warn: () => undefined,
-    });
-    const timeout = await loadRiverPage({
-      fetch: async (_url, init) => hang(init.signal),
-      now: () => NOW,
-      warn: () => undefined,
-      timeoutMs: 20,
-    });
-    const oversized = await loadRiverPage({
-      fetch: async () => new Response("{", { status: 200 }),
-      now: () => NOW,
-      warn: () => undefined,
-      maxBytes: 0,
-    });
+    const http = await loadRiverPage(loadDeps(async () => new Response("no", { status: 502 })));
+    const timeout = await loadRiverPage(
+      loadDeps(async (_url, init) => hang(init.signal), { timeoutMs: SHORT_TIMEOUT_MS }),
+    );
+    const oversized = await loadRiverPage(
+      loadDeps(async () => new Response("{", { status: 200 }), { maxBytes: EMPTY_BODY_CAP_BYTES }),
+    );
 
     expect(http.kind).toBe("unavailable");
     expect(timeout.kind).toBe("unavailable");
     expect(oversized.kind).toBe("unavailable");
   });
 
-  test("an empty array, invalid JSON, and rows that are all invalid are sin dato", async () => {
-    const empty = await loadRiverPage({
-      fetch: okFetch("[]"),
-      now: () => NOW,
-      warn: () => undefined,
-    });
-    const invalid = await loadRiverPage({
-      fetch: okFetch("{"),
-      now: () => NOW,
-      warn: () => undefined,
-    });
-    const discarded = await loadRiverPage({
-      fetch: okFetch(rawSeries([rawObservation({ valorText: "1e1" })])),
-      now: () => NOW,
-      warn: () => undefined,
-    });
+  test("a valid response with no readings is sin dato", async () => {
+    const view = await loadRiverPage(loadDeps(okFetch("[]")));
+    const html = renderReading(view);
 
-    expect(empty).toMatchObject({
+    expect(view).toMatchObject({
       kind: "empty",
       emptyMessage: "el INA no tiene lecturas recientes",
     });
-    expect(invalid.kind).toBe("empty");
-    expect(discarded.kind).toBe("empty");
-    for (const view of [empty, invalid, discarded]) {
-      const html = renderReading(view);
-      expect(html).toContain("el INA no tiene lecturas recientes");
-      expect(html).not.toContain("0,00 m");
+    expect(html).toContain("el INA no tiene lecturas recientes");
+    expect(html).not.toContain("INA no responde");
+    expect(html).not.toContain("0,00\u00A0m");
+  });
+
+  test("invalid JSON and a payload that fails validation are INA no responde", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const invalidJson = await loadRiverPage(loadDeps(okFetch("{")));
+      const notArray = await loadRiverPage(loadDeps(okFetch('{"valor":7.77}')));
+      const failed = await loadRiverPage(
+        loadDeps(okFetch(rawSeries([rawObservation({ valorText: "1e1" })]))),
+      );
+
+      for (const view of [invalidJson, notArray, failed]) {
+        const html = renderReading(view);
+        expect(view.kind).toBe("unavailable");
+        expect(html).toContain("INA no responde");
+        expect(html).not.toContain("el INA no tiene lecturas recientes");
+        expect(html).not.toContain("0,00\u00A0m");
+      }
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
     }
   });
 
@@ -153,9 +154,7 @@ describe("loadRiverPage", () => {
     };
     const seen: RiverContentView[] = [];
     const run = {
-      fetch,
-      now: () => NOW,
-      warn: () => undefined,
+      ...loadDeps(fetch),
       signal: new AbortController().signal,
       onView: (view: RiverContentView) => {
         seen.push(view);
@@ -165,7 +164,7 @@ describe("loadRiverPage", () => {
     await runRiverLoad(run);
     await runRiverLoad({ ...run, signal: new AbortController().signal });
 
-    expect(calls).toBe(4);
+    expect(calls).toBe(2 * ATTEMPTS_WITH_ONE_RETRY);
     expect(seen.map((view) => view.kind)).toEqual(["unavailable", "unavailable"]);
   });
 });

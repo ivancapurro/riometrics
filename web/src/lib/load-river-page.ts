@@ -40,10 +40,7 @@ export async function loadRiverPage(deps: LoadRiverPageDeps): Promise<RiverConte
     if (deps.signal?.aborted === true) {
       throw error;
     }
-    if (error instanceof InaPayloadError) {
-      return emptyAt(deps.now());
-    }
-    if (isTransportFailure(error)) {
+    if (isInaFailure(error)) {
       return unavailablePageView();
     }
     throw error;
@@ -114,9 +111,13 @@ function publishFailure(error: unknown, input: RiverLoadRun): void {
     return;
   }
   input.onView(unavailablePageView());
-  if (!isTransportFailure(error) && !(error instanceof InaPayloadError)) {
+  if (!isInaFailure(error)) {
     console.error(error);
   }
+}
+
+function isInaFailure(error: unknown): boolean {
+  return isTransportFailure(error) || error instanceof InaPayloadError;
 }
 
 function isTransportFailure(error: unknown): boolean {
