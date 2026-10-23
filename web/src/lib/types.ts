@@ -14,7 +14,7 @@ export type Verification = {
 
 export type BuildRiverPageInput = {
   reading: MorningReading | null;
-  previousDay: MorningReading | null;
+  trendBase: MorningReading | null;
   now: Date;
   verification: Verification | null;
 };

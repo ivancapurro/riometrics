@@ -71,7 +71,7 @@ function presentReadings(
   }
   const view = buildRiverPageView({
     reading: toMorning(chosen.latest),
-    previousDay: toMorningOrNull(chosen.trendBase),
+    trendBase: toMorningOrNull(chosen.trendBase),
     now: deps.now(),
     verification: null,
   });
@@ -82,7 +82,7 @@ function presentReadings(
 function emptyAt(now: Date): EmptyPageView {
   return buildRiverPageView({
     reading: null,
-    previousDay: null,
+    trendBase: null,
     now,
     verification: null,
   });

@@ -44,7 +44,7 @@ export function buildRiverPageView(input: BuildRiverPageInput): ReadingPageView 
   }
   return readingView({
     reading: input.reading,
-    trendBase: input.previousDay,
+    trendBase: input.trendBase,
     now: input.now,
     ...shared,
   });

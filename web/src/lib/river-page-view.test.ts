@@ -42,7 +42,7 @@ describe("buildRiverPageView", () => {
   });
 
   test("says the river rose 12 cm since the previous day", () => {
-    const view = asReading(buildRiverPageView(pageInput({ previousDay: PREVIOUS })));
+    const view = asReading(buildRiverPageView(pageInput({ trendBase: PREVIOUS })));
 
     expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
   });
@@ -50,7 +50,7 @@ describe("buildRiverPageView", () => {
   test("says the river fell 5 cm since the previous day", () => {
     const view = asReading(
       buildRiverPageView(
-        pageInput({ previousDay: reading({ height: "7,82", calendarDate: "2026-10-21" }) }),
+        pageInput({ trendBase: reading({ height: "7,82", calendarDate: "2026-10-21" }) }),
       ),
     );
 
@@ -60,7 +60,7 @@ describe("buildRiverPageView", () => {
   test("says the river is level with the previous day", () => {
     const view = asReading(
       buildRiverPageView(
-        pageInput({ previousDay: reading({ height: "7,77", calendarDate: "2026-10-21" }) }),
+        pageInput({ trendBase: reading({ height: "7,77", calendarDate: "2026-10-21" }) }),
       ),
     );
 
@@ -70,7 +70,7 @@ describe("buildRiverPageView", () => {
   test("keeps height and status when the reading is stale", () => {
     const view = asReading(
       buildRiverPageView(
-        pageInput({ now: msAfterMorning(34 * MS_PER_HOUR + 1), previousDay: PREVIOUS }),
+        pageInput({ now: msAfterMorning(34 * MS_PER_HOUR + 1), trendBase: PREVIOUS }),
       ),
     );
 
@@ -108,7 +108,7 @@ describe("buildRiverPageView", () => {
         pageInput({
           reading: reading({ calendarDate: FIFTY_ONE_DAY_READING }),
           now,
-          previousDay: null,
+          trendBase: null,
           verification: null,
         }),
       ),
