@@ -6,18 +6,17 @@ import { expect, test } from "vitest";
 import nextConfig from "../../next.config";
 
 const BANNED_EXPORT_TEXT = ["happy-dom", "testing-library"] as const;
-const EXPORTED_TEXT_EXTENSIONS = [".html", ".js", ".css", ".json", ".txt", ".map"] as const;
 
 test("next build exports a fully static site", () => {
   expect(nextConfig.output).toBe("export");
 });
 
 test("the static export does not ship the test runner", () => {
-  const files = listExportedText(exportedSiteRoot());
+  const files = listExportedFiles(exportedSiteRoot());
 
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
-    assertExportOmitsTestRunner(file);
+    assertFileOmitsTestRunner(file);
   }
 });
 
@@ -29,28 +28,22 @@ function exportedSiteRoot(): string {
   return root;
 }
 
-function assertExportOmitsTestRunner(file: string): void {
-  const source = readFileSync(file, "utf8");
+function assertFileOmitsTestRunner(file: string): void {
+  const bytes = readFileSync(file);
   for (const banned of BANNED_EXPORT_TEXT) {
-    expect(source, `${file} contains ${banned}`).not.toContain(banned);
+    expect(bytes.includes(banned), `${file} contains ${banned}`).toBe(false);
   }
 }
 
-function listExportedText(dir: string): string[] {
+function listExportedFiles(dir: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) {
-      files.push(...listExportedText(path));
+      files.push(...listExportedFiles(path));
       continue;
     }
-    if (isExportedText(path)) {
-      files.push(path);
-    }
+    files.push(path);
   }
   return files;
-}
-
-function isExportedText(path: string): boolean {
-  return EXPORTED_TEXT_EXTENSIONS.some((extension) => path.endsWith(extension));
 }

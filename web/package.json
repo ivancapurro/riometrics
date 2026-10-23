@@ -9,6 +9,7 @@
     "lint": "NEXT_TELEMETRY_DISABLED=1 biome check .",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && NEXT_TELEMETRY_DISABLED=1 tsc --noEmit",
     "test": "NEXT_TELEMETRY_DISABLED=1 TZ=Pacific/Kiritimati vitest run",
+    "test:export": "NEXT_TELEMETRY_DISABLED=1 TZ=Pacific/Kiritimati vitest run --config vitest.export.config.ts",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build"
   },
   "dependencies": {
