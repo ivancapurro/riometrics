@@ -17,6 +17,11 @@ export OWNER_PASSWORD="${OWNER_PASSWORD:-ci-only-not-a-secret-owner}"
 export INGEST_PASSWORD="${INGEST_PASSWORD:-ci-only-not-a-secret-gh}"
 export READ_PASSWORD="${READ_PASSWORD:-ci-only-not-a-secret-read}"
 
+# The login script caps rio_ingest_gh at 2. This script asserts that, then
+# lifts the cap. The local Neon HTTP proxy retains idle sessions per role,
+# and the adapter tests open more than two.
+HTTP_PROXY_INGEST_CONNECTION_LIMIT=-1
+
 # ubuntu-latest may already have psql. If it does not, run the client that
 # ships in the Postgres service container. -f paths stay on the runner: the
 # wrapper feeds those files to psql on stdin.
@@ -125,6 +130,12 @@ assert_login_limits() {
     exit 1
   fi
   echo "rio_ingest_gh connection limit is 2 and statement_timeout is 30s"
+}
+
+allow_http_proxy_idle_sessions() {
+  psql_owner -v ON_ERROR_STOP=1 -c \
+    "ALTER ROLE rio_ingest_gh CONNECTION LIMIT ${HTTP_PROXY_INGEST_CONNECTION_LIMIT}"
+  echo "rio_ingest_gh connection limit lifted for the local HTTP proxy pool"
 }
 
 reject_extra_membership() {
@@ -368,4 +379,5 @@ psql_as rio_read_ci "$READ_PASSWORD" -f db/tests/as_read.sql
 echo "rio_read_ci can SELECT readings and ingest_runs; INSERT, UPDATE, DELETE, and TRUNCATE fail"
 
 psql_admin -c "DROP FUNCTION IF EXISTS apply_upsert(text[], integer[], timestamptz[], numeric[], timestamptz[])"
+allow_http_proxy_idle_sessions
 echo "db checks passed"

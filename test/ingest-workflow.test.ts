@@ -23,6 +23,8 @@ const SCHEDULED_TRIGGERS = ["schedule", "workflow_dispatch"];
 const FORBIDDEN_TRIGGERS = ["push", "pull_request", "pull_request_target"];
 const MISSING_REPO_FILE = "missing repo file";
 const MEMBERSHIP_DRIFT = "rio_ingest_gh has drifted memberships";
+const LOGIN_CONNECTION_LIMIT = "2";
+const HTTP_PROXY_INGEST_CONNECTION_LIMIT = "-1";
 const PASSWORD_FILE = '"$HOME/rio_ingest_gh.pw"';
 
 function readRepoFile(path: string): string {
@@ -309,6 +311,19 @@ test("password files stay outside the repo", () => {
   assert.equal(dbReadme.includes(PASSWORD_FILE), true);
   assert.equal(dbReadme.includes("> pw.txt"), false);
   assert.equal(readRepoFile("README.md").includes("> pw.txt"), false);
+});
+
+test("check.sh proves connection limit 2, then lifts it for the local HTTP proxy", () => {
+  const check = readRepoFile("db/tests/check.sh");
+
+  const liftedLimit = "CONNECTION LIMIT ${" + "HTTP_PROXY_INGEST_CONNECTION_LIMIT}";
+
+  assert.equal(check.includes(`connection limit ${LOGIN_CONNECTION_LIMIT}`), true);
+  assert.equal(
+    check.includes(`HTTP_PROXY_INGEST_CONNECTION_LIMIT=${HTTP_PROXY_INGEST_CONNECTION_LIMIT}`),
+    true,
+  );
+  assert.equal(check.includes(liftedLimit), true);
 });
 
 test("rio_ingest_gh rejects a drifted membership in the login script and both rotation blocks", () => {
