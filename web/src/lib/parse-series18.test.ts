@@ -109,7 +109,7 @@ describe("parseSeries18Text", () => {
     expect(comparison.previousDay?.centimeters).toBe(700);
   });
 
-  test("hides the trend when the previous calendar day has no reading", () => {
+  test("uses the last earlier reading within 7 days when yesterday is missing", () => {
     const readings = parseSeries18Text(
       rawSeries([
         rawObservation({ timestart: "2026-10-20T03:00:00.000Z", valorText: "7.50" }),
@@ -117,9 +117,11 @@ describe("parseSeries18Text", () => {
       ]),
       NOW,
     );
+    const comparison = compareWithPreviousDay(readings);
 
-    expect(compareWithPreviousDay(readings).previousDay).toBeNull();
-    expect(compareWithPreviousDay(readings).latest?.centimeters).toBe(777);
+    expect(comparison.latest?.centimeters).toBe(777);
+    expect(comparison.previousDay?.calendarDate).toBe("2026-10-20");
+    expect(comparison.previousDay?.centimeters).toBe(750);
   });
 
   test("an empty array has no readings", () => {

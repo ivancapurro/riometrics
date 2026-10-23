@@ -104,6 +104,7 @@ function trendOf(input: ReadingInput, latestCm: number): string | null {
   }
   return formatDailyTrend({
     latestCm,
+    latestDate: input.reading.calendarDate,
     previousCm: centimetersOf(input.previousDay.height),
     previousDate: input.previousDay.calendarDate,
   });

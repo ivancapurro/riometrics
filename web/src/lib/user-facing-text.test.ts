@@ -7,15 +7,23 @@ import {
   PAGE_TITLE,
   RECENT_AGE_LABEL,
   RETRY_LABEL,
+  TREND_SPAN_UNIT,
   VERIFICATION_LABEL,
 } from "./constants";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { formatStaleWarning } from "./stale-warning";
+import { formatTrendSpan } from "./trend";
 
 const STALE_EXAMPLE_DATE = "2026-09-01";
 const REFERENCE_LINE = "Alerta 6,50\u00A0m · Evacuación 7,00\u00A0m (fuente: INA)";
 const STALE_WARNING_ON_1_SEPTEMBER =
   "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.";
+const THREE_DAY_SPAN = 3;
+const FOUR_DAY_SPAN = 4;
+const SEVEN_DAY_SPAN = 7;
+const TREND_SPAN_THREE_DAYS = "(en 3\u00A0días)";
+const TREND_SPAN_FOUR_DAYS = "(en 4\u00A0días)";
+const TREND_SPAN_SEVEN_DAYS = "(en 7\u00A0días)";
 
 test("the page title is Río Paraná en Paso de la Patria", () => {
   expect(PAGE_TITLE).toBe("Río Paraná en Paso de la Patria");
@@ -51,4 +59,11 @@ test("the reference line names Alerta, Evacuación, and fuente: INA", () => {
 
 test("a stale warning for 1 September names that ART date", () => {
   expect(formatStaleWarning(STALE_EXAMPLE_DATE)).toBe(STALE_WARNING_ON_1_SEPTEMBER);
+});
+
+test("an older trend base says en N días", () => {
+  expect(TREND_SPAN_UNIT).toBe("días");
+  expect(formatTrendSpan(THREE_DAY_SPAN)).toBe(TREND_SPAN_THREE_DAYS);
+  expect(formatTrendSpan(FOUR_DAY_SPAN)).toBe(TREND_SPAN_FOUR_DAYS);
+  expect(formatTrendSpan(SEVEN_DAY_SPAN)).toBe(TREND_SPAN_SEVEN_DAYS);
 });

@@ -8,6 +8,8 @@ export const ALERT_HEIGHT_CM = 650;
 export const EVACUATION_HEIGHT_CM = 700;
 
 export const STALE_READING_AFTER_HOURS = 34;
+export const TREND_YESTERDAY_AGE_DAYS = 1;
+export const TREND_MAX_BASE_AGE_DAYS = 7;
 export const DAY_AGE_FROM_HOURS = 48;
 export const MORNING_READING_HOUR_ART = 6;
 export const MORNING_READING_MINUTE_ART = 0;
@@ -46,3 +48,4 @@ export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura 
 export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
+export const TREND_SPAN_UNIT = "días";
