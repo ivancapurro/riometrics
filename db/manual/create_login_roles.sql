@@ -6,17 +6,18 @@
 -- Create this login only by running this SQL. Neon Console, CLI, and API
 -- roles join neon_superuser.
 --
+-- Requires Postgres 16 or newer. The membership check reads inherit_option.
+-- Neon runs Postgres 17.
 -- Replace only the assignment below with a password from `openssl rand -hex 32`
 -- or the PowerShell 5.1 one-liner in db/README.md. Leave the guard's split
 -- literal alone: it still spells the placeholder after a global replace of
 -- the full token.
--- Re-running sets LOGIN PASSWORD, CONNECTION LIMIT 2, and statement_timeout.
+-- Re-running sets LOGIN PASSWORD, CONNECTION LIMIT 10, and statement_timeout.
 -- It does not change SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, or
 -- BYPASSRLS, so a non-superuser owner can rotate the password.
 -- After that, the script raises if rio_ingest_gh has rolsuper, rolcreatedb,
 -- rolcreaterole, rolreplication, or rolbypassrls, or if its memberships
--- have drifted.
--- A psql :'password' variant is documented in db/README.md.
+-- have drifted. db/README.md points at this script for the create.
 
 DO $$
 DECLARE
@@ -28,7 +29,7 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rio_ingest_gh') THEN
     EXECUTE format(
-      'CREATE ROLE rio_ingest_gh LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2 PASSWORD %L IN ROLE rio_ingest',
+      'CREATE ROLE rio_ingest_gh LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 10 PASSWORD %L IN ROLE rio_ingest',
       pwd_gh
     );
   ELSE
@@ -38,7 +39,7 @@ BEGIN
     );
   END IF;
 
-  ALTER ROLE rio_ingest_gh CONNECTION LIMIT 2;
+  ALTER ROLE rio_ingest_gh CONNECTION LIMIT 10;
   ALTER ROLE rio_ingest_gh SET statement_timeout = '30s';
 
   IF EXISTS (
@@ -56,8 +57,6 @@ BEGIN
     RAISE EXCEPTION
       'rio_ingest_gh has drifted attributes (rolsuper, rolcreatedb, rolcreaterole, rolreplication, or rolbypassrls)';
   END IF;
-
-  GRANT rio_ingest TO rio_ingest_gh WITH INHERIT TRUE;
 
   IF (
     (SELECT count(DISTINCT roleid)
@@ -80,5 +79,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'rio_ingest_gh has drifted memberships';
   END IF;
+
+  GRANT rio_ingest TO rio_ingest_gh WITH INHERIT TRUE;
 END
 $$;

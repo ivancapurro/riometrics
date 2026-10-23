@@ -10,7 +10,7 @@ Future table changes go in new migration files only. Do not edit a migration tha
 
 ## 1. Create a Neon project
 
-Create a Neon project on the Free plan and choose Postgres 17. No credit card. CI runs Postgres 17, and the login script grants membership with `WITH INHERIT` on that version.
+Create a Neon project on the Free plan and choose Postgres 17. No credit card. CI runs Postgres 17, and the login script grants membership with `WITH INHERIT` on that version. The script requires Postgres 16 or newer because the membership check reads `inherit_option`. Neon is on 17.
 
 ## 2. Apply the schema as the owner
 
@@ -152,7 +152,7 @@ Run the private copy with `psql` as the owner. The `umask` is inside a subshell 
 psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -f "$HOME/create_login_roles.sql"
 ```
 
-Running it again sets the password with `ALTER ROLE ... LOGIN PASSWORD`, sets `CONNECTION LIMIT 2`, and sets `statement_timeout` to `30s`. It does not set `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, or `NOBYPASSRLS`, so a non-superuser owner can rotate the password.
+Running it again sets the password with `ALTER ROLE ... LOGIN PASSWORD`, sets `CONNECTION LIMIT 10`, and sets `statement_timeout` to `30s`. It does not set `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, or `NOBYPASSRLS`, so a non-superuser owner can rotate the password.
 After that create-or-alter branch the script raises if `rio_ingest_gh` has `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolreplication`, or `rolbypassrls`, or if its memberships have drifted.
 If the login script fails after the password is already set, the password stays in Neon's logs (`SHOW_CONTEXT=never` does not remove it), so rotate it.
 Delete the private copy after the connection string in the next section is stored.
@@ -163,21 +163,16 @@ Neon does not accept a hashed password. Pass this hex text in the `PASSWORD` cla
 
 ### psql `:'password'` variant
 
-This variant does not edit the login script and has no placeholder guard. It only creates the role. When the role already exists, use the rotation block below.
-That block runs `ALTER ROLE rio_ingest_gh WITH LOGIN PASSWORD :'password'`.
+Do not create `rio_ingest_gh` with `CREATE ROLE ... PASSWORD :'password'`. That statement sets no connection limit, no `statement_timeout`, and neither drift check. Create the role with `db/manual/create_login_roles.sql`. That script sets `CONNECTION LIMIT 10`, sets `statement_timeout` to `30s`, and raises if attributes or memberships have drifted.
 
-Create the password file with `umask 077`. `\set` reads it from inside the heredoc, so the password is not a `psql` process argument. `\set` strips the trailing newline. Delete the file after the connection string is stored.
-The `umask` is inside a subshell so it does not stick to the session.
+Paste the password file into `pwd_gh` in the private copy, then run the script. The `umask` is inside a subshell so it does not stick to the session.
 
 ```bash
 (
   umask 077
   openssl rand -hex 32 > "$HOME/rio_ingest_gh.pw"
 )
-psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never <<'SQL'
-\set password `cat "$HOME/rio_ingest_gh.pw"`
-CREATE ROLE rio_ingest_gh LOGIN PASSWORD :'password' IN ROLE rio_ingest;
-SQL
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -v SHOW_CONTEXT=never -f "$HOME/create_login_roles.sql"
 ```
 
 ### Rotate an existing password
@@ -249,7 +244,7 @@ The ingest connection string is for `rio_ingest_gh`, with `sslmode=require`. Use
 postgresql://rio_ingest_gh:PASSWORD@HOST/DATABASE?sslmode=require
 ```
 
-`HOST` and `DATABASE` come from the Neon dashboard's owner connection string. Use the direct host, the one whose name does not contain `-pooler`. Do not disable certificate verification. Delete the private SQL file, and delete `"$HOME/rio_ingest_gh.pw"` if a psql variant created it, once the string is stored somewhere else:
+`HOST` and `DATABASE` come from the Neon dashboard's owner connection string. Use the direct host, the one whose name does not contain `-pooler`. Do not disable certificate verification. Delete the private SQL file and `"$HOME/rio_ingest_gh.pw"` once the string is stored somewhere else:
 
 ```bash
 rm -f "$HOME/create_login_roles.sql" "$HOME/rio_ingest_gh.pw"

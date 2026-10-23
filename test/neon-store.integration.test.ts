@@ -4,7 +4,7 @@ import type { NeonQueryFunction } from "@neondatabase/serverless";
 import { neon, neonConfig } from "@neondatabase/serverless";
 
 import { createNeonReadingsStore } from "../src/ingest/neon-store.ts";
-import type { PersistBatch, ReadingsStore } from "../src/ingest/ports.ts";
+import type { IngestRunRecord, PersistBatch, ReadingsStore } from "../src/ingest/ports.ts";
 import { redactError } from "../src/ingest/redact.ts";
 
 const fetchEndpoint = process.env.NEON_FETCH_ENDPOINT;
@@ -18,6 +18,11 @@ const FETCHED_AT = "2024-03-02T12:00:00.000Z";
 const LATER_FETCHED_AT = "2024-03-03T12:00:00.000Z";
 const RUN_STARTED_AT = "2024-03-04T12:00:00.000Z";
 const TOO_EARLY_FETCHED_AT = "2024-01-01T00:00:00.000Z";
+const CLI_OBSERVED_AT = "2024-03-06T03:00:00.000Z";
+const CLI_FETCHED_AT = "2024-03-06T12:00:00.000Z";
+const CLI_RUN_STARTED_AT = "2024-03-06T12:00:01.000Z";
+const CLI_RUN_FINISHED_AT = "2024-03-06T12:00:02.000Z";
+const CLI_LEVEL = "4.25";
 
 describe("neon http adapter", {
   skip: ready ? false : "NEON_FETCH_ENDPOINT is not set",
@@ -162,6 +167,19 @@ describe("neon http adapter", {
       await clearCase(admin);
     });
   });
+
+  test("persists and records a run the way the CLI does after earlier sessions", async () => {
+    await withProxy(async (databaseUrl, adminUrl) => {
+      const admin = neon(adminUrl);
+      const store = storeFor(databaseUrl);
+      await clearCliRun(admin);
+      const counts = await store.persist(cliBatch(), signal());
+      await store.recordRun(cliRun(), signal());
+      assert.deepEqual(counts, { inserted: 1, updated: 0 });
+      assert.equal(await runExists(admin, CLI_RUN_STARTED_AT), true);
+      await clearCliRun(admin);
+    });
+  });
 });
 
 function signal(): AbortSignal {
@@ -204,6 +222,42 @@ function accepted(level: string, fetchedAt: string): PersistBatch["accepted"][nu
     observedAt: OBSERVED_AT,
     fetchedAt,
   };
+}
+
+function cliBatch(): PersistBatch {
+  return batch(
+    [
+      {
+        source: "INA",
+        stationId: 18,
+        level: CLI_LEVEL,
+        observedAt: CLI_OBSERVED_AT,
+        fetchedAt: CLI_FETCHED_AT,
+      },
+    ],
+    [],
+  );
+}
+
+function cliRun(): IngestRunRecord {
+  return {
+    source: "INA",
+    startedAt: CLI_RUN_STARTED_AT,
+    finishedAt: CLI_RUN_FINISHED_AT,
+    ok: true,
+    pointsInserted: 1,
+    pointsUpdated: 0,
+    pointsRejected: 0,
+    error: null,
+  };
+}
+
+async function clearCliRun(admin: NeonQueryFunction<false, false>): Promise<void> {
+  await admin.query(
+    "DELETE FROM readings WHERE source = $1 AND station_id = $2 AND observed_at = $3",
+    ["INA", 18, CLI_OBSERVED_AT],
+  );
+  await admin.query("DELETE FROM ingest_runs WHERE started_at = $1", [CLI_RUN_STARTED_AT]);
 }
 
 function impossibleBatch(): PersistBatch {

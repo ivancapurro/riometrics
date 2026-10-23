@@ -17,10 +17,9 @@ export OWNER_PASSWORD="${OWNER_PASSWORD:-ci-only-not-a-secret-owner}"
 export INGEST_PASSWORD="${INGEST_PASSWORD:-ci-only-not-a-secret-gh}"
 export READ_PASSWORD="${READ_PASSWORD:-ci-only-not-a-secret-read}"
 
-# The login script caps rio_ingest_gh at 2. This script asserts that, then
-# lifts the cap. The local Neon HTTP proxy retains idle sessions per role,
-# and the adapter tests open more than two.
-HTTP_PROXY_INGEST_CONNECTION_LIMIT=-1
+# The login script caps rio_ingest_gh at this limit. This script asserts it
+# and leaves it in place, so the HTTP adapter tests use the production value.
+INGEST_CONNECTION_LIMIT=10
 
 # ubuntu-latest may already have psql. If it does not, run the client that
 # ships in the Postgres service container. -f paths stay on the runner: the
@@ -120,8 +119,8 @@ assert_login_limits() {
   local connlimit
   local timeout_setting
   connlimit="$(psql_owner -At -c "SELECT rolconnlimit FROM pg_roles WHERE rolname = 'rio_ingest_gh'")"
-  if [[ "$connlimit" != "2" ]]; then
-    echo "expected rio_ingest_gh connection limit 2, got: ${connlimit}" >&2
+  if [[ "$connlimit" != "$INGEST_CONNECTION_LIMIT" ]]; then
+    echo "expected rio_ingest_gh connection limit ${INGEST_CONNECTION_LIMIT}, got: ${connlimit}" >&2
     exit 1
   fi
   timeout_setting="$(psql_owner -At -c "SELECT cfg FROM pg_db_role_setting AS setting CROSS JOIN LATERAL unnest(setting.setconfig) AS cfg WHERE setting.setrole = 'rio_ingest_gh'::regrole AND setting.setdatabase = 0 AND cfg = 'statement_timeout=30s'")"
@@ -129,23 +128,22 @@ assert_login_limits() {
     echo "expected statement_timeout=30s on rio_ingest_gh, got: ${timeout_setting}" >&2
     exit 1
   fi
-  echo "rio_ingest_gh connection limit is 2 and statement_timeout is 30s"
+  echo "rio_ingest_gh connection limit is ${INGEST_CONNECTION_LIMIT} and statement_timeout is 30s"
 }
 
-allow_http_proxy_idle_sessions() {
-  psql_owner -v ON_ERROR_STOP=1 -c \
-    "ALTER ROLE rio_ingest_gh CONNECTION LIMIT ${HTTP_PROXY_INGEST_CONNECTION_LIMIT}"
-  echo "rio_ingest_gh connection limit lifted for the local HTTP proxy pool"
+expect_membership_drift() {
+  local label="$1"
+  expect_failure \
+    "$label" \
+    "drifted memberships" \
+    psql_owner -v SHOW_CONTEXT=never -f "$snapshot_dir/login.sql"
 }
 
 reject_extra_membership() {
   local left
   psql_admin -v ON_ERROR_STOP=1 -c "CREATE ROLE rio_membership_probe NOLOGIN"
   psql_admin -v ON_ERROR_STOP=1 -c "GRANT rio_membership_probe TO rio_ingest_gh"
-  expect_failure \
-    "membership drift" \
-    "drifted memberships" \
-    psql_owner -v SHOW_CONTEXT=never -f "$snapshot_dir/login.sql"
+  expect_membership_drift "extra membership"
   psql_admin -v ON_ERROR_STOP=1 -c "REVOKE rio_membership_probe FROM rio_ingest_gh"
   psql_admin -v ON_ERROR_STOP=1 -c "DROP ROLE rio_membership_probe"
   left="$(psql_admin -At -c "SELECT count(*) FROM pg_roles WHERE rolname = 'rio_membership_probe'")"
@@ -154,6 +152,24 @@ reject_extra_membership() {
     exit 1
   fi
   echo "login script rejects a drifted rio_ingest_gh membership"
+}
+
+reject_admin_membership() {
+  psql_admin -v ON_ERROR_STOP=1 -c \
+    "GRANT rio_ingest TO rio_ingest_gh WITH ADMIN TRUE GRANTED BY rio_owner"
+  expect_membership_drift "admin option"
+  psql_admin -v ON_ERROR_STOP=1 -c \
+    "GRANT rio_ingest TO rio_ingest_gh WITH ADMIN FALSE GRANTED BY rio_owner"
+  echo "login script rejects an admin membership on rio_ingest"
+}
+
+reject_inherit_false_membership() {
+  psql_admin -v ON_ERROR_STOP=1 -c \
+    "GRANT rio_ingest TO rio_ingest_gh WITH INHERIT FALSE GRANTED BY rio_owner"
+  expect_membership_drift "inherit false"
+  psql_admin -v ON_ERROR_STOP=1 -c \
+    "GRANT rio_ingest TO rio_ingest_gh WITH INHERIT TRUE GRANTED BY rio_owner"
+  echo "login script rejects a rio_ingest membership without inherit"
 }
 
 apply_migrations() {
@@ -295,6 +311,8 @@ echo "login script applied twice as rio_owner"
 echo "login script accepts the clean rio_ingest_gh membership"
 assert_login_limits
 reject_extra_membership
+reject_admin_membership
+reject_inherit_false_membership
 
 drifted_attribute="CREATEDB"
 psql_admin -v ON_ERROR_STOP=1 -c "ALTER ROLE rio_ingest_gh WITH ${drifted_attribute}"
@@ -379,5 +397,4 @@ psql_as rio_read_ci "$READ_PASSWORD" -f db/tests/as_read.sql
 echo "rio_read_ci can SELECT readings and ingest_runs; INSERT, UPDATE, DELETE, and TRUNCATE fail"
 
 psql_admin -c "DROP FUNCTION IF EXISTS apply_upsert(text[], integer[], timestamptz[], numeric[], timestamptz[])"
-allow_http_proxy_idle_sessions
 echo "db checks passed"

@@ -8,7 +8,7 @@ Cursor agents that push to this repository do so as Ivan. In a private repositor
 
 The real controls are least privilege, detection, and rotation. Rotate when agent or collaborator access changes, or on any suspicion. Rotate away from the :17 runs, or with the workflow disabled.
 
-`rio_ingest_gh` is `LOGIN` and a member of `rio_ingest` (`IN ROLE rio_ingest`, `WITH INHERIT TRUE`). `rio_ingest` can `CONNECT` to the database, `USAGE` the public schema, `SELECT` and `INSERT` into `readings`, and `UPDATE` only `level_m` and `fetched_at`. It can `INSERT` into `ingest_runs` and `rejected_readings`. It has no `USAGE` on their identity sequences, no `DELETE`, no `TRUNCATE`, no `TEMPORARY`, and no DDL.
+`rio_ingest_gh` is `LOGIN` with `CONNECTION LIMIT 10` and `statement_timeout` of `30s`, and a member of `rio_ingest` (`IN ROLE rio_ingest`, `WITH INHERIT TRUE`). The login script requires Postgres 16 or newer. Neon is on 17. `rio_ingest` can `CONNECT` to the database, `USAGE` the public schema, `SELECT` and `INSERT` into `readings`, and `UPDATE` only `level_m` and `fetched_at`. It can `INSERT` into `ingest_runs` and `rejected_readings`. It has no `USAGE` on their identity sequences, no `DELETE`, no `TRUNCATE`, no `TEMPORARY`, and no DDL.
 
 A stolen secret can insert or overwrite readings and fill the 0.5 GB. It cannot delete rows or change the schema. That direct use leaves no row in `ingest_runs`. Detection is the Actions run history plus Neon monitoring.
 
