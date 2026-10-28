@@ -49,4 +49,4 @@ La página no usa base de datos ni ingest. Ese código se borró en el PR #23, m
 
 ## Dominio
 
-`riometrics.ar` lo gestiona Bastion, el bot de infra de Ivan, fuera de este repo.
+El dominio propio, si se usa, se gestiona fuera de este repo.
