@@ -1,0 +1,52 @@
+# Arquitectura
+
+riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. `next build` escribe el sitio en `web/out`. La única ruta de la app es `/` (`web/src/app/page.tsx`). No hay backend. En `web/` no hay variables de entorno ni secretos.
+
+## Lectura del INA
+
+`RiverLive` (`web/src/components/river-live.tsx`) corre en el navegador. Pide el texto con `fetchSeries18Text` (`web/src/lib/ina-fetch.ts`).
+
+La URL es la serie 18: `https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones`, con `timestart` y `timeend` de los últimos 90 días de calendario ART (`SERIES_18_LOOKBACK_DAYS` en `web/src/lib/constants.ts`, armada en `web/src/lib/series18-url.ts`). Tiene que ser `https`. El GET manda `credentials: "omit"`, `referrerPolicy: "no-referrer"` y `accept: application/json`.
+
+El tope del cuerpo es `INA_MAX_BYTES`: 2 MiB (`2 * 1024 * 1024` en `web/src/lib/constants.ts`). `readCappedBytes` (`web/src/lib/read-capped-body.ts`) lo aplica así:
+
+- Si `Content-Length` es un entero mayor que el tope, cancela el body y tira `InaBodyTooLargeError`, sin leer el JSON.
+- Si hay stream, suma los chunks. Al pasar el tope, cancela el reader y tira el mismo error.
+- Si no hay stream, lee el buffer y lo rechaza si pasa el tope.
+
+Después `decodeUtf8` exige UTF-8. Si no lo es, `InaPayloadError`.
+
+El timeout es `INA_TIMEOUT_MS`: 15 segundos (`INA_TIMEOUT_SECONDS = 15` en `web/src/lib/constants.ts`). Un `AbortSignal` corta la lectura. Si vence, es `InaTimeoutError`.
+
+`INA_NETWORK_RETRIES` es 1: un intento más después de un fallo de red o de un timeout. No se reintenta un HTTP que no sea ok, un cuerpo por encima del tope, ni un payload inválido. Si quien llama ya abortó, no hay otro intento.
+
+## Headers
+
+`web/vercel.json` manda estos headers a `/(.*)`:
+
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
+- `Referrer-Policy`: `no-referrer`
+- `X-Content-Type-Options`: `nosniff`
+
+El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
+
+## Riesgo aceptado
+
+`script-src` incluye `'unsafe-inline'` porque el `index.html` de este export trae scripts inline de Next (`__next_f` y el bootstrap de los chunks). Los controles que lo dejan así:
+
+- sin sinks de HTML, fijado por Biome (`noDangerouslySetInnerHtml`) y por `web/src/lib/text-only.test.ts`
+- render de texto, no de HTML
+- la página no toma texto del usuario
+- el contenido es el export estático
+- `connect-src` tiene un solo origen, `https://alerta.ina.gob.ar`
+- `form-action 'none'` y `object-src 'none'`
+
+El backlog es una meta CSP con hashes por página, generados en un paso de postbuild. Este deploy no lo hace. La CSP no se abre para el Toolbar.
+
+## Sin Neon ni ingest
+
+La página no usa base de datos ni ingest. Ese código se borró en el PR #23, merge `736838a`. El proyecto de Neon queda dormido fuera del repo. Solo Ivan puede borrarlo, desde la consola de Neon.
+
+## Dominio
+
+`riometrics.ar` lo gestiona Bastion, el bot de infra de Ivan, fuera de este repo.
