@@ -9,6 +9,7 @@ import {
   InaTimeoutError,
 } from "./errors";
 import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
+import { series18HistoryObservationsUrl } from "./series18-url";
 import type { FetchLike } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -238,6 +239,22 @@ describe("fetchSeries18Text", () => {
       fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
     ).rejects.toBeInstanceOf(InaPayloadError);
     expect(calls).toBe(SINGLE_ATTEMPT);
+  });
+});
+
+describe("fetchSeries18Text history URL", () => {
+  test("uses an injected observations URL and still omits credentials", async () => {
+    const captured: Captured[] = [];
+    const historyUrl = series18HistoryObservationsUrl(NOW);
+    const text = await fetchSeries18Text(
+      deps(recordingFetch(captured, BODY), { observationsUrl: () => historyUrl }),
+    );
+
+    expect(text).toBe(BODY);
+    expect(captured[0]?.url).toBe(historyUrl);
+    expect(captured[0]?.init.credentials).toBe("omit");
+    expect(captured[0]?.init.referrerPolicy).toBe("no-referrer");
+    expect(new URL(historyUrl).searchParams.get("timestart")).toBe("2025-10-22");
   });
 });
 

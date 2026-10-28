@@ -1,0 +1,111 @@
+// @vitest-environment happy-dom
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+import { HISTORY_ERROR_TEXT, INA_UNAVAILABLE_TEXT, RETRY_LABEL } from "../lib/constants";
+import type { FetchLike } from "../lib/types";
+import { rawObservation, rawSeries } from "../test/builders";
+import { RiverBoard } from "./river-board";
+
+const NOW = new Date("2026-10-22T18:00:00.000Z");
+const now = () => NOW;
+const warn = () => undefined;
+const SHORT_TIMEOUT_MS = 20;
+const HISTORY_START = "2025-10-22";
+const MAIN_BODY = rawSeries([
+  rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
+]);
+
+afterEach(() => {
+  cleanup();
+});
+
+test.each([
+  ["the network is down", networkFetch()],
+  ["INA times out", timeoutFetch()],
+  ["INA responds HTTP 500", http500Fetch()],
+  ["INA changes the JSON shape", changedJsonFetch()],
+])(
+  "when %s the history error offers Reintentar and the height stays",
+  async (_label, historyFetch) => {
+    render(
+      <RiverBoard
+        fetch={splitFetch(historyFetch)}
+        now={now}
+        warn={warn}
+        timeoutMs={SHORT_TIMEOUT_MS}
+      />,
+    );
+
+    const height = await screen.findByTestId("river-height");
+    const before = height.textContent;
+    expect(before).toContain("7,77");
+    expect((await screen.findByTestId("history-error")).textContent).toBe(HISTORY_ERROR_TEXT);
+    expect(screen.getByTestId("retry-history").textContent).toBe(RETRY_LABEL);
+    expect(screen.queryByTestId("series-chart")).toBeNull();
+    expect(screen.getByTestId("river-height").textContent).toBe(before);
+
+    fireEvent.click(screen.getByTestId("retry-history"));
+
+    expect((await screen.findByTestId("history-error")).textContent).toBe(HISTORY_ERROR_TEXT);
+    expect(screen.getByTestId("river-height").textContent).toBe(before);
+    expect(screen.queryByTestId("series-chart")).toBeNull();
+  },
+);
+
+test("when the main reading also fails the page says INA no responde and draws no axes", async () => {
+  const fetch: FetchLike = async () => {
+    throw new TypeError("offline");
+  };
+  render(<RiverBoard fetch={fetch} now={now} warn={warn} timeoutMs={SHORT_TIMEOUT_MS} />);
+
+  expect((await screen.findByTestId("ina-unavailable")).textContent).toBe(INA_UNAVAILABLE_TEXT);
+  expect((await screen.findByTestId("history-error")).textContent).toBe(HISTORY_ERROR_TEXT);
+  expect(document.querySelector("svg")).toBeNull();
+  expect(document.body.textContent).not.toContain("0,00");
+  expect(screen.queryByTestId("river-height")).toBeNull();
+  expect(screen.queryByTestId("series-chart")).toBeNull();
+});
+
+function splitFetch(history: FetchLike): FetchLike {
+  return async (url, init) => {
+    if (new URL(url).searchParams.get("timestart") === HISTORY_START) {
+      return await history(url, init);
+    }
+    return new Response(MAIN_BODY, { status: 200 });
+  };
+}
+
+function networkFetch(): FetchLike {
+  return async () => {
+    throw new TypeError("offline");
+  };
+}
+
+function timeoutFetch(): FetchLike {
+  return async (_url, init) => hang(init.signal);
+}
+
+function http500Fetch(): FetchLike {
+  return async () => new Response("no", { status: 500 });
+}
+
+function changedJsonFetch(): FetchLike {
+  return async () => new Response('{"valor":7.77}', { status: 200 });
+}
+
+function hang(signal: AbortSignal | null | undefined): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    if (signal === undefined || signal === null) {
+      reject(new Error("missing AbortSignal"));
+      return;
+    }
+    signal.addEventListener(
+      "abort",
+      () => {
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+}

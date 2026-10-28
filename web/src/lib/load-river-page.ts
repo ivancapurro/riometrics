@@ -1,11 +1,5 @@
 import { warnIfClockSkew } from "./clock-skew";
-import {
-  InaBodyTooLargeError,
-  InaHttpError,
-  InaNetworkError,
-  InaPayloadError,
-  InaTimeoutError,
-} from "./errors";
+import { isInaReadFailure } from "./ina-failure";
 import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
 import { parseSeries18Text } from "./parse-series18";
 import { buildRiverPageView, unavailablePageView } from "./river-page-view";
@@ -40,7 +34,7 @@ export async function loadRiverPage(deps: LoadRiverPageDeps): Promise<RiverConte
     if (deps.signal?.aborted === true) {
       throw error;
     }
-    if (isInaFailure(error)) {
+    if (isInaReadFailure(error)) {
       return unavailablePageView();
     }
     throw error;
@@ -111,20 +105,7 @@ function publishFailure(error: unknown, input: RiverLoadRun): void {
     return;
   }
   input.onView(unavailablePageView());
-  if (!isInaFailure(error)) {
+  if (!isInaReadFailure(error)) {
     console.error(error);
   }
-}
-
-function isInaFailure(error: unknown): boolean {
-  return isTransportFailure(error) || error instanceof InaPayloadError;
-}
-
-function isTransportFailure(error: unknown): boolean {
-  return (
-    error instanceof InaNetworkError ||
-    error instanceof InaTimeoutError ||
-    error instanceof InaHttpError ||
-    error instanceof InaBodyTooLargeError
-  );
 }

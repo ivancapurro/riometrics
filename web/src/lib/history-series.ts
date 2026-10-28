@@ -1,0 +1,136 @@
+import { artCalendarDate } from "./art-time";
+import { calendarDaysBetween, shiftCalendarDate } from "./calendar-date";
+import { latestReadingPerDay } from "./daily-readings";
+import type { SeriesReading } from "./types";
+
+const ADJACENT_DAYS = 1;
+
+export type HistoryPoint = {
+  date: string;
+  centimeters: number;
+};
+
+export type HistoryExtreme = {
+  date: string;
+  centimeters: number;
+};
+
+export type HistoryExtremes = {
+  maximum: HistoryExtreme;
+  minimum: HistoryExtreme;
+};
+
+export type HistorySeries = {
+  points: readonly HistoryPoint[];
+  domainStart: string;
+  domainEnd: string;
+  hasGap: boolean;
+  extremes: HistoryExtremes | null;
+};
+
+export type HistorySeriesInput = {
+  readings: readonly SeriesReading[];
+  now: Date;
+  periodDays: number;
+};
+
+type HistoryDomain = {
+  start: string;
+  end: string;
+};
+
+type ExtremeKind = "maximum" | "minimum";
+
+export function buildHistorySeries(input: HistorySeriesInput): HistorySeries {
+  const domain = historyDomain(input.now, input.periodDays);
+  const points = pointsInDomain(input.readings, domain);
+  return {
+    points,
+    domainStart: domain.start,
+    domainEnd: domain.end,
+    hasGap: seriesHasGap(points),
+    extremes: extremesOf(points),
+  };
+}
+
+function historyDomain(now: Date, periodDays: number): HistoryDomain {
+  const end = artCalendarDate(now);
+  return { start: shiftCalendarDate(end, -periodDays), end };
+}
+
+function pointsInDomain(readings: readonly SeriesReading[], domain: HistoryDomain): HistoryPoint[] {
+  const points: HistoryPoint[] = [];
+  for (const reading of latestReadingPerDay(readings).values()) {
+    if (isInDomain(reading.calendarDate, domain)) {
+      points.push(toPoint(reading));
+    }
+  }
+  points.sort(byDate);
+  return points;
+}
+
+function toPoint(reading: SeriesReading): HistoryPoint {
+  return { date: reading.calendarDate, centimeters: reading.centimeters };
+}
+
+function isInDomain(date: string, domain: HistoryDomain): boolean {
+  return date >= domain.start && date <= domain.end;
+}
+
+function byDate(left: HistoryPoint, right: HistoryPoint): number {
+  return left.date.localeCompare(right.date);
+}
+
+function seriesHasGap(points: readonly HistoryPoint[]): boolean {
+  for (let index = 1; index < points.length; index += 1) {
+    if (opensGap(points[index - 1], points[index])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function opensGap(previous: HistoryPoint | undefined, current: HistoryPoint | undefined): boolean {
+  if (previous === undefined || current === undefined) {
+    return false;
+  }
+  return calendarDaysBetween(current.date, previous.date) > ADJACENT_DAYS;
+}
+
+function extremesOf(points: readonly HistoryPoint[]): HistoryExtremes | null {
+  const first = points[0];
+  if (first === undefined) {
+    return null;
+  }
+  return foldExtremes(points, first);
+}
+
+function foldExtremes(points: readonly HistoryPoint[], first: HistoryPoint): HistoryExtremes {
+  let maximum = first;
+  let minimum = first;
+  for (const point of points) {
+    maximum = prefers(point, maximum, "maximum") ? point : maximum;
+    minimum = prefers(point, minimum, "minimum") ? point : minimum;
+  }
+  return { maximum: toExtreme(maximum), minimum: toExtreme(minimum) };
+}
+
+function toExtreme(point: HistoryPoint): HistoryExtreme {
+  return { date: point.date, centimeters: point.centimeters };
+}
+
+function prefers(point: HistoryPoint, chosen: HistoryPoint, kind: ExtremeKind): boolean {
+  if (point.centimeters === chosen.centimeters) {
+    return point.date > chosen.date;
+  }
+  switch (kind) {
+    case "maximum":
+      return point.centimeters > chosen.centimeters;
+    case "minimum":
+      return point.centimeters < chosen.centimeters;
+    default: {
+      const exhaustive: never = kind;
+      return exhaustive;
+    }
+  }
+}

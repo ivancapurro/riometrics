@@ -28,6 +28,19 @@ export const SERIES_18_ORIGIN = "https://alerta.ina.gob.ar";
 export const SERIES_18_OBSERVATIONS_PATH = "/a5/obs/puntual/series/18/observaciones";
 export const SERIES_18_LOOKBACK_DAYS = 90;
 
+/** Longest history window. One request covers every period; the client slices it. */
+export const HISTORY_LOOKBACK_DAYS = 365;
+export const HISTORY_PERIOD_DAYS = [30, 90, 365] as const;
+export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
+/** Provisional default (P-1.1). Change this constant to open on another period. */
+export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;
+
+export const HISTORY_TITLE = "Altura en los últimos días";
+export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.";
+export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
+export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";
+export const HISTORY_SOURCE_TEXT = "Fuente: INA, escala Paso de la Patria (serie 18).";
+
 export const INA_TIMEOUT_SECONDS = 15;
 export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;
 /** One extra attempt after a network failure or timeout. Not used for HTTP errors. */
