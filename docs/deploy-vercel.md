@@ -132,13 +132,8 @@ Para cortar la conexión con Git: **Settings → Git → Connected Git Repositor
 - No poner env vars, secrets ni tokens de Vercel en el repo ni en el proyecto. No crear un `VERCEL_TOKEN`. No crear un Deploy Hook ([Git settings](https://vercel.com/docs/project-configuration/git-settings)).
 - Ningún agente usa la MCP, la CLI ni la API de Vercel. La GitHub App y el resto de los clicks son de Ivan.
 - No cambiar código, CI ni dependencias para este deploy.
-- No borrar Neon, las migraciones ni el ingest. Ver «Scope sin base de datos».
 
-## Scope sin base de datos
-
-La página de este deploy no usa base de datos. Neon, `db/migrations/`, `scripts/migrate.ts` y el ingest (`scripts/ingest.ts`, que pide `DATABASE_URL` recién cuando alguien lo corre) quedan en el repo. No se borran. El job `db` de CI tampoco se toca. El plan de fase 2 queda en pausa.
-
-El README de la raíz no se edita en este cambio: el PR agrega solo este archivo. `db/README.md` sigue siendo el procedimiento de la base, para cuando fase 2 se retome.
+El código de base de datos (`src/`, `scripts/`, `db/`, `@neondatabase` y `DATABASE_URL`) se borró en este PR y Neon queda dormido fuera del repo.
 
 ## Tests locales
 
