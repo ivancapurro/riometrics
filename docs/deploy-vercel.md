@@ -31,7 +31,7 @@ La doc de Git describe el alta así: botón **New Project**, elegir el repo, y e
 
 Antes de apretar Deploy, confirmá que el HEAD de main es el SHA revisado.
 1. Con #18 y #19 ya en `main`, importá `ivancapurro/riometrics` cuando esta guía esté mergeada. Si la GitHub App todavía no está, instalala vos, con **Only select repositories** y solo `riometrics`.
-2. Root Directory: `web`. En la pantalla de import se elige el root directory ([misma página](https://vercel.com/docs/git)). Si Vercel trata el repo como monorepo, la doc dice usar **Edit** para elegir el directorio ([Managing projects](https://vercel.com/docs/projects/managing-projects)). Después, el valor se ve en **Build and Deployment → Root Directory** ([Configuring a Build](https://vercel.com/docs/builds/configure-a-build)). Si el control no se llama Root Directory: **verificar en el dashboard**. El valor es `web`. Con otro root, el build usa el `package.json` de la raíz, que no es el de Next.
+2. Root Directory: `web`. En la pantalla de import se elige el root directory ([misma página](https://vercel.com/docs/git)). Si Vercel trata el repo como monorepo, la doc dice usar **Edit** para elegir el directorio ([Managing projects](https://vercel.com/docs/projects/managing-projects)). Después, el valor se ve en **Build and Deployment → Root Directory** ([Configuring a Build](https://vercel.com/docs/builds/configure-a-build)). Si el control no se llama Root Directory: **verificar en el dashboard**. El valor es `web`. Con otro root no hay package.json y el build falla.
 3. Framework Preset: **Next.js**. Si la detección ya dice Next.js, dejalo.
 4. Dejá los comandos que completa el preset. No actives **Override**.
    - **Build Command.** Con Next.js, Vercel usa el script `build` de `package.json` ([Configuring a Build](https://vercel.com/docs/builds/configure-a-build)). En `web/package.json` ese script corre `next build`.
@@ -133,7 +133,7 @@ Para cortar la conexión con Git: **Settings → Git → Connected Git Repositor
 - Ningún agente usa la MCP, la CLI ni la API de Vercel. La GitHub App y el resto de los clicks son de Ivan.
 - No cambiar código, CI ni dependencias para este deploy.
 
-El código de base de datos (`src/`, `scripts/`, `db/`, `@neondatabase` y `DATABASE_URL`) se borró en este PR y Neon queda dormido fuera del repo.
+Se borró en el PR #23 (issue #22). Para retomarlo, recuperar src/ scripts/ db/ test/ package.json package-lock.json tsconfig.json desde 82b8e1b. Neon queda dormido fuera del repo; si se decide borrarlo, lo hace Ivan desde la consola de Neon.
 
 ## Tests locales
 
