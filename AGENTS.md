@@ -35,7 +35,3 @@ Every PR body includes this checklist, ticked against the diff:
 - [ ] 8. Errors. Specific errors. No swallowed catches. Pass `AbortSignal` through where the work can be cancelled.
 - [ ] 9. Tests. Arrange / Act / Assert. Names describe the behavior. Build data with builders or factories. No `any` without a written justification.
 - [ ] 10. Scope. No behavior change without Ivan's OK. The suite stays green with the same count.
-
-### Migrations
-
-`db/migrations/000X_*.sql` files that are on `main` are never edited. A fix always goes in a new numbered migration.
