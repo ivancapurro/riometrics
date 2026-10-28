@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "vitest";
 import { HISTORY_ERROR_TEXT, INA_UNAVAILABLE_TEXT, RETRY_LABEL } from "../lib/constants";
 import type { FetchLike } from "../lib/types";
 import { rawObservation, rawSeries } from "../test/builders";
+import { hang } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -92,20 +93,4 @@ function http500Fetch(): FetchLike {
 
 function changedJsonFetch(): FetchLike {
   return async () => new Response('{"valor":7.77}', { status: 200 });
-}
-
-function hang(signal: AbortSignal | null | undefined): Promise<Response> {
-  return new Promise((_resolve, reject) => {
-    if (signal === undefined || signal === null) {
-      reject(new Error("missing AbortSignal"));
-      return;
-    }
-    signal.addEventListener(
-      "abort",
-      () => {
-        reject(signal.reason);
-      },
-      { once: true },
-    );
-  });
 }

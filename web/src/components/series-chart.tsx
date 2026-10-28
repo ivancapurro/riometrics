@@ -5,7 +5,10 @@ import {
   type ChartDatum,
   type ChartLevel,
   levelColor,
+  levelDash,
   type PlacedDatum,
+  SELECTED_STROKE_COLOR,
+  SELECTED_STROKE_WIDTH,
   SERIES_LINE_COLOR,
   SERIES_POINT_RADIUS,
   SERIES_SELECTED_RADIUS,
@@ -26,6 +29,8 @@ export type SeriesChartProps = {
   formatDate: (date: string) => string;
   pointLabel: (point: ChartDatum) => string;
   ariaLabel: string;
+  idleValueText: string;
+  describedBy?: string;
   selectedDate: string | null;
   onSelectDate: (date: string) => void;
 };
@@ -58,11 +63,17 @@ function LevelLegend({ levels }: { levels: SeriesPlot["levels"] }) {
 
 function LevelSwatch({ index }: { index: number }) {
   return (
-    <span
-      className="history-level-swatch"
-      style={{ background: levelColor(index) }}
-      aria-hidden="true"
-    />
+    <svg className="history-level-swatch" viewBox="0 0 16 8" aria-hidden="true">
+      <line
+        x1="0"
+        y1="4"
+        x2="16"
+        y2="4"
+        stroke={levelColor(index)}
+        strokeWidth="2"
+        strokeDasharray={levelDash(index)}
+      />
+    </svg>
   );
 }
 
@@ -85,7 +96,6 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
         <AxisDates plot={plot} chart={chart} />
       </svg>
       <ChartKeyboard plot={plot} chart={chart} dates={dates} />
-      <ChartPointButtons plot={plot} chart={chart} />
     </div>
   );
 }
@@ -114,7 +124,7 @@ function LevelLines({ plot }: { plot: SeriesPlot }) {
       y2={level.y}
       stroke={levelColor(index)}
       strokeWidth={LEVEL_STROKE_WIDTH}
-      strokeDasharray="5 4"
+      strokeDasharray={levelDash(index)}
     />
   ));
 }
@@ -140,10 +150,11 @@ function ChartDots({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps 
       key={point.date}
       cx={point.x}
       cy={point.y}
+      data-testid={`series-point-${point.date}`}
       r={point.date === chart.selectedDate ? SERIES_SELECTED_RADIUS : SERIES_POINT_RADIUS}
       fill={SERIES_LINE_COLOR}
-      stroke={point.date === chart.selectedDate ? "#1c1c1c" : SERIES_LINE_COLOR}
-      strokeWidth={point.date === chart.selectedDate ? 2 : 0}
+      stroke={point.date === chart.selectedDate ? SELECTED_STROKE_COLOR : SERIES_LINE_COLOR}
+      strokeWidth={point.date === chart.selectedDate ? SELECTED_STROKE_WIDTH : 0}
     />
   ));
 }
@@ -154,46 +165,19 @@ function ChartKeyboard(props: {
   dates: readonly string[];
 }) {
   return (
-    <button
-      type="button"
+    <div
       className="series-chart-keyboard"
       data-testid="series-chart"
-      aria-label={keyboardLabel(props.plot, props.chart)}
+      role="slider"
+      tabIndex={0}
+      aria-label={props.chart.ariaLabel}
+      aria-valuemin={0}
+      aria-valuemax={lastIndex(props.dates)}
+      aria-valuenow={currentIndex(props.dates, props.chart.selectedDate)}
+      aria-valuetext={sliderValueText(props.plot, props.chart)}
+      aria-describedby={props.chart.describedBy}
       onKeyDown={(event) => onChartKey(event, props.chart, props.dates)}
       onClick={(event) => selectBackground(event, props.plot, props.chart.onSelectDate)}
-    />
-  );
-}
-
-function ChartPointButtons({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }) {
-  return plot.points.map((point) => (
-    <ChartPointButton
-      key={point.date}
-      point={point}
-      width={plot.width}
-      height={plot.height}
-      label={chart.pointLabel(point)}
-      onSelectDate={chart.onSelectDate}
-    />
-  ));
-}
-
-function ChartPointButton(props: {
-  point: PlacedDatum;
-  width: number;
-  height: number;
-  label: string;
-  onSelectDate: (date: string) => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="series-chart-point"
-      data-testid={`series-point-${props.point.date}`}
-      style={pointStyle(props.point, props.width, props.height)}
-      aria-label={props.label}
-      tabIndex={-1}
-      onClick={() => props.onSelectDate(props.point.date)}
     />
   );
 }
@@ -232,7 +216,7 @@ function AxisDate(props: { x: number; y: number; anchor: "start" | "end"; label:
 }
 
 function onChartKey(
-  event: KeyboardEvent<HTMLButtonElement>,
+  event: KeyboardEvent<HTMLDivElement>,
   chart: SeriesChartProps,
   dates: readonly string[],
 ): void {
@@ -245,7 +229,7 @@ function onChartKey(
 }
 
 function selectBackground(
-  event: MouseEvent<HTMLButtonElement>,
+  event: MouseEvent<HTMLDivElement>,
   plot: SeriesPlot,
   onSelectDate: (date: string) => void,
 ): void {
@@ -255,7 +239,7 @@ function selectBackground(
   }
 }
 
-function dateAt(current: HTMLButtonElement, clientX: number, plot: SeriesPlot): string | null {
+function dateAt(current: HTMLDivElement, clientX: number, plot: SeriesPlot): string | null {
   const x = viewBoxX(current, clientX, plot.width);
   if (x === null) {
     return null;
@@ -263,7 +247,7 @@ function dateAt(current: HTMLButtonElement, clientX: number, plot: SeriesPlot): 
   return dateNearestX(plot.points, x);
 }
 
-function viewBoxX(current: HTMLButtonElement, clientX: number, width: number): number | null {
+function viewBoxX(current: HTMLDivElement, clientX: number, width: number): number | null {
   const rect = current.getBoundingClientRect();
   if (rect.width <= 0) {
     return null;
@@ -271,20 +255,24 @@ function viewBoxX(current: HTMLButtonElement, clientX: number, width: number): n
   return ((clientX - rect.left) / rect.width) * width;
 }
 
-function keyboardLabel(plot: SeriesPlot, chart: SeriesChartProps): string {
+function sliderValueText(plot: SeriesPlot, chart: SeriesChartProps): string {
   const selected = plot.points.find((point) => point.date === chart.selectedDate);
   if (selected === undefined) {
-    return chart.ariaLabel;
+    return chart.idleValueText;
   }
   return chart.pointLabel(selected);
 }
 
-function pointStyle(
-  point: PlacedDatum,
-  width: number,
-  height: number,
-): { left: string; top: string } {
-  return { left: `${(point.x / width) * 100}%`, top: `${(point.y / height) * 100}%` };
+function currentIndex(dates: readonly string[], selectedDate: string | null): number {
+  if (selectedDate === null) {
+    return 0;
+  }
+  const index = dates.indexOf(selectedDate);
+  return index === -1 ? 0 : index;
+}
+
+function lastIndex(dates: readonly string[]): number {
+  return Math.max(dates.length - 1, 0);
 }
 
 function polylinePoints(points: readonly PlacedDatum[]): string {

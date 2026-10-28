@@ -1,9 +1,7 @@
 import { artCalendarDate } from "./art-time";
-import { calendarDaysBetween, shiftCalendarDate } from "./calendar-date";
+import { isMissingDayBetween, shiftCalendarDate } from "./calendar-date";
 import { latestReadingPerDay } from "./daily-readings";
 import type { SeriesReading } from "./types";
-
-const ADJACENT_DAYS = 1;
 
 export type HistoryPoint = {
   date: string;
@@ -94,7 +92,7 @@ function opensGap(previous: HistoryPoint | undefined, current: HistoryPoint | un
   if (previous === undefined || current === undefined) {
     return false;
   }
-  return calendarDaysBetween(current.date, previous.date) > ADJACENT_DAYS;
+  return isMissingDayBetween(previous.date, current.date);
 }
 
 function extremesOf(points: readonly HistoryPoint[]): HistoryExtremes | null {

@@ -5,6 +5,7 @@ import {
   HISTORY_EMPTY_PERIOD_TEXT,
   HISTORY_ERROR_TEXT,
   HISTORY_GAP_TEXT,
+  HISTORY_LOADING_TEXT,
   HISTORY_LOOKBACK_DAYS,
   HISTORY_PERIOD_DAYS,
   HISTORY_SOURCE_TEXT,
@@ -67,6 +68,12 @@ describe("history copy", () => {
     expect(HISTORY_ERROR_TEXT).toBe("No se pudo cargar el historial del INA.");
     expect(HISTORY_EMPTY_PERIOD_TEXT).toBe("Sin lecturas del INA en este período.");
     expect(HISTORY_GAP_TEXT).toBe("Los cortes de la línea son días sin lectura del INA.");
+    expect(HISTORY_GAP_TEXT).not.toContain("Sin datos");
+    expect(HISTORY_EMPTY_PERIOD_TEXT).not.toContain("Sin datos");
     expect(HISTORY_SOURCE_TEXT).toBe("Fuente: INA, escala Paso de la Patria (serie 18).");
+  });
+
+  test("the loading sentence is Cargando el historial del INA.", () => {
+    expect(HISTORY_LOADING_TEXT).toBe("Cargando el historial del INA.");
   });
 });

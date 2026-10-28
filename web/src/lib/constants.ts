@@ -36,6 +36,7 @@ export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
 export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;
 
 export const HISTORY_TITLE = "Altura en los últimos días";
+export const HISTORY_LOADING_TEXT = "Cargando el historial del INA.";
 export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.";
 export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
 export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";

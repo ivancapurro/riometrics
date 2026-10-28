@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { formatDayMonth } from "../lib/calendar-date";
 import {
   EVACUATION_HEIGHT_CM,
@@ -9,6 +10,7 @@ import {
   HISTORY_EMPTY_PERIOD_TEXT,
   HISTORY_ERROR_TEXT,
   HISTORY_GAP_TEXT,
+  HISTORY_LOADING_TEXT,
   HISTORY_PERIOD_DAYS,
   HISTORY_SOURCE_TEXT,
   HISTORY_TITLE,
@@ -115,7 +117,7 @@ type HistoryBodyProps = {
 function HistoryBody(props: HistoryBodyProps) {
   switch (props.view.kind) {
     case "loading":
-      return null;
+      return <HistoryLoading />;
     case "unavailable":
       return <HistoryUnavailable onRetry={props.onRetry} />;
     case "ready":
@@ -127,13 +129,32 @@ function HistoryBody(props: HistoryBodyProps) {
   }
 }
 
+function HistoryLoading() {
+  return (
+    <p className="river-history-loading" role="status" data-testid="history-loading">
+      {HISTORY_LOADING_TEXT}
+    </p>
+  );
+}
+
 function HistoryUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <>
-      <p className="river-history-error" role="alert" data-testid="history-error">
+      <p
+        id="history-error"
+        className="river-history-error"
+        role="alert"
+        data-testid="history-error"
+      >
         {HISTORY_ERROR_TEXT}
       </p>
-      <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-history">
+      <button
+        type="button"
+        className="retry-button"
+        onClick={onRetry}
+        data-testid="retry-history"
+        aria-describedby="history-error"
+      >
         {RETRY_LABEL}
       </button>
     </>
@@ -201,6 +222,8 @@ function HistoryChart(props: { series: HistorySeries; selection: PointSelection 
       formatDate={formatDayMonth}
       pointLabel={chartPointLabel}
       ariaLabel={HISTORY_TITLE}
+      idleValueText={summaryText(props.series)}
+      describedBy="history-summary"
       selectedDate={props.selection.selectedDate}
       onSelectDate={props.selection.onSelectDate}
     />
@@ -216,7 +239,12 @@ function HistoryCaption(props: { series: HistorySeries; selection: PointSelectio
     <>
       <SelectedPoint point={props.selection.selected} />
       <GapNote text={props.series.hasGap ? HISTORY_GAP_TEXT : null} />
-      <p className="river-history-summary" data-testid="history-summary" aria-live="polite">
+      <p
+        id="history-summary"
+        className="river-history-summary"
+        data-testid="history-summary"
+        aria-live="polite"
+      >
         {formatHistorySummary(extremes)}
       </p>
       <SourceLine />
@@ -241,11 +269,11 @@ function PeriodSelector(props: {
   onPeriod: (days: HistoryPeriodDays) => void;
 }) {
   return (
-    <div className="history-periods">
+    <fieldset className="history-periods" aria-labelledby="river-history-title">
       {HISTORY_PERIOD_DAYS.map((days) => (
         <PeriodButton key={days} days={days} selected={props.days} onPeriod={props.onPeriod} />
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -271,7 +299,7 @@ function SelectedPoint({ point }: { point: HistoryPoint | null }) {
     return null;
   }
   return (
-    <p className="river-history-point" data-testid="history-point" aria-live="polite">
+    <p className="river-history-point" data-testid="history-point">
       {formatHistoryPoint(point)}
     </p>
   );
@@ -300,10 +328,9 @@ function chartPointLabel(point: ChartDatum): string {
   return formatHistoryPoint({ date: point.date, centimeters: point.value });
 }
 
-async function browserFetch(input: string, init: RequestInit): Promise<Response> {
-  return await globalThis.fetch(input, init);
-}
-
-function defaultNow(): Date {
-  return new Date();
+function summaryText(series: HistorySeries): string {
+  if (series.extremes === null) {
+    return HISTORY_TITLE;
+  }
+  return formatHistorySummary(series.extremes);
 }

@@ -36,6 +36,12 @@ export function calendarDaysBetween(later: string, earlier: string): number {
   return Math.round(elapsedMs(later, earlier) / MS_PER_DAY);
 }
 
+const NEXT_CALENDAR_DAY = 1;
+
+export function isMissingDayBetween(previous: string, current: string): boolean {
+  return calendarDaysBetween(current, previous) > NEXT_CALENDAR_DAY;
+}
+
 export function formatUtcDate(instant: Date): string {
   const year = pad4(instant.getUTCFullYear());
   const month = pad2(instant.getUTCMonth() + 1);

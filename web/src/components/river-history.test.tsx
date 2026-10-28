@@ -1,20 +1,24 @@
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { artCalendarDate, morningAnchor } from "../lib/art-time";
 import {
+  EVACUATION_HEIGHT_CM,
   HISTORY_DEFAULT_PERIOD_DAYS,
   HISTORY_EMPTY_PERIOD_TEXT,
   HISTORY_GAP_TEXT,
+  HISTORY_LOADING_TEXT,
   HISTORY_SOURCE_TEXT,
   HISTORY_TITLE,
   MS_PER_HOUR,
   MS_PER_MINUTE,
 } from "../lib/constants";
-import { formatHistoryPeriodLabel } from "../lib/history-copy";
+import { formatHistoryPeriodLabel, historyLevelMarks } from "../lib/history-copy";
+import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
 import { rawObservation, rawSeries } from "../test/builders";
+import { hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -34,6 +38,7 @@ const PERIOD_BODY = seriesBody([
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 test("the chart opens on 30 days with the alert and evacuation labels", async () => {
@@ -126,10 +131,16 @@ test("tapping 6,50 m says Alerta and 7,00 m says Evacuación", async () => {
   render(<RiverHistory fetch={okFetch(body)} now={now} />);
   await screen.findByTestId("history-summary");
 
-  fireEvent.click(screen.getByTestId("series-point-2026-10-22"));
+  tapHistoryDate("2026-10-22", [
+    { date: "2026-10-21", value: 700 },
+    { date: "2026-10-22", value: 650 },
+  ]);
   expect(screen.getByTestId("history-point").textContent).toBe("22/10: 6,50\u00A0m (Alerta)");
 
-  fireEvent.click(screen.getByTestId("series-point-2026-10-21"));
+  tapHistoryDate("2026-10-21", [
+    { date: "2026-10-21", value: 700 },
+    { date: "2026-10-22", value: 650 },
+  ]);
   expect(screen.getByTestId("history-point").textContent).toBe("21/10: 7,00\u00A0m (Evacuación)");
 });
 
@@ -137,9 +148,13 @@ test("ArrowRight selects a point from the keyboard", async () => {
   render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} />);
   await screen.findByTestId("history-summary");
 
-  fireEvent.keyDown(screen.getByTestId("series-chart"), { key: "ArrowRight" });
+  const slider = screen.getByRole("slider");
+  fireEvent.keyDown(slider, { key: "ArrowRight" });
 
+  expect(slider.getAttribute("aria-valuetext")).toBe("22/09: 4,00\u00A0m (Normal)");
+  expect(slider.getAttribute("aria-describedby")).toBe("history-summary");
   expect(screen.getByTestId("history-point").textContent).toBe("22/09: 4,00\u00A0m (Normal)");
+  expect(screen.getByTestId("history-point").getAttribute("aria-live")).toBeNull();
 });
 
 test("a stale reading is drawn on its own date and not as today", async () => {
@@ -186,8 +201,28 @@ test("while the history request is pending the chart is not drawn", () => {
   render(<RiverHistory fetch={pending} now={now} timeoutMs={5_000} />);
 
   expect(screen.getByRole("heading", { name: HISTORY_TITLE })).toBeTruthy();
+  expect(screen.getByTestId("history-loading").textContent).toBe(HISTORY_LOADING_TEXT);
   expect(screen.queryByTestId("series-chart")).toBeNull();
   expect(screen.queryByTestId("history-error")).toBeNull();
+});
+
+test("Reintentar shows the loading sentence until the next response", async () => {
+  let calls = 0;
+  const fetch: FetchLike = async (_url, init) => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response("no", { status: 500 });
+    }
+    return hang(init.signal);
+  };
+  render(<RiverHistory fetch={fetch} now={now} />);
+  await screen.findByTestId("history-error");
+
+  fireEvent.click(screen.getByTestId("retry-history"));
+
+  expect((await screen.findByTestId("history-loading")).textContent).toBe(HISTORY_LOADING_TEXT);
+  expect(screen.queryByTestId("history-error")).toBeNull();
+  expect(screen.queryByTestId("retry-history")).toBeNull();
 });
 
 function okFetch(body: string): FetchLike {
@@ -211,18 +246,21 @@ function seriesBody(rows: readonly { date: string; meters: string }[]): string {
   );
 }
 
-function hang(signal: AbortSignal | null | undefined): Promise<Response> {
-  return new Promise((_resolve, reject) => {
-    if (signal === undefined || signal === null) {
-      reject(new Error("missing AbortSignal"));
-      return;
-    }
-    signal.addEventListener(
-      "abort",
-      () => {
-        reject(signal.reason);
-      },
-      { once: true },
-    );
+function tapHistoryDate(date: string, points: readonly ChartDatum[]): void {
+  const plot = buildSeriesPlot({
+    points,
+    levels: historyLevelMarks(),
+    yMaxAtLeast: EVACUATION_HEIGHT_CM,
+    domainStart: "2026-09-22",
+    domainEnd: "2026-10-22",
   });
+  const point = plot.points.find((item) => item.date === date);
+  if (point === undefined) {
+    throw new Error(`missing point ${date}`);
+  }
+  const slider = screen.getByRole("slider");
+  vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, plot.width, plot.height),
+  );
+  fireEvent.click(slider, { clientX: point.x });
 }

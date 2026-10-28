@@ -44,4 +44,11 @@ describe("series18HistoryObservationsUrl", () => {
     expect(url.searchParams.get("timestart")).toBe("2025-10-22");
     expect(url.searchParams.get("timeend")).toBe("2026-10-22");
   });
+
+  test("the history window ends on the ART date across midnight UTC", () => {
+    const url = new URL(series18HistoryObservationsUrl(new Date("2026-10-23T02:30:00.000Z")));
+
+    expect(url.searchParams.get("timeend")).toBe("2026-10-22");
+    expect(url.searchParams.get("timestart")).toBe("2025-10-22");
+  });
 });

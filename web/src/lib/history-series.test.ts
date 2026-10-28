@@ -110,6 +110,43 @@ describe("buildHistorySeries", () => {
     expect(series.points.some((item) => item.date === artCalendarDate(now))).toBe(false);
   });
 
+  test("one missing day between two readings is a gap", () => {
+    const series = buildHistorySeries({
+      readings: [point("2026-10-20", 400), point("2026-10-22", 410)],
+      now: NOW,
+      periodDays: PERIOD_DAYS,
+    });
+
+    expect(series.points.map((item) => item.date)).toEqual(["2026-10-20", "2026-10-22"]);
+    expect(series.hasGap).toBe(true);
+  });
+
+  test("a 23:30 ART reading is drawn on that ART date", () => {
+    const now = new Date("2026-10-23T02:30:00.000Z");
+    const body = rawSeries([
+      rawObservation({ timestart: "2026-10-22T02:30:00.000Z", valorText: "5.10" }),
+    ]);
+    const series = buildHistorySeries({
+      readings: parseSeries18Text(body, now),
+      now,
+      periodDays: PERIOD_DAYS,
+    });
+
+    expect(series.points).toEqual([{ date: "2026-10-21", centimeters: 510 }]);
+  });
+
+  test("just before ART midnight the 30-day window ends on that ART date", () => {
+    const now = new Date("2026-10-23T02:30:00.000Z");
+    const series = buildHistorySeries({
+      readings: [point("2026-10-22", 510)],
+      now,
+      periodDays: PERIOD_DAYS,
+    });
+
+    expect(series.domainEnd).toBe("2026-10-22");
+    expect(series.domainStart).toBe("2026-09-22");
+  });
+
   test("a rejected reading is not part of the series", () => {
     const body = rawSeries([
       rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "5.10" }),

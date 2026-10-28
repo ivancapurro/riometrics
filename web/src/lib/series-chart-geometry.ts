@@ -1,4 +1,4 @@
-import { calendarDaysBetween } from "./calendar-date";
+import { calendarDaysBetween, isMissingDayBetween } from "./calendar-date";
 
 const PLOT_WIDTH = 320;
 const PLOT_HEIGHT = 180;
@@ -8,13 +8,17 @@ const PAD_BOTTOM = 36;
 const PAD_LEFT = 12;
 const MIN_Y_SPAN = 1;
 const AXIS_LABEL_GAP = 8;
-const ADJACENT_DAYS = 1;
 
 export const SERIES_POINT_RADIUS = 4;
 export const SERIES_SELECTED_RADIUS = 6;
 export const SERIES_LINE_COLOR = "#1c3d5a";
+export const SELECTED_STROKE_COLOR = "#1c1c1c";
+export const SELECTED_STROKE_WIDTH = 2;
 
 const LEVEL_COLORS = ["#8a4b00", "#9b1c1c"] as const;
+const ALERT_LEVEL_DASH = "5 4";
+const EVACUATION_LEVEL_DASH = "2 3";
+const LEVEL_DASHES = [ALERT_LEVEL_DASH, EVACUATION_LEVEL_DASH] as const;
 
 export type ChartDatum = {
   date: string;
@@ -82,6 +86,11 @@ type YBounds = {
 export function levelColor(index: number): string {
   const color = LEVEL_COLORS[index % LEVEL_COLORS.length];
   return color ?? SERIES_LINE_COLOR;
+}
+
+export function levelDash(index: number): string {
+  const dash = LEVEL_DASHES[index % LEVEL_DASHES.length];
+  return dash ?? ALERT_LEVEL_DASH;
 }
 
 export function buildSeriesPlot(input: SeriesPlotInput): SeriesPlot {
@@ -164,9 +173,7 @@ function lowest(values: readonly number[], start: number): number {
 }
 
 function placePoints(points: readonly ChartDatum[], frame: PlotFrame): PlacedDatum[] {
-  const placed = points.map((point) => placePoint(point, frame));
-  placed.sort((left, right) => left.date.localeCompare(right.date));
-  return placed;
+  return points.map((point) => placePoint(point, frame));
 }
 
 function placePoint(point: ChartDatum, frame: PlotFrame): PlacedDatum {
@@ -216,7 +223,7 @@ function breaksRun(run: readonly PlacedDatum[], point: PlacedDatum): boolean {
   if (previous === undefined) {
     return false;
   }
-  return calendarDaysBetween(point.date, previous.date) > ADJACENT_DAYS;
+  return isMissingDayBetween(previous.date, point.date);
 }
 
 function pushRun(segments: ChartSegment[], run: readonly PlacedDatum[]): void {
