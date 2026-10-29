@@ -1,5 +1,6 @@
 import { calendarDaysBetween, formatDayMonth } from "./calendar-date";
 import { TREND_MAX_BASE_AGE_DAYS, TREND_SPAN_UNIT, TREND_YESTERDAY_AGE_DAYS } from "./constants";
+import { latestReadingPerDay } from "./daily-readings";
 import { heightCentimeters } from "./height-centimeters";
 import { formatNumberUnit } from "./number-unit";
 import type { SeriesReading } from "./types";
@@ -30,7 +31,7 @@ export function formatTrendSpan(ageDays: number): string {
 }
 
 export function compareWithTrendBase(readings: readonly SeriesReading[]): TrendComparison {
-  const byDate = latestPerDay(readings);
+  const byDate = latestReadingPerDay(readings);
   const latestDate = newestDate(byDate);
   if (latestDate === null) {
     return { latest: null, trendBase: null };
@@ -103,17 +104,6 @@ function newestEarlierDate(byDate: Map<string, SeriesReading>, latestDate: strin
     }
   }
   return earlier;
-}
-
-function latestPerDay(readings: readonly SeriesReading[]): Map<string, SeriesReading> {
-  const byDate = new Map<string, SeriesReading>();
-  for (const reading of readings) {
-    const current = byDate.get(reading.calendarDate);
-    if (current === undefined || reading.observedAtUtc >= current.observedAtUtc) {
-      byDate.set(reading.calendarDate, reading);
-    }
-  }
-  return byDate;
 }
 
 function newestDate(byDate: Map<string, SeriesReading>): string | null {

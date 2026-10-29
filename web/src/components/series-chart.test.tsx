@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { shiftCalendarDate } from "../lib/calendar-date";
+import { EVACUATION_HEIGHT_CM } from "../lib/constants";
+import { buildSeriesPlot, type ChartDatum, type SeriesPlot } from "../lib/series-chart-geometry";
+import { SeriesChart, type SeriesChartProps } from "./series-chart";
+
+const LEVELS = [
+  { value: 650, label: "Alerta 6,50 m" },
+  { value: EVACUATION_HEIGHT_CM, label: "Evacuación 7,00 m" },
+];
+
+const GAP_POINTS: ChartDatum[] = [
+  { date: "2026-10-18", value: 400 },
+  { date: "2026-10-19", value: 410 },
+  { date: "2026-10-21", value: 430 },
+  { date: "2026-10-22", value: 440 },
+];
+
+const THIRTY_DAY_COUNT = 30;
+const YEAR_POINT_COUNT = 365;
+const TAPPED_OFFSET = 10;
+const YEAR_TAPPED_OFFSET = 180;
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test("an empty series draws no axes", () => {
+  const { container } = render(<SeriesChart {...chartProps([])} />);
+
+  expect(container.querySelector("svg")).toBeNull();
+});
+
+test("a missing day draws two separate lines", () => {
+  render(<SeriesChart {...chartProps(GAP_POINTS)} />);
+
+  expect(screen.getAllByTestId("series-segment")).toHaveLength(2);
+  expect(screen.getByTestId("series-level-650").getAttribute("stroke-dasharray")).toBe("5 4");
+  expect(screen.getByTestId("series-level-700").getAttribute("stroke-dasharray")).toBe("2 3");
+  expect(screen.getByText("Alerta 6,50 m")).toBeTruthy();
+  expect(screen.getByText("Evacuación 7,00 m")).toBeTruthy();
+});
+
+test("ArrowRight and a click both select a point", () => {
+  const props = chartProps(GAP_POINTS);
+  render(<ChartHarness points={GAP_POINTS} />);
+
+  fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+  expect(screen.getByTestId("chosen").textContent).toBe("2026-10-18");
+
+  tapDate(buildSeriesPlot(props), "2026-10-22");
+  expect(screen.getByTestId("chosen").textContent).toBe("2026-10-22");
+});
+
+test("tapping a day in 30 consecutive days selects that day", () => {
+  const points = consecutiveDays("2026-09-23", THIRTY_DAY_COUNT);
+  const tapped = points[TAPPED_OFFSET];
+  const next = points[TAPPED_OFFSET + 1];
+  if (tapped === undefined || next === undefined) {
+    throw new Error("the 30-day series is missing the tapped day");
+  }
+  render(<ChartHarness points={points} />);
+
+  tapDate(buildSeriesPlot(chartProps(points)), tapped.date);
+
+  expect(screen.getByTestId("chosen").textContent).toBe(tapped.date);
+  expect(screen.getByTestId("chosen").textContent).not.toBe(next.date);
+});
+
+test("tapping one day in 365 points selects that day", () => {
+  const points = consecutiveDays("2025-10-24", YEAR_POINT_COUNT);
+  const tapped = points[YEAR_TAPPED_OFFSET];
+  if (tapped === undefined) {
+    throw new Error("the 365-point series is missing the tapped day");
+  }
+  render(<ChartHarness points={points} />);
+
+  tapDate(buildSeriesPlot(chartProps(points)), tapped.date);
+
+  expect(screen.getByTestId("chosen").textContent).toBe(tapped.date);
+});
+
+function ChartHarness({ points }: { points: readonly ChartDatum[] }) {
+  const [date, setDate] = useState<string | null>(null);
+  return (
+    <>
+      <SeriesChart {...chartProps(points)} selectedDate={date} onSelectDate={setDate} />
+      <p data-testid="chosen">{date}</p>
+    </>
+  );
+}
+
+function chartProps(points: readonly ChartDatum[]): SeriesChartProps {
+  const first = points[0]?.date ?? "2026-09-22";
+  const last = points[points.length - 1]?.date ?? "2026-10-22";
+  return {
+    points,
+    levels: LEVELS,
+    yMaxAtLeast: EVACUATION_HEIGHT_CM,
+    domainStart: first,
+    domainEnd: last,
+    formatDate: (date) => date.slice(8),
+    pointLabel: (point) => point.date,
+    ariaLabel: "Serie",
+    idleValueText: "Serie",
+    selectedDate: null,
+    onSelectDate: () => undefined,
+  };
+}
+
+function consecutiveDays(start: string, count: number): ChartDatum[] {
+  return Array.from({ length: count }, (_item, index) => ({
+    date: shiftCalendarDate(start, index),
+    value: 400 + index,
+  }));
+}
+
+function tapDate(plot: SeriesPlot, date: string): void {
+  const slider = screen.getByRole("slider");
+  const point = plot.points.find((item) => item.date === date);
+  if (point === undefined) {
+    throw new Error(`missing point ${date}`);
+  }
+  vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, plot.width, plot.height),
+  );
+  fireEvent.click(slider, { clientX: point.x });
+}

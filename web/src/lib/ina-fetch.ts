@@ -16,14 +16,20 @@ export type Series18FetchDeps = {
   signal?: AbortSignal;
   timeoutMs?: number;
   maxBytes?: number;
+  observationsUrl?: (now: Date) => string;
 };
 
 export async function fetchSeries18Text(deps: Series18FetchDeps): Promise<string> {
   if (deps.signal?.aborted === true) {
     throw signalReason(deps.signal);
   }
-  const url = series18ObservationsUrl(deps.now());
+  const url = resolveObservationsUrl(deps);
   return await attemptWithRetry(url, deps, INA_NETWORK_RETRIES);
+}
+
+function resolveObservationsUrl(deps: Series18FetchDeps): string {
+  const build = deps.observationsUrl ?? series18ObservationsUrl;
+  return build(deps.now());
 }
 
 async function attemptWithRetry(

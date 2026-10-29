@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { runRiverLoad } from "../lib/load-river-page";
 import { loadingPageView } from "../lib/river-page-view";
 import type { FetchLike, RiverPageView } from "../lib/types";
@@ -65,14 +66,6 @@ function startRetry(
 ): void {
   setView(loadingPageView());
   setAttempt((current) => current + 1);
-}
-
-async function browserFetch(input: string, init: RequestInit): Promise<Response> {
-  return await globalThis.fetch(input, init);
-}
-
-function defaultNow(): Date {
-  return new Date();
 }
 
 function defaultWarn(message: string): void {
