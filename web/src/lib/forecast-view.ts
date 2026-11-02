@@ -1,0 +1,53 @@
+import { artCalendarDate } from "./art-time";
+import { calendarDaysBetween, formatDayMonth } from "./calendar-date";
+import { FORECAST_EMITTED_LEAD, FORECAST_STALE_AFTER_DAYS, FORECAST_STALE_LEAD } from "./constants";
+import type { ForecastPoint, ForecastRun } from "./forecast19";
+import { formatHeightMeters } from "./height-centimeters";
+
+export type ForecastNoneView = { kind: "none" };
+
+export type ForecastCurrentView = {
+  kind: "current";
+  emittedLine: string;
+  staleWarning: string | null;
+  pointLines: readonly string[];
+};
+
+export type ForecastView = ForecastNoneView | ForecastCurrentView;
+
+export type ForecastViewInput = {
+  run: ForecastRun;
+  now: Date;
+};
+
+export function buildForecastView(input: ForecastViewInput): ForecastView {
+  const today = artCalendarDate(input.now);
+  const upcoming = input.run.points.filter((point) => point.date >= today);
+  if (upcoming.length === 0) {
+    return { kind: "none" };
+  }
+  return {
+    kind: "current",
+    emittedLine: emittedLine(input.run.issuedDate),
+    staleWarning: staleWarning(input.run.issuedDate, today),
+    pointLines: upcoming.map(pointLine),
+  };
+}
+
+function emittedLine(issuedDate: string): string {
+  return `${FORECAST_EMITTED_LEAD} ${formatDayMonth(issuedDate)}.`;
+}
+
+function staleWarning(issuedDate: string, today: string): string | null {
+  if (calendarDaysBetween(today, issuedDate) <= FORECAST_STALE_AFTER_DAYS) {
+    return null;
+  }
+  return `${FORECAST_STALE_LEAD} ${formatDayMonth(issuedDate)}.`;
+}
+
+function pointLine(point: ForecastPoint): string {
+  const lower = formatHeightMeters(point.lowerCm);
+  const upper = formatHeightMeters(point.upperCm);
+  const mean = formatHeightMeters(point.meanCm);
+  return `${formatDayMonth(point.date)}: Entre ${lower} y ${upper} (valor medio ${mean})`;
+}

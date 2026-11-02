@@ -42,6 +42,23 @@ export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
 export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";
 export const HISTORY_SOURCE_TEXT = "Fuente: INA, escala Paso de la Patria (serie 18).";
 
+export const FORECAST_19_URL =
+  "https://alerta.ina.gob.ar/a5/sim/calibrados?estacion_id=19&var_id=2&includeCorr=true";
+export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_diario";
+/** A forecast issued more than this many days before today gets the stale warning. */
+export const FORECAST_STALE_AFTER_DAYS = 8;
+
+export const FORECAST_TITLE = "Pronóstico del INA";
+export const FORECAST_SCOPE_TEXT =
+  "Pronóstico para Corrientes (no hay pronóstico oficial para Paso de la Patria)";
+export const FORECAST_EMITTED_LEAD = "Emitido por el INA el";
+export const FORECAST_STALE_LEAD = "Pronóstico viejo: el INA no publicó uno nuevo desde el";
+export const FORECAST_NONE_TEXT = "No hay un pronóstico vigente del INA para Corrientes.";
+export const FORECAST_LOADING_TEXT = "Cargando el pronóstico del INA.";
+export const FORECAST_ERROR_TEXT = "No se pudo leer el pronóstico del INA.";
+export const FORECAST_REPORT_LINK_TEXT = "Leer la perspectiva del INA (reporte diario)";
+export const FORECAST_SOURCE_TEXT = "Fuente: INA, pronóstico para Corrientes.";
+
 export const INA_TIMEOUT_SECONDS = 15;
 export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;
 /** One extra attempt after a network failure or timeout. Not used for HTTP errors. */
