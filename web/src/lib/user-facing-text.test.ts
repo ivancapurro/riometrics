@@ -4,6 +4,8 @@ import {
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
+  OG_DESCRIPTION,
+  OG_TITLE,
   PAGE_TITLE,
   RECENT_AGE_LABEL,
   RETRY_LABEL,
@@ -45,6 +47,15 @@ test("the retry button says Reintentar", () => {
 
 test("the loading sentence is the current Cargando text", () => {
   expect(LOADING_TEXT).toBe("Cargando la lectura del INA…");
+});
+
+test("the link preview text carries no height and no status label", () => {
+  for (const text of [OG_TITLE, OG_DESCRIPTION]) {
+    expect(text).not.toMatch(/\d\s?m\b/);
+    expect(text).not.toContain("Normal");
+    expect(text).not.toContain("Alerta ");
+    expect(text).not.toContain("Evacuación");
+  }
 });
 
 test("the share button says Compartir por WhatsApp", () => {

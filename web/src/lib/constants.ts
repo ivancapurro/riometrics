@@ -68,3 +68,9 @@ export const SITE_URL = "https://riometrics.vercel.app";
 export const SHARE_BUTTON_LABEL = "Compartir por WhatsApp";
 export const SHARE_NO_READING_TEXT = `Altura del río Paraná en Paso de la Patria: ${SITE_URL}`;
 export const SHARE_STALE_MARK = "(dato viejo)";
+
+export const OG_TITLE = "riometrics: altura del río Paraná en Paso de la Patria";
+export const OG_DESCRIPTION = "Última lectura del INA, tendencia y niveles de alerta y evacuación.";
+export const OG_IMAGE_PATH = "/og.png";
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;

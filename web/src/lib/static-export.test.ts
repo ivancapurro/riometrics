@@ -4,8 +4,11 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 import nextConfig from "../../next.config";
+import { OG_TITLE, SITE_URL } from "./constants";
 
 const BANNED_EXPORT_TEXT = ["happy-dom", "testing-library"] as const;
+const OPEN_GRAPH_META = /<meta property="(og:[^"]*)" content="([^"]*)"/g;
+const HEIGHT_TEXT = /\d,\d{2}\s?m/;
 
 test("next build exports a fully static site", () => {
   expect(nextConfig.output).toBe("export");
@@ -19,6 +22,20 @@ test("the static export does not ship the test runner", () => {
     assertFileOmitsTestRunner(file);
   }
 });
+
+test("the static page previews a fixed card with no height in its og tags", () => {
+  const html = readFileSync(join(exportedSiteRoot(), "index.html"), "utf8");
+
+  expect(openGraphContent(html, "og:title")).toBe(OG_TITLE);
+  expect(openGraphContent(html, "og:image")).toBe(`${SITE_URL}/og.png`);
+  for (const match of html.matchAll(OPEN_GRAPH_META)) {
+    expect(match[2] ?? "").not.toMatch(HEIGHT_TEXT);
+  }
+});
+
+function openGraphContent(html: string, property: string): string | undefined {
+  return [...html.matchAll(OPEN_GRAPH_META)].find((match) => match[1] === property)?.[2];
+}
 
 function exportedSiteRoot(): string {
   const root = fileURLToPath(new URL("../../out", import.meta.url));
