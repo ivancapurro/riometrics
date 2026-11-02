@@ -79,7 +79,8 @@ body {
   font-weight: 600;
 }
 
-.retry-button {
+.retry-button,
+.share-button {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -95,7 +96,13 @@ body {
   line-height: 1.2;
 }
 
-.retry-button:focus-visible {
+.share-button {
+  text-align: center;
+  text-decoration: none;
+}
+
+.retry-button:focus-visible,
+.share-button:focus-visible {
   outline: 3px solid #1c3d5a;
   outline-offset: 2px;
 }

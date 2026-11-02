@@ -10,6 +10,8 @@ import {
   MS_PER_HOUR,
   PAGE_TITLE,
   RETRY_LABEL,
+  SHARE_BUTTON_LABEL,
+  SHARE_NO_READING_TEXT,
   STALE_WARNING_LEAD,
   VERIFICATION_LABEL,
 } from "../lib/constants";
@@ -154,6 +156,42 @@ test("a succeeded verification comes after the reference levels", () => {
   const verified = indexOfText(html, formatVerificationLine(verification));
 
   expect(verified).toBeGreaterThan(reference);
+});
+
+const SHARE_TESTID = 'data-testid="share-whatsapp"';
+
+function sharedText(html: string): string {
+  const match = /href="(https:\/\/wa\.me\/[^"]*)"/.exec(html);
+  expect(match).not.toBeNull();
+  return new URL(match?.[1] ?? "").searchParams.get("text") ?? "";
+}
+
+test("a reading shares a WhatsApp link below the height and the status", () => {
+  const view = buildRiverPageView(pageInput({ verification: null }));
+  const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
+  const share = indexOfText(html, SHARE_TESTID);
+
+  expect(html).toContain(SHARE_BUTTON_LABEL);
+  expect(share).toBeGreaterThan(indexOfText(html, 'data-testid="river-height"'));
+  expect(share).toBeGreaterThan(indexOfText(html, 'data-testid="river-status"'));
+});
+
+test.each([
+  ["sin dato", buildRiverPageView(pageInput({ reading: null, verification: null }))],
+  ["INA no responde", unavailablePageView()],
+])("%s shares the text and the link, never a height", (_name, view) => {
+  const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
+  const message = sharedText(html);
+
+  expect(html).toContain(SHARE_TESTID);
+  expect(message).toBe(SHARE_NO_READING_TEXT);
+  expect(message).not.toMatch(/\d,\d{2}\s?m/);
+});
+
+test("loading has no share link", () => {
+  const html = renderToStaticMarkup(<RiverStatusPage view={loadingPageView()} onRetry={noop} />);
+
+  expect(html).not.toContain(SHARE_TESTID);
 });
 
 test("a stale reading renders the warning above the height", () => {

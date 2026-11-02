@@ -33,6 +33,7 @@ describe("buildRiverPageView", () => {
 
     expect(view.heightLabel).toBe("7,77 m");
     expect(view.statusLabel).toBe("Evacuación");
+    expect(view.readingDayMonth).toBe("22/10");
     expect(view.morningReadingLine).toBe("Lectura matinal del 22/10 · hace ~16 h");
     expect(view.trendLine).toBeNull();
     expect(view.clockSkewMs).toBeNull();

@@ -63,3 +63,8 @@ export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
+
+export const SITE_URL = "https://riometrics.vercel.app";
+export const SHARE_BUTTON_LABEL = "Compartir por WhatsApp";
+export const SHARE_NO_READING_TEXT = `Altura del río Paraná en Paso de la Patria: ${SITE_URL}`;
+export const SHARE_STALE_MARK = "(dato viejo)";

@@ -31,6 +31,7 @@ export type ReadingPageView = {
   kind: "reading";
   heightLabel: string;
   statusLabel: RiverStatusLabel;
+  readingDayMonth: string;
   morningReadingLine: string;
   trendLine: string | null;
   referenceLevelsLine: string;

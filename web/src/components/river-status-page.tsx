@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 
+import { SHARE_BUTTON_LABEL } from "../lib/constants";
+import { whatsAppShareUrl } from "../lib/share-whatsapp";
 import type {
   EmptyPageView,
   ReadingPageView,
+  RiverContentView,
   RiverPageView,
   UnavailablePageView,
 } from "../lib/types";
@@ -48,6 +51,7 @@ function EmptyReading({ view }: { view: EmptyPageView }) {
         {view.emptyMessage}
       </p>
       <p className="river-reference">{view.referenceLevelsLine}</p>
+      <ShareButton view={view} />
       <VerificationLine text={view.verificationLine} />
     </>
   );
@@ -66,6 +70,7 @@ function Reading({ view }: { view: ReadingPageView }) {
       <p className="river-morning">{view.morningReadingLine}</p>
       <TrendLine text={view.trendLine} />
       <p className="river-reference">{view.referenceLevelsLine}</p>
+      <ShareButton view={view} />
       <VerificationLine text={view.verificationLine} />
     </>
   );
@@ -80,7 +85,22 @@ function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: ()
       <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-reading">
         {view.retryLabel}
       </button>
+      <ShareButton view={view} />
     </>
+  );
+}
+
+function ShareButton({ view }: { view: RiverContentView }) {
+  return (
+    <a
+      className="share-button"
+      href={whatsAppShareUrl(view)}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="share-whatsapp"
+    >
+      {SHARE_BUTTON_LABEL}
+    </a>
   );
 }
 

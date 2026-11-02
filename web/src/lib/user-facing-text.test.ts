@@ -7,6 +7,8 @@ import {
   PAGE_TITLE,
   RECENT_AGE_LABEL,
   RETRY_LABEL,
+  SHARE_BUTTON_LABEL,
+  SHARE_NO_READING_TEXT,
   TREND_SPAN_UNIT,
   VERIFICATION_LABEL,
 } from "./constants";
@@ -43,6 +45,16 @@ test("the retry button says Reintentar", () => {
 
 test("the loading sentence is the current Cargando text", () => {
   expect(LOADING_TEXT).toBe("Cargando la lectura del INA…");
+});
+
+test("the share button says Compartir por WhatsApp", () => {
+  expect(SHARE_BUTTON_LABEL).toBe("Compartir por WhatsApp");
+});
+
+test("the share text without a reading names the height and the site", () => {
+  expect(SHARE_NO_READING_TEXT).toBe(
+    "Altura del río Paraná en Paso de la Patria: https://riometrics.vercel.app",
+  );
 });
 
 test("a clock behind the morning reading says recién", () => {

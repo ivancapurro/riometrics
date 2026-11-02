@@ -85,6 +85,7 @@ function readingView(input: ReadingInput): ReadingPageView {
     kind: "reading",
     heightLabel: formatHeightMeters(centimeters),
     statusLabel: riverStatus(centimeters),
+    readingDayMonth: formatDayMonth(input.reading.calendarDate),
     morningReadingLine: morningLine(input.reading.calendarDate, ageMs),
     trendLine: trendOf(input, centimeters),
     referenceLevelsLine: input.referenceLevelsLine,
