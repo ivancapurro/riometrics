@@ -131,6 +131,54 @@ body {
   line-height: 1.35;
 }
 
+.climate-outlook {
+  margin-top: var(--space-xl);
+}
+
+.climate-outlook-title {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.climate-outlook-disclaimer,
+.climate-outlook-updated {
+  margin: var(--space-sm) 0;
+}
+
+.climate-outlook-updated {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.climate-item {
+  margin: var(--space-lg) 0;
+}
+
+.climate-item-source {
+  margin: 0 0 var(--space-xs);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.climate-item-date {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.climate-item-summary {
+  margin: 0 0 var(--space-xs);
+}
+
+.climate-item-link {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: var(--space-sm) 0;
+  font-weight: 700;
+}
+
 .river-verification {
   margin: var(--space-xl) 0 0;
   color: var(--color-muted);
