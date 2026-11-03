@@ -17,7 +17,7 @@ import {
 import { formatHistoryPeriodLabel, historyLevelMarks } from "../lib/history-copy";
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
-import { rawObservation, rawSeries } from "../test/builders";
+import { forecastRun, rawObservation, rawSeries } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
 
@@ -52,6 +52,64 @@ test("the chart opens on 30 days with the alert and evacuation labels", async ()
   expect(screen.getByTestId("series-level-650")).toBeTruthy();
   expect(screen.getByTestId("series-level-700")).toBeTruthy();
   expect(document.body.textContent).toContain(HISTORY_SOURCE_TEXT);
+});
+
+test("a forecast from today on draws the trend band, its label, and today's line", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  await screen.findByTestId("history-summary");
+
+  expect(screen.getByTestId("series-trend-label").textContent).toBe(
+    "Tendencia del INA (Corrientes), emitida el 30/10",
+  );
+  expect(screen.getByTestId("series-trend-band")).toBeTruthy();
+  expect(screen.getByTestId("series-trend-today")).toBeTruthy();
+});
+
+test("the trend toggle starts pressed and hides and shows the band", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  await screen.findByTestId("history-summary");
+  const toggle = screen.getByTestId("trend-toggle");
+
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(toggle.textContent).toBe("Ocultar tendencia");
+
+  fireEvent.click(toggle);
+
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(toggle.textContent).toBe("Mostrar tendencia");
+  expect(screen.queryByTestId("series-trend-band")).toBeNull();
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+
+  fireEvent.click(toggle);
+
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("series-trend-band")).toBeTruthy();
+});
+
+test("the trend toggle keeps the chosen period", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  await screen.findByTestId("history-summary");
+
+  fireEvent.click(periodButton(90));
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(periodButton(90).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("history-summary").textContent).toBe(SUMMARY_90);
+});
+
+test("without a forecast there is no trend toggle", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
+  await screen.findByTestId("history-summary");
+
+  expect(screen.queryByTestId("trend-toggle")).toBeNull();
+});
+
+test("without a forecast the chart is the same as before the trend", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
+  await screen.findByTestId("history-summary");
+
+  expect(screen.queryByTestId("series-trend-band")).toBeNull();
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
 });
 
 test("choosing 90 days recalculates the summary for those 90 days", async () => {
@@ -107,7 +165,7 @@ test("a missing day breaks the line and says so", async () => {
 
   expect(screen.getAllByTestId("series-segment")).toHaveLength(2);
   expect(screen.getByTestId("history-gap").textContent).toBe(HISTORY_GAP_TEXT);
-  expect(screen.queryByTestId("series-point-2026-10-20")).toBeNull();
+  expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("3");
 });
 
 test("consecutive days draw one line and hide the gap note", async () => {
@@ -164,9 +222,10 @@ test("a stale reading is drawn on its own date and not as today", async () => {
   );
   const body = seriesBody([{ date: readingDate, meters: "5.20" }]);
   render(<RiverHistory fetch={okFetch(body)} now={() => staleNow} />);
-  await screen.findByTestId(`series-point-${readingDate}`);
+  const latest = await screen.findByTestId("series-point-latest");
 
-  expect(screen.queryByTestId(`series-point-${artCalendarDate(staleNow)}`)).toBeNull();
+  expect(latest.getAttribute("data-date")).toBe(readingDate);
+  expect(latest.getAttribute("data-date")).not.toBe(artCalendarDate(staleNow));
 });
 
 test("a rejected reading is not drawn", async () => {
@@ -176,10 +235,10 @@ test("a rejected reading is not drawn", async () => {
     rawObservation({ timestart: "2026-10-20T09:00:00.000Z", valorText: "4.00", seriesId: 99 }),
   ]);
   render(<RiverHistory fetch={okFetch(body)} now={now} />);
-  await screen.findByTestId("series-point-2026-10-22");
+  const latest = await screen.findByTestId("series-point-latest");
 
-  expect(screen.queryByTestId("series-point-2026-10-21")).toBeNull();
-  expect(screen.queryByTestId("series-point-2026-10-20")).toBeNull();
+  expect(latest.getAttribute("data-date")).toBe("2026-10-22");
+  expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("0");
 });
 
 test("a period with no readings says Sin lecturas del INA en este período", async () => {

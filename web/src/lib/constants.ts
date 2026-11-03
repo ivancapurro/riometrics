@@ -48,16 +48,19 @@ export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_
 /** A forecast issued more than this many days before today gets the stale warning. */
 export const FORECAST_STALE_AFTER_DAYS = 8;
 
-export const FORECAST_TITLE = "Pronóstico del INA";
+export const FORECAST_TITLE = "Tendencia del INA";
 export const FORECAST_SCOPE_TEXT =
-  "Pronóstico para Corrientes (no hay pronóstico oficial para Paso de la Patria)";
+  "Tendencia para Corrientes. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
 export const FORECAST_EMITTED_LEAD = "Emitido por el INA el";
-export const FORECAST_STALE_LEAD = "Pronóstico viejo: el INA no publicó uno nuevo desde el";
-export const FORECAST_NONE_TEXT = "No hay un pronóstico vigente del INA para Corrientes.";
-export const FORECAST_LOADING_TEXT = "Cargando el pronóstico del INA.";
-export const FORECAST_ERROR_TEXT = "No se pudo leer el pronóstico del INA.";
+export const FORECAST_STALE_LEAD = "Tendencia vieja: el INA no publicó una nueva desde el";
+export const FORECAST_NONE_TEXT = "No hay una tendencia vigente del INA para Corrientes.";
+export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
+export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
-export const FORECAST_SOURCE_TEXT = "Fuente: INA, pronóstico para Corrientes.";
+export const FORECAST_SOURCE_TEXT = "Fuente: INA, tendencia para Corrientes.";
+export const TREND_CHART_LABEL_LEAD = "Tendencia del INA (Corrientes), emitida el";
+export const TREND_SHOW_TEXT = "Mostrar tendencia";
+export const TREND_HIDE_TEXT = "Ocultar tendencia";
 
 export const INA_TIMEOUT_SECONDS = 15;
 export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;
@@ -80,3 +83,36 @@ export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
+
+export type ClimateOutlookItem = {
+  source: string;
+  issuedOn: string;
+  summary: string;
+  url: string;
+  linkText: string;
+};
+
+export const CLIMATE_OUTLOOK_TITLE = "Perspectiva del clima";
+export const CLIMATE_OUTLOOK_DISCLAIMER =
+  "Es una perspectiva climática, no un pronóstico de altura.";
+/** Edit by hand each month. See docs/perspectiva-clima.md. */
+export const CLIMATE_OUTLOOK_UPDATED_ON = "2026-11-03";
+export const CLIMATE_OUTLOOK_UPDATE_LEAD = "Contenido actualizado a mano el";
+export const CLIMATE_OUTLOOK_ITEMS: readonly ClimateOutlookItem[] = [
+  {
+    source: "Boletín de Perspectivas Hidroclimáticas, INA-SMN",
+    issuedOn: "2026-10-16",
+    summary:
+      "El Niño continúa y es probable que sea fuerte en octubre-diciembre de 2026. Para el Litoral se esperan lluvias superiores a lo normal, expresadas como probabilidad y no en milímetros. La perspectiva de los ríos a 30 días es cualitativa: aguas medias, medias altas o altas, sin altura.",
+    url: "https://www.argentina.gob.ar/ina/el-nino-situacion-hidrometeorologica-en-argentina",
+    linkText: "Ver los boletines del INA",
+  },
+  {
+    source: "Aviso de El Niño, NOAA Climate Prediction Center",
+    issuedOn: "2026-10-08",
+    summary:
+      "El Niño se fortalece. Es probable un evento fuerte a muy fuerte hasta enero-marzo de 2027, con más de 83% de probabilidad.",
+    url: "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
+    linkText: "Ver el aviso de NOAA",
+  },
+];

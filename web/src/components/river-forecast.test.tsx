@@ -11,6 +11,7 @@ import {
   FORECAST_TITLE,
   RETRY_LABEL,
 } from "../lib/constants";
+import type { ForecastRun } from "../lib/forecast19";
 import type { FetchLike } from "../lib/types";
 import { readForecastFixture } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
@@ -103,6 +104,35 @@ test("the report link opens the INA daily report in a new tab", async () => {
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   await screen.findByTestId("forecast-emitted");
+});
+
+test("the forecast reports its run to the board", async () => {
+  const reported: (ForecastRun | null)[] = [];
+  render(
+    <RiverForecast
+      fetch={okFetch(readForecastFixture())}
+      now={now}
+      onRun={(run) => reported.push(run)}
+    />,
+  );
+
+  await screen.findByTestId("forecast-emitted");
+  expect(reported[reported.length - 1]?.issuedDate).toBe("2026-10-30");
+});
+
+test("a failed forecast reports no run to the board", async () => {
+  const reported: (ForecastRun | null)[] = [];
+  render(
+    <RiverForecast
+      fetch={http500Fetch()}
+      now={now}
+      timeoutMs={SHORT_TIMEOUT_MS}
+      onRun={(run) => reported.push(run)}
+    />,
+  );
+
+  await screen.findByTestId("forecast-error");
+  expect(reported[reported.length - 1]).toBeNull();
 });
 
 function okFetch(body: string): FetchLike {
