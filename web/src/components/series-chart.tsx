@@ -1,11 +1,13 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import {
+  AXIS_FONT_SIZE,
   type AxisLabel,
   buildSeriesPlot,
   type ChartDatum,
   type ChartLevel,
   type ChartTrend,
+  HALF_RULE_MARK_LENGTH,
   levelClass,
   levelDash,
   levelZoneClass,
@@ -16,16 +18,12 @@ import {
   SERIES_POINT_RADIUS,
   SERIES_SELECTED_RADIUS,
   type SeriesPlot,
+  WHOLE_RULE_MARK_LENGTH,
 } from "../lib/series-chart-geometry";
 import { dateAfterKey, dateNearestX } from "../lib/series-chart-selection";
 
-const AXIS_FONT_SIZE = 12;
 const SERIES_STROKE_WIDTH = 2;
 const LEVEL_STROKE_WIDTH = 1.5;
-const WHOLE_RULE_MARK_LENGTH = 8;
-const HALF_RULE_MARK_LENGTH = 4;
-const LEVEL_LABEL_INSET = 4;
-const LEVEL_LABEL_LIFT = 4;
 const TODAY_LABEL_INSET = 3;
 const TODAY_LABEL_LIFT = 12;
 const TODAY_LABEL_TEXT = "hoy";
@@ -88,6 +86,7 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
         <AxisLabels labels={plot.yLabels} anchor="end" />
         <TrendBand trend={plot.trend} />
         <LevelLines plot={plot} />
+        <LevelLabels plot={plot} />
         <SeriesLines plot={plot} />
         <TodayLine plot={plot} />
         <ChartDots plot={plot} chart={chart} />
@@ -194,28 +193,33 @@ function PlotFrame({ plot }: { plot: SeriesPlot }) {
 
 function LevelLines({ plot }: { plot: SeriesPlot }) {
   return plot.levels.map((level, index) => (
-    <g key={level.label}>
-      <line
-        data-testid={`series-level-${level.value}`}
-        x1={plot.plotLeft}
-        x2={plot.plotRight}
-        y1={level.y}
-        y2={level.y}
-        className={levelClass(index)}
-        strokeWidth={LEVEL_STROKE_WIDTH}
-        strokeDasharray={levelDash(index)}
-      />
-      <text
-        data-testid={`series-level-label-${level.value}`}
-        x={plot.plotRight - LEVEL_LABEL_INSET}
-        y={level.y - LEVEL_LABEL_LIFT}
-        textAnchor="end"
-        fontSize={AXIS_FONT_SIZE}
-        className="series-level-label"
-      >
-        {level.label}
-      </text>
-    </g>
+    <line
+      key={level.value}
+      data-testid={`series-level-${level.value}`}
+      x1={plot.plotLeft}
+      x2={plot.plotRight}
+      y1={level.y}
+      y2={level.y}
+      className={levelClass(index)}
+      strokeWidth={LEVEL_STROKE_WIDTH}
+      strokeDasharray={levelDash(index)}
+    />
+  ));
+}
+
+function LevelLabels({ plot }: { plot: SeriesPlot }) {
+  return plot.levelLabels.map((item) => (
+    <text
+      key={item.value}
+      data-testid={`series-level-label-${item.value}`}
+      x={item.x}
+      y={item.y}
+      textAnchor="start"
+      fontSize={AXIS_FONT_SIZE}
+      className="series-level-label"
+    >
+      {item.label}
+    </text>
   ));
 }
 

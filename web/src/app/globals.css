@@ -44,6 +44,19 @@ body {
   color: var(--color-text);
 }
 
+a,
+a:visited {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
 .river-page {
   width: 100%;
   max-width: 40rem;
@@ -219,7 +232,7 @@ body {
 .series-chart-plot {
   position: relative;
   width: 100%;
-  max-width: 24rem;
+  max-width: 40rem;
   overflow: clip;
 }
 
@@ -332,7 +345,6 @@ body {
 
 .river-history-point,
 .river-history-summary,
-.river-forecast-scope,
 .river-forecast-emitted {
   font-weight: 600;
 }
@@ -408,13 +420,17 @@ body {
   display: inline-block;
   min-height: 2.75rem;
   padding: var(--space-sm) 0;
-  color: var(--color-ink);
   font-weight: 700;
 }
 
-.climate-item-link:focus-visible {
-  outline: 3px solid var(--color-ink);
-  outline-offset: 2px;
+.river-forecast-scope,
+.climate-outlook-disclaimer,
+.climate-item-summary,
+.river-forecast-points {
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  max-width: 60ch;
 }
 
 @media (prefers-reduced-motion: no-preference) {

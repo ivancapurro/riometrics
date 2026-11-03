@@ -1,15 +1,32 @@
 import { describe, expect, test } from "vitest";
 
+import { shiftCalendarDate } from "./calendar-date";
 import { ALERT_HEIGHT_CM, EVACUATION_HEIGHT_CM } from "./constants";
 import {
+  AXIS_FONT_SIZE,
   buildSeriesPlot,
   type ChartBandPoint,
   type ChartDatum,
+  LEVEL_LABEL_INSET,
+  LEVEL_LABEL_MIN_GAP,
   type PlacedTrend,
   type SeriesPlot,
   type SeriesPlotInput,
+  WHOLE_RULE_MARK_LENGTH,
   X_TICK_MIN_SPACING,
 } from "./series-chart-geometry";
+
+const TREND_TODAY_DATE = "2026-10-22";
+const TREND_MIN_SHARE = 0.3;
+const CONSERVATIVE_EM_WIDTH = 0.6;
+const PHONE_VIEWPORT_PX = 360;
+const SMALL_PHONE_VIEWPORT_PX = 320;
+const PAGE_GUTTER_PX = 16;
+const MIN_AXIS_FONT_PX = 11;
+const PHONE_CHART_MIN_HEIGHT_PX = 220;
+const PHONE_CHART_MAX_HEIGHT_PX = 260;
+const MIN_Y_LABEL_AIR_PX = 4;
+const MAX_Y_LABEL_AIR_PX = 6;
 
 const LEVELS = [
   { value: ALERT_HEIGHT_CM, label: "Alerta 6,50 m" },
@@ -212,6 +229,106 @@ describe("x axis ticks", () => {
     );
   });
 });
+
+describe("level labels", () => {
+  test("each label sits on the left inside the plot, above its line", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [LOW_DAY, HIGH_DAY] }));
+
+    for (const label of plot.levelLabels) {
+      expect(label.x).toBe(plot.plotLeft + LEVEL_LABEL_INSET);
+      expect(label.y).toBeLessThan(levelY(plot, label.value));
+    }
+  });
+
+  test("each label stays inside the viewBox and inside the plot", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [LOW_DAY, HIGH_DAY] }));
+
+    for (const label of plot.levelLabels) {
+      expect(label.x + estimatedWidth(label.label)).toBeLessThanOrEqual(plot.plotRight);
+      expect(label.y - AXIS_FONT_SIZE).toBeGreaterThanOrEqual(0);
+      expect(label.y).toBeLessThanOrEqual(plot.height);
+    }
+  });
+
+  test("labels keep at least the minimum gap when their lines are almost on top of each other", () => {
+    const plot = buildSeriesPlot(
+      plotInput({
+        levels: [
+          { value: ALERT_HEIGHT_CM, label: "Alerta 6,50 m" },
+          { value: ALERT_HEIGHT_CM + 2, label: "Otro nivel" },
+        ],
+      }),
+    );
+
+    expect(minimumGap(sortedBaselines(plot))).toBeGreaterThanOrEqual(LEVEL_LABEL_MIN_GAP);
+  });
+});
+
+describe("trend share of the width", () => {
+  test("the 14 day trend takes 30% of the data width, its minimum share", () => {
+    const plot = buildSeriesPlot(trendInput(trendDays(15)));
+    const dataWidth = plot.plotRight - plot.plotLeft;
+    const trendWidth = plot.plotRight - trendOf(plot).todayX;
+
+    expect(trendWidth / dataWidth).toBeCloseTo(TREND_MIN_SHARE, 9);
+  });
+
+  test("x axis labels stay apart across the history and the trend", () => {
+    const plot = buildSeriesPlot(trendInput(trendDays(15)));
+
+    expect(minimumGap(plot.xLabels.map((item) => item.x))).toBeGreaterThanOrEqual(
+      X_TICK_MIN_SPACING,
+    );
+  });
+});
+
+describe("y axis air", () => {
+  test("y labels keep 4 to 6 px of air before the rule mark they name", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [LOW_DAY, HIGH_DAY], levels: [] }));
+    const markStart = plot.plotLeft - WHOLE_RULE_MARK_LENGTH;
+
+    for (const label of plot.yLabels) {
+      expect(markStart - label.x).toBeGreaterThanOrEqual(MIN_Y_LABEL_AIR_PX);
+      expect(markStart - label.x).toBeLessThanOrEqual(MAX_Y_LABEL_AIR_PX);
+    }
+  });
+});
+
+describe("rendered size", () => {
+  test("on a 360 px phone the chart is 220 to 260 px tall", () => {
+    const plot = buildSeriesPlot(plotInput());
+    const heightPx = plot.height * renderedScale(plot, PHONE_VIEWPORT_PX);
+
+    expect(heightPx).toBeGreaterThanOrEqual(PHONE_CHART_MIN_HEIGHT_PX);
+    expect(heightPx).toBeLessThanOrEqual(PHONE_CHART_MAX_HEIGHT_PX);
+  });
+
+  test("the axis text renders at least 11 px on a 320 px phone", () => {
+    const plot = buildSeriesPlot(plotInput());
+
+    expect(AXIS_FONT_SIZE * renderedScale(plot, SMALL_PHONE_VIEWPORT_PX)).toBeGreaterThanOrEqual(
+      MIN_AXIS_FONT_PX,
+    );
+  });
+});
+
+function renderedScale(plot: SeriesPlot, viewportPx: number): number {
+  return (viewportPx - 2 * PAGE_GUTTER_PX) / plot.width;
+}
+
+function estimatedWidth(text: string): number {
+  return text.length * AXIS_FONT_SIZE * CONSERVATIVE_EM_WIDTH;
+}
+
+function sortedBaselines(plot: SeriesPlot): number[] {
+  return plot.levelLabels.map((label) => label.y).sort((left, right) => left - right);
+}
+
+function trendDays(count: number): ChartBandPoint[] {
+  return Array.from({ length: count }, (_item, index) =>
+    trendDay(shiftCalendarDate(TREND_TODAY_DATE, index)),
+  );
+}
 
 function plotInput(overrides: Partial<SeriesPlotInput> = {}): SeriesPlotInput {
   return {

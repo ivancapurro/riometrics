@@ -10,11 +10,11 @@ import {
   buildSeriesPlot,
   type ChartDatum,
   type ChartTrend,
+  LEVEL_LABEL_INSET,
   type SeriesPlot,
 } from "../lib/series-chart-geometry";
 import { SeriesChart, type SeriesChartProps } from "./series-chart";
 
-const LEVEL_LABEL_INSET = 4;
 const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
 const TREND: ChartTrend = {
   todayDate: "2026-10-22",
@@ -109,15 +109,15 @@ test("tapping one day in 365 points selects that day", () => {
   expect(screen.getByTestId("chosen").textContent).toBe(tapped.date);
 });
 
-test("the level labels sit at the right edge of the plot, next to their lines", () => {
+test("the level labels sit at the left inside the plot, above their lines", () => {
   const props = chartProps(GAP_POINTS);
   const plot = buildSeriesPlot(props);
   render(<SeriesChart {...props} />);
 
   const label = screen.getByTestId("series-level-label-650");
   expect(label.textContent).toBe("Alerta 6,50 m");
-  expect(label.getAttribute("text-anchor")).toBe("end");
-  expect(Number(label.getAttribute("x"))).toBe(plot.plotRight - LEVEL_LABEL_INSET);
+  expect(label.getAttribute("text-anchor")).toBe("start");
+  expect(Number(label.getAttribute("x"))).toBe(plot.plotLeft + LEVEL_LABEL_INSET);
   expect(screen.getByTestId("series-level-label-700").textContent).toBe("Evacuación 7,00 m");
 });
 

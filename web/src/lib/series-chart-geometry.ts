@@ -10,13 +10,13 @@ import { CENTIMETERS_PER_METER } from "./constants";
 import { formatNumberUnit } from "./number-unit";
 
 const PLOT_WIDTH = 288;
-const PLOT_HEIGHT = 180;
+const PLOT_HEIGHT = 220;
 const PAD_TOP = 16;
 const PAD_RIGHT = 12;
 const PAD_BOTTOM = 36;
 const PAD_LEFT = 4;
 const Y_LABEL_WIDTH = 32;
-const Y_LABEL_GAP = 6;
+const Y_LABEL_AIR = 5;
 const Y_LABEL_BASELINE_SHIFT = 4;
 const Y_MARGIN_RATIO = 0.1;
 const Y_MARGIN_MIN_CM = 20;
@@ -30,11 +30,18 @@ const MONTHS_PER_YEAR = 12;
 const FIRST_DAY_OF_MONTH = 1;
 const DAY_STEP = 1;
 const RULE_MARK_STEP_CM = 50;
+const TREND_SHARE = 0.3;
 
 export const SERIES_POINT_RADIUS = 4;
 export const SERIES_SELECTED_RADIUS = 6;
 export const SELECTED_STROKE_WIDTH = 2;
-export const X_TICK_MIN_SPACING = 36;
+export const X_TICK_MIN_SPACING = 32;
+export const AXIS_FONT_SIZE = 12;
+export const WHOLE_RULE_MARK_LENGTH = 8;
+export const HALF_RULE_MARK_LENGTH = 4;
+export const LEVEL_LABEL_INSET = 4;
+export const LEVEL_LABEL_LIFT = 4;
+export const LEVEL_LABEL_MIN_GAP = 14;
 
 const ALERT_LEVEL_CLASS = "series-level-alert";
 const EVACUATION_LEVEL_CLASS = "series-level-evacuation";
@@ -114,6 +121,13 @@ export type AxisLabel = {
   y: number;
 };
 
+export type LevelLabel = {
+  value: number;
+  label: string;
+  x: number;
+  y: number;
+};
+
 export type SeriesPlot = {
   width: number;
   height: number;
@@ -126,6 +140,7 @@ export type SeriesPlot = {
   points: readonly PlacedDatum[];
   segments: readonly ChartSegment[];
   levels: readonly PlacedLevel[];
+  levelLabels: readonly LevelLabel[];
   trend: PlacedTrend | null;
   zones: readonly PlacedZone[];
   marks: readonly RuleMark[];
@@ -151,6 +166,19 @@ type PlotFrame = {
   yMax: number;
   domainStart: string;
   domainEnd: string;
+  xSpans: XSpans;
+};
+
+type DateSpan = {
+  fromDate: string;
+  toDate: string;
+  fromX: number;
+  toX: number;
+};
+
+type XSpans = {
+  history: DateSpan;
+  trend: DateSpan | null;
 };
 
 type YBounds = {
@@ -211,6 +239,7 @@ function assemblePlot(frame: PlotFrame, parts: PlacedParts): SeriesPlot {
     points: parts.points,
     segments: chartSegments(parts.points),
     levels: parts.levels,
+    levelLabels: placeLevelLabels(parts.levels, frame),
     trend: parts.trend,
     zones: placeZones(parts.levels, frame),
     marks: ruleMarks(frame),
@@ -221,16 +250,45 @@ function assemblePlot(frame: PlotFrame, parts: PlacedParts): SeriesPlot {
 
 function plotFrame(input: SeriesPlotInput): PlotFrame {
   const bounds = yBounds(input);
+  const plotLeft = PAD_LEFT + Y_LABEL_WIDTH + SERIES_SELECTED_RADIUS;
+  const plotRight = PLOT_WIDTH - PAD_RIGHT - SERIES_SELECTED_RADIUS;
   return {
-    plotLeft: PAD_LEFT + Y_LABEL_WIDTH + SERIES_SELECTED_RADIUS,
-    plotRight: PLOT_WIDTH - PAD_RIGHT - SERIES_SELECTED_RADIUS,
+    plotLeft,
+    plotRight,
     plotTop: PAD_TOP + SERIES_SELECTED_RADIUS,
     plotBottom: PLOT_HEIGHT - PAD_BOTTOM - SERIES_SELECTED_RADIUS,
     yMin: bounds.yMin,
     yMax: bounds.yMax,
     domainStart: input.domainStart,
     domainEnd: input.domainEnd,
+    xSpans: xSpansFor(input, plotLeft, plotRight),
   };
+}
+
+function xSpansFor(input: SeriesPlotInput, plotLeft: number, plotRight: number): XSpans {
+  const hingeDate = trendHingeDate(input);
+  if (hingeDate === null) {
+    const history = {
+      fromDate: input.domainStart,
+      toDate: input.domainEnd,
+      fromX: plotLeft,
+      toX: plotRight,
+    };
+    return { history, trend: null };
+  }
+  const hingeX = plotRight - (plotRight - plotLeft) * TREND_SHARE;
+  return {
+    history: { fromDate: input.domainStart, toDate: hingeDate, fromX: plotLeft, toX: hingeX },
+    trend: { fromDate: hingeDate, toDate: input.domainEnd, fromX: hingeX, toX: plotRight },
+  };
+}
+
+function trendHingeDate(input: SeriesPlotInput): string | null {
+  const trend = input.trend;
+  if (trend === undefined || trend.points.length === 0 || trend.todayDate >= input.domainEnd) {
+    return null;
+  }
+  return trend.todayDate;
 }
 
 function yBounds(input: SeriesPlotInput): YBounds {
@@ -291,7 +349,7 @@ function yAxisLabel(meters: number, frame: PlotFrame): AxisLabel {
   return {
     key: String(meters),
     label: formatNumberUnit(meters, METER_UNIT),
-    x: frame.plotLeft - Y_LABEL_GAP,
+    x: frame.plotLeft - WHOLE_RULE_MARK_LENGTH - Y_LABEL_AIR,
     y: yFor(meters * CENTIMETERS_PER_METER, frame) + Y_LABEL_BASELINE_SHIFT,
   };
 }
@@ -310,13 +368,27 @@ function axisDates(frame: PlotFrame): AxisDate[] {
   if (span <= 0) {
     return [];
   }
-  const width = frame.plotRight - frame.plotLeft;
-  const weeklySpacing = (width * WEEK_DAYS) / span;
+  const pixelsPerDay = narrowestPixelsPerDay(frame);
+  const weeklySpacing = pixelsPerDay * WEEK_DAYS;
   if (weeklySpacing >= X_TICK_MIN_SPACING) {
     return weeklyAxisDates(frame.domainStart, span);
   }
-  const monthSpacing = (width * AVERAGE_DAYS_PER_MONTH) / span;
+  const monthSpacing = pixelsPerDay * AVERAGE_DAYS_PER_MONTH;
   return monthlyAxisDates(frame.domainStart, span, Math.ceil(X_TICK_MIN_SPACING / monthSpacing));
+}
+
+function narrowestPixelsPerDay(frame: PlotFrame): number {
+  const { history, trend } = frame.xSpans;
+  const trendPixelsPerDay = trend === null ? Number.POSITIVE_INFINITY : pixelsPerDayWithin(trend);
+  return Math.min(pixelsPerDayWithin(history), trendPixelsPerDay);
+}
+
+function pixelsPerDayWithin(span: DateSpan): number {
+  const days = calendarDaysBetween(span.toDate, span.fromDate);
+  if (days <= 0) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return (span.toX - span.fromX) / days;
 }
 
 function weeklyAxisDates(start: string, span: number): AxisDate[] {
@@ -372,6 +444,28 @@ function ruleMarks(frame: PlotFrame): RuleMark[] {
   });
 }
 
+function placeLevelLabels(levels: readonly PlacedLevel[], frame: PlotFrame): LevelLabel[] {
+  const bottomUp = [...levels].sort((left, right) => right.y - left.y);
+  const labels: LevelLabel[] = [];
+  for (const level of bottomUp) {
+    labels.push({
+      value: level.value,
+      label: level.label,
+      x: frame.plotLeft + LEVEL_LABEL_INSET,
+      y: levelLabelBaseline(level, labels[labels.length - 1]),
+    });
+  }
+  return labels;
+}
+
+function levelLabelBaseline(level: PlacedLevel, below: LevelLabel | undefined): number {
+  const anchor = level.y - LEVEL_LABEL_LIFT;
+  if (below === undefined) {
+    return anchor;
+  }
+  return Math.min(anchor, below.y - LEVEL_LABEL_MIN_GAP);
+}
+
 function placeTrend(trend: ChartTrend | undefined, frame: PlotFrame): PlacedTrend | null {
   if (trend === undefined || trend.points.length === 0) {
     return null;
@@ -395,13 +489,20 @@ function placeXY(date: string, value: number, frame: PlotFrame): PlacedXY {
 }
 
 function xFor(date: string, frame: PlotFrame): number {
-  const span = calendarDaysBetween(frame.domainEnd, frame.domainStart);
-  const width = frame.plotRight - frame.plotLeft;
-  if (span <= 0) {
-    return frame.plotLeft + width / 2;
+  const { history, trend } = frame.xSpans;
+  if (trend !== null && date > history.toDate) {
+    return xWithin(date, trend);
   }
-  const offset = calendarDaysBetween(date, frame.domainStart);
-  return frame.plotLeft + (offset / span) * width;
+  return xWithin(date, history);
+}
+
+function xWithin(date: string, span: DateSpan): number {
+  const days = calendarDaysBetween(span.toDate, span.fromDate);
+  if (days <= 0) {
+    return (span.fromX + span.toX) / 2;
+  }
+  const offset = calendarDaysBetween(date, span.fromDate);
+  return span.fromX + (offset / days) * (span.toX - span.fromX);
 }
 
 function yFor(value: number, frame: PlotFrame): number {
