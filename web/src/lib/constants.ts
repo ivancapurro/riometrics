@@ -48,16 +48,17 @@ export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_
 /** A forecast issued more than this many days before today gets the stale warning. */
 export const FORECAST_STALE_AFTER_DAYS = 8;
 
-export const FORECAST_TITLE = "Pronóstico del INA";
+export const FORECAST_TITLE = "Tendencia del INA";
 export const FORECAST_SCOPE_TEXT =
-  "Pronóstico para Corrientes (no hay pronóstico oficial para Paso de la Patria)";
+  "Tendencia para Corrientes. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
 export const FORECAST_EMITTED_LEAD = "Emitido por el INA el";
-export const FORECAST_STALE_LEAD = "Pronóstico viejo: el INA no publicó uno nuevo desde el";
-export const FORECAST_NONE_TEXT = "No hay un pronóstico vigente del INA para Corrientes.";
-export const FORECAST_LOADING_TEXT = "Cargando el pronóstico del INA.";
-export const FORECAST_ERROR_TEXT = "No se pudo leer el pronóstico del INA.";
+export const FORECAST_STALE_LEAD = "Tendencia vieja: el INA no publicó una nueva desde el";
+export const FORECAST_NONE_TEXT = "No hay una tendencia vigente del INA para Corrientes.";
+export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
+export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
-export const FORECAST_SOURCE_TEXT = "Fuente: INA, pronóstico para Corrientes.";
+export const FORECAST_SOURCE_TEXT = "Fuente: INA, tendencia para Corrientes.";
+export const TREND_CHART_LABEL_LEAD = "Tendencia del INA (Corrientes), emitida el";
 
 export const INA_TIMEOUT_SECONDS = 15;
 export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;

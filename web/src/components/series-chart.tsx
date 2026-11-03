@@ -5,9 +5,11 @@ import {
   buildSeriesPlot,
   type ChartDatum,
   type ChartLevel,
+  type ChartTrend,
   levelClass,
   levelDash,
-  type PlacedDatum,
+  type PlacedTrend,
+  type PlacedXY,
   SELECTED_STROKE_WIDTH,
   SERIES_POINT_RADIUS,
   SERIES_SELECTED_RADIUS,
@@ -18,6 +20,11 @@ import { dateAfterKey, dateNearestX } from "../lib/series-chart-selection";
 const AXIS_FONT_SIZE = 12;
 const SERIES_STROKE_WIDTH = 2;
 const LEVEL_STROKE_WIDTH = 1.5;
+const LEVEL_LABEL_INSET = 4;
+const LEVEL_LABEL_LIFT = 4;
+const TODAY_LABEL_INSET = 3;
+const TODAY_LABEL_LIFT = 12;
+const TODAY_LABEL_TEXT = "hoy";
 const DOT_CLASS = "series-dot";
 const SELECTED_DOT_CLASS = "series-dot series-dot-selected";
 
@@ -27,6 +34,7 @@ export type SeriesChartProps = {
   yMaxAtLeast: number;
   domainStart: string;
   domainEnd: string;
+  trend?: ChartTrend;
   pointLabel: (point: ChartDatum) => string;
   ariaLabel: string;
   idleValueText: string;
@@ -42,38 +50,20 @@ export function SeriesChart(props: SeriesChartProps) {
   const plot = buildSeriesPlot(props);
   return (
     <div className="series-chart">
-      <LevelLegend levels={plot.levels} />
+      <TrendCaption trend={plot.trend} />
       <ChartSvg plot={plot} chart={props} />
     </div>
   );
 }
 
-function LevelLegend({ levels }: { levels: SeriesPlot["levels"] }) {
+function TrendCaption({ trend }: { trend: PlacedTrend | null }) {
+  if (trend === null) {
+    return null;
+  }
   return (
-    <ul className="history-levels">
-      {levels.map((level, index) => (
-        <li key={level.label} className="history-level">
-          <LevelSwatch index={index} />
-          {level.label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function LevelSwatch({ index }: { index: number }) {
-  return (
-    <svg className="history-level-swatch" viewBox="0 0 16 8" aria-hidden="true">
-      <line
-        x1="0"
-        y1="4"
-        x2="16"
-        y2="4"
-        className={levelClass(index)}
-        strokeWidth="2"
-        strokeDasharray={levelDash(index)}
-      />
-    </svg>
+    <p className="series-trend-caption" data-testid="series-trend-label">
+      {trend.label}
+    </p>
   );
 }
 
@@ -90,13 +80,65 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
       >
         <PlotFrame plot={plot} />
         <AxisLabels labels={plot.yLabels} anchor="end" />
+        <TrendBand trend={plot.trend} />
         <LevelLines plot={plot} />
         <SeriesLines plot={plot} />
+        <TodayLine plot={plot} />
         <ChartDots plot={plot} chart={chart} />
         <AxisLabels labels={plot.xLabels} anchor="middle" />
       </svg>
       <ChartKeyboard plot={plot} chart={chart} dates={dates} />
     </div>
+  );
+}
+
+function TrendBand({ trend }: { trend: PlacedTrend | null }) {
+  if (trend === null) {
+    return null;
+  }
+  return (
+    <>
+      <polygon
+        data-testid="series-trend-band"
+        className="series-trend-band"
+        points={polylinePoints(trend.outline)}
+      />
+      <polyline
+        data-testid="series-trend-line"
+        className="series-trend-line"
+        points={polylinePoints(trend.center)}
+        fill="none"
+        strokeWidth={SERIES_STROKE_WIDTH}
+        strokeLinejoin="round"
+      />
+    </>
+  );
+}
+
+function TodayLine({ plot }: { plot: SeriesPlot }) {
+  if (plot.trend === null) {
+    return null;
+  }
+  return (
+    <>
+      <line
+        data-testid="series-trend-today"
+        className="series-trend-today"
+        x1={plot.trend.todayX}
+        x2={plot.trend.todayX}
+        y1={plot.plotTop}
+        y2={plot.plotBottom}
+        strokeWidth={LEVEL_STROKE_WIDTH}
+      />
+      <text
+        x={plot.trend.todayX + TODAY_LABEL_INSET}
+        y={plot.plotTop + TODAY_LABEL_LIFT}
+        fontSize={AXIS_FONT_SIZE}
+        className="series-today-label"
+      >
+        {TODAY_LABEL_TEXT}
+      </text>
+    </>
   );
 }
 
@@ -114,17 +156,28 @@ function PlotFrame({ plot }: { plot: SeriesPlot }) {
 
 function LevelLines({ plot }: { plot: SeriesPlot }) {
   return plot.levels.map((level, index) => (
-    <line
-      key={level.label}
-      data-testid={`series-level-${level.value}`}
-      x1={plot.plotLeft}
-      x2={plot.plotRight}
-      y1={level.y}
-      y2={level.y}
-      className={levelClass(index)}
-      strokeWidth={LEVEL_STROKE_WIDTH}
-      strokeDasharray={levelDash(index)}
-    />
+    <g key={level.label}>
+      <line
+        data-testid={`series-level-${level.value}`}
+        x1={plot.plotLeft}
+        x2={plot.plotRight}
+        y1={level.y}
+        y2={level.y}
+        className={levelClass(index)}
+        strokeWidth={LEVEL_STROKE_WIDTH}
+        strokeDasharray={levelDash(index)}
+      />
+      <text
+        data-testid={`series-level-label-${level.value}`}
+        x={plot.plotRight - LEVEL_LABEL_INSET}
+        y={level.y - LEVEL_LABEL_LIFT}
+        textAnchor="end"
+        fontSize={AXIS_FONT_SIZE}
+        className="series-level-label"
+      >
+        {level.label}
+      </text>
+    </g>
   ));
 }
 
@@ -258,6 +311,6 @@ function lastIndex(dates: readonly string[]): number {
   return Math.max(dates.length - 1, 0);
 }
 
-function polylinePoints(points: readonly PlacedDatum[]): string {
+function polylinePoints(points: readonly PlacedXY[]): string {
   return points.map((point) => `${point.x},${point.y}`).join(" ");
 }

@@ -6,8 +6,24 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { shiftCalendarDate } from "../lib/calendar-date";
 import { EVACUATION_HEIGHT_CM } from "../lib/constants";
-import { buildSeriesPlot, type ChartDatum, type SeriesPlot } from "../lib/series-chart-geometry";
+import {
+  buildSeriesPlot,
+  type ChartDatum,
+  type ChartTrend,
+  type SeriesPlot,
+} from "../lib/series-chart-geometry";
 import { SeriesChart, type SeriesChartProps } from "./series-chart";
+
+const LEVEL_LABEL_INSET = 4;
+const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
+const TREND: ChartTrend = {
+  todayDate: "2026-10-22",
+  label: TREND_LABEL,
+  points: [
+    { date: "2026-10-22", lowerCm: 400, meanCm: 430, upperCm: 460 },
+    { date: "2026-10-25", lowerCm: 380, meanCm: 420, upperCm: 470 },
+  ],
+};
 
 const LEVELS = [
   { value: 650, label: "Alerta 6,50 m" },
@@ -93,6 +109,40 @@ test("tapping one day in 365 points selects that day", () => {
   expect(screen.getByTestId("chosen").textContent).toBe(tapped.date);
 });
 
+test("the level labels sit at the right edge of the plot, next to their lines", () => {
+  const props = chartProps(GAP_POINTS);
+  const plot = buildSeriesPlot(props);
+  render(<SeriesChart {...props} />);
+
+  const label = screen.getByTestId("series-level-label-650");
+  expect(label.textContent).toBe("Alerta 6,50 m");
+  expect(label.getAttribute("text-anchor")).toBe("end");
+  expect(Number(label.getAttribute("x"))).toBe(plot.plotRight - LEVEL_LABEL_INSET);
+  expect(screen.getByTestId("series-level-label-700").textContent).toBe("Evacuación 7,00 m");
+});
+
+test("a trend draws a band with a dashed line apart from the history line", () => {
+  render(<SeriesChart {...chartProps(GAP_POINTS, TREND)} />);
+
+  expect(screen.getByTestId("series-trend-label").textContent).toBe(TREND_LABEL);
+  expect(screen.getByTestId("series-trend-band").getAttribute("class")).toBe("series-trend-band");
+  expect(screen.getByTestId("series-trend-line").getAttribute("class")).toBe("series-trend-line");
+  expect(screen.getAllByTestId("series-segment")[0]?.getAttribute("class")).toBe("series-line");
+});
+
+test("the today line and its label are drawn only when a trend is shown", () => {
+  const { unmount } = render(<SeriesChart {...chartProps(GAP_POINTS, TREND)} />);
+
+  expect(screen.getByTestId("series-trend-today")).toBeTruthy();
+  expect(document.body.textContent).toContain("hoy");
+  unmount();
+
+  render(<SeriesChart {...chartProps(GAP_POINTS)} />);
+  expect(screen.queryByTestId("series-trend-today")).toBeNull();
+  expect(screen.queryByTestId("series-trend-band")).toBeNull();
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+});
+
 function ChartHarness({ points }: { points: readonly ChartDatum[] }) {
   const [date, setDate] = useState<string | null>(null);
   return (
@@ -103,15 +153,16 @@ function ChartHarness({ points }: { points: readonly ChartDatum[] }) {
   );
 }
 
-function chartProps(points: readonly ChartDatum[]): SeriesChartProps {
+function chartProps(points: readonly ChartDatum[], trend?: ChartTrend): SeriesChartProps {
   const first = points[0]?.date ?? "2026-09-22";
-  const last = points[points.length - 1]?.date ?? "2026-10-22";
+  const last = trend?.points[trend.points.length - 1]?.date ?? points[points.length - 1]?.date;
   return {
     points,
     levels: LEVELS,
     yMaxAtLeast: EVACUATION_HEIGHT_CM,
     domainStart: first,
-    domainEnd: last,
+    domainEnd: last ?? "2026-10-22",
+    trend,
     pointLabel: (point) => point.date,
     ariaLabel: "Serie",
     idleValueText: "Serie",

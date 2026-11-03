@@ -61,6 +61,31 @@ export type PlacedLevel = ChartLevel & {
   y: number;
 };
 
+export type ChartBandPoint = {
+  date: string;
+  lowerCm: number;
+  meanCm: number;
+  upperCm: number;
+};
+
+export type ChartTrend = {
+  todayDate: string;
+  points: readonly ChartBandPoint[];
+  label: string;
+};
+
+export type PlacedXY = {
+  x: number;
+  y: number;
+};
+
+export type PlacedTrend = {
+  label: string;
+  todayX: number;
+  outline: readonly PlacedXY[];
+  center: readonly PlacedXY[];
+};
+
 export type ChartSegment = {
   key: string;
   points: readonly PlacedDatum[];
@@ -85,6 +110,7 @@ export type SeriesPlot = {
   points: readonly PlacedDatum[];
   segments: readonly ChartSegment[];
   levels: readonly PlacedLevel[];
+  trend: PlacedTrend | null;
   yLabels: readonly AxisLabel[];
   xLabels: readonly AxisLabel[];
 };
@@ -95,6 +121,7 @@ export type SeriesPlotInput = {
   yMaxAtLeast: number;
   domainStart: string;
   domainEnd: string;
+  trend?: ChartTrend;
 };
 
 type PlotFrame = {
@@ -135,15 +162,20 @@ export function levelDash(index: number): string {
 
 export function buildSeriesPlot(input: SeriesPlotInput): SeriesPlot {
   const frame = plotFrame(input);
-  const points = placePoints(input.points, frame);
-  return assemblePlot(frame, points, placeLevels(input.levels, frame));
+  return assemblePlot(frame, {
+    points: placePoints(input.points, frame),
+    levels: placeLevels(input.levels, frame),
+    trend: placeTrend(input.trend, frame),
+  });
 }
 
-function assemblePlot(
-  frame: PlotFrame,
-  points: readonly PlacedDatum[],
-  levels: readonly PlacedLevel[],
-): SeriesPlot {
+type PlacedParts = {
+  points: readonly PlacedDatum[];
+  levels: readonly PlacedLevel[];
+  trend: PlacedTrend | null;
+};
+
+function assemblePlot(frame: PlotFrame, parts: PlacedParts): SeriesPlot {
   return {
     width: PLOT_WIDTH,
     height: PLOT_HEIGHT,
@@ -153,9 +185,10 @@ function assemblePlot(
     plotRight: frame.plotRight,
     plotTop: frame.plotTop,
     plotBottom: frame.plotBottom,
-    points,
-    segments: chartSegments(points),
-    levels,
+    points: parts.points,
+    segments: chartSegments(parts.points),
+    levels: parts.levels,
+    trend: parts.trend,
     yLabels: yAxisLabels(frame),
     xLabels: xAxisLabels(frame),
   };
@@ -194,6 +227,9 @@ function scaleValues(input: SeriesPlotInput): number[] {
   const values = input.points.map((point) => point.value);
   for (const level of input.levels) {
     values.push(level.value);
+  }
+  for (const point of input.trend?.points ?? []) {
+    values.push(point.lowerCm, point.upperCm);
   }
   return values;
 }
@@ -292,6 +328,28 @@ function placePoint(point: ChartDatum, frame: PlotFrame): PlacedDatum {
 
 function placeLevels(levels: readonly ChartLevel[], frame: PlotFrame): PlacedLevel[] {
   return levels.map((level) => ({ ...level, y: yFor(level.value, frame) }));
+}
+
+function placeTrend(trend: ChartTrend | undefined, frame: PlotFrame): PlacedTrend | null {
+  if (trend === undefined || trend.points.length === 0) {
+    return null;
+  }
+  return {
+    label: trend.label,
+    todayX: xFor(trend.todayDate, frame),
+    outline: bandOutline(trend.points, frame),
+    center: trend.points.map((point) => placeXY(point.date, point.meanCm, frame)),
+  };
+}
+
+function bandOutline(points: readonly ChartBandPoint[], frame: PlotFrame): PlacedXY[] {
+  const upper = points.map((point) => placeXY(point.date, point.upperCm, frame));
+  const lower = points.map((point) => placeXY(point.date, point.lowerCm, frame));
+  return [...upper, ...lower.reverse()];
+}
+
+function placeXY(date: string, value: number, frame: PlotFrame): PlacedXY {
+  return { x: xFor(date, frame), y: yFor(value, frame) };
 }
 
 function xFor(date: string, frame: PlotFrame): number {

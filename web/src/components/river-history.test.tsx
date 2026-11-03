@@ -17,7 +17,7 @@ import {
 import { formatHistoryPeriodLabel, historyLevelMarks } from "../lib/history-copy";
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
-import { rawObservation, rawSeries } from "../test/builders";
+import { forecastRun, rawObservation, rawSeries } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
 
@@ -52,6 +52,25 @@ test("the chart opens on 30 days with the alert and evacuation labels", async ()
   expect(screen.getByTestId("series-level-650")).toBeTruthy();
   expect(screen.getByTestId("series-level-700")).toBeTruthy();
   expect(document.body.textContent).toContain(HISTORY_SOURCE_TEXT);
+});
+
+test("a forecast from today on draws the trend band, its label, and today's line", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  await screen.findByTestId("history-summary");
+
+  expect(screen.getByTestId("series-trend-label").textContent).toBe(
+    "Tendencia del INA (Corrientes), emitida el 30/10",
+  );
+  expect(screen.getByTestId("series-trend-band")).toBeTruthy();
+  expect(screen.getByTestId("series-trend-today")).toBeTruthy();
+});
+
+test("without a forecast the chart is the same as before the trend", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
+  await screen.findByTestId("history-summary");
+
+  expect(screen.queryByTestId("series-trend-band")).toBeNull();
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
 });
 
 test("choosing 90 days recalculates the summary for those 90 days", async () => {

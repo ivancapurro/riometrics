@@ -3,7 +3,9 @@ import { describe, expect, test } from "vitest";
 import { ALERT_HEIGHT_CM, EVACUATION_HEIGHT_CM } from "./constants";
 import {
   buildSeriesPlot,
+  type ChartBandPoint,
   type ChartDatum,
+  type PlacedTrend,
   type SeriesPlot,
   type SeriesPlotInput,
   X_TICK_MIN_SPACING,
@@ -89,6 +91,65 @@ describe("buildSeriesPlot", () => {
   });
 });
 
+describe("trend band", () => {
+  const TREND_TODAY = "2026-10-22";
+  const TREND_LAST_DAY = "2026-11-01";
+  const HISTORY = [
+    { date: "2026-10-21", value: 400 },
+    { date: TREND_TODAY, value: 410 },
+  ];
+
+  test("the band starts at today and runs to the last trend day", () => {
+    const plot = buildSeriesPlot(trendInput([trendDay(TREND_TODAY), trendDay(TREND_LAST_DAY)]));
+    const outline = trendOf(plot).outline;
+
+    expect(outline[0]?.x).toBe(trendOf(plot).todayX);
+    expect(Math.max(...outline.map((point) => point.x))).toBeCloseTo(plot.plotRight);
+  });
+
+  test("the upper edge is above the mean line and the lower edge is below it", () => {
+    const plot = buildSeriesPlot(trendInput([trendDay(TREND_TODAY), trendDay("2026-10-29")]));
+    const { outline, center } = trendOf(plot);
+    const pointCount = center.length;
+
+    for (const [index, mean] of center.entries()) {
+      expect(outline[index]?.y).toBeLessThan(mean.y);
+      expect(outline[2 * pointCount - 1 - index]?.y).toBeGreaterThan(mean.y);
+    }
+  });
+
+  test("the y axis reaches the top and the bottom of the band", () => {
+    const plot = buildSeriesPlot(
+      trendInput([{ date: TREND_TODAY, lowerCm: 150, meanCm: 300, upperCm: 820 }]),
+    );
+
+    expect(plot.yMax).toBeGreaterThan(820);
+    expect(plot.yMin).toBeLessThan(150);
+    expect(Math.min(...trendOf(plot).outline.map((point) => point.y))).toBeGreaterThanOrEqual(
+      plot.plotTop,
+    );
+  });
+
+  test("the today line sits inside the plot at today's date", () => {
+    const plot = buildSeriesPlot(trendInput([trendDay(TREND_TODAY), trendDay(TREND_LAST_DAY)]));
+
+    expect(trendOf(plot).todayX).toBeGreaterThan(plot.plotLeft);
+    expect(trendOf(plot).todayX).toBeLessThan(plot.plotRight);
+  });
+
+  test("without a trend the plot has no band", () => {
+    const plot = buildSeriesPlot(plotInput({ points: HISTORY }));
+
+    expect(plot.trend).toBeNull();
+  });
+
+  test("a trend with no days draws no band", () => {
+    const plot = buildSeriesPlot(trendInput([]));
+
+    expect(plot.trend).toBeNull();
+  });
+});
+
 describe("y axis ticks", () => {
   test("4,00 to 5,50 m gets whole-meter marks 4, 5 and 6 m", () => {
     const plot = buildSeriesPlot(
@@ -138,6 +199,31 @@ function plotInput(overrides: Partial<SeriesPlotInput> = {}): SeriesPlotInput {
     domainEnd: "2026-10-22",
     ...overrides,
   };
+}
+
+const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
+
+function trendDay(date: string): ChartBandPoint {
+  return { date, lowerCm: 400, meanCm: 450, upperCm: 500 };
+}
+
+function trendInput(days: readonly ChartBandPoint[]): SeriesPlotInput {
+  const last = days[days.length - 1];
+  return plotInput({
+    points: [
+      { date: "2026-10-21", value: 400 },
+      { date: "2026-10-22", value: 410 },
+    ],
+    domainEnd: last?.date ?? "2026-10-22",
+    trend: { todayDate: "2026-10-22", points: days, label: TREND_LABEL },
+  });
+}
+
+function trendOf(plot: SeriesPlot): PlacedTrend {
+  if (plot.trend === null) {
+    throw new Error("missing trend band");
+  }
+  return plot.trend;
 }
 
 function yLabels(plot: SeriesPlot): string[] {

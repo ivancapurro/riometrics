@@ -15,10 +15,14 @@ import {
   RETRY_LABEL,
 } from "../lib/constants";
 import { buildForecastView, type ForecastView } from "../lib/forecast-view";
+import type { ForecastRun } from "../lib/forecast19";
 import { type ForecastLoadResult, runRiverForecast } from "../lib/load-river-forecast";
 import type { FetchLike } from "../lib/types";
 
 type ForecastPanel = ForecastLoadResult | { kind: "loading" };
+type RunReporter = (run: ForecastRun | null) => void;
+
+const NO_REPORT: RunReporter = () => undefined;
 
 type ForecastBindings = {
   attempt: number;
@@ -32,12 +36,14 @@ export type RiverForecastProps = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
+  onRun?: RunReporter;
 };
 
 export function RiverForecast(props: RiverForecastProps) {
   const fetch = props.fetch ?? browserFetch;
   const now = props.now ?? defaultNow;
   const { view, retry } = useForecastAttempt({ fetch, now, timeoutMs: props.timeoutMs });
+  useReportedRun(view, props.onRun ?? NO_REPORT);
   return (
     <section
       className="river-forecast"
@@ -65,6 +71,12 @@ function useForecastAttempt(bindings: Omit<ForecastBindings, "attempt" | "setVie
   const [view, setView] = useState<ForecastPanel>({ kind: "loading" });
   useForecastLoad({ ...bindings, attempt, setView });
   return { view, retry: () => startRetry(setView, setAttempt) };
+}
+
+function useReportedRun(view: ForecastPanel, report: RunReporter): void {
+  useEffect(() => {
+    report(view.kind === "ready" ? view.run : null);
+  }, [view, report]);
 }
 
 function useForecastLoad(bindings: ForecastBindings): void {

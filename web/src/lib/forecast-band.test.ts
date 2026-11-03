@@ -1,0 +1,61 @@
+import { describe, expect, test } from "vitest";
+
+import { forecastRun } from "../test/builders";
+import { buildChartTrend, trendChartLabel, trendDomainEnd } from "./forecast-band";
+
+const TODAY = "2026-11-03";
+const DAY_BEFORE_TODAY = "2026-11-02";
+const LAST_POINT_DATE = "2026-11-10";
+const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 30/10";
+const OUTLOOK_POINT = { lowerCm: 400, meanCm: 450, upperCm: 500 };
+
+describe("buildChartTrend", () => {
+  test("keeps only the forecast days from today on", () => {
+    const trend = buildChartTrend({
+      run: forecastRun({
+        points: [
+          { date: DAY_BEFORE_TODAY, ...OUTLOOK_POINT },
+          { date: TODAY, ...OUTLOOK_POINT },
+          { date: LAST_POINT_DATE, ...OUTLOOK_POINT },
+        ],
+      }),
+      today: TODAY,
+    });
+
+    expect(trend?.points.map((point) => point.date)).toEqual([TODAY, LAST_POINT_DATE]);
+    expect(trend?.todayDate).toBe(TODAY);
+  });
+
+  test("no forecast day from today on means no trend, so the chart stays as it is", () => {
+    const trend = buildChartTrend({
+      run: forecastRun({ points: [{ date: DAY_BEFORE_TODAY, ...OUTLOOK_POINT }] }),
+      today: TODAY,
+    });
+
+    expect(trend).toBeNull();
+  });
+
+  test("the trend label names the day the INA issued the forecast", () => {
+    const trend = buildChartTrend({ run: forecastRun({ issuedDate: "2026-10-30" }), today: TODAY });
+
+    expect(trend?.label).toBe(TREND_LABEL);
+  });
+});
+
+describe("trendChartLabel", () => {
+  test("reads Tendencia del INA (Corrientes), emitida el dd/mm", () => {
+    expect(trendChartLabel("2026-10-30")).toBe(TREND_LABEL);
+  });
+});
+
+describe("trendDomainEnd", () => {
+  test("the x axis reaches the last trend day", () => {
+    const trend = buildChartTrend({ run: forecastRun(), today: TODAY });
+
+    expect(trendDomainEnd(TODAY, trend)).toBe(LAST_POINT_DATE);
+  });
+
+  test("without a trend the x axis ends today", () => {
+    expect(trendDomainEnd(TODAY, null)).toBe(TODAY);
+  });
+});

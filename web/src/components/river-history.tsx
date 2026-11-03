@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { artCalendarDate } from "../lib/art-time";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import {
   EVACUATION_HEIGHT_CM,
@@ -16,6 +17,8 @@ import {
   type HistoryPeriodDays,
   RETRY_LABEL,
 } from "../lib/constants";
+import { buildChartTrend, trendDomainEnd } from "../lib/forecast-band";
+import type { ForecastRun } from "../lib/forecast19";
 import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
@@ -24,7 +27,7 @@ import {
 } from "../lib/history-copy";
 import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "../lib/history-series";
 import { type HistoryLoadResult, runRiverHistory } from "../lib/load-river-history";
-import type { ChartDatum } from "../lib/series-chart-geometry";
+import type { ChartDatum, ChartTrend } from "../lib/series-chart-geometry";
 import type { FetchLike, SeriesReading } from "../lib/types";
 import { SeriesChart } from "./series-chart";
 
@@ -42,6 +45,7 @@ export type RiverHistoryProps = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
+  forecast?: ForecastRun | null;
 };
 
 export function RiverHistory(props: RiverHistoryProps) {
@@ -64,6 +68,7 @@ export function RiverHistory(props: RiverHistoryProps) {
         onPeriod={setPeriodDays}
         onRetry={retry}
         now={now}
+        forecast={props.forecast ?? null}
       />
     </section>
   );
@@ -111,6 +116,7 @@ type HistoryBodyProps = {
   onPeriod: (days: HistoryPeriodDays) => void;
   onRetry: () => void;
   now: () => Date;
+  forecast: ForecastRun | null;
 };
 
 function HistoryBody(props: HistoryBodyProps) {
@@ -165,16 +171,32 @@ function HistoryReady(props: {
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
   now: () => Date;
+  forecast: ForecastRun | null;
 }) {
+  const now = props.now();
   const series = buildHistorySeries({
     readings: props.readings,
-    now: props.now(),
+    now,
     periodDays: props.periodDays,
   });
   if (series.extremes === null) {
     return <HistoryEmpty periodDays={props.periodDays} onPeriod={props.onPeriod} />;
   }
-  return <HistoryPlot series={series} periodDays={props.periodDays} onPeriod={props.onPeriod} />;
+  return (
+    <HistoryPlot
+      series={series}
+      periodDays={props.periodDays}
+      onPeriod={props.onPeriod}
+      trend={trendFor(props.forecast, now)}
+    />
+  );
+}
+
+function trendFor(forecast: ForecastRun | null, now: Date): ChartTrend | null {
+  if (forecast === null) {
+    return null;
+  }
+  return buildChartTrend({ run: forecast, today: artCalendarDate(now) });
 }
 
 function HistoryEmpty(props: {
@@ -196,6 +218,7 @@ function HistoryPlot(props: {
   series: HistorySeries;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
+  trend: ChartTrend | null;
 }) {
   const selection = usePointSelection(props.series.points);
   if (props.series.extremes === null) {
@@ -204,20 +227,25 @@ function HistoryPlot(props: {
   return (
     <>
       <PeriodSelector days={props.periodDays} onPeriod={props.onPeriod} />
-      <HistoryChart series={props.series} selection={selection} />
+      <HistoryChart series={props.series} selection={selection} trend={props.trend} />
       <HistoryCaption series={props.series} selection={selection} />
     </>
   );
 }
 
-function HistoryChart(props: { series: HistorySeries; selection: PointSelection }) {
+function HistoryChart(props: {
+  series: HistorySeries;
+  selection: PointSelection;
+  trend: ChartTrend | null;
+}) {
   return (
     <SeriesChart
       points={chartPoints(props.series.points)}
       levels={historyLevelMarks()}
       yMaxAtLeast={EVACUATION_HEIGHT_CM}
       domainStart={props.series.domainStart}
-      domainEnd={props.series.domainEnd}
+      domainEnd={trendDomainEnd(props.series.domainEnd, props.trend)}
+      trend={props.trend ?? undefined}
       pointLabel={chartPointLabel}
       ariaLabel={HISTORY_TITLE}
       idleValueText={summaryText(props.series)}
