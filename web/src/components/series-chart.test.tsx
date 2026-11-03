@@ -47,6 +47,13 @@ test("a missing day draws two separate lines", () => {
   expect(screen.getByText("Evacuación 7,00 m")).toBeTruthy();
 });
 
+test("the y axis shows whole meters from 4 m up to the 7 m evacuation line", () => {
+  const { container } = render(<SeriesChart {...chartProps(GAP_POINTS)} />);
+  const labels = Array.from(container.querySelectorAll("text"), (item) => item.textContent);
+
+  expect(labels).toEqual(expect.arrayContaining(["4\u00A0m", "5\u00A0m", "6\u00A0m", "7\u00A0m"]));
+});
+
 test("ArrowRight and a click both select a point", () => {
   const props = chartProps(GAP_POINTS);
   render(<ChartHarness points={GAP_POINTS} />);
@@ -105,7 +112,6 @@ function chartProps(points: readonly ChartDatum[]): SeriesChartProps {
     yMaxAtLeast: EVACUATION_HEIGHT_CM,
     domainStart: first,
     domainEnd: last,
-    formatDate: (date) => date.slice(8),
     pointLabel: (point) => point.date,
     ariaLabel: "Serie",
     idleValueText: "Serie",

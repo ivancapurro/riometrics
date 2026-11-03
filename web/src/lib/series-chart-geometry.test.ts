@@ -1,25 +1,32 @@
 import { describe, expect, test } from "vitest";
 
 import { ALERT_HEIGHT_CM, EVACUATION_HEIGHT_CM } from "./constants";
-import { buildSeriesPlot, type SeriesPlot } from "./series-chart-geometry";
+import {
+  buildSeriesPlot,
+  type ChartDatum,
+  type SeriesPlot,
+  type SeriesPlotInput,
+  X_TICK_MIN_SPACING,
+} from "./series-chart-geometry";
 
 const LEVELS = [
   { value: ALERT_HEIGHT_CM, label: "Alerta 6,50 m" },
   { value: EVACUATION_HEIGHT_CM, label: "Evacuación 7,00 m" },
 ];
 
+const LOW_DAY: ChartDatum = { date: "2026-10-21", value: 400 };
+const HIGH_DAY: ChartDatum = { date: "2026-10-22", value: 550 };
+
 describe("buildSeriesPlot", () => {
   test("the y axis still reaches 7,00 m when every value is below 6,50 m", () => {
-    const plot = buildSeriesPlot({
-      points: [
-        { date: "2026-10-21", value: 200 },
-        { date: "2026-10-22", value: 400 },
-      ],
-      levels: LEVELS,
-      yMaxAtLeast: EVACUATION_HEIGHT_CM,
-      domainStart: "2026-09-22",
-      domainEnd: "2026-10-22",
-    });
+    const plot = buildSeriesPlot(
+      plotInput({
+        points: [
+          { date: "2026-10-21", value: 200 },
+          { date: "2026-10-22", value: 400 },
+        ],
+      }),
+    );
 
     expect(plot.yMax).toBeGreaterThanOrEqual(EVACUATION_HEIGHT_CM);
     expect(levelY(plot, EVACUATION_HEIGHT_CM)).toBeLessThan(levelY(plot, ALERT_HEIGHT_CM));
@@ -29,13 +36,7 @@ describe("buildSeriesPlot", () => {
   });
 
   test("threshold lines and points stay in the plot and axis labels sit below it", () => {
-    const plot = buildSeriesPlot({
-      points: [{ date: "2026-10-22", value: 400 }],
-      levels: LEVELS,
-      yMaxAtLeast: EVACUATION_HEIGHT_CM,
-      domainStart: "2026-09-22",
-      domainEnd: "2026-10-22",
-    });
+    const plot = buildSeriesPlot(plotInput({ points: [{ date: "2026-10-22", value: 400 }] }));
 
     for (const level of plot.levels) {
       expect(level.y).toBeGreaterThanOrEqual(plot.plotTop);
@@ -45,22 +46,22 @@ describe("buildSeriesPlot", () => {
       expect(point.y).toBeGreaterThanOrEqual(plot.plotTop);
       expect(point.y).toBeLessThanOrEqual(plot.plotBottom);
     }
-    expect(plot.axisLabelY).toBeGreaterThan(plot.plotBottom);
+    for (const label of plot.xLabels) {
+      expect(label.y).toBeGreaterThan(plot.plotBottom);
+    }
   });
 
   test("a missing day splits the line and does not add a point", () => {
-    const plot = buildSeriesPlot({
-      points: [
-        { date: "2026-10-18", value: 400 },
-        { date: "2026-10-19", value: 410 },
-        { date: "2026-10-21", value: 430 },
-        { date: "2026-10-22", value: 440 },
-      ],
-      levels: LEVELS,
-      yMaxAtLeast: EVACUATION_HEIGHT_CM,
-      domainStart: "2026-09-22",
-      domainEnd: "2026-10-22",
-    });
+    const plot = buildSeriesPlot(
+      plotInput({
+        points: [
+          { date: "2026-10-18", value: 400 },
+          { date: "2026-10-19", value: 410 },
+          { date: "2026-10-21", value: 430 },
+          { date: "2026-10-22", value: 440 },
+        ],
+      }),
+    );
 
     expect(plot.points).toHaveLength(4);
     expect(plot.segments.map((segment) => segment.points.map((point) => point.date))).toEqual([
@@ -69,20 +70,88 @@ describe("buildSeriesPlot", () => {
     ]);
   });
 
-  test("a value above 7,00 m keeps the evacuation line on the chart", () => {
-    const plot = buildSeriesPlot({
-      points: [{ date: "2026-10-22", value: 850 }],
-      levels: LEVELS,
-      yMaxAtLeast: EVACUATION_HEIGHT_CM,
-      domainStart: "2026-09-22",
-      domainEnd: "2026-10-22",
-    });
+  test("a value above 7,00 m keeps a margin under the top edge and the evacuation line on the chart", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [{ date: "2026-10-22", value: 850 }] }));
 
-    expect(plot.yMax).toBe(850);
+    expect(plot.yMax).toBeGreaterThan(850);
+    expect(pointY(plot, "2026-10-22")).toBeGreaterThan(plot.plotTop);
     expect(levelY(plot, EVACUATION_HEIGHT_CM)).toBeGreaterThan(plot.plotTop);
     expect(levelY(plot, EVACUATION_HEIGHT_CM)).toBeLessThan(plot.plotBottom);
   });
+
+  test("the lowest and highest values keep a margin from both frame edges", () => {
+    const plot = buildSeriesPlot(
+      plotInput({ points: [LOW_DAY, HIGH_DAY], levels: [], yMaxAtLeast: 0 }),
+    );
+
+    expect(pointY(plot, LOW_DAY.date)).toBeLessThan(plot.plotBottom);
+    expect(pointY(plot, HIGH_DAY.date)).toBeGreaterThan(plot.plotTop);
+  });
 });
+
+describe("y axis ticks", () => {
+  test("4,00 to 5,50 m gets whole-meter marks 4, 5 and 6 m", () => {
+    const plot = buildSeriesPlot(
+      plotInput({ points: [LOW_DAY, HIGH_DAY], levels: [], yMaxAtLeast: 0 }),
+    );
+
+    expect(yLabels(plot)).toEqual(["4\u00A0m", "5\u00A0m", "6\u00A0m"]);
+  });
+
+  test("a range that includes 7 m also gets the 7 m mark", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [LOW_DAY, HIGH_DAY] }));
+
+    expect(yLabels(plot)).toEqual(["4\u00A0m", "5\u00A0m", "6\u00A0m", "7\u00A0m"]);
+    expect(levelY(plot, EVACUATION_HEIGHT_CM)).toBeGreaterThan(plot.plotTop);
+  });
+});
+
+describe("x axis ticks", () => {
+  test("30 days get one tick per week", () => {
+    const plot = buildSeriesPlot(plotInput({ domainStart: "2026-09-22" }));
+
+    expect(xLabels(plot)).toEqual(["22/09", "29/09", "06/10", "13/10", "20/10"]);
+  });
+
+  test("90 days get one tick per month", () => {
+    const plot = buildSeriesPlot(plotInput({ domainStart: "2026-07-24" }));
+
+    expect(xLabels(plot)).toEqual(["ago", "sep", "oct"]);
+  });
+
+  test("365 days get a month tick every two months so the labels do not overlap", () => {
+    const plot = buildSeriesPlot(plotInput({ domainStart: "2025-10-22" }));
+
+    expect(xLabels(plot)).toEqual(["nov", "ene", "mar", "may", "jul", "sep"]);
+    expect(minimumGap(plot.xLabels.map((item) => item.x))).toBeGreaterThanOrEqual(
+      X_TICK_MIN_SPACING,
+    );
+  });
+});
+
+function plotInput(overrides: Partial<SeriesPlotInput> = {}): SeriesPlotInput {
+  return {
+    points: [{ date: "2026-10-22", value: 400 }],
+    levels: LEVELS,
+    yMaxAtLeast: EVACUATION_HEIGHT_CM,
+    domainStart: "2026-09-22",
+    domainEnd: "2026-10-22",
+    ...overrides,
+  };
+}
+
+function yLabels(plot: SeriesPlot): string[] {
+  return plot.yLabels.map((item) => item.label);
+}
+
+function xLabels(plot: SeriesPlot): string[] {
+  return plot.xLabels.map((item) => item.label);
+}
+
+function minimumGap(positions: readonly number[]): number {
+  const gaps = positions.slice(1).map((position, index) => position - (positions[index] ?? 0));
+  return Math.min(...gaps);
+}
 
 function levelY(plot: SeriesPlot, value: number): number {
   const level = plot.levels.find((item) => item.value === value);
@@ -90,4 +159,12 @@ function levelY(plot: SeriesPlot, value: number): number {
     throw new Error(`missing level ${value}`);
   }
   return level.y;
+}
+
+function pointY(plot: SeriesPlot, date: string): number {
+  const point = plot.points.find((item) => item.date === date);
+  if (point === undefined) {
+    throw new Error(`missing point ${date}`);
+  }
+  return point.y;
 }

@@ -1,15 +1,14 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import {
+  type AxisLabel,
   buildSeriesPlot,
   type ChartDatum,
   type ChartLevel,
-  levelColor,
+  levelClass,
   levelDash,
   type PlacedDatum,
-  SELECTED_STROKE_COLOR,
   SELECTED_STROKE_WIDTH,
-  SERIES_LINE_COLOR,
   SERIES_POINT_RADIUS,
   SERIES_SELECTED_RADIUS,
   type SeriesPlot,
@@ -19,6 +18,8 @@ import { dateAfterKey, dateNearestX } from "../lib/series-chart-selection";
 const AXIS_FONT_SIZE = 12;
 const SERIES_STROKE_WIDTH = 2;
 const LEVEL_STROKE_WIDTH = 1.5;
+const DOT_CLASS = "series-dot";
+const SELECTED_DOT_CLASS = "series-dot series-dot-selected";
 
 export type SeriesChartProps = {
   points: readonly ChartDatum[];
@@ -26,7 +27,6 @@ export type SeriesChartProps = {
   yMaxAtLeast: number;
   domainStart: string;
   domainEnd: string;
-  formatDate: (date: string) => string;
   pointLabel: (point: ChartDatum) => string;
   ariaLabel: string;
   idleValueText: string;
@@ -69,7 +69,7 @@ function LevelSwatch({ index }: { index: number }) {
         y1="4"
         x2="16"
         y2="4"
-        stroke={levelColor(index)}
+        className={levelClass(index)}
         strokeWidth="2"
         strokeDasharray={levelDash(index)}
       />
@@ -85,15 +85,15 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
         className="series-chart-svg"
         viewBox={`0 0 ${plot.width} ${plot.height}`}
         width="100%"
-        style={{ aspectRatio: `${plot.width} / ${plot.height}` }}
         aria-hidden="true"
         focusable="false"
       >
         <PlotFrame plot={plot} />
+        <AxisLabels labels={plot.yLabels} anchor="end" />
         <LevelLines plot={plot} />
         <SeriesLines plot={plot} />
         <ChartDots plot={plot} chart={chart} />
-        <AxisDates plot={plot} chart={chart} />
+        <AxisLabels labels={plot.xLabels} anchor="middle" />
       </svg>
       <ChartKeyboard plot={plot} chart={chart} dates={dates} />
     </div>
@@ -103,12 +103,11 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
 function PlotFrame({ plot }: { plot: SeriesPlot }) {
   return (
     <rect
+      className="series-chart-frame"
       x={plot.plotLeft}
       y={plot.plotTop}
       width={plot.plotRight - plot.plotLeft}
       height={plot.plotBottom - plot.plotTop}
-      fill="#ffffff"
-      stroke="#d5dde3"
     />
   );
 }
@@ -122,7 +121,7 @@ function LevelLines({ plot }: { plot: SeriesPlot }) {
       x2={plot.plotRight}
       y1={level.y}
       y2={level.y}
-      stroke={levelColor(index)}
+      className={levelClass(index)}
       strokeWidth={LEVEL_STROKE_WIDTH}
       strokeDasharray={levelDash(index)}
     />
@@ -135,8 +134,8 @@ function SeriesLines({ plot }: { plot: SeriesPlot }) {
       key={segment.key}
       data-testid="series-segment"
       points={polylinePoints(segment.points)}
+      className="series-line"
       fill="none"
-      stroke={SERIES_LINE_COLOR}
       strokeWidth={SERIES_STROKE_WIDTH}
       strokeLinejoin="round"
       strokeLinecap="round"
@@ -145,18 +144,20 @@ function SeriesLines({ plot }: { plot: SeriesPlot }) {
 }
 
 function ChartDots({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }) {
-  return plot.points.map((point) => (
-    <circle
-      key={point.date}
-      cx={point.x}
-      cy={point.y}
-      data-testid={`series-point-${point.date}`}
-      r={point.date === chart.selectedDate ? SERIES_SELECTED_RADIUS : SERIES_POINT_RADIUS}
-      fill={SERIES_LINE_COLOR}
-      stroke={point.date === chart.selectedDate ? SELECTED_STROKE_COLOR : SERIES_LINE_COLOR}
-      strokeWidth={point.date === chart.selectedDate ? SELECTED_STROKE_WIDTH : 0}
-    />
-  ));
+  return plot.points.map((point) => {
+    const selected = point.date === chart.selectedDate;
+    return (
+      <circle
+        key={point.date}
+        cx={point.x}
+        cy={point.y}
+        data-testid={`series-point-${point.date}`}
+        className={selected ? SELECTED_DOT_CLASS : DOT_CLASS}
+        r={selected ? SERIES_SELECTED_RADIUS : SERIES_POINT_RADIUS}
+        strokeWidth={selected ? SELECTED_STROKE_WIDTH : 0}
+      />
+    );
+  });
 }
 
 function ChartKeyboard(props: {
@@ -182,37 +183,19 @@ function ChartKeyboard(props: {
   );
 }
 
-function AxisDates({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }) {
-  return (
-    <>
-      <AxisDate
-        x={plot.plotLeft}
-        y={plot.axisLabelY}
-        anchor="start"
-        label={chart.formatDate(chart.domainStart)}
-      />
-      <AxisDate
-        x={plot.plotRight}
-        y={plot.axisLabelY}
-        anchor="end"
-        label={chart.formatDate(chart.domainEnd)}
-      />
-    </>
-  );
-}
-
-function AxisDate(props: { x: number; y: number; anchor: "start" | "end"; label: string }) {
-  return (
+function AxisLabels(props: { labels: readonly AxisLabel[]; anchor: "end" | "middle" }) {
+  return props.labels.map((item) => (
     <text
-      x={props.x}
-      y={props.y}
+      key={item.key}
+      x={item.x}
+      y={item.y}
       textAnchor={props.anchor}
       fontSize={AXIS_FONT_SIZE}
-      fill="#3f3f3f"
+      className="series-axis-label"
     >
-      {props.label}
+      {item.label}
     </text>
-  );
+  ));
 }
 
 function onChartKey(

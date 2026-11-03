@@ -1,21 +1,43 @@
-import { calendarDaysBetween, isMissingDayBetween } from "./calendar-date";
+import {
+  calendarDaysBetween,
+  formatDayMonth,
+  formatMonthAbbreviation,
+  isMissingDayBetween,
+  parseCalendarDate,
+  shiftCalendarDate,
+} from "./calendar-date";
+import { CENTIMETERS_PER_METER } from "./constants";
+import { formatNumberUnit } from "./number-unit";
 
-const PLOT_WIDTH = 320;
+const PLOT_WIDTH = 288;
 const PLOT_HEIGHT = 180;
 const PAD_TOP = 16;
 const PAD_RIGHT = 12;
 const PAD_BOTTOM = 36;
-const PAD_LEFT = 12;
-const MIN_Y_SPAN = 1;
+const PAD_LEFT = 4;
+const Y_LABEL_WIDTH = 32;
+const Y_LABEL_GAP = 6;
+const Y_LABEL_BASELINE_SHIFT = 4;
+const Y_MARGIN_RATIO = 0.1;
+const Y_MARGIN_MIN_CM = 20;
+const MIN_Y_MARK_SPAN_CM = 2 * CENTIMETERS_PER_METER;
+const METER_UNIT = "m";
 const AXIS_LABEL_GAP = 8;
+const AXIS_LABEL_Y = PLOT_HEIGHT - AXIS_LABEL_GAP;
+const WEEK_DAYS = 7;
+const AVERAGE_DAYS_PER_MONTH = 30.44;
+const MONTHS_PER_YEAR = 12;
+const FIRST_DAY_OF_MONTH = 1;
+const DAY_STEP = 1;
 
 export const SERIES_POINT_RADIUS = 4;
 export const SERIES_SELECTED_RADIUS = 6;
-export const SERIES_LINE_COLOR = "#1c3d5a";
-export const SELECTED_STROKE_COLOR = "#1c1c1c";
 export const SELECTED_STROKE_WIDTH = 2;
+export const X_TICK_MIN_SPACING = 36;
 
-const LEVEL_COLORS = ["#8a4b00", "#9b1c1c"] as const;
+const ALERT_LEVEL_CLASS = "series-level-alert";
+const EVACUATION_LEVEL_CLASS = "series-level-evacuation";
+const LEVEL_CLASSES = [ALERT_LEVEL_CLASS, EVACUATION_LEVEL_CLASS] as const;
 const ALERT_LEVEL_DASH = "5 4";
 const EVACUATION_LEVEL_DASH = "2 3";
 const LEVEL_DASHES = [ALERT_LEVEL_DASH, EVACUATION_LEVEL_DASH] as const;
@@ -44,6 +66,13 @@ export type ChartSegment = {
   points: readonly PlacedDatum[];
 };
 
+export type AxisLabel = {
+  key: string;
+  label: string;
+  x: number;
+  y: number;
+};
+
 export type SeriesPlot = {
   width: number;
   height: number;
@@ -53,10 +82,11 @@ export type SeriesPlot = {
   plotRight: number;
   plotTop: number;
   plotBottom: number;
-  axisLabelY: number;
   points: readonly PlacedDatum[];
   segments: readonly ChartSegment[];
   levels: readonly PlacedLevel[];
+  yLabels: readonly AxisLabel[];
+  xLabels: readonly AxisLabel[];
 };
 
 export type SeriesPlotInput = {
@@ -83,9 +113,19 @@ type YBounds = {
   yMax: number;
 };
 
-export function levelColor(index: number): string {
-  const color = LEVEL_COLORS[index % LEVEL_COLORS.length];
-  return color ?? SERIES_LINE_COLOR;
+type CmRange = {
+  low: number;
+  high: number;
+};
+
+type AxisDate = {
+  date: string;
+  label: string;
+};
+
+export function levelClass(index: number): string {
+  const className = LEVEL_CLASSES[index % LEVEL_CLASSES.length];
+  return className ?? ALERT_LEVEL_CLASS;
 }
 
 export function levelDash(index: number): string {
@@ -113,17 +153,18 @@ function assemblePlot(
     plotRight: frame.plotRight,
     plotTop: frame.plotTop,
     plotBottom: frame.plotBottom,
-    axisLabelY: PLOT_HEIGHT - AXIS_LABEL_GAP,
     points,
     segments: chartSegments(points),
     levels,
+    yLabels: yAxisLabels(frame),
+    xLabels: xAxisLabels(frame),
   };
 }
 
 function plotFrame(input: SeriesPlotInput): PlotFrame {
   const bounds = yBounds(input);
   return {
-    plotLeft: PAD_LEFT + SERIES_SELECTED_RADIUS,
+    plotLeft: PAD_LEFT + Y_LABEL_WIDTH + SERIES_SELECTED_RADIUS,
     plotRight: PLOT_WIDTH - PAD_RIGHT - SERIES_SELECTED_RADIUS,
     plotTop: PAD_TOP + SERIES_SELECTED_RADIUS,
     plotBottom: PLOT_HEIGHT - PAD_BOTTOM - SERIES_SELECTED_RADIUS,
@@ -136,12 +177,17 @@ function plotFrame(input: SeriesPlotInput): PlotFrame {
 
 function yBounds(input: SeriesPlotInput): YBounds {
   const values = scaleValues(input);
-  const yMax = highest(values, input.yMaxAtLeast);
-  const yMin = lowest(values, yMax);
-  if (yMin < yMax) {
-    return { yMin, yMax };
-  }
-  return { yMin: yMax - MIN_Y_SPAN, yMax };
+  const top = highest(values, input.yMaxAtLeast);
+  const marks = wholeMeterRange(lowest(values, top), top);
+  const margin = Math.max((marks.high - marks.low) * Y_MARGIN_RATIO, Y_MARGIN_MIN_CM);
+  return { yMin: marks.low - margin, yMax: marks.high + margin };
+}
+
+function wholeMeterRange(low: number, high: number): CmRange {
+  const floorCm = Math.floor(low / CENTIMETERS_PER_METER) * CENTIMETERS_PER_METER;
+  const ceilCm = Math.ceil(high / CENTIMETERS_PER_METER) * CENTIMETERS_PER_METER;
+  const shortfallCm = Math.max(MIN_Y_MARK_SPAN_CM - (ceilCm - floorCm), 0);
+  return { low: floorCm, high: ceilCm + shortfallCm };
 }
 
 function scaleValues(input: SeriesPlotInput): number[] {
@@ -170,6 +216,70 @@ function lowest(values: readonly number[], start: number): number {
     }
   }
   return floor;
+}
+
+function yAxisLabels(frame: PlotFrame): AxisLabel[] {
+  const first = Math.ceil(frame.yMin / CENTIMETERS_PER_METER);
+  const last = Math.floor(frame.yMax / CENTIMETERS_PER_METER);
+  return Array.from({ length: Math.max(last - first + 1, 0) }, (_item, index) =>
+    yAxisLabel(first + index, frame),
+  );
+}
+
+function yAxisLabel(meters: number, frame: PlotFrame): AxisLabel {
+  return {
+    key: String(meters),
+    label: formatNumberUnit(meters, METER_UNIT),
+    x: frame.plotLeft - Y_LABEL_GAP,
+    y: yFor(meters * CENTIMETERS_PER_METER, frame) + Y_LABEL_BASELINE_SHIFT,
+  };
+}
+
+function xAxisLabels(frame: PlotFrame): AxisLabel[] {
+  return axisDates(frame).map((tick) => ({
+    key: tick.date,
+    label: tick.label,
+    x: xFor(tick.date, frame),
+    y: AXIS_LABEL_Y,
+  }));
+}
+
+function axisDates(frame: PlotFrame): AxisDate[] {
+  const span = calendarDaysBetween(frame.domainEnd, frame.domainStart);
+  if (span <= 0) {
+    return [];
+  }
+  const width = frame.plotRight - frame.plotLeft;
+  const weeklySpacing = (width * WEEK_DAYS) / span;
+  if (weeklySpacing >= X_TICK_MIN_SPACING) {
+    return weeklyAxisDates(frame.domainStart, span);
+  }
+  const monthSpacing = (width * AVERAGE_DAYS_PER_MONTH) / span;
+  return monthlyAxisDates(frame.domainStart, span, Math.ceil(X_TICK_MIN_SPACING / monthSpacing));
+}
+
+function weeklyAxisDates(start: string, span: number): AxisDate[] {
+  return dayOffsets(span, WEEK_DAYS).map((offset) => {
+    const date = shiftCalendarDate(start, offset);
+    return { date, label: formatDayMonth(date) };
+  });
+}
+
+function monthlyAxisDates(start: string, span: number, monthStep: number): AxisDate[] {
+  return dayOffsets(span, DAY_STEP)
+    .map((offset) => shiftCalendarDate(start, offset))
+    .filter((date) => isMonthTick(date, monthStep))
+    .map((date) => ({ date, label: formatMonthAbbreviation(date) }));
+}
+
+function isMonthTick(date: string, monthStep: number): boolean {
+  const { year, month, day } = parseCalendarDate(date);
+  const monthIndex = year * MONTHS_PER_YEAR + month - 1;
+  return day === FIRST_DAY_OF_MONTH && monthIndex % monthStep === 0;
+}
+
+function dayOffsets(span: number, step: number): number[] {
+  return Array.from({ length: Math.floor(span / step) + 1 }, (_item, index) => index * step);
 }
 
 function placePoints(points: readonly ChartDatum[], frame: PlotFrame): PlacedDatum[] {

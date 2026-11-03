@@ -1,3 +1,23 @@
+:root {
+  --color-text: #1c1c1c;
+  --color-background: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-accent: #1c3d5a;
+  --color-alert: #8a4b00;
+  --color-evacuation: #9b1c1c;
+  --color-normal: #0b6b2a;
+  --color-frame: #6b7785;
+  --color-muted: #3f3f3f;
+  --color-stale-surface: #fff4e5;
+  --color-stale-border: #c47b2b;
+
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 0.75rem;
+  --space-lg: 1rem;
+  --space-xl: 1.5rem;
+}
+
 *,
 *::before,
 *::after {
@@ -16,50 +36,51 @@ body {
   font-family: system-ui, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.45;
-  background: #f4f6f8;
-  color: #1c1c1c;
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .river-page {
   width: 100%;
   max-width: 32rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem 2.5rem;
+  padding: var(--space-xl) var(--space-lg) calc(var(--space-xl) + var(--space-lg));
   overflow-wrap: anywhere;
 }
 
 .river-title {
-  margin: 0 0 0.85rem;
+  margin: 0 0 var(--space-md);
   font-size: 1.35rem;
   font-weight: 700;
   line-height: 1.25;
 }
 
 .river-height {
-  margin: 0.15rem 0 0.2rem;
+  margin: var(--space-xs) 0;
   font-size: clamp(3rem, 16vw, 4.75rem);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 .river-status {
-  margin: 0.35rem 0 0.85rem;
+  margin: var(--space-xs) 0 var(--space-md);
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.2;
 }
 
 .river-status[data-status="Normal"] {
-  color: #0b6b2a;
+  color: var(--color-normal);
 }
 
 .river-status[data-status="Alerta"] {
-  color: #8a4b00;
+  color: var(--color-alert);
 }
 
 .river-status[data-status="Evacuación"] {
-  color: #9b1c1c;
+  color: var(--color-evacuation);
 }
 
 .river-morning,
@@ -68,7 +89,7 @@ body {
 .river-empty,
 .river-loading,
 .river-unavailable {
-  margin: 0.4rem 0;
+  margin: var(--space-sm) 0;
   max-width: 100%;
 }
 
@@ -83,36 +104,36 @@ body {
   display: block;
   width: 100%;
   max-width: 100%;
-  margin-top: 1rem;
-  padding: 0.8rem 1rem;
+  margin-top: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
   min-height: 2.75rem;
   border: 0;
   border-radius: 0.4rem;
-  background: #1c3d5a;
-  color: #ffffff;
+  background: var(--color-accent);
+  color: var(--color-surface);
   font: inherit;
   font-weight: 700;
   line-height: 1.2;
 }
 
 .retry-button:focus-visible {
-  outline: 3px solid #1c3d5a;
+  outline: 3px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 .river-stale {
-  margin: 0 0 0.9rem;
-  padding: 0.75rem 0.8rem;
-  background: #fff4e5;
-  border: 1px solid #c47b2b;
+  margin: 0 0 var(--space-lg);
+  padding: var(--space-md);
+  background: var(--color-stale-surface);
+  border: 1px solid var(--color-stale-border);
   border-radius: 0.4rem;
   font-weight: 600;
   line-height: 1.35;
 }
 
 .river-verification {
-  margin: 1.75rem 0 0;
-  color: #3f3f3f;
+  margin: var(--space-xl) 0 0;
+  color: var(--color-muted);
   font-size: 0.875rem;
 }
 
@@ -120,12 +141,12 @@ body {
 .river-forecast {
   width: 100%;
   max-width: 100%;
-  margin-top: 1.75rem;
+  margin-top: var(--space-xl);
 }
 
 .river-history-title,
 .river-forecast-title {
-  margin: 0 0 0.65rem;
+  margin: 0 0 var(--space-md);
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.3;
@@ -134,8 +155,8 @@ body {
 .history-periods {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 0 0.75rem;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
   padding: 0;
   border: 0;
   min-inline-size: 0;
@@ -144,12 +165,12 @@ body {
 .history-period-button {
   flex: 0 0 auto;
   margin: 0;
-  padding: 0.55rem 0.75rem;
+  padding: var(--space-sm) var(--space-md);
   min-height: 2.75rem;
-  border: 1px solid #1c3d5a;
+  border: 1px solid var(--color-accent);
   border-radius: 0.4rem;
-  background: #ffffff;
-  color: #1c3d5a;
+  background: var(--color-surface);
+  color: var(--color-accent);
   font: inherit;
   font-weight: 700;
   line-height: 1.2;
@@ -157,21 +178,21 @@ body {
 }
 
 .history-period-button[aria-pressed="true"] {
-  background: #1c3d5a;
-  color: #ffffff;
+  background: var(--color-accent);
+  color: var(--color-surface);
 }
 
 .history-period-button:focus-visible,
 .series-chart-keyboard:focus-visible {
-  outline: 3px solid #1c3d5a;
+  outline: 3px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 .history-levels {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.8rem;
-  margin: 0 0 0.5rem;
+  gap: var(--space-xs) var(--space-md);
+  margin: 0 0 var(--space-sm);
   padding: 0;
   list-style: none;
 }
@@ -179,7 +200,7 @@ body {
 .history-level {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-xs);
   flex: 0 1 auto;
   max-width: 100%;
 }
@@ -198,7 +219,7 @@ body {
 .series-chart-plot {
   position: relative;
   width: 100%;
-  max-width: 100%;
+  max-width: 24rem;
   overflow: clip;
 }
 
@@ -222,6 +243,37 @@ body {
   max-width: 100%;
 }
 
+.series-chart-frame {
+  fill: var(--color-surface);
+  stroke: var(--color-frame);
+}
+
+.series-line {
+  stroke: var(--color-accent);
+}
+
+.series-level-alert {
+  stroke: var(--color-alert);
+}
+
+.series-level-evacuation {
+  stroke: var(--color-evacuation);
+}
+
+.series-dot {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+
+.series-dot-selected {
+  stroke: var(--color-text);
+}
+
+.series-axis-label {
+  fill: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .river-history-summary,
 .river-history-gap,
 .river-history-source,
@@ -236,7 +288,7 @@ body {
 .river-forecast-source,
 .river-forecast-error,
 .river-forecast-loading {
-  margin: 0.5rem 0;
+  margin: var(--space-sm) 0;
   max-width: 100%;
 }
 
@@ -247,9 +299,14 @@ body {
   font-weight: 600;
 }
 
+.river-history-point,
+.river-history-summary {
+  font-variant-numeric: tabular-nums;
+}
+
 .river-history-source,
 .river-forecast-source {
-  color: #3f3f3f;
+  color: var(--color-muted);
   font-size: 0.875rem;
 }
 
@@ -264,8 +321,8 @@ body {
 }
 
 .river-forecast-points {
-  margin: 0.5rem 0;
-  padding-left: 1.25rem;
+  margin: var(--space-sm) 0;
+  padding-left: var(--space-xl);
   max-width: 100%;
   overflow-wrap: anywhere;
 }
