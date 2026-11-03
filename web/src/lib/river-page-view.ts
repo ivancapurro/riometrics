@@ -95,7 +95,7 @@ function readingView(input: ReadingInput): ReadingPageView {
 }
 
 function morningLine(calendarDate: string, ageMs: number): string {
-  return `Lectura matinal del ${formatDayMonth(calendarDate)} · ${formatReadingAge(ageMs)}`;
+  return `Lectura matinal del ${formatDayMonth(calendarDate)}, ${formatReadingAge(ageMs)}`;
 }
 
 function trendOf(input: ReadingInput, latestCm: number): string | null {

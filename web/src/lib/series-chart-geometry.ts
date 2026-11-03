@@ -29,6 +29,7 @@ const AVERAGE_DAYS_PER_MONTH = 30.44;
 const MONTHS_PER_YEAR = 12;
 const FIRST_DAY_OF_MONTH = 1;
 const DAY_STEP = 1;
+const RULE_MARK_STEP_CM = 50;
 
 export const SERIES_POINT_RADIUS = 4;
 export const SERIES_SELECTED_RADIUS = 6;
@@ -41,6 +42,9 @@ const LEVEL_CLASSES = [ALERT_LEVEL_CLASS, EVACUATION_LEVEL_CLASS] as const;
 const ALERT_LEVEL_DASH = "5 4";
 const EVACUATION_LEVEL_DASH = "2 3";
 const LEVEL_DASHES = [ALERT_LEVEL_DASH, EVACUATION_LEVEL_DASH] as const;
+const ALERT_ZONE_CLASS = "series-zone-alert";
+const EVACUATION_ZONE_CLASS = "series-zone-evacuation";
+const ZONE_CLASSES = [ALERT_ZONE_CLASS, EVACUATION_ZONE_CLASS] as const;
 
 export type ChartDatum = {
   date: string;
@@ -79,6 +83,18 @@ export type PlacedXY = {
   y: number;
 };
 
+export type PlacedZone = {
+  index: number;
+  top: number;
+  bottom: number;
+};
+
+export type RuleMark = {
+  key: string;
+  y: number;
+  whole: boolean;
+};
+
 export type PlacedTrend = {
   label: string;
   todayX: number;
@@ -111,6 +127,8 @@ export type SeriesPlot = {
   segments: readonly ChartSegment[];
   levels: readonly PlacedLevel[];
   trend: PlacedTrend | null;
+  zones: readonly PlacedZone[];
+  marks: readonly RuleMark[];
   yLabels: readonly AxisLabel[];
   xLabels: readonly AxisLabel[];
 };
@@ -160,6 +178,11 @@ export function levelDash(index: number): string {
   return dash ?? ALERT_LEVEL_DASH;
 }
 
+export function levelZoneClass(index: number): string {
+  const className = ZONE_CLASSES[index % ZONE_CLASSES.length];
+  return className ?? ALERT_ZONE_CLASS;
+}
+
 export function buildSeriesPlot(input: SeriesPlotInput): SeriesPlot {
   const frame = plotFrame(input);
   return assemblePlot(frame, {
@@ -189,6 +212,8 @@ function assemblePlot(frame: PlotFrame, parts: PlacedParts): SeriesPlot {
     segments: chartSegments(parts.points),
     levels: parts.levels,
     trend: parts.trend,
+    zones: placeZones(parts.levels, frame),
+    marks: ruleMarks(frame),
     yLabels: yAxisLabels(frame),
     xLabels: xAxisLabels(frame),
   };
@@ -328,6 +353,23 @@ function placePoint(point: ChartDatum, frame: PlotFrame): PlacedDatum {
 
 function placeLevels(levels: readonly ChartLevel[], frame: PlotFrame): PlacedLevel[] {
   return levels.map((level) => ({ ...level, y: yFor(level.value, frame) }));
+}
+
+function placeZones(levels: readonly PlacedLevel[], frame: PlotFrame): PlacedZone[] {
+  return levels.map((level, index) => ({
+    index,
+    top: levels[index + 1]?.y ?? frame.plotTop,
+    bottom: level.y,
+  }));
+}
+
+function ruleMarks(frame: PlotFrame): RuleMark[] {
+  const first = Math.ceil(frame.yMin / RULE_MARK_STEP_CM);
+  const last = Math.floor(frame.yMax / RULE_MARK_STEP_CM);
+  return Array.from({ length: Math.max(last - first + 1, 0) }, (_item, index) => {
+    const cm = (first + index) * RULE_MARK_STEP_CM;
+    return { key: String(cm), y: yFor(cm, frame), whole: cm % CENTIMETERS_PER_METER === 0 };
+  });
 }
 
 function placeTrend(trend: ChartTrend | undefined, frame: PlotFrame): PlacedTrend | null {

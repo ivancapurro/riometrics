@@ -121,6 +121,14 @@ test("the level labels sit at the right edge of the plot, next to their lines", 
   expect(screen.getByTestId("series-level-label-700").textContent).toBe("Evacuación 7,00 m");
 });
 
+test("the alert and evacuation zones are painted on the scale and marks run along it", () => {
+  const { container } = render(<SeriesChart {...chartProps(GAP_POINTS)} />);
+
+  expect(screen.getByTestId("series-zone-0").getAttribute("class")).toBe("series-zone-alert");
+  expect(screen.getByTestId("series-zone-1").getAttribute("class")).toBe("series-zone-evacuation");
+  expect(container.querySelectorAll(".series-rule-mark").length).toBeGreaterThan(0);
+});
+
 test("a trend draws a band with a dashed line apart from the history line", () => {
   render(<SeriesChart {...chartProps(GAP_POINTS, TREND)} />);
 

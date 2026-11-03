@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
 import {
@@ -21,7 +21,16 @@ import { msAfterMorning, pageInput, reading, succeededVerification } from "../te
 import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
 
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "--font-barlow-condensed" }),
+}));
+
 const READING_DATE = "2026-10-22";
+const FONT_FILES = [
+  "../fonts/barlow-condensed-latin-400-normal.woff2",
+  "../fonts/barlow-condensed-latin-600-normal.woff2",
+  "../fonts/barlow-condensed-latin-700-normal.woff2",
+] as const;
 
 function indexOfText(html: string, text: string): number {
   const index = html.indexOf(text);
@@ -35,6 +44,16 @@ function visibleText(html: string): string {
 
 test("the viewport uses the device width at scale 1", () => {
   expect(viewport).toMatchObject({ width: "device-width", initialScale: 1 });
+});
+
+test("the display font is self-hosted with next/font, from files in the repo", () => {
+  const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+
+  expect(layout).toContain("next/font/local");
+  expect(layout).not.toContain("next/font/google");
+  for (const file of FONT_FILES) {
+    expect(existsSync(new URL(file, import.meta.url))).toBe(true);
+  }
 });
 
 test("the layout clips horizontal overflow for a phone", () => {
@@ -135,7 +154,7 @@ test("a reading renders height, status, age, and trend as text in that order", (
   const positions = [
     indexOfText(html, "7,77 m"),
     indexOfText(html, "Evacuación"),
-    indexOfText(html, "Lectura matinal del 22/10 · hace ~16 h"),
+    indexOfText(html, "Lectura matinal del 22/10, hace ~16 h"),
     indexOfText(html, "sube 12 cm desde el 21/10"),
     indexOfText(html, formatReferenceLevelsLine()),
   ];

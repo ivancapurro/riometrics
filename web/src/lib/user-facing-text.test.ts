@@ -25,7 +25,7 @@ import { formatStaleWarning } from "./stale-warning";
 import { formatTrendSpan } from "./trend";
 
 const STALE_EXAMPLE_DATE = "2026-09-01";
-const REFERENCE_LINE = "Alerta 6,50\u00A0m · Evacuación 7,00\u00A0m (fuente: INA)";
+const REFERENCE_LINE = "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m (fuente: INA)";
 const STALE_WARNING_ON_1_SEPTEMBER =
   "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.";
 const THREE_DAY_SPAN = 3;

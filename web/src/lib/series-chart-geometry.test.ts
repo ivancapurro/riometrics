@@ -150,6 +150,29 @@ describe("trend band", () => {
   });
 });
 
+describe("level zones and rule marks", () => {
+  test("the alert zone runs from 6,50 m up to 7,00 m and the evacuation zone from 7,00 m to the top", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [LOW_DAY, HIGH_DAY] }));
+    const [alert, evacuation] = plot.zones;
+
+    expect(alert?.bottom).toBeCloseTo(levelY(plot, ALERT_HEIGHT_CM));
+    expect(alert?.top).toBeCloseTo(levelY(plot, EVACUATION_HEIGHT_CM));
+    expect(evacuation?.bottom).toBeCloseTo(levelY(plot, EVACUATION_HEIGHT_CM));
+    expect(evacuation?.top).toBe(plot.plotTop);
+  });
+
+  test("a mark every 50 cm across the axis range, with whole meters flagged", () => {
+    const plot = buildSeriesPlot(plotInput({ points: [LOW_DAY, HIGH_DAY] }));
+    const halfMeterSpacing = ((plot.plotBottom - plot.plotTop) * 50) / (plot.yMax - plot.yMin);
+    const [first, second, third] = plot.marks;
+
+    expect(second?.y ?? 0).toBeCloseTo((first?.y ?? 0) - halfMeterSpacing);
+    expect(third?.y ?? 0).toBeCloseTo((second?.y ?? 0) - halfMeterSpacing);
+    expect(plot.marks.find((mark) => mark.key === "450")?.whole).toBe(false);
+    expect(plot.marks.find((mark) => mark.key === "500")?.whole).toBe(true);
+  });
+});
+
 describe("y axis ticks", () => {
   test("4,00 to 5,50 m gets whole-meter marks 4, 5 and 6 m", () => {
     const plot = buildSeriesPlot(

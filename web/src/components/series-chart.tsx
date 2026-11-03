@@ -8,8 +8,10 @@ import {
   type ChartTrend,
   levelClass,
   levelDash,
+  levelZoneClass,
   type PlacedTrend,
   type PlacedXY,
+  type RuleMark,
   SELECTED_STROKE_WIDTH,
   SERIES_POINT_RADIUS,
   SERIES_SELECTED_RADIUS,
@@ -20,6 +22,8 @@ import { dateAfterKey, dateNearestX } from "../lib/series-chart-selection";
 const AXIS_FONT_SIZE = 12;
 const SERIES_STROKE_WIDTH = 2;
 const LEVEL_STROKE_WIDTH = 1.5;
+const WHOLE_RULE_MARK_LENGTH = 8;
+const HALF_RULE_MARK_LENGTH = 4;
 const LEVEL_LABEL_INSET = 4;
 const LEVEL_LABEL_LIFT = 4;
 const TODAY_LABEL_INSET = 3;
@@ -79,6 +83,8 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
         focusable="false"
       >
         <PlotFrame plot={plot} />
+        <LevelZones plot={plot} />
+        <RuleMarks plot={plot} />
         <AxisLabels labels={plot.yLabels} anchor="end" />
         <TrendBand trend={plot.trend} />
         <LevelLines plot={plot} />
@@ -90,6 +96,38 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
       <ChartKeyboard plot={plot} chart={chart} dates={dates} />
     </div>
   );
+}
+
+function LevelZones({ plot }: { plot: SeriesPlot }) {
+  return plot.zones.map((zone) => (
+    <rect
+      key={zone.index}
+      data-testid={`series-zone-${zone.index}`}
+      className={levelZoneClass(zone.index)}
+      x={plot.plotLeft}
+      y={zone.top}
+      width={plot.plotRight - plot.plotLeft}
+      height={zone.bottom - zone.top}
+    />
+  ));
+}
+
+function RuleMarks({ plot }: { plot: SeriesPlot }) {
+  return plot.marks.map((mark) => (
+    <line
+      key={mark.key}
+      className="series-rule-mark"
+      x1={plot.plotLeft - ruleMarkLength(mark)}
+      x2={plot.plotLeft}
+      y1={mark.y}
+      y2={mark.y}
+      strokeWidth={LEVEL_STROKE_WIDTH}
+    />
+  ));
+}
+
+function ruleMarkLength(mark: RuleMark): number {
+  return mark.whole ? WHOLE_RULE_MARK_LENGTH : HALF_RULE_MARK_LENGTH;
 }
 
 function TrendBand({ trend }: { trend: PlacedTrend | null }) {
