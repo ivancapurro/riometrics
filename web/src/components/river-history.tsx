@@ -28,6 +28,12 @@ import {
 import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "../lib/history-series";
 import { type HistoryLoadResult, runRiverHistory } from "../lib/load-river-history";
 import type { ChartDatum, ChartTrend } from "../lib/series-chart-geometry";
+import {
+  DEFAULT_TREND_VISIBILITY,
+  nextTrendVisibility,
+  type TrendVisibility,
+  trendToggleLabel,
+} from "../lib/trend-visibility";
 import type { FetchLike, SeriesReading } from "../lib/types";
 import { SeriesChart } from "./series-chart";
 
@@ -53,6 +59,7 @@ export function RiverHistory(props: RiverHistoryProps) {
   const now = props.now ?? defaultNow;
   const { view, retry } = useHistoryAttempt({ fetch, now, timeoutMs: props.timeoutMs });
   const [periodDays, setPeriodDays] = useState<HistoryPeriodDays>(HISTORY_DEFAULT_PERIOD_DAYS);
+  const trendControl = useTrendControl();
   return (
     <section
       className="river-history"
@@ -69,9 +76,23 @@ export function RiverHistory(props: RiverHistoryProps) {
         onRetry={retry}
         now={now}
         forecast={props.forecast ?? null}
+        trendControl={trendControl}
       />
     </section>
   );
+}
+
+type TrendControl = {
+  visibility: TrendVisibility;
+  onToggle: () => void;
+};
+
+function useTrendControl(): TrendControl {
+  const [visibility, setVisibility] = useState<TrendVisibility>(DEFAULT_TREND_VISIBILITY);
+  return {
+    visibility,
+    onToggle: () => setVisibility((current) => nextTrendVisibility(current)),
+  };
 }
 
 function useHistoryAttempt(bindings: Omit<HistoryBindings, "attempt" | "setView">): {
@@ -117,6 +138,7 @@ type HistoryBodyProps = {
   onRetry: () => void;
   now: () => Date;
   forecast: ForecastRun | null;
+  trendControl: TrendControl;
 };
 
 function HistoryBody(props: HistoryBodyProps) {
@@ -172,6 +194,7 @@ function HistoryReady(props: {
   onPeriod: (days: HistoryPeriodDays) => void;
   now: () => Date;
   forecast: ForecastRun | null;
+  trendControl: TrendControl;
 }) {
   const now = props.now();
   const series = buildHistorySeries({
@@ -188,6 +211,7 @@ function HistoryReady(props: {
       periodDays={props.periodDays}
       onPeriod={props.onPeriod}
       trend={trendFor(props.forecast, now)}
+      trendControl={props.trendControl}
     />
   );
 }
@@ -219,6 +243,7 @@ function HistoryPlot(props: {
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
   trend: ChartTrend | null;
+  trendControl: TrendControl;
 }) {
   const selection = usePointSelection(props.series.points);
   if (props.series.extremes === null) {
@@ -227,9 +252,32 @@ function HistoryPlot(props: {
   return (
     <>
       <PeriodSelector days={props.periodDays} onPeriod={props.onPeriod} />
-      <HistoryChart series={props.series} selection={selection} trend={props.trend} />
+      {props.trend === null ? null : <TrendToggle control={props.trendControl} />}
+      <HistoryChart
+        series={props.series}
+        selection={selection}
+        trend={shownTrend(props.trend, props.trendControl)}
+      />
       <HistoryCaption series={props.series} selection={selection} />
     </>
+  );
+}
+
+function shownTrend(trend: ChartTrend | null, control: TrendControl): ChartTrend | null {
+  return control.visibility === "shown" ? trend : null;
+}
+
+function TrendToggle({ control }: { control: TrendControl }) {
+  return (
+    <button
+      type="button"
+      className="trend-toggle"
+      aria-pressed={control.visibility === "shown"}
+      onClick={control.onToggle}
+      data-testid="trend-toggle"
+    >
+      {trendToggleLabel(control.visibility)}
+    </button>
   );
 }
 

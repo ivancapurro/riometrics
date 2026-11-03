@@ -59,6 +59,8 @@ export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
 export const FORECAST_SOURCE_TEXT = "Fuente: INA, tendencia para Corrientes.";
 export const TREND_CHART_LABEL_LEAD = "Tendencia del INA (Corrientes), emitida el";
+export const TREND_SHOW_TEXT = "Mostrar tendencia";
+export const TREND_HIDE_TEXT = "Ocultar tendencia";
 
 export const INA_TIMEOUT_SECONDS = 15;
 export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;

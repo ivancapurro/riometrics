@@ -65,6 +65,45 @@ test("a forecast from today on draws the trend band, its label, and today's line
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
 });
 
+test("the trend toggle starts pressed and hides and shows the band", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  await screen.findByTestId("history-summary");
+  const toggle = screen.getByTestId("trend-toggle");
+
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(toggle.textContent).toBe("Ocultar tendencia");
+
+  fireEvent.click(toggle);
+
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(toggle.textContent).toBe("Mostrar tendencia");
+  expect(screen.queryByTestId("series-trend-band")).toBeNull();
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+
+  fireEvent.click(toggle);
+
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("series-trend-band")).toBeTruthy();
+});
+
+test("the trend toggle keeps the chosen period", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  await screen.findByTestId("history-summary");
+
+  fireEvent.click(periodButton(90));
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(periodButton(90).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("history-summary").textContent).toBe(SUMMARY_90);
+});
+
+test("without a forecast there is no trend toggle", async () => {
+  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
+  await screen.findByTestId("history-summary");
+
+  expect(screen.queryByTestId("trend-toggle")).toBeNull();
+});
+
 test("without a forecast the chart is the same as before the trend", async () => {
   render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
   await screen.findByTestId("history-summary");
