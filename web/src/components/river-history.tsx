@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
-import { formatDayMonth } from "../lib/calendar-date";
 import {
   EVACUATION_HEIGHT_CM,
   HISTORY_DEFAULT_PERIOD_DAYS,
@@ -219,7 +218,6 @@ function HistoryChart(props: { series: HistorySeries; selection: PointSelection 
       yMaxAtLeast={EVACUATION_HEIGHT_CM}
       domainStart={props.series.domainStart}
       domainEnd={props.series.domainEnd}
-      formatDate={formatDayMonth}
       pointLabel={chartPointLabel}
       ariaLabel={HISTORY_TITLE}
       idleValueText={summaryText(props.series)}

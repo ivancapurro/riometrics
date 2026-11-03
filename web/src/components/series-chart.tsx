@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import {
+  type AxisLabel,
   buildSeriesPlot,
   type ChartDatum,
   type ChartLevel,
@@ -26,7 +27,6 @@ export type SeriesChartProps = {
   yMaxAtLeast: number;
   domainStart: string;
   domainEnd: string;
-  formatDate: (date: string) => string;
   pointLabel: (point: ChartDatum) => string;
   ariaLabel: string;
   idleValueText: string;
@@ -90,10 +90,11 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
         focusable="false"
       >
         <PlotFrame plot={plot} />
+        <AxisLabels labels={plot.yLabels} anchor="end" />
         <LevelLines plot={plot} />
         <SeriesLines plot={plot} />
         <ChartDots plot={plot} chart={chart} />
-        <AxisDates plot={plot} chart={chart} />
+        <AxisLabels labels={plot.xLabels} anchor="middle" />
       </svg>
       <ChartKeyboard plot={plot} chart={chart} dates={dates} />
     </div>
@@ -182,37 +183,19 @@ function ChartKeyboard(props: {
   );
 }
 
-function AxisDates({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }) {
-  return (
-    <>
-      <AxisDate
-        x={plot.plotLeft}
-        y={plot.axisLabelY}
-        anchor="start"
-        label={chart.formatDate(chart.domainStart)}
-      />
-      <AxisDate
-        x={plot.plotRight}
-        y={plot.axisLabelY}
-        anchor="end"
-        label={chart.formatDate(chart.domainEnd)}
-      />
-    </>
-  );
-}
-
-function AxisDate(props: { x: number; y: number; anchor: "start" | "end"; label: string }) {
-  return (
+function AxisLabels(props: { labels: readonly AxisLabel[]; anchor: "end" | "middle" }) {
+  return props.labels.map((item) => (
     <text
-      x={props.x}
-      y={props.y}
+      key={item.key}
+      x={item.x}
+      y={item.y}
       textAnchor={props.anchor}
       fontSize={AXIS_FONT_SIZE}
       fill="#3f3f3f"
     >
-      {props.label}
+      {item.label}
     </text>
-  );
+  ));
 }
 
 function onChartKey(

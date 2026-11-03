@@ -24,6 +24,24 @@ describe("dateAfterKey", () => {
     );
   });
 
+  test("ArrowUp moves to a newer day and ArrowDown moves to an older day", () => {
+    expect(dateAfterKey({ key: "ArrowUp", selectedDate: "2026-10-18", dates: DATES })).toBe(
+      "2026-10-19",
+    );
+    expect(dateAfterKey({ key: "ArrowDown", selectedDate: "2026-10-19", dates: DATES })).toBe(
+      "2026-10-18",
+    );
+  });
+
+  test("ArrowDown on the oldest day and ArrowUp on the newest day stay put", () => {
+    expect(dateAfterKey({ key: "ArrowDown", selectedDate: "2026-10-18", dates: DATES })).toBe(
+      "2026-10-18",
+    );
+    expect(dateAfterKey({ key: "ArrowUp", selectedDate: "2026-10-21", dates: DATES })).toBe(
+      "2026-10-21",
+    );
+  });
+
   test("a key that does not choose a point is ignored", () => {
     expect(dateAfterKey({ key: "a", selectedDate: null, dates: DATES })).toBeNull();
   });

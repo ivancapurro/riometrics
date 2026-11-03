@@ -1,3 +1,6 @@
+const NEWER_STEP = 1;
+const OLDER_STEP = -1;
+
 export type DateKeyInput = {
   key: string;
   selectedDate: string | null;
@@ -17,11 +20,11 @@ type Nearest = {
 export function dateAfterKey(input: DateKeyInput): string | null {
   switch (input.key) {
     case "ArrowRight":
-    case "ArrowDown":
-      return stepDate(input, 1);
-    case "ArrowLeft":
     case "ArrowUp":
-      return stepDate(input, -1);
+      return stepDate(input, NEWER_STEP);
+    case "ArrowLeft":
+    case "ArrowDown":
+      return stepDate(input, OLDER_STEP);
     case "Home":
       return input.dates[0] ?? null;
     case "End":

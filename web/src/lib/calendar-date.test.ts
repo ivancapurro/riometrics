@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { calendarDaysBetween, isMissingDayBetween } from "./calendar-date";
+import { calendarDaysBetween, formatMonthAbbreviation, isMissingDayBetween } from "./calendar-date";
+
+describe("formatMonthAbbreviation", () => {
+  test("names the month in Spanish with three letters", () => {
+    expect(formatMonthAbbreviation("2026-08-01")).toBe("ago");
+    expect(formatMonthAbbreviation("2026-10-01")).toBe("oct");
+  });
+});
 
 describe("calendarDaysBetween", () => {
   test("counts two days from 30 September to 2 October", () => {
