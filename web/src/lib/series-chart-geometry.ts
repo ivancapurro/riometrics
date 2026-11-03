@@ -9,7 +9,7 @@ import {
 import { CENTIMETERS_PER_METER } from "./constants";
 import { formatNumberUnit } from "./number-unit";
 
-const PLOT_WIDTH = 320;
+const PLOT_WIDTH = 288;
 const PLOT_HEIGHT = 180;
 const PAD_TOP = 16;
 const PAD_RIGHT = 12;
@@ -32,12 +32,12 @@ const DAY_STEP = 1;
 
 export const SERIES_POINT_RADIUS = 4;
 export const SERIES_SELECTED_RADIUS = 6;
-export const SERIES_LINE_COLOR = "#1c3d5a";
-export const SELECTED_STROKE_COLOR = "#1c1c1c";
 export const SELECTED_STROKE_WIDTH = 2;
 export const X_TICK_MIN_SPACING = 36;
 
-const LEVEL_COLORS = ["#8a4b00", "#9b1c1c"] as const;
+const ALERT_LEVEL_CLASS = "series-level-alert";
+const EVACUATION_LEVEL_CLASS = "series-level-evacuation";
+const LEVEL_CLASSES = [ALERT_LEVEL_CLASS, EVACUATION_LEVEL_CLASS] as const;
 const ALERT_LEVEL_DASH = "5 4";
 const EVACUATION_LEVEL_DASH = "2 3";
 const LEVEL_DASHES = [ALERT_LEVEL_DASH, EVACUATION_LEVEL_DASH] as const;
@@ -123,9 +123,9 @@ type AxisDate = {
   label: string;
 };
 
-export function levelColor(index: number): string {
-  const color = LEVEL_COLORS[index % LEVEL_COLORS.length];
-  return color ?? SERIES_LINE_COLOR;
+export function levelClass(index: number): string {
+  const className = LEVEL_CLASSES[index % LEVEL_CLASSES.length];
+  return className ?? ALERT_LEVEL_CLASS;
 }
 
 export function levelDash(index: number): string {
