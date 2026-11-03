@@ -7,41 +7,46 @@ import {
   shiftCalendarDate,
 } from "./calendar-date";
 import { CENTIMETERS_PER_METER } from "./constants";
+import { formatHeightMeters } from "./height-centimeters";
 import { formatNumberUnit } from "./number-unit";
 
-const PLOT_WIDTH = 288;
-const PLOT_HEIGHT = 220;
-const PAD_TOP = 16;
-const PAD_RIGHT = 12;
-const PAD_BOTTOM = 36;
-const PAD_LEFT = 4;
-const Y_LABEL_WIDTH = 32;
+export const DEFAULT_PLOT_WIDTH = 328;
+const MIN_PLOT_WIDTH = 288;
+const MAX_PLOT_WIDTH = 640;
+const PLOT_HEIGHT_RATIO = 0.74;
+const MIN_PLOT_HEIGHT = 220;
+const MAX_PLOT_HEIGHT = 340;
+const PAD_LEFT = 2;
+const PAD_TOP = 12;
+const PAD_RIGHT = 4;
+const PAD_BOTTOM = 26;
+const Y_LABEL_WIDTH = 26;
 const Y_LABEL_AIR = 5;
-const Y_LABEL_BASELINE_SHIFT = 4;
+const LEVEL_LABEL_AIR = 6;
+const X_LABEL_OFFSET = 17;
+const TEXT_CENTER_SHIFT = 4;
+const VALUE_LABEL_LIFT = 8;
+const VALUE_LABEL_BELOW = 16;
 const Y_MARGIN_RATIO = 0.1;
 const Y_MARGIN_MIN_CM = 20;
 const MIN_Y_MARK_SPAN_CM = 2 * CENTIMETERS_PER_METER;
 const METER_UNIT = "m";
-const AXIS_LABEL_GAP = 8;
-const AXIS_LABEL_Y = PLOT_HEIGHT - AXIS_LABEL_GAP;
 const WEEK_DAYS = 7;
+const TICK_STEPS_DAYS = [WEEK_DAYS, 2 * WEEK_DAYS] as const;
 const AVERAGE_DAYS_PER_MONTH = 30.44;
 const MONTHS_PER_YEAR = 12;
 const FIRST_DAY_OF_MONTH = 1;
 const DAY_STEP = 1;
-const RULE_MARK_STEP_CM = 50;
-const TREND_SHARE = 0.3;
+const TREND_SHARE = 0.35;
 
-export const SERIES_POINT_RADIUS = 4;
-export const SERIES_SELECTED_RADIUS = 6;
+export const AXIS_FONT_SIZE = 12;
+export const LEVEL_LABEL_FONT_SIZE = 11;
+export const LEVEL_LABEL_CHAR_EM = 0.5;
+export const LEVEL_LABEL_MIN_GAP = 14;
+export const SERIES_POINT_RADIUS = 2.5;
+export const SELECTED_POINT_RADIUS = 4;
 export const SELECTED_STROKE_WIDTH = 2;
 export const X_TICK_MIN_SPACING = 32;
-export const AXIS_FONT_SIZE = 12;
-export const WHOLE_RULE_MARK_LENGTH = 8;
-export const HALF_RULE_MARK_LENGTH = 4;
-export const LEVEL_LABEL_INSET = 4;
-export const LEVEL_LABEL_LIFT = 4;
-export const LEVEL_LABEL_MIN_GAP = 14;
 
 const ALERT_LEVEL_CLASS = "series-level-alert";
 const EVACUATION_LEVEL_CLASS = "series-level-evacuation";
@@ -52,6 +57,9 @@ const LEVEL_DASHES = [ALERT_LEVEL_DASH, EVACUATION_LEVEL_DASH] as const;
 const ALERT_ZONE_CLASS = "series-zone-alert";
 const EVACUATION_ZONE_CLASS = "series-zone-evacuation";
 const ZONE_CLASSES = [ALERT_ZONE_CLASS, EVACUATION_ZONE_CLASS] as const;
+const ALERT_LABEL_CLASS = "series-label-alert";
+const EVACUATION_LABEL_CLASS = "series-label-evacuation";
+const LABEL_CLASSES = [ALERT_LABEL_CLASS, EVACUATION_LABEL_CLASS] as const;
 
 export type ChartDatum = {
   date: string;
@@ -69,6 +77,7 @@ export type PlacedDatum = ChartDatum & {
 };
 
 export type PlacedLevel = ChartLevel & {
+  index: number;
   y: number;
 };
 
@@ -96,12 +105,6 @@ export type PlacedZone = {
   bottom: number;
 };
 
-export type RuleMark = {
-  key: string;
-  y: number;
-  whole: boolean;
-};
-
 export type PlacedTrend = {
   label: string;
   todayX: number;
@@ -114,6 +117,11 @@ export type ChartSegment = {
   points: readonly PlacedDatum[];
 };
 
+export type ChartArea = {
+  key: string;
+  points: readonly PlacedXY[];
+};
+
 export type AxisLabel = {
   key: string;
   label: string;
@@ -121,8 +129,20 @@ export type AxisLabel = {
   y: number;
 };
 
+export type GridLine = {
+  key: string;
+  y: number;
+};
+
 export type LevelLabel = {
   value: number;
+  index: number;
+  label: string;
+  x: number;
+  y: number;
+};
+
+export type ValueLabel = {
   label: string;
   x: number;
   y: number;
@@ -138,12 +158,15 @@ export type SeriesPlot = {
   plotTop: number;
   plotBottom: number;
   points: readonly PlacedDatum[];
+  latest: PlacedDatum | null;
+  valueLabel: ValueLabel | null;
   segments: readonly ChartSegment[];
+  areas: readonly ChartArea[];
   levels: readonly PlacedLevel[];
   levelLabels: readonly LevelLabel[];
   trend: PlacedTrend | null;
   zones: readonly PlacedZone[];
-  marks: readonly RuleMark[];
+  grid: readonly GridLine[];
   yLabels: readonly AxisLabel[];
   xLabels: readonly AxisLabel[];
 };
@@ -155,9 +178,12 @@ export type SeriesPlotInput = {
   domainStart: string;
   domainEnd: string;
   trend?: ChartTrend;
+  width?: number;
 };
 
 type PlotFrame = {
+  width: number;
+  height: number;
   plotLeft: number;
   plotRight: number;
   plotTop: number;
@@ -211,58 +237,77 @@ export function levelZoneClass(index: number): string {
   return className ?? ALERT_ZONE_CLASS;
 }
 
-export function buildSeriesPlot(input: SeriesPlotInput): SeriesPlot {
-  const frame = plotFrame(input);
-  return assemblePlot(frame, {
-    points: placePoints(input.points, frame),
-    levels: placeLevels(input.levels, frame),
-    trend: placeTrend(input.trend, frame),
-  });
+export function levelLabelClass(index: number): string {
+  const className = LABEL_CLASSES[index % LABEL_CLASSES.length];
+  return className ?? ALERT_LABEL_CLASS;
 }
 
-type PlacedParts = {
-  points: readonly PlacedDatum[];
-  levels: readonly PlacedLevel[];
-  trend: PlacedTrend | null;
-};
-
-function assemblePlot(frame: PlotFrame, parts: PlacedParts): SeriesPlot {
+export function buildSeriesPlot(input: SeriesPlotInput): SeriesPlot {
+  const frame = plotFrame(input);
+  const points = placePoints(input.points, frame);
+  const segments = chartSegments(points);
+  const levels = placeLevels(input.levels, frame);
   return {
-    width: PLOT_WIDTH,
-    height: PLOT_HEIGHT,
+    width: frame.width,
+    height: frame.height,
     yMin: frame.yMin,
     yMax: frame.yMax,
     plotLeft: frame.plotLeft,
     plotRight: frame.plotRight,
     plotTop: frame.plotTop,
     plotBottom: frame.plotBottom,
-    points: parts.points,
-    segments: chartSegments(parts.points),
-    levels: parts.levels,
-    levelLabels: placeLevelLabels(parts.levels, frame),
-    trend: parts.trend,
-    zones: placeZones(parts.levels, frame),
-    marks: ruleMarks(frame),
+    points,
+    latest: points[points.length - 1] ?? null,
+    valueLabel: valueLabelFor(points[points.length - 1] ?? null),
+    segments,
+    areas: segments.map((segment) => chartArea(segment, frame)),
+    levels,
+    levelLabels: placeLevelLabels(levels, frame),
+    trend: placeTrend(input.trend, frame),
+    zones: placeZones(levels, frame),
+    grid: gridLines(frame),
     yLabels: yAxisLabels(frame),
     xLabels: xAxisLabels(frame),
   };
 }
 
 function plotFrame(input: SeriesPlotInput): PlotFrame {
+  const width = clampPlotWidth(input.width ?? DEFAULT_PLOT_WIDTH);
+  const height = plotHeight(width);
   const bounds = yBounds(input);
-  const plotLeft = PAD_LEFT + Y_LABEL_WIDTH + SERIES_SELECTED_RADIUS;
-  const plotRight = PLOT_WIDTH - PAD_RIGHT - SERIES_SELECTED_RADIUS;
+  const plotLeft = PAD_LEFT + Y_LABEL_WIDTH + Y_LABEL_AIR;
+  const plotRight = width - PAD_RIGHT - levelLabelReserve(input.levels);
   return {
+    width,
+    height,
     plotLeft,
     plotRight,
-    plotTop: PAD_TOP + SERIES_SELECTED_RADIUS,
-    plotBottom: PLOT_HEIGHT - PAD_BOTTOM - SERIES_SELECTED_RADIUS,
+    plotTop: PAD_TOP,
+    plotBottom: height - PAD_BOTTOM,
     yMin: bounds.yMin,
     yMax: bounds.yMax,
     domainStart: input.domainStart,
     domainEnd: input.domainEnd,
     xSpans: xSpansFor(input, plotLeft, plotRight),
   };
+}
+
+function clampPlotWidth(width: number): number {
+  return Math.min(Math.max(width, MIN_PLOT_WIDTH), MAX_PLOT_WIDTH);
+}
+
+function plotHeight(width: number): number {
+  const proportional = Math.round(width * PLOT_HEIGHT_RATIO);
+  return Math.min(Math.max(proportional, MIN_PLOT_HEIGHT), MAX_PLOT_HEIGHT);
+}
+
+function levelLabelReserve(levels: readonly ChartLevel[]): number {
+  const longest = Math.max(0, ...levels.map((level) => estimatedTextWidth(level.label)));
+  return LEVEL_LABEL_AIR + longest;
+}
+
+function estimatedTextWidth(text: string): number {
+  return text.length * LEVEL_LABEL_FONT_SIZE * LEVEL_LABEL_CHAR_EM;
 }
 
 function xSpansFor(input: SeriesPlotInput, plotLeft: number, plotRight: number): XSpans {
@@ -337,20 +382,29 @@ function lowest(values: readonly number[], start: number): number {
   return floor;
 }
 
-function yAxisLabels(frame: PlotFrame): AxisLabel[] {
+function wholeMeters(frame: PlotFrame): number[] {
   const first = Math.ceil(frame.yMin / CENTIMETERS_PER_METER);
   const last = Math.floor(frame.yMax / CENTIMETERS_PER_METER);
-  return Array.from({ length: Math.max(last - first + 1, 0) }, (_item, index) =>
-    yAxisLabel(first + index, frame),
-  );
+  return Array.from({ length: Math.max(last - first + 1, 0) }, (_item, index) => first + index);
+}
+
+function gridLines(frame: PlotFrame): GridLine[] {
+  return wholeMeters(frame).map((meters) => ({
+    key: String(meters),
+    y: yFor(meters * CENTIMETERS_PER_METER, frame),
+  }));
+}
+
+function yAxisLabels(frame: PlotFrame): AxisLabel[] {
+  return wholeMeters(frame).map((meters) => yAxisLabel(meters, frame));
 }
 
 function yAxisLabel(meters: number, frame: PlotFrame): AxisLabel {
   return {
     key: String(meters),
     label: formatNumberUnit(meters, METER_UNIT),
-    x: frame.plotLeft - WHOLE_RULE_MARK_LENGTH - Y_LABEL_AIR,
-    y: yFor(meters * CENTIMETERS_PER_METER, frame) + Y_LABEL_BASELINE_SHIFT,
+    x: frame.plotLeft - Y_LABEL_AIR,
+    y: yFor(meters * CENTIMETERS_PER_METER, frame) + TEXT_CENTER_SHIFT,
   };
 }
 
@@ -359,7 +413,7 @@ function xAxisLabels(frame: PlotFrame): AxisLabel[] {
     key: tick.date,
     label: tick.label,
     x: xFor(tick.date, frame),
-    y: AXIS_LABEL_Y,
+    y: frame.plotBottom + X_LABEL_OFFSET,
   }));
 }
 
@@ -369,9 +423,9 @@ function axisDates(frame: PlotFrame): AxisDate[] {
     return [];
   }
   const pixelsPerDay = narrowestPixelsPerDay(frame);
-  const weeklySpacing = pixelsPerDay * WEEK_DAYS;
-  if (weeklySpacing >= X_TICK_MIN_SPACING) {
-    return weeklyAxisDates(frame.domainStart, span);
+  const dayStep = TICK_STEPS_DAYS.find((step) => pixelsPerDay * step >= X_TICK_MIN_SPACING);
+  if (dayStep !== undefined) {
+    return dayAxisDates(frame.domainStart, span, dayStep);
   }
   const monthSpacing = pixelsPerDay * AVERAGE_DAYS_PER_MONTH;
   return monthlyAxisDates(frame.domainStart, span, Math.ceil(X_TICK_MIN_SPACING / monthSpacing));
@@ -391,8 +445,8 @@ function pixelsPerDayWithin(span: DateSpan): number {
   return (span.toX - span.fromX) / days;
 }
 
-function weeklyAxisDates(start: string, span: number): AxisDate[] {
-  return dayOffsets(span, WEEK_DAYS).map((offset) => {
+function dayAxisDates(start: string, span: number, step: number): AxisDate[] {
+  return dayOffsets(span, step).map((offset) => {
     const date = shiftCalendarDate(start, offset);
     return { date, label: formatDayMonth(date) };
   });
@@ -424,7 +478,7 @@ function placePoint(point: ChartDatum, frame: PlotFrame): PlacedDatum {
 }
 
 function placeLevels(levels: readonly ChartLevel[], frame: PlotFrame): PlacedLevel[] {
-  return levels.map((level) => ({ ...level, y: yFor(level.value, frame) }));
+  return levels.map((level, index) => ({ ...level, index, y: yFor(level.value, frame) }));
 }
 
 function placeZones(levels: readonly PlacedLevel[], frame: PlotFrame): PlacedZone[] {
@@ -435,35 +489,47 @@ function placeZones(levels: readonly PlacedLevel[], frame: PlotFrame): PlacedZon
   }));
 }
 
-function ruleMarks(frame: PlotFrame): RuleMark[] {
-  const first = Math.ceil(frame.yMin / RULE_MARK_STEP_CM);
-  const last = Math.floor(frame.yMax / RULE_MARK_STEP_CM);
-  return Array.from({ length: Math.max(last - first + 1, 0) }, (_item, index) => {
-    const cm = (first + index) * RULE_MARK_STEP_CM;
-    return { key: String(cm), y: yFor(cm, frame), whole: cm % CENTIMETERS_PER_METER === 0 };
-  });
-}
-
 function placeLevelLabels(levels: readonly PlacedLevel[], frame: PlotFrame): LevelLabel[] {
-  const bottomUp = [...levels].sort((left, right) => right.y - left.y);
+  const topDown = [...levels].sort((left, right) => left.y - right.y);
   const labels: LevelLabel[] = [];
-  for (const level of bottomUp) {
-    labels.push({
-      value: level.value,
-      label: level.label,
-      x: frame.plotLeft + LEVEL_LABEL_INSET,
-      y: levelLabelBaseline(level, labels[labels.length - 1]),
-    });
+  for (const level of topDown) {
+    labels.push(levelLabelFor(level, frame, labels[labels.length - 1]));
   }
   return labels;
 }
 
-function levelLabelBaseline(level: PlacedLevel, below: LevelLabel | undefined): number {
-  const anchor = level.y - LEVEL_LABEL_LIFT;
-  if (below === undefined) {
-    return anchor;
+function levelLabelFor(
+  level: PlacedLevel,
+  frame: PlotFrame,
+  above: LevelLabel | undefined,
+): LevelLabel {
+  return {
+    value: level.value,
+    index: level.index,
+    label: level.label,
+    x: frame.plotRight + LEVEL_LABEL_AIR,
+    y: levelLabelBaseline(level.y, above),
+  };
+}
+
+function levelLabelBaseline(lineY: number, above: LevelLabel | undefined): number {
+  const onLine = Math.max(lineY + TEXT_CENTER_SHIFT, LEVEL_LABEL_FONT_SIZE);
+  if (above === undefined) {
+    return onLine;
   }
-  return Math.min(anchor, below.y - LEVEL_LABEL_MIN_GAP);
+  return Math.max(onLine, above.y + LEVEL_LABEL_MIN_GAP);
+}
+
+function valueLabelFor(latest: PlacedDatum | null): ValueLabel | null {
+  if (latest === null) {
+    return null;
+  }
+  const above = latest.y - VALUE_LABEL_LIFT;
+  return {
+    label: formatHeightMeters(latest.value),
+    x: latest.x,
+    y: above >= LEVEL_LABEL_FONT_SIZE ? above : latest.y + VALUE_LABEL_BELOW,
+  };
 }
 
 function placeTrend(trend: ChartTrend | undefined, frame: PlotFrame): PlacedTrend | null {
@@ -486,6 +552,19 @@ function bandOutline(points: readonly ChartBandPoint[], frame: PlotFrame): Place
 
 function placeXY(date: string, value: number, frame: PlotFrame): PlacedXY {
   return { x: xFor(date, frame), y: yFor(value, frame) };
+}
+
+function chartArea(segment: ChartSegment, frame: PlotFrame): ChartArea {
+  const first = segment.points[0];
+  const last = segment.points[segment.points.length - 1];
+  if (first === undefined || last === undefined) {
+    return { key: segment.key, points: [] };
+  }
+  const line = segment.points.map((point) => ({ x: point.x, y: point.y }));
+  return {
+    key: segment.key,
+    points: [{ x: first.x, y: frame.plotBottom }, ...line, { x: last.x, y: frame.plotBottom }],
+  };
 }
 
 function xFor(date: string, frame: PlotFrame): number {

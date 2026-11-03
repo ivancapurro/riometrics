@@ -165,7 +165,7 @@ test("a missing day breaks the line and says so", async () => {
 
   expect(screen.getAllByTestId("series-segment")).toHaveLength(2);
   expect(screen.getByTestId("history-gap").textContent).toBe(HISTORY_GAP_TEXT);
-  expect(screen.queryByTestId("series-point-2026-10-20")).toBeNull();
+  expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("3");
 });
 
 test("consecutive days draw one line and hide the gap note", async () => {
@@ -222,9 +222,10 @@ test("a stale reading is drawn on its own date and not as today", async () => {
   );
   const body = seriesBody([{ date: readingDate, meters: "5.20" }]);
   render(<RiverHistory fetch={okFetch(body)} now={() => staleNow} />);
-  await screen.findByTestId(`series-point-${readingDate}`);
+  const latest = await screen.findByTestId("series-point-latest");
 
-  expect(screen.queryByTestId(`series-point-${artCalendarDate(staleNow)}`)).toBeNull();
+  expect(latest.getAttribute("data-date")).toBe(readingDate);
+  expect(latest.getAttribute("data-date")).not.toBe(artCalendarDate(staleNow));
 });
 
 test("a rejected reading is not drawn", async () => {
@@ -234,10 +235,10 @@ test("a rejected reading is not drawn", async () => {
     rawObservation({ timestart: "2026-10-20T09:00:00.000Z", valorText: "4.00", seriesId: 99 }),
   ]);
   render(<RiverHistory fetch={okFetch(body)} now={now} />);
-  await screen.findByTestId("series-point-2026-10-22");
+  const latest = await screen.findByTestId("series-point-latest");
 
-  expect(screen.queryByTestId("series-point-2026-10-21")).toBeNull();
-  expect(screen.queryByTestId("series-point-2026-10-20")).toBeNull();
+  expect(latest.getAttribute("data-date")).toBe("2026-10-22");
+  expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("0");
 });
 
 test("a period with no readings says Sin lecturas del INA en este período", async () => {

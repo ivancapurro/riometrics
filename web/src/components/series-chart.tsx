@@ -4,31 +4,34 @@ import {
   AXIS_FONT_SIZE,
   type AxisLabel,
   buildSeriesPlot,
+  type ChartArea,
   type ChartDatum,
   type ChartLevel,
   type ChartTrend,
-  HALF_RULE_MARK_LENGTH,
+  LEVEL_LABEL_FONT_SIZE,
+  type LevelLabel,
   levelClass,
   levelDash,
+  levelLabelClass,
   levelZoneClass,
+  type PlacedDatum,
   type PlacedTrend,
   type PlacedXY,
-  type RuleMark,
+  SELECTED_POINT_RADIUS,
   SELECTED_STROKE_WIDTH,
   SERIES_POINT_RADIUS,
-  SERIES_SELECTED_RADIUS,
   type SeriesPlot,
-  WHOLE_RULE_MARK_LENGTH,
+  type ValueLabel,
 } from "../lib/series-chart-geometry";
 import { dateAfterKey, dateNearestX } from "../lib/series-chart-selection";
+import { useElementWidth } from "./use-element-width";
 
 const SERIES_STROKE_WIDTH = 2;
-const LEVEL_STROKE_WIDTH = 1.5;
-const TODAY_LABEL_INSET = 3;
-const TODAY_LABEL_LIFT = 12;
+const TREND_STROKE_WIDTH = 1.5;
+const RULE_STROKE_WIDTH = 1;
+const TODAY_LABEL_INSET = 4;
+const TODAY_LABEL_LIFT = 11;
 const TODAY_LABEL_TEXT = "hoy";
-const DOT_CLASS = "series-dot";
-const SELECTED_DOT_CLASS = "series-dot series-dot-selected";
 
 export type SeriesChartProps = {
   points: readonly ChartDatum[];
@@ -49,12 +52,24 @@ export function SeriesChart(props: SeriesChartProps) {
   if (props.points.length === 0) {
     return null;
   }
-  const plot = buildSeriesPlot(props);
   return (
     <div className="series-chart">
-      <TrendCaption trend={plot.trend} />
-      <ChartSvg plot={plot} chart={props} />
+      <MeasuredChart chart={props} />
     </div>
+  );
+}
+
+function MeasuredChart({ chart }: { chart: SeriesChartProps }) {
+  const { ref, width } = useElementWidth();
+  const plot = buildSeriesPlot({ ...chart, width });
+  return (
+    <>
+      <TrendCaption trend={plot.trend} />
+      <div className="series-chart-plot" ref={ref}>
+        <ChartSvg plot={plot} chart={chart} />
+        <ChartKeyboard plot={plot} chart={chart} />
+      </div>
+    </>
   );
 }
 
@@ -70,30 +85,30 @@ function TrendCaption({ trend }: { trend: PlacedTrend | null }) {
 }
 
 function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }) {
-  const dates = plot.points.map((point) => point.date);
   return (
-    <div className="series-chart-plot">
-      <svg
-        className="series-chart-svg"
-        viewBox={`0 0 ${plot.width} ${plot.height}`}
-        width="100%"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <PlotFrame plot={plot} />
-        <LevelZones plot={plot} />
-        <RuleMarks plot={plot} />
-        <AxisLabels labels={plot.yLabels} anchor="end" />
-        <TrendBand trend={plot.trend} />
-        <LevelLines plot={plot} />
-        <LevelLabels plot={plot} />
-        <SeriesLines plot={plot} />
-        <TodayLine plot={plot} />
-        <ChartDots plot={plot} chart={chart} />
-        <AxisLabels labels={plot.xLabels} anchor="middle" />
-      </svg>
-      <ChartKeyboard plot={plot} chart={chart} dates={dates} />
-    </div>
+    <svg
+      className="series-chart-svg"
+      viewBox={`0 0 ${plot.width} ${plot.height}`}
+      width="100%"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <LevelZones plot={plot} />
+      <GridLines plot={plot} />
+      <TrendBand trend={plot.trend} />
+      <SeriesAreas areas={plot.areas} />
+      <LevelLines plot={plot} />
+      <TodayLine plot={plot} />
+      <SeriesLines plot={plot} />
+      <Baseline plot={plot} />
+      <LatestDot point={plot.latest} />
+      <SelectedDot plot={plot} selectedDate={chart.selectedDate} />
+      <ValueLabelText label={plot.valueLabel} />
+      <AxisLabels labels={plot.yLabels} anchor="end" />
+      <AxisLabels labels={plot.xLabels} anchor="middle" />
+      <LevelLabels labels={plot.levelLabels} />
+      <TodayLabel plot={plot} />
+    </svg>
   );
 }
 
@@ -111,22 +126,31 @@ function LevelZones({ plot }: { plot: SeriesPlot }) {
   ));
 }
 
-function RuleMarks({ plot }: { plot: SeriesPlot }) {
-  return plot.marks.map((mark) => (
+function GridLines({ plot }: { plot: SeriesPlot }) {
+  return plot.grid.map((line) => (
     <line
-      key={mark.key}
-      className="series-rule-mark"
-      x1={plot.plotLeft - ruleMarkLength(mark)}
-      x2={plot.plotLeft}
-      y1={mark.y}
-      y2={mark.y}
-      strokeWidth={LEVEL_STROKE_WIDTH}
+      key={line.key}
+      className="series-grid-line"
+      x1={plot.plotLeft}
+      x2={plot.plotRight}
+      y1={line.y}
+      y2={line.y}
+      strokeWidth={RULE_STROKE_WIDTH}
     />
   ));
 }
 
-function ruleMarkLength(mark: RuleMark): number {
-  return mark.whole ? WHOLE_RULE_MARK_LENGTH : HALF_RULE_MARK_LENGTH;
+function Baseline({ plot }: { plot: SeriesPlot }) {
+  return (
+    <line
+      className="series-baseline"
+      x1={plot.plotLeft}
+      x2={plot.plotRight}
+      y1={plot.plotBottom}
+      y2={plot.plotBottom}
+      strokeWidth={RULE_STROKE_WIDTH}
+    />
+  );
 }
 
 function TrendBand({ trend }: { trend: PlacedTrend | null }) {
@@ -145,11 +169,17 @@ function TrendBand({ trend }: { trend: PlacedTrend | null }) {
         className="series-trend-line"
         points={polylinePoints(trend.center)}
         fill="none"
-        strokeWidth={SERIES_STROKE_WIDTH}
+        strokeWidth={TREND_STROKE_WIDTH}
         strokeLinejoin="round"
       />
     </>
   );
+}
+
+function SeriesAreas({ areas }: { areas: readonly ChartArea[] }) {
+  return areas.map((area) => (
+    <polygon key={area.key} className="series-area" points={polylinePoints(area.points)} />
+  ));
 }
 
 function TodayLine({ plot }: { plot: SeriesPlot }) {
@@ -157,42 +187,36 @@ function TodayLine({ plot }: { plot: SeriesPlot }) {
     return null;
   }
   return (
-    <>
-      <line
-        data-testid="series-trend-today"
-        className="series-trend-today"
-        x1={plot.trend.todayX}
-        x2={plot.trend.todayX}
-        y1={plot.plotTop}
-        y2={plot.plotBottom}
-        strokeWidth={LEVEL_STROKE_WIDTH}
-      />
-      <text
-        x={plot.trend.todayX + TODAY_LABEL_INSET}
-        y={plot.plotTop + TODAY_LABEL_LIFT}
-        fontSize={AXIS_FONT_SIZE}
-        className="series-today-label"
-      >
-        {TODAY_LABEL_TEXT}
-      </text>
-    </>
-  );
-}
-
-function PlotFrame({ plot }: { plot: SeriesPlot }) {
-  return (
-    <rect
-      className="series-chart-frame"
-      x={plot.plotLeft}
-      y={plot.plotTop}
-      width={plot.plotRight - plot.plotLeft}
-      height={plot.plotBottom - plot.plotTop}
+    <line
+      data-testid="series-trend-today"
+      className="series-trend-today"
+      x1={plot.trend.todayX}
+      x2={plot.trend.todayX}
+      y1={plot.plotTop}
+      y2={plot.plotBottom}
+      strokeWidth={RULE_STROKE_WIDTH}
     />
   );
 }
 
+function TodayLabel({ plot }: { plot: SeriesPlot }) {
+  if (plot.trend === null) {
+    return null;
+  }
+  return (
+    <text
+      x={plot.trend.todayX + TODAY_LABEL_INSET}
+      y={plot.plotTop + TODAY_LABEL_LIFT}
+      fontSize={AXIS_FONT_SIZE}
+      className="series-today-label"
+    >
+      {TODAY_LABEL_TEXT}
+    </text>
+  );
+}
+
 function LevelLines({ plot }: { plot: SeriesPlot }) {
-  return plot.levels.map((level, index) => (
+  return plot.levels.map((level) => (
     <line
       key={level.value}
       data-testid={`series-level-${level.value}`}
@@ -200,27 +224,45 @@ function LevelLines({ plot }: { plot: SeriesPlot }) {
       x2={plot.plotRight}
       y1={level.y}
       y2={level.y}
-      className={levelClass(index)}
-      strokeWidth={LEVEL_STROKE_WIDTH}
-      strokeDasharray={levelDash(index)}
+      className={levelClass(level.index)}
+      strokeWidth={RULE_STROKE_WIDTH}
+      strokeDasharray={levelDash(level.index)}
     />
   ));
 }
 
-function LevelLabels({ plot }: { plot: SeriesPlot }) {
-  return plot.levelLabels.map((item) => (
+function LevelLabels({ labels }: { labels: readonly LevelLabel[] }) {
+  return labels.map((item) => (
     <text
       key={item.value}
       data-testid={`series-level-label-${item.value}`}
       x={item.x}
       y={item.y}
       textAnchor="start"
-      fontSize={AXIS_FONT_SIZE}
-      className="series-level-label"
+      fontSize={LEVEL_LABEL_FONT_SIZE}
+      className={levelLabelClass(item.index)}
     >
       {item.label}
     </text>
   ));
+}
+
+function ValueLabelText({ label }: { label: ValueLabel | null }) {
+  if (label === null) {
+    return null;
+  }
+  return (
+    <text
+      data-testid="series-value-label"
+      x={label.x}
+      y={label.y}
+      textAnchor="middle"
+      fontSize={LEVEL_LABEL_FONT_SIZE}
+      className="series-value-label"
+    >
+      {label.label}
+    </text>
+  );
 }
 
 function SeriesLines({ plot }: { plot: SeriesPlot }) {
@@ -238,28 +280,42 @@ function SeriesLines({ plot }: { plot: SeriesPlot }) {
   ));
 }
 
-function ChartDots({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }) {
-  return plot.points.map((point) => {
-    const selected = point.date === chart.selectedDate;
-    return (
-      <circle
-        key={point.date}
-        cx={point.x}
-        cy={point.y}
-        data-testid={`series-point-${point.date}`}
-        className={selected ? SELECTED_DOT_CLASS : DOT_CLASS}
-        r={selected ? SERIES_SELECTED_RADIUS : SERIES_POINT_RADIUS}
-        strokeWidth={selected ? SELECTED_STROKE_WIDTH : 0}
-      />
-    );
-  });
+function LatestDot({ point }: { point: PlacedDatum | null }) {
+  if (point === null) {
+    return null;
+  }
+  return (
+    <circle
+      data-testid="series-point-latest"
+      data-date={point.date}
+      cx={point.x}
+      cy={point.y}
+      r={SERIES_POINT_RADIUS}
+      className="series-latest-dot"
+    />
+  );
 }
 
-function ChartKeyboard(props: {
-  plot: SeriesPlot;
-  chart: SeriesChartProps;
-  dates: readonly string[];
-}) {
+function SelectedDot({ plot, selectedDate }: { plot: SeriesPlot; selectedDate: string | null }) {
+  const selected = plot.points.find((point) => point.date === selectedDate);
+  if (selected === undefined) {
+    return null;
+  }
+  return (
+    <circle
+      data-testid="series-point-selected"
+      data-date={selected.date}
+      cx={selected.x}
+      cy={selected.y}
+      r={SELECTED_POINT_RADIUS}
+      className="series-dot-selected"
+      strokeWidth={SELECTED_STROKE_WIDTH}
+    />
+  );
+}
+
+function ChartKeyboard(props: { plot: SeriesPlot; chart: SeriesChartProps }) {
+  const dates = props.plot.points.map((point) => point.date);
   return (
     <div
       className="series-chart-keyboard"
@@ -268,11 +324,11 @@ function ChartKeyboard(props: {
       tabIndex={0}
       aria-label={props.chart.ariaLabel}
       aria-valuemin={0}
-      aria-valuemax={lastIndex(props.dates)}
-      aria-valuenow={currentIndex(props.dates, props.chart.selectedDate)}
+      aria-valuemax={lastIndex(dates)}
+      aria-valuenow={currentIndex(dates, props.chart.selectedDate)}
       aria-valuetext={sliderValueText(props.plot, props.chart)}
       aria-describedby={props.chart.describedBy}
-      onKeyDown={(event) => onChartKey(event, props.chart, props.dates)}
+      onKeyDown={(event) => onChartKey(event, props.chart, dates)}
       onClick={(event) => selectBackground(event, props.plot, props.chart.onSelectDate)}
     />
   );

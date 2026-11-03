@@ -10,7 +10,6 @@ import {
   buildSeriesPlot,
   type ChartDatum,
   type ChartTrend,
-  LEVEL_LABEL_INSET,
   type SeriesPlot,
 } from "../lib/series-chart-geometry";
 import { SeriesChart, type SeriesChartProps } from "./series-chart";
@@ -109,7 +108,7 @@ test("tapping one day in 365 points selects that day", () => {
   expect(screen.getByTestId("chosen").textContent).toBe(tapped.date);
 });
 
-test("the level labels sit at the left inside the plot, above their lines", () => {
+test("the level labels sit in the right margin, outside the data area", () => {
   const props = chartProps(GAP_POINTS);
   const plot = buildSeriesPlot(props);
   render(<SeriesChart {...props} />);
@@ -117,16 +116,28 @@ test("the level labels sit at the left inside the plot, above their lines", () =
   const label = screen.getByTestId("series-level-label-650");
   expect(label.textContent).toBe("Alerta 6,50 m");
   expect(label.getAttribute("text-anchor")).toBe("start");
-  expect(Number(label.getAttribute("x"))).toBe(plot.plotLeft + LEVEL_LABEL_INSET);
+  expect(Number(label.getAttribute("x"))).toBeGreaterThan(plot.plotRight);
   expect(screen.getByTestId("series-level-label-700").textContent).toBe("Evacuación 7,00 m");
 });
 
-test("the alert and evacuation zones are painted on the scale and marks run along it", () => {
+test("only the latest reading and the selected point are drawn as dots", () => {
+  const { unmount } = render(<SeriesChart {...chartProps(GAP_POINTS)} />);
+
+  expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-10-22");
+  expect(screen.queryByTestId("series-point-selected")).toBeNull();
+  unmount();
+
+  render(<SeriesChart {...chartProps(GAP_POINTS)} selectedDate="2026-10-19" />);
+
+  expect(screen.getByTestId("series-point-selected").getAttribute("data-date")).toBe("2026-10-19");
+});
+
+test("the alert and evacuation zones are painted on the scale and a grid line runs per meter", () => {
   const { container } = render(<SeriesChart {...chartProps(GAP_POINTS)} />);
 
   expect(screen.getByTestId("series-zone-0").getAttribute("class")).toBe("series-zone-alert");
   expect(screen.getByTestId("series-zone-1").getAttribute("class")).toBe("series-zone-evacuation");
-  expect(container.querySelectorAll(".series-rule-mark").length).toBeGreaterThan(0);
+  expect(container.querySelectorAll(".series-grid-line").length).toBeGreaterThan(0);
 });
 
 test("a trend draws a band with a dashed line apart from the history line", () => {
