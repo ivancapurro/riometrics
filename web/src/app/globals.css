@@ -116,13 +116,15 @@ body {
   font-size: 0.875rem;
 }
 
-.river-history {
+.river-history,
+.river-forecast {
   width: 100%;
   max-width: 100%;
   margin-top: 1.75rem;
 }
 
-.river-history-title {
+.river-history-title,
+.river-forecast-title {
   margin: 0 0 0.65rem;
   font-size: 1.15rem;
   font-weight: 700;
@@ -226,24 +228,44 @@ body {
 .river-history-point,
 .river-history-empty,
 .river-history-error,
-.river-history-loading {
+.river-history-loading,
+.river-forecast-scope,
+.river-forecast-emitted,
+.river-forecast-none,
+.river-forecast-link,
+.river-forecast-source,
+.river-forecast-error,
+.river-forecast-loading {
   margin: 0.5rem 0;
   max-width: 100%;
 }
 
 .river-history-point,
-.river-history-summary {
+.river-history-summary,
+.river-forecast-scope,
+.river-forecast-emitted {
   font-weight: 600;
 }
 
-.river-history-source {
+.river-history-source,
+.river-forecast-source {
   color: #3f3f3f;
   font-size: 0.875rem;
 }
 
 .river-history-empty,
 .river-history-error,
-.river-history-loading {
+.river-history-loading,
+.river-forecast-none,
+.river-forecast-error,
+.river-forecast-loading {
   font-size: 1.15rem;
   font-weight: 600;
+}
+
+.river-forecast-points {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }

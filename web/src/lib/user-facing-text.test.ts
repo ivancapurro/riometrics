@@ -2,6 +2,16 @@ import { expect, test } from "vitest";
 
 import {
   EMPTY_READINGS_TEXT,
+  FORECAST_EMITTED_LEAD,
+  FORECAST_ERROR_TEXT,
+  FORECAST_LOADING_TEXT,
+  FORECAST_NONE_TEXT,
+  FORECAST_REPORT_LINK_TEXT,
+  FORECAST_REPORT_URL,
+  FORECAST_SCOPE_TEXT,
+  FORECAST_SOURCE_TEXT,
+  FORECAST_STALE_LEAD,
+  FORECAST_TITLE,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
   PAGE_TITLE,
@@ -59,6 +69,21 @@ test("the reference line names Alerta, Evacuación, and fuente: INA", () => {
 
 test("a stale warning for 1 September names that ART date", () => {
   expect(formatStaleWarning(STALE_EXAMPLE_DATE)).toBe(STALE_WARNING_ON_1_SEPTEMBER);
+});
+
+test("the forecast section copy is the approved text", () => {
+  expect(FORECAST_TITLE).toBe("Pronóstico del INA");
+  expect(FORECAST_SCOPE_TEXT).toBe(
+    "Pronóstico para Corrientes (no hay pronóstico oficial para Paso de la Patria)",
+  );
+  expect(FORECAST_EMITTED_LEAD).toBe("Emitido por el INA el");
+  expect(FORECAST_STALE_LEAD).toBe("Pronóstico viejo: el INA no publicó uno nuevo desde el");
+  expect(FORECAST_NONE_TEXT).toBe("No hay un pronóstico vigente del INA para Corrientes.");
+  expect(FORECAST_ERROR_TEXT).toBe("No se pudo leer el pronóstico del INA.");
+  expect(FORECAST_LOADING_TEXT).toBe("Cargando el pronóstico del INA.");
+  expect(FORECAST_REPORT_LINK_TEXT).toBe("Leer el informe diario del INA");
+  expect(FORECAST_REPORT_URL).toBe("https://alerta.ina.gob.ar/a5/diario/reporte_diario");
+  expect(FORECAST_SOURCE_TEXT).toBe("Fuente: INA, pronóstico para Corrientes.");
 });
 
 test("an older trend base says en N días", () => {

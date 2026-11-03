@@ -2,7 +2,13 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { HISTORY_ERROR_TEXT, INA_UNAVAILABLE_TEXT, RETRY_LABEL } from "../lib/constants";
+import {
+  FORECAST_19_URL,
+  FORECAST_ERROR_TEXT,
+  HISTORY_ERROR_TEXT,
+  INA_UNAVAILABLE_TEXT,
+  RETRY_LABEL,
+} from "../lib/constants";
 import type { FetchLike } from "../lib/types";
 import { rawObservation, rawSeries } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
@@ -54,6 +60,25 @@ test.each([
   },
 );
 
+test("when the forecast fails the height and the history stay as they are", async () => {
+  render(
+    <RiverBoard
+      fetch={splitFetch(okHistoryFetch())}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
+
+  const height = await screen.findByTestId("river-height");
+  const before = height.textContent;
+  expect((await screen.findByTestId("forecast-error")).textContent).toBe(FORECAST_ERROR_TEXT);
+  expect(screen.getByTestId("retry-forecast").textContent).toBe(RETRY_LABEL);
+  expect(await screen.findByTestId("history-summary")).toBeTruthy();
+  expect(screen.getByTestId("river-height").textContent).toBe(before);
+  expect(before).toContain("7,77");
+});
+
 test("when the main reading also fails the page says INA no responde and draws no axes", async () => {
   const fetch: FetchLike = async () => {
     throw new TypeError("offline");
@@ -70,11 +95,18 @@ test("when the main reading also fails the page says INA no responde and draws n
 
 function splitFetch(history: FetchLike): FetchLike {
   return async (url, init) => {
+    if (url === FORECAST_19_URL) {
+      return new Response("no", { status: 500 });
+    }
     if (new URL(url).searchParams.get("timestart") === HISTORY_START) {
       return await history(url, init);
     }
     return new Response(MAIN_BODY, { status: 200 });
   };
+}
+
+function okHistoryFetch(): FetchLike {
+  return async () => new Response(MAIN_BODY, { status: 200 });
 }
 
 function networkFetch(): FetchLike {

@@ -1,0 +1,122 @@
+// @vitest-environment happy-dom
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+import {
+  FORECAST_19_URL,
+  FORECAST_ERROR_TEXT,
+  FORECAST_LOADING_TEXT,
+  FORECAST_REPORT_URL,
+  FORECAST_SCOPE_TEXT,
+  FORECAST_TITLE,
+  RETRY_LABEL,
+} from "../lib/constants";
+import type { FetchLike } from "../lib/types";
+import { readForecastFixture } from "../test/builders";
+import { hang } from "../test/fetch-stubs";
+import { RiverForecast } from "./river-forecast";
+
+const NOW = new Date("2026-11-02T15:00:00.000Z");
+const now = () => NOW;
+const SHORT_TIMEOUT_MS = 20;
+const EMITTED_LINE = "Emitido por el INA el 30/10.";
+const FIRST_POINT_LINE = "03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
+
+afterEach(() => {
+  cleanup();
+});
+
+test("the Corrientes label sits right under the h2 and is shown", async () => {
+  render(<RiverForecast fetch={okFetch(readForecastFixture())} now={now} />);
+
+  const heading = screen.getByRole("heading", { name: FORECAST_TITLE });
+  expect(heading.nextElementSibling?.textContent).toBe(FORECAST_SCOPE_TEXT);
+  expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(EMITTED_LINE);
+});
+
+test("the Corrientes label stays visible while the forecast is loading", () => {
+  const pending: FetchLike = async (_url, init) => hang(init.signal);
+  render(<RiverForecast fetch={pending} now={now} timeoutMs={5_000} />);
+
+  expect(screen.getByTestId("forecast-scope").textContent).toBe(FORECAST_SCOPE_TEXT);
+  expect(screen.getByTestId("forecast-loading").textContent).toBe(FORECAST_LOADING_TEXT);
+});
+
+test("the current forecast shows the emission and the points still to come", async () => {
+  render(<RiverForecast fetch={okFetch(readForecastFixture())} now={now} />);
+
+  await screen.findByTestId("forecast-emitted");
+  const lines = screen.getAllByRole("listitem").map((item) => item.textContent);
+  expect(lines[0]).toBe(FIRST_POINT_LINE);
+  expect(lines).toHaveLength(2);
+  expect(screen.queryByTestId("forecast-stale")).toBeNull();
+});
+
+test("the section asks INA for the Corrientes calibrados URL", async () => {
+  const seen: string[] = [];
+  const fetch: FetchLike = async (url) => {
+    seen.push(url);
+    return new Response(readForecastFixture(), { status: 200 });
+  };
+  render(<RiverForecast fetch={fetch} now={now} />);
+
+  await screen.findByTestId("forecast-emitted");
+  expect(seen).toEqual([FORECAST_19_URL]);
+});
+
+test.each([
+  ["INA responds HTTP 500", http500Fetch()],
+  ["INA times out", timeoutFetch()],
+  ["INA changes the JSON shape", changedJsonFetch()],
+])("when %s the forecast error offers Reintentar", async (_label, fetch) => {
+  render(<RiverForecast fetch={fetch} now={now} timeoutMs={SHORT_TIMEOUT_MS} />);
+
+  expect((await screen.findByTestId("forecast-error")).textContent).toBe(FORECAST_ERROR_TEXT);
+  expect(screen.getByTestId("retry-forecast").textContent).toBe(RETRY_LABEL);
+  expect(screen.getByTestId("forecast-scope").textContent).toBe(FORECAST_SCOPE_TEXT);
+});
+
+test("Reintentar asks INA again and shows the forecast when it answers", async () => {
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response("no", { status: 500 });
+    }
+    return new Response(readForecastFixture(), { status: 200 });
+  };
+  render(<RiverForecast fetch={fetch} now={now} />);
+  await screen.findByTestId("forecast-error");
+
+  fireEvent.click(screen.getByTestId("retry-forecast"));
+
+  expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(EMITTED_LINE);
+  expect(calls).toBe(2);
+  expect(screen.queryByTestId("forecast-error")).toBeNull();
+});
+
+test("the report link opens the INA daily report in a new tab", async () => {
+  render(<RiverForecast fetch={okFetch(readForecastFixture())} now={now} />);
+
+  const link = screen.getByTestId("forecast-report-link");
+  expect(link.getAttribute("href")).toBe(FORECAST_REPORT_URL);
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  await screen.findByTestId("forecast-emitted");
+});
+
+function okFetch(body: string): FetchLike {
+  return async () => new Response(body, { status: 200 });
+}
+
+function http500Fetch(): FetchLike {
+  return async () => new Response("no", { status: 500 });
+}
+
+function timeoutFetch(): FetchLike {
+  return async (_url, init) => hang(init.signal);
+}
+
+function changedJsonFetch(): FetchLike {
+  return async () => new Response('{"valor":7.77}', { status: 200 });
+}
