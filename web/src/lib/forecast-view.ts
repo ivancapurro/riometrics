@@ -49,5 +49,5 @@ function pointLine(point: ForecastPoint): string {
   const lower = formatHeightMeters(point.lowerCm);
   const upper = formatHeightMeters(point.upperCm);
   const mean = formatHeightMeters(point.meanCm);
-  return `${formatDayMonth(point.date)}: Entre ${lower} y ${upper} (valor medio ${mean})`;
+  return `${formatDayMonth(point.date)}: entre ${lower} y ${upper} (valor medio ${mean})`;
 }

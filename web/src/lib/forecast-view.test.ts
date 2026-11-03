@@ -10,7 +10,7 @@ const ART_NOON_NOV_10 = new Date("2026-11-10T15:00:00.000Z");
 const ART_NOON_NOV_11 = new Date("2026-11-11T15:00:00.000Z");
 const STALE_WARNING = "Pronóstico viejo: el INA no publicó uno nuevo desde el 30/10.";
 const EMITTED_LINE = "Emitido por el INA el 30/10.";
-const FIRST_POINT_LINE = "03/11: Entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
+const FIRST_POINT_LINE = "03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
 
 test("an emission 8 days old has no stale warning", () => {
   const view = buildForecastView({ run: forecastRun(), now: ART_NOON_NOV_7 });
@@ -37,7 +37,7 @@ test("a point dated today counts as current", () => {
     kind: "current",
     emittedLine: EMITTED_LINE,
     staleWarning: STALE_WARNING,
-    pointLines: ["10/11: Entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m)"],
+    pointLines: ["10/11: entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m)"],
   });
 });
 
@@ -52,6 +52,6 @@ test("points before today are left out of the list", () => {
   const view = buildForecastView({ run: forecastRun(), now: ART_NOON_NOV_4 });
 
   expect(view.kind === "current" ? view.pointLines : []).toEqual([
-    "10/11: Entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m)",
+    "10/11: entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m)",
   ]);
 });

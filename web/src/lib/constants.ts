@@ -56,7 +56,7 @@ export const FORECAST_STALE_LEAD = "Pronóstico viejo: el INA no publicó uno nu
 export const FORECAST_NONE_TEXT = "No hay un pronóstico vigente del INA para Corrientes.";
 export const FORECAST_LOADING_TEXT = "Cargando el pronóstico del INA.";
 export const FORECAST_ERROR_TEXT = "No se pudo leer el pronóstico del INA.";
-export const FORECAST_REPORT_LINK_TEXT = "Leer la perspectiva del INA (reporte diario)";
+export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
 export const FORECAST_SOURCE_TEXT = "Fuente: INA, pronóstico para Corrientes.";
 
 export const INA_TIMEOUT_SECONDS = 15;

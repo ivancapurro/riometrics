@@ -20,7 +20,7 @@ const NOW = new Date("2026-11-02T15:00:00.000Z");
 const now = () => NOW;
 const SHORT_TIMEOUT_MS = 20;
 const EMITTED_LINE = "Emitido por el INA el 30/10.";
-const FIRST_POINT_LINE = "03/11: Entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
+const FIRST_POINT_LINE = "03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
 
 afterEach(() => {
   cleanup();

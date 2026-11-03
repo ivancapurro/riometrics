@@ -81,7 +81,7 @@ test("the forecast section copy is the approved text", () => {
   expect(FORECAST_NONE_TEXT).toBe("No hay un pronóstico vigente del INA para Corrientes.");
   expect(FORECAST_ERROR_TEXT).toBe("No se pudo leer el pronóstico del INA.");
   expect(FORECAST_LOADING_TEXT).toBe("Cargando el pronóstico del INA.");
-  expect(FORECAST_REPORT_LINK_TEXT).toBe("Leer la perspectiva del INA (reporte diario)");
+  expect(FORECAST_REPORT_LINK_TEXT).toBe("Leer el informe diario del INA");
   expect(FORECAST_REPORT_URL).toBe("https://alerta.ina.gob.ar/a5/diario/reporte_diario");
   expect(FORECAST_SOURCE_TEXT).toBe("Fuente: INA, pronóstico para Corrientes.");
 });
