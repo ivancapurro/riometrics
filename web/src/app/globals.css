@@ -320,8 +320,7 @@ a:focus-visible,
 }
 
 .river-history-title,
-.river-forecast-title,
-.climate-outlook-title {
+.river-forecast-title {
   margin: 0 0 var(--space-md);
   color: var(--color-ink);
   font-size: var(--text-section);
@@ -547,16 +546,6 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.climate-outlook {
-  margin-top: var(--space-2xl);
-  padding-top: var(--space-xl);
-  border-top: 1px solid var(--color-frame);
-}
-
-.climate-outlook-disclaimer {
-  margin: var(--space-sm) 0;
-}
-
 .sources {
   margin-top: var(--space-2xl);
   padding-top: var(--space-xl);
@@ -585,37 +574,7 @@ a:focus-visible,
   text-wrap: pretty;
 }
 
-.climate-item {
-  margin: var(--space-lg) 0;
-}
-
-.climate-item-source {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-body);
-  font-weight: 700;
-}
-
-.climate-item-date {
-  margin: 0 0 var(--space-xs);
-  color: var(--color-muted);
-  font-size: var(--text-note);
-}
-
-.climate-item-summary {
-  margin: 0 0 var(--space-xs);
-}
-
-.climate-item-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target);
-  padding: var(--space-sm) 0;
-  font-weight: 700;
-}
-
 .river-forecast-scope,
-.climate-outlook-disclaimer,
-.climate-item-summary,
 .river-forecast-points {
   font-weight: 400;
   font-size: var(--text-paragraph);
@@ -677,7 +636,6 @@ a:focus-visible,
   .brand,
   .city-picker,
   .city-heading,
-  .climate-outlook,
   .sources {
     grid-column: 1 / -1;
   }

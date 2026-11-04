@@ -100,10 +100,10 @@ test("the sources footer lists exactly the siglas that appear elsewhere on the p
     .getAllByRole("listitem")
     .map((item) => item.textContent?.split(" ")[0]);
   const elsewhere = wordsOutside(footer);
-  const shown = ["INA", "NOAA", "SMN"].filter((code) => elsewhere.has(code));
+  const shown = ["INA"].filter((code) => elsewhere.has(code));
 
   expect(listed).toEqual(shown);
-  expect(listed).toEqual(["INA", "NOAA", "SMN"]);
+  expect(listed).toEqual(["INA"]);
 });
 
 function wordsOutside(footer: HTMLElement): Set<string> {
@@ -122,9 +122,7 @@ function wordsOutside(footer: HTMLElement): Set<string> {
 test("the sources footer is the last section of the page", () => {
   const html = renderToStaticMarkup(<CityPage />);
 
-  expect(html.indexOf('data-testid="climate-outlook"')).toBeLessThan(
-    html.indexOf('data-testid="sources"'),
-  );
+  expect(html.lastIndexOf("<section")).toBe(html.indexOf('<section class="sources"'));
 });
 
 test("the page never says its content was updated by hand", () => {
@@ -132,6 +130,22 @@ test("the page never says its content was updated by hand", () => {
 
   expect(html).not.toMatch(/actualizad\S* a mano/i);
 });
+
+const REMOVED_CLIMATE_SECTION_TEXTS = [
+  "Perspectiva del clima",
+  "Boletín de Perspectivas",
+  "Ver el aviso de NOAA",
+  "Ver los boletines del INA",
+];
+
+test.each(REMOVED_CLIMATE_SECTION_TEXTS)(
+  "the page never brings back the removed climate outlook section, which shows %s",
+  (text) => {
+    const html = renderToStaticMarkup(<CityPage />);
+
+    expect(html).not.toContain(text);
+  },
+);
 
 test("the first HTML shows the default city heading and the loading text, with no board yet", () => {
   const html = renderToStaticMarkup(<CityPage />);

@@ -4,10 +4,6 @@ import { glossaryLinesFor, siglaLabel } from "./siglas";
 
 const INA_LINE =
   "INA (Instituto Nacional del Agua): el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.";
-const NOAA_LINE =
-  "NOAA (Administración Nacional Oceánica y Atmosférica de Estados Unidos): el organismo que sigue la temperatura del océano Pacífico y dice si estamos en El Niño o La Niña.";
-const SMN_LINE =
-  "SMN (Servicio Meteorológico Nacional): el organismo argentino que pronostica el tiempo.";
 
 describe("sigla labels", () => {
   test("INA is written with its full name in parentheses", () => {
@@ -22,18 +18,8 @@ describe("glossary lines", () => {
     ]);
   });
 
-  test("a sigla inside a compound name counts, as in INA-SMN", () => {
-    expect(glossaryLinesFor(["Boletín de Perspectivas Hidroclimáticas, INA-SMN"])).toEqual([
-      INA_LINE,
-      SMN_LINE,
-    ]);
-  });
-
-  test("lists the glossary lines in glossary order, whatever the text order", () => {
-    expect(glossaryLinesFor(["Ver el aviso de NOAA", "Fuente: INA (Instituto"])).toEqual([
-      INA_LINE,
-      NOAA_LINE,
-    ]);
+  test("a sigla inside a compound name counts, as in INA-Litoral", () => {
+    expect(glossaryLinesFor(["Datos de INA-Litoral"])).toEqual([INA_LINE]);
   });
 
   test("a sigla that is not on the page gets no line", () => {
