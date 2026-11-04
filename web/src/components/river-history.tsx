@@ -5,28 +5,27 @@ import { useEffect, useState } from "react";
 import { artCalendarDate } from "../lib/art-time";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import {
-  EVACUATION_HEIGHT_CM,
   HISTORY_DEFAULT_PERIOD_DAYS,
   HISTORY_EMPTY_PERIOD_TEXT,
   HISTORY_ERROR_TEXT,
   HISTORY_GAP_TEXT,
   HISTORY_LOADING_TEXT,
   HISTORY_PERIOD_DAYS,
-  HISTORY_SOURCE_TEXT,
   HISTORY_TITLE,
   type HistoryPeriodDays,
   RETRY_LABEL,
 } from "../lib/constants";
 import { buildChartTrend, trendDomainEnd } from "../lib/forecast-band";
-import type { ForecastRun } from "../lib/forecast19";
 import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
+  formatHistorySource,
   formatHistorySummary,
   historyLevelMarks,
 } from "../lib/history-copy";
 import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "../lib/history-series";
 import { type HistoryLoadResult, runRiverHistory } from "../lib/load-river-history";
+import { chartFloorCm } from "../lib/reference-levels";
 import type { ChartDatum, ChartTrend } from "../lib/series-chart-geometry";
 import {
   DEFAULT_TREND_VISIBILITY,
@@ -34,12 +33,13 @@ import {
   type TrendVisibility,
   trendToggleLabel,
 } from "../lib/trend-visibility";
-import type { FetchLike, SeriesReading } from "../lib/types";
+import type { City, CityLevels, FetchLike, ForecastRun, SeriesReading } from "../lib/types";
 import { SeriesChart } from "./series-chart";
 
 type HistoryView = HistoryLoadResult | { kind: "loading" };
 
 type HistoryBindings = {
+  city: City;
   attempt: number;
   fetch: FetchLike;
   now: () => Date;
@@ -48,6 +48,7 @@ type HistoryBindings = {
 };
 
 export type RiverHistoryProps = {
+  city: City;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -57,7 +58,12 @@ export type RiverHistoryProps = {
 export function RiverHistory(props: RiverHistoryProps) {
   const fetch = props.fetch ?? browserFetch;
   const now = props.now ?? defaultNow;
-  const { view, retry } = useHistoryAttempt({ fetch, now, timeoutMs: props.timeoutMs });
+  const { view, retry } = useHistoryAttempt({
+    city: props.city,
+    fetch,
+    now,
+    timeoutMs: props.timeoutMs,
+  });
   const [periodDays, setPeriodDays] = useState<HistoryPeriodDays>(HISTORY_DEFAULT_PERIOD_DAYS);
   const trendControl = useTrendControl();
   return (
@@ -70,6 +76,7 @@ export function RiverHistory(props: RiverHistoryProps) {
         {HISTORY_TITLE}
       </h2>
       <HistoryBody
+        city={props.city}
         view={view}
         periodDays={periodDays}
         onPeriod={setPeriodDays}
@@ -106,11 +113,13 @@ function useHistoryAttempt(bindings: Omit<HistoryBindings, "attempt" | "setView"
 }
 
 function useHistoryLoad(bindings: HistoryBindings): void {
-  const { attempt, fetch, now, timeoutMs, setView } = bindings;
+  const { attempt, city, fetch, now, timeoutMs, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
+    setView({ kind: "loading" });
     // React effects cannot be async. runRiverHistory settles every rejection itself.
     void runRiverHistory({
+      city,
       fetch,
       now,
       signal: controller.signal,
@@ -120,7 +129,7 @@ function useHistoryLoad(bindings: HistoryBindings): void {
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, fetch, now, timeoutMs, setView]);
+  }, [attempt, city, fetch, now, timeoutMs, setView]);
 }
 
 function startRetry(
@@ -132,6 +141,7 @@ function startRetry(
 }
 
 type HistoryBodyProps = {
+  city: City;
   view: HistoryView;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
@@ -189,6 +199,7 @@ function HistoryUnavailable({ onRetry }: { onRetry: () => void }) {
 }
 
 function HistoryReady(props: {
+  city: City;
   readings: readonly SeriesReading[];
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
@@ -203,27 +214,35 @@ function HistoryReady(props: {
     periodDays: props.periodDays,
   });
   if (series.extremes === null) {
-    return <HistoryEmpty periodDays={props.periodDays} onPeriod={props.onPeriod} />;
+    return (
+      <HistoryEmpty city={props.city} periodDays={props.periodDays} onPeriod={props.onPeriod} />
+    );
   }
   return (
     <HistoryPlot
+      city={props.city}
       series={series}
       periodDays={props.periodDays}
       onPeriod={props.onPeriod}
-      trend={trendFor(props.forecast, now)}
+      trend={trendFor(props.forecast, now, props.city)}
       trendControl={props.trendControl}
     />
   );
 }
 
-function trendFor(forecast: ForecastRun | null, now: Date): ChartTrend | null {
-  if (forecast === null) {
+function trendFor(forecast: ForecastRun | null, now: Date, city: City): ChartTrend | null {
+  if (forecast === null || city.forecast === null) {
     return null;
   }
-  return buildChartTrend({ run: forecast, today: artCalendarDate(now) });
+  return buildChartTrend({
+    run: forecast,
+    today: artCalendarDate(now),
+    stationName: city.forecast.stationName,
+  });
 }
 
 function HistoryEmpty(props: {
+  city: City;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
 }) {
@@ -233,12 +252,13 @@ function HistoryEmpty(props: {
       <p className="river-history-empty" data-testid="history-empty">
         {HISTORY_EMPTY_PERIOD_TEXT}
       </p>
-      <SourceLine />
+      <SourceLine city={props.city} />
     </>
   );
 }
 
 function HistoryPlot(props: {
+  city: City;
   series: HistorySeries;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
@@ -254,11 +274,12 @@ function HistoryPlot(props: {
       <PeriodSelector days={props.periodDays} onPeriod={props.onPeriod} />
       {props.trend === null ? null : <TrendToggle control={props.trendControl} />}
       <HistoryChart
+        city={props.city}
         series={props.series}
         selection={selection}
         trend={shownTrend(props.trend, props.trendControl)}
       />
-      <HistoryCaption series={props.series} selection={selection} />
+      <HistoryCaption city={props.city} series={props.series} selection={selection} />
     </>
   );
 }
@@ -282,6 +303,7 @@ function TrendToggle({ control }: { control: TrendControl }) {
 }
 
 function HistoryChart(props: {
+  city: City;
   series: HistorySeries;
   selection: PointSelection;
   trend: ChartTrend | null;
@@ -289,12 +311,12 @@ function HistoryChart(props: {
   return (
     <SeriesChart
       points={chartPoints(props.series.points)}
-      levels={historyLevelMarks()}
-      yMaxAtLeast={EVACUATION_HEIGHT_CM}
+      levels={historyLevelMarks(props.city.levels)}
+      yMaxAtLeast={chartFloorCm(props.city.levels)}
       domainStart={props.series.domainStart}
       domainEnd={trendDomainEnd(props.series.domainEnd, props.trend)}
       trend={props.trend ?? undefined}
-      pointLabel={chartPointLabel}
+      pointLabel={chartPointLabelFor(props.city.levels)}
       ariaLabel={HISTORY_TITLE}
       idleValueText={summaryText(props.series)}
       describedBy="history-summary"
@@ -304,14 +326,14 @@ function HistoryChart(props: {
   );
 }
 
-function HistoryCaption(props: { series: HistorySeries; selection: PointSelection }) {
+function HistoryCaption(props: { city: City; series: HistorySeries; selection: PointSelection }) {
   const extremes = props.series.extremes;
   if (extremes === null) {
     return null;
   }
   return (
     <>
-      <SelectedPoint point={props.selection.selected} />
+      <SelectedPoint point={props.selection.selected} levels={props.city.levels} />
       <GapNote text={props.series.hasGap ? HISTORY_GAP_TEXT : null} />
       <p
         id="history-summary"
@@ -321,7 +343,7 @@ function HistoryCaption(props: { series: HistorySeries; selection: PointSelectio
       >
         {formatHistorySummary(extremes)}
       </p>
-      <SourceLine />
+      <SourceLine city={props.city} />
     </>
   );
 }
@@ -368,13 +390,13 @@ function PeriodButton(props: {
   );
 }
 
-function SelectedPoint({ point }: { point: HistoryPoint | null }) {
-  if (point === null) {
+function SelectedPoint(props: { point: HistoryPoint | null; levels: CityLevels | null }) {
+  if (props.point === null) {
     return null;
   }
   return (
     <p className="river-history-point" data-testid="history-point">
-      {formatHistoryPoint(point)}
+      {formatHistoryPoint(props.point, props.levels)}
     </p>
   );
 }
@@ -390,16 +412,16 @@ function GapNote({ text }: { text: string | null }) {
   );
 }
 
-function SourceLine() {
-  return <p className="river-history-source">{HISTORY_SOURCE_TEXT}</p>;
+function SourceLine({ city }: { city: City }) {
+  return <p className="river-history-source">{formatHistorySource(city)}</p>;
 }
 
 function chartPoints(points: readonly HistoryPoint[]): ChartDatum[] {
   return points.map((point) => ({ date: point.date, value: point.centimeters }));
 }
 
-function chartPointLabel(point: ChartDatum): string {
-  return formatHistoryPoint({ date: point.date, centimeters: point.value });
+function chartPointLabelFor(levels: CityLevels | null): (point: ChartDatum) => string {
+  return (point) => formatHistoryPoint({ date: point.date, centimeters: point.value }, levels);
 }
 
 function summaryText(series: HistorySeries): string {

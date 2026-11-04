@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
+import { RETRY_LABEL } from "../lib/constants";
 import type {
   EmptyPageView,
   ReadingPageView,
   RiverPageView,
+  RiverStatus,
   UnavailablePageView,
 } from "../lib/types";
 
@@ -23,7 +25,7 @@ function renderView(props: RiverStatusPageProps): ReactNode {
     case "empty":
       return <EmptyReading view={props.view} />;
     case "reading":
-      return <Reading view={props.view} />;
+      return <Reading view={props.view} onRetry={props.onRetry} />;
     case "unavailable":
       return <Unavailable view={props.view} onRetry={props.onRetry} />;
     default: {
@@ -47,28 +49,67 @@ function EmptyReading({ view }: { view: EmptyPageView }) {
       <p className="river-empty" data-testid="empty-readings">
         {view.emptyMessage}
       </p>
-      <p className="river-reference">{view.referenceLevelsLine}</p>
+      <ReferenceLine text={view.referenceLevelsLine} />
       <VerificationLine text={view.verificationLine} />
     </>
   );
 }
 
-function Reading({ view }: { view: ReadingPageView }) {
+function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void }) {
   return (
     <>
+      <NoticeLine text={view.notice} />
       <StaleWarning text={view.staleWarning} />
       <p className="river-height" data-testid="river-height">
         {view.heightLabel}
       </p>
-      <p className="river-status" data-testid="river-status" data-status={view.statusLabel}>
-        {view.statusLabel}
-      </p>
-      <p className="river-morning">{view.morningReadingLine}</p>
-      <TrendLine text={view.trendLine} />
-      <p className="river-reference">{view.referenceLevelsLine}</p>
+      <StatusLine status={view.status} />
+      <div className="river-readout">
+        <p className="river-morning">{view.morningReadingLine}</p>
+        <TrendLine text={view.trendLine} />
+      </div>
+      <ReferenceLine text={view.referenceLevelsLine} />
       <VerificationLine text={view.verificationLine} />
+      {view.notice === null ? null : <RetryButton label={RETRY_LABEL} onRetry={onRetry} />}
     </>
   );
+}
+
+function NoticeLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-notice" role="alert" data-testid="ina-notice">
+      {text}
+    </p>
+  );
+}
+
+function RetryButton({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-reading">
+      {label}
+    </button>
+  );
+}
+
+function StatusLine({ status }: { status: RiverStatus | null }) {
+  if (status === null) {
+    return null;
+  }
+  return (
+    <p className="river-status" data-testid="river-status" data-status={status.level}>
+      {status.label}
+    </p>
+  );
+}
+
+function ReferenceLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return <p className="river-reference">{text}</p>;
 }
 
 function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: () => void }) {
@@ -77,9 +118,7 @@ function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: ()
       <p className="river-unavailable" role="alert" data-testid="ina-unavailable">
         {view.message}
       </p>
-      <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-reading">
-        {view.retryLabel}
-      </button>
+      <RetryButton label={view.retryLabel} onRetry={onRetry} />
     </>
   );
 }

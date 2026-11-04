@@ -1,25 +1,26 @@
 import { expect, test } from "vitest";
 
+import { cityFactory, requireCity } from "../test/builders";
 import {
+  BRAND_NAME,
   EMPTY_READINGS_TEXT,
   FORECAST_EMITTED_LEAD,
   FORECAST_ERROR_TEXT,
+  FORECAST_EXPIRED_TEXT,
   FORECAST_LOADING_TEXT,
-  FORECAST_NONE_TEXT,
+  FORECAST_NOT_PUBLISHED_TEXT,
   FORECAST_REPORT_LINK_TEXT,
   FORECAST_REPORT_URL,
-  FORECAST_SCOPE_TEXT,
-  FORECAST_SOURCE_TEXT,
   FORECAST_STALE_LEAD,
   FORECAST_TITLE,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
-  PAGE_TITLE,
   RECENT_AGE_LABEL,
   RETRY_LABEL,
   TREND_SPAN_UNIT,
   VERIFICATION_LABEL,
 } from "./constants";
+import { forecastScopeText, forecastSourceText } from "./forecast-view";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { formatStaleWarning } from "./stale-warning";
 import { formatTrendSpan } from "./trend";
@@ -34,9 +35,11 @@ const SEVEN_DAY_SPAN = 7;
 const TREND_SPAN_THREE_DAYS = "(en 3\u00A0días)";
 const TREND_SPAN_FOUR_DAYS = "(en 4\u00A0días)";
 const TREND_SPAN_SEVEN_DAYS = "(en 7\u00A0días)";
+const PASO_SCOPE_TEXT =
+  "Tendencia a 14\u00A0días. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
 
-test("the page title is Río Paraná en Paso de la Patria", () => {
-  expect(PAGE_TITLE).toBe("Río Paraná en Paso de la Patria");
+test("the brand is Riometrics, on the page and in the document title", () => {
+  expect(BRAND_NAME).toBe("Riometrics");
 });
 
 test("the empty state says El INA no tiene lecturas recientes", () => {
@@ -64,7 +67,7 @@ test("the verification label says Última verificación", () => {
 });
 
 test("the reference line names Alerta, Evacuación, and fuente: INA", () => {
-  expect(formatReferenceLevelsLine()).toBe(REFERENCE_LINE);
+  expect(formatReferenceLevelsLine(cityFactory().levels)).toBe(REFERENCE_LINE);
 });
 
 test("a stale warning for 1 September names that ART date", () => {
@@ -73,17 +76,18 @@ test("a stale warning for 1 September names that ART date", () => {
 
 test("the trend section copy is the approved text and never says Pronóstico del INA", () => {
   expect(FORECAST_TITLE).toBe("Tendencia del INA");
-  expect(FORECAST_SCOPE_TEXT).toBe(
-    "Tendencia para Corrientes. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.",
+  expect(forecastScopeText(requireCity("paso-de-la-patria"))).toBe(PASO_SCOPE_TEXT);
+  expect(forecastSourceText(requireCity("paso-de-la-patria"))).toBe(
+    "Fuente: INA, tendencia para Corrientes.",
   );
   expect(FORECAST_EMITTED_LEAD).toBe("Emitido por el INA el");
   expect(FORECAST_STALE_LEAD).toBe("Tendencia vieja: el INA no publicó una nueva desde el");
-  expect(FORECAST_NONE_TEXT).toBe("No hay una tendencia vigente del INA para Corrientes.");
+  expect(FORECAST_EXPIRED_TEXT).toBe("No hay una tendencia vigente del INA para esta ciudad");
+  expect(FORECAST_NOT_PUBLISHED_TEXT).toBe("El INA no publica una tendencia para esta ciudad");
   expect(FORECAST_ERROR_TEXT).toBe("No se pudo leer la tendencia del INA.");
   expect(FORECAST_LOADING_TEXT).toBe("Cargando la tendencia del INA.");
   expect(FORECAST_REPORT_LINK_TEXT).toBe("Leer el informe diario del INA");
   expect(FORECAST_REPORT_URL).toBe("https://alerta.ina.gob.ar/a5/diario/reporte_diario");
-  expect(FORECAST_SOURCE_TEXT).toBe("Fuente: INA, tendencia para Corrientes.");
   expect(FORECAST_TITLE).not.toContain("Pronóstico");
 });
 

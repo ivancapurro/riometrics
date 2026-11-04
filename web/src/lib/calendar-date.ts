@@ -21,6 +21,18 @@ export function parseCalendarDate(value: string): CalendarDate {
   return { year, month, day };
 }
 
+export function isCalendarDate(value: string): boolean {
+  try {
+    parseCalendarDate(value);
+    return true;
+  } catch (error) {
+    if (error instanceof InvalidCalendarDateError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 export function formatDayMonth(value: string): string {
   const date = parseCalendarDate(value);
   return `${pad2(date.day)}/${pad2(date.month)}`;

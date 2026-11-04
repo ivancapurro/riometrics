@@ -3,17 +3,21 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import {
-  FORECAST_19_URL,
   FORECAST_ERROR_TEXT,
   FORECAST_LOADING_TEXT,
+  FORECAST_NOT_PUBLISHED_TEXT,
   FORECAST_REPORT_URL,
-  FORECAST_SCOPE_TEXT,
   FORECAST_TITLE,
   RETRY_LABEL,
 } from "../lib/constants";
-import type { ForecastRun } from "../lib/forecast19";
-import type { FetchLike } from "../lib/types";
-import { readForecastFixture } from "../test/builders";
+import { calibradosUrl } from "../lib/ina-urls";
+import type { FetchLike, ForecastRun } from "../lib/types";
+import {
+  cityFactory,
+  readForecastFixture,
+  readParaguayForecastFixture,
+  requireCity,
+} from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverForecast } from "./river-forecast";
 
@@ -21,6 +25,9 @@ const NOW = new Date("2026-11-02T15:00:00.000Z");
 const now = () => NOW;
 const SHORT_TIMEOUT_MS = 20;
 const EMITTED_LINE = "Emitido por el INA el 30/10.";
+const CORRIENTES_FORECAST_URL = calibradosUrl(19);
+const PASO_SCOPE_TEXT =
+  "Tendencia a 14\u00A0días. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
 const FIRST_POINT_LINE = "03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
 
 afterEach(() => {
@@ -28,23 +35,23 @@ afterEach(() => {
 });
 
 test("the Corrientes label sits right under the h2 and is shown", async () => {
-  render(<RiverForecast fetch={okFetch(readForecastFixture())} now={now} />);
+  render(<RiverForecast city={cityFactory()} fetch={okFetch(readForecastFixture())} now={now} />);
 
   const heading = screen.getByRole("heading", { name: FORECAST_TITLE });
-  expect(heading.nextElementSibling?.textContent).toBe(FORECAST_SCOPE_TEXT);
+  expect(heading.nextElementSibling?.textContent).toBe(PASO_SCOPE_TEXT);
   expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(EMITTED_LINE);
 });
 
 test("the Corrientes label stays visible while the forecast is loading", () => {
   const pending: FetchLike = async (_url, init) => hang(init.signal);
-  render(<RiverForecast fetch={pending} now={now} timeoutMs={5_000} />);
+  render(<RiverForecast city={cityFactory()} fetch={pending} now={now} timeoutMs={5_000} />);
 
-  expect(screen.getByTestId("forecast-scope").textContent).toBe(FORECAST_SCOPE_TEXT);
+  expect(screen.getByTestId("forecast-scope").textContent).toBe(PASO_SCOPE_TEXT);
   expect(screen.getByTestId("forecast-loading").textContent).toBe(FORECAST_LOADING_TEXT);
 });
 
 test("the current forecast shows the emission and the points still to come", async () => {
-  render(<RiverForecast fetch={okFetch(readForecastFixture())} now={now} />);
+  render(<RiverForecast city={cityFactory()} fetch={okFetch(readForecastFixture())} now={now} />);
 
   await screen.findByTestId("forecast-emitted");
   const lines = screen.getAllByRole("listitem").map((item) => item.textContent);
@@ -59,10 +66,10 @@ test("the section asks INA for the Corrientes calibrados URL", async () => {
     seen.push(url);
     return new Response(readForecastFixture(), { status: 200 });
   };
-  render(<RiverForecast fetch={fetch} now={now} />);
+  render(<RiverForecast city={cityFactory()} fetch={fetch} now={now} />);
 
   await screen.findByTestId("forecast-emitted");
-  expect(seen).toEqual([FORECAST_19_URL]);
+  expect(seen).toEqual([CORRIENTES_FORECAST_URL]);
 });
 
 test.each([
@@ -70,11 +77,13 @@ test.each([
   ["INA times out", timeoutFetch()],
   ["INA changes the JSON shape", changedJsonFetch()],
 ])("when %s the forecast error offers Reintentar", async (_label, fetch) => {
-  render(<RiverForecast fetch={fetch} now={now} timeoutMs={SHORT_TIMEOUT_MS} />);
+  render(
+    <RiverForecast city={cityFactory()} fetch={fetch} now={now} timeoutMs={SHORT_TIMEOUT_MS} />,
+  );
 
   expect((await screen.findByTestId("forecast-error")).textContent).toBe(FORECAST_ERROR_TEXT);
   expect(screen.getByTestId("retry-forecast").textContent).toBe(RETRY_LABEL);
-  expect(screen.getByTestId("forecast-scope").textContent).toBe(FORECAST_SCOPE_TEXT);
+  expect(screen.getByTestId("forecast-scope").textContent).toBe(PASO_SCOPE_TEXT);
 });
 
 test("Reintentar asks INA again and shows the forecast when it answers", async () => {
@@ -86,7 +95,7 @@ test("Reintentar asks INA again and shows the forecast when it answers", async (
     }
     return new Response(readForecastFixture(), { status: 200 });
   };
-  render(<RiverForecast fetch={fetch} now={now} />);
+  render(<RiverForecast city={cityFactory()} fetch={fetch} now={now} />);
   await screen.findByTestId("forecast-error");
 
   fireEvent.click(screen.getByTestId("retry-forecast"));
@@ -97,7 +106,7 @@ test("Reintentar asks INA again and shows the forecast when it answers", async (
 });
 
 test("the report link opens the INA daily report in a new tab", async () => {
-  render(<RiverForecast fetch={okFetch(readForecastFixture())} now={now} />);
+  render(<RiverForecast city={cityFactory()} fetch={okFetch(readForecastFixture())} now={now} />);
 
   const link = screen.getByTestId("forecast-report-link");
   expect(link.getAttribute("href")).toBe(FORECAST_REPORT_URL);
@@ -110,6 +119,7 @@ test("the forecast reports its run to the board", async () => {
   const reported: (ForecastRun | null)[] = [];
   render(
     <RiverForecast
+      city={cityFactory()}
       fetch={okFetch(readForecastFixture())}
       now={now}
       onRun={(run) => reported.push(run)}
@@ -124,6 +134,7 @@ test("a failed forecast reports no run to the board", async () => {
   const reported: (ForecastRun | null)[] = [];
   render(
     <RiverForecast
+      city={cityFactory()}
       fetch={http500Fetch()}
       now={now}
       timeoutMs={SHORT_TIMEOUT_MS}
@@ -133,6 +144,40 @@ test("a failed forecast reports no run to the board", async () => {
 
   await screen.findByTestId("forecast-error");
   expect(reported[reported.length - 1]).toBeNull();
+});
+
+test("a city the INA publishes no trend for says so and asks INA for nothing", async () => {
+  const calls: string[] = [];
+  const fetch: FetchLike = async (url) => {
+    calls.push(url);
+    return new Response(readForecastFixture(), { status: 200 });
+  };
+  render(<RiverForecast city={requireCity("concordia")} fetch={fetch} now={now} />);
+
+  expect((await screen.findByTestId("forecast-none")).textContent).toBe(
+    FORECAST_NOT_PUBLISHED_TEXT,
+  );
+  expect(screen.queryByTestId("forecast-scope")).toBeNull();
+  expect(screen.queryByTestId("forecast-loading")).toBeNull();
+  expect(calls).toEqual([]);
+});
+
+test("Formosa asks INA for its own 8-day forecast and shows its days", async () => {
+  const seen: string[] = [];
+  const fetch: FetchLike = async (url) => {
+    seen.push(url);
+    return new Response(readParaguayForecastFixture(), { status: 200 });
+  };
+  render(<RiverForecast city={requireCity("formosa")} fetch={fetch} now={now} />);
+
+  expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(
+    "Emitido por el INA el 03/11.",
+  );
+  const lines = screen.getAllByRole("listitem").map((item) => item.textContent);
+  expect(lines).toHaveLength(8);
+  expect(lines[0]).toBe("04/11: entre 5,50\u00A0m y 5,65\u00A0m (valor medio 5,57\u00A0m)");
+  expect(seen).toEqual([calibradosUrl(57)]);
+  expect(screen.getByTestId("forecast-scope").textContent).toBe("Tendencia a 8\u00A0días.");
 });
 
 function okFetch(body: string): FetchLike {

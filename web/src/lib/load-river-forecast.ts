@@ -1,7 +1,8 @@
-import { FORECAST_19_URL } from "./constants";
-import { type ForecastRun, parseForecast19 } from "./forecast19";
+import { parseTabpronoCentral, parseTabpronoParaguay } from "./forecast-tabprono";
 import { isInaReadFailure } from "./ina-failure";
-import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
+import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
+import { calibradosUrl } from "./ina-urls";
+import type { City, ForecastFormat, ForecastRun } from "./types";
 
 export type ForecastReady = {
   kind: "ready";
@@ -12,17 +13,29 @@ export type ForecastUnavailable = {
   kind: "unavailable";
 };
 
-export type ForecastLoadResult = ForecastReady | ForecastUnavailable;
+export type ForecastNotPublished = {
+  kind: "none";
+};
 
-export type ForecastLoadRun = Series18FetchDeps & {
+export type ForecastLoadResult = ForecastReady | ForecastUnavailable | ForecastNotPublished;
+
+export type ForecastLoadDeps = InaFetchDeps & {
+  city: City;
+};
+
+export type ForecastLoadRun = ForecastLoadDeps & {
   signal: AbortSignal;
   onView: (view: ForecastLoadResult) => void;
 };
 
-export async function loadRiverForecast(deps: Series18FetchDeps): Promise<ForecastLoadResult> {
+export async function loadRiverForecast(deps: ForecastLoadDeps): Promise<ForecastLoadResult> {
+  const source = deps.city.forecast;
+  if (source === null) {
+    return { kind: "none" };
+  }
   try {
-    const text = await fetchSeries18Text(forecastDeps(deps));
-    return { kind: "ready", run: parseForecast19(text) };
+    const text = await fetchInaText(forecastRequest(source.stationId, deps));
+    return { kind: "ready", run: parseForecastText(source.format, text) };
   } catch (error) {
     return failedForecast(error, deps.signal);
   }
@@ -37,8 +50,21 @@ export async function runRiverForecast(input: ForecastLoadRun): Promise<void> {
   }
 }
 
-function forecastDeps(deps: Series18FetchDeps): Series18FetchDeps {
-  return { ...deps, observationsUrl: () => FORECAST_19_URL };
+function forecastRequest(stationId: number, deps: ForecastLoadDeps): InaRequest {
+  return { ...deps, url: () => calibradosUrl(stationId) };
+}
+
+function parseForecastText(format: ForecastFormat, text: string): ForecastRun {
+  switch (format) {
+    case "tabprono-central":
+      return parseTabpronoCentral(text);
+    case "tabprono-paraguay":
+      return parseTabpronoParaguay(text);
+    default: {
+      const exhaustive: never = format;
+      return exhaustive;
+    }
+  }
 }
 
 function failedForecast(error: unknown, signal: AbortSignal | undefined): ForecastLoadResult {

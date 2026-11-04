@@ -7,34 +7,31 @@ import {
   InaTimeoutError,
 } from "./errors";
 import { decodeUtf8, readCappedBytes } from "./read-capped-body";
-import { series18ObservationsUrl } from "./series18-url";
 import type { FetchLike } from "./types";
 
-export type Series18FetchDeps = {
+export type InaFetchDeps = {
   fetch: FetchLike;
   now: () => Date;
   signal?: AbortSignal;
   timeoutMs?: number;
   maxBytes?: number;
-  observationsUrl?: (now: Date) => string;
 };
 
-export async function fetchSeries18Text(deps: Series18FetchDeps): Promise<string> {
-  if (deps.signal?.aborted === true) {
-    throw signalReason(deps.signal);
-  }
-  const url = resolveObservationsUrl(deps);
-  return await attemptWithRetry(url, deps, INA_NETWORK_RETRIES);
-}
+export type InaRequest = InaFetchDeps & {
+  url: (now: Date) => string;
+};
 
-function resolveObservationsUrl(deps: Series18FetchDeps): string {
-  const build = deps.observationsUrl ?? series18ObservationsUrl;
-  return build(deps.now());
+export async function fetchInaText(request: InaRequest): Promise<string> {
+  if (request.signal?.aborted === true) {
+    throw signalReason(request.signal);
+  }
+  const url = request.url(request.now());
+  return await attemptWithRetry(url, request, INA_NETWORK_RETRIES);
 }
 
 async function attemptWithRetry(
   url: string,
-  deps: Series18FetchDeps,
+  deps: InaFetchDeps,
   retriesLeft: number,
 ): Promise<string> {
   try {
@@ -47,7 +44,7 @@ async function attemptWithRetry(
   }
 }
 
-async function readOnce(url: string, deps: Series18FetchDeps): Promise<string> {
+async function readOnce(url: string, deps: InaFetchDeps): Promise<string> {
   const timeout = startTimeout(deps.timeoutMs ?? INA_TIMEOUT_MS);
   const linked = linkAbortSignals(deps.signal, timeout.signal);
   try {
@@ -60,11 +57,7 @@ async function readOnce(url: string, deps: Series18FetchDeps): Promise<string> {
   }
 }
 
-async function readResponse(
-  url: string,
-  deps: Series18FetchDeps,
-  signal: AbortSignal,
-): Promise<string> {
+async function readResponse(url: string, deps: InaFetchDeps, signal: AbortSignal): Promise<string> {
   const response = await deps.fetch(url, requestInit(signal));
   if (!response.ok) {
     await discardBody(response);

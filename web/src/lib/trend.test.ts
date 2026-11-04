@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { formatTrend } from "./trend";
 
 describe("formatTrend", () => {
-  test("sube names the centimeters and the previous date", () => {
+  test("Subió names the centimeters and the previous date", () => {
     expect(
       formatTrend({
         latestCm: 777,
@@ -11,10 +11,10 @@ describe("formatTrend", () => {
         previousCm: 765,
         previousDate: "2026-10-21",
       }),
-    ).toBe("sube 12 cm desde el 21/10");
+    ).toBe("Subió 12 cm desde el 21/10");
   });
 
-  test("baja names the centimeters and the previous date", () => {
+  test("Bajó names the centimeters and the previous date", () => {
     expect(
       formatTrend({
         latestCm: 777,
@@ -22,7 +22,7 @@ describe("formatTrend", () => {
         previousCm: 782,
         previousDate: "2026-10-21",
       }),
-    ).toBe("baja 5 cm desde el 21/10");
+    ).toBe("Bajó 5 cm desde el 21/10");
   });
 
   test("igual does not invent a centimeter delta", () => {
@@ -33,6 +33,6 @@ describe("formatTrend", () => {
         previousCm: 700,
         previousDate: "2026-10-21",
       }),
-    ).toBe("igual desde el 21/10");
+    ).toBe("Igual desde el 21/10");
   });
 });

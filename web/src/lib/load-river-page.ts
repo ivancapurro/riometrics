@@ -1,44 +1,42 @@
 import { warnIfClockSkew } from "./clock-skew";
 import { isInaReadFailure } from "./ina-failure";
-import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
-import { parseSeries18Text } from "./parse-series18";
-import { buildRiverPageView, unavailablePageView } from "./river-page-view";
+import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
+import { seriesObservationsUrl } from "./ina-urls";
+import type { LastReadingStore } from "./last-reading";
+import { parseSeriesText } from "./parse-series";
+import { buildRiverPageView, lastKnownPageView, unavailablePageView } from "./river-page-view";
 import { compareWithTrendBase } from "./trend";
-import type {
-  EmptyPageView,
-  FetchLike,
-  MorningReading,
-  RiverContentView,
-  SeriesReading,
-} from "./types";
+import type { City, EmptyPageView, MorningReading, RiverContentView, SeriesReading } from "./types";
 
-export type LoadRiverPageDeps = Series18FetchDeps & {
+export type LoadRiverPageDeps = InaFetchDeps & {
+  city: City;
   warn: (message: string) => void;
+  lastReadings: LastReadingStore;
 };
 
-export type RiverLoadRun = {
-  fetch: FetchLike;
-  now: () => Date;
-  warn: (message: string) => void;
+export type RiverLoadRun = LoadRiverPageDeps & {
   signal: AbortSignal;
   onView: (view: RiverContentView) => void;
-  timeoutMs?: number;
-  maxBytes?: number;
 };
 
 export async function loadRiverPage(deps: LoadRiverPageDeps): Promise<RiverContentView> {
   try {
-    const text = await fetchSeries18Text(deps);
+    const text = await fetchInaText(seriesRequest(deps));
     return presentSeriesText(text, deps);
   } catch (error) {
     if (deps.signal?.aborted === true) {
       throw error;
     }
     if (isInaReadFailure(error)) {
-      return unavailablePageView();
+      return failedReadView(deps);
     }
     throw error;
   }
+}
+
+function failedReadView(deps: LoadRiverPageDeps): RiverContentView {
+  const last = deps.lastReadings.read(deps.city.slug);
+  return last === null ? unavailablePageView() : lastKnownPageView(last, deps.now());
 }
 
 export async function runRiverLoad(input: RiverLoadRun): Promise<void> {
@@ -50,8 +48,12 @@ export async function runRiverLoad(input: RiverLoadRun): Promise<void> {
   }
 }
 
+function seriesRequest(deps: LoadRiverPageDeps): InaRequest {
+  return { ...deps, url: (now) => seriesObservationsUrl(deps.city.seriesId, now) };
+}
+
 function presentSeriesText(text: string, deps: LoadRiverPageDeps): RiverContentView {
-  const readings = parseSeries18Text(text, deps.now());
+  const readings = parseSeriesText(text, deps.city.seriesId, deps.now());
   return presentReadings(readings, deps);
 }
 
@@ -61,11 +63,13 @@ function presentReadings(
 ): RiverContentView {
   const chosen = compareWithTrendBase(readings);
   if (chosen.latest === null) {
-    return emptyAt(deps.now());
+    return emptyAt(deps);
   }
+  rememberLatest(chosen.latest, deps);
   const view = buildRiverPageView({
     reading: toMorning(chosen.latest),
     trendBase: toMorningOrNull(chosen.trendBase),
+    levels: deps.city.levels,
     now: deps.now(),
     verification: null,
   });
@@ -73,11 +77,20 @@ function presentReadings(
   return view;
 }
 
-function emptyAt(now: Date): EmptyPageView {
+function rememberLatest(latest: SeriesReading, deps: LoadRiverPageDeps): void {
+  deps.lastReadings.remember(deps.city.slug, {
+    centimeters: latest.centimeters,
+    calendarDate: latest.calendarDate,
+    levels: deps.city.levels,
+  });
+}
+
+function emptyAt(deps: LoadRiverPageDeps): EmptyPageView {
   return buildRiverPageView({
     reading: null,
     trendBase: null,
-    now,
+    levels: deps.city.levels,
+    now: deps.now(),
     verification: null,
   });
 }

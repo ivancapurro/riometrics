@@ -1,11 +1,14 @@
 import { describe, expect, test, vi } from "vitest";
-import { msAfterMorning, pageInput, reading } from "../test/builders";
+import { cityFactory, msAfterMorning, pageInput, reading, requireCity } from "../test/builders";
 import { morningAnchor } from "./art-time";
 import {
   EMPTY_READINGS_TEXT,
   MS_PER_DAY,
   MS_PER_HOUR,
   RECENT_AGE_LABEL,
+  STATUS_ALERT_TEXT,
+  STATUS_BELOW_TEXT,
+  STATUS_EVACUATION_TEXT,
   VERIFICATION_LABEL,
 } from "./constants";
 import { formatNumberUnit } from "./number-unit";
@@ -18,6 +21,7 @@ const READING_DATE = "2026-10-22";
 const FIFTY_ONE_DAY_READING = "2026-09-01";
 const FIFTY_ONE_DAYS = 51;
 const PREVIOUS = reading({ height: "7,65", calendarDate: "2026-10-21" });
+const LEVELS = cityFactory().levels;
 
 function asReading(view: RiverPageView) {
   expect(view.kind).toBe("reading");
@@ -32,11 +36,11 @@ describe("buildRiverPageView", () => {
     const view = asReading(buildRiverPageView(pageInput()));
 
     expect(view.heightLabel).toBe("7,77 m");
-    expect(view.statusLabel).toBe("Evacuación");
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10, hace ~16 h");
+    expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
+    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~16 h");
     expect(view.trendLine).toBeNull();
     expect(view.clockSkewMs).toBeNull();
-    expect(view.referenceLevelsLine).toBe(formatReferenceLevelsLine());
+    expect(view.referenceLevelsLine).toBe(formatReferenceLevelsLine(LEVELS));
     expect(view.verificationLine).toBe(`${VERIFICATION_LABEL}: 22/10 15:17 (ART)`);
     expect(view.staleWarning).toBeNull();
   });
@@ -44,7 +48,7 @@ describe("buildRiverPageView", () => {
   test("says the river rose 12 cm since the previous day", () => {
     const view = asReading(buildRiverPageView(pageInput({ trendBase: PREVIOUS })));
 
-    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
+    expect(view.trendLine).toBe("Subió 12 cm desde el 21/10");
   });
 
   test("says the river fell 5 cm since the previous day", () => {
@@ -54,7 +58,7 @@ describe("buildRiverPageView", () => {
       ),
     );
 
-    expect(view.trendLine).toBe("baja 5 cm desde el 21/10");
+    expect(view.trendLine).toBe("Bajó 5 cm desde el 21/10");
   });
 
   test("says the river is level with the previous day", () => {
@@ -64,7 +68,7 @@ describe("buildRiverPageView", () => {
       ),
     );
 
-    expect(view.trendLine).toBe("igual desde el 21/10");
+    expect(view.trendLine).toBe("Igual desde el 21/10");
   });
 
   test("keeps height and status when the reading is stale", () => {
@@ -76,9 +80,9 @@ describe("buildRiverPageView", () => {
 
     expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
     expect(view.heightLabel).toBe("7,77 m");
-    expect(view.statusLabel).toBe("Evacuación");
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10, hace ~34 h");
-    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
+    expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
+    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~34 h");
+    expect(view.trendLine).toBe("Subió 12 cm desde el 21/10");
   });
 
   test("does not warn at exactly 34 h", () => {
@@ -87,7 +91,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.staleWarning).toBeNull();
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10, hace ~34 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~34 h");
   });
 
   test("from 48 h the morning line is in days and the reading is stale", () => {
@@ -95,7 +99,7 @@ describe("buildRiverPageView", () => {
       buildRiverPageView(pageInput({ now: msAfterMorning(48 * MS_PER_HOUR) })),
     );
 
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10, hace 2 días");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace 2 días");
     expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
   });
 
@@ -118,7 +122,7 @@ describe("buildRiverPageView", () => {
       "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.",
     );
     expect(view.morningReadingLine).toBe(
-      `Lectura matinal del 01/09, hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")}`,
+      `Medido el 01/09 a las 6:00, hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")}`,
     );
   });
 
@@ -131,7 +135,7 @@ describe("buildRiverPageView", () => {
         ),
       );
 
-      expect(view.morningReadingLine).toBe(`Lectura matinal del 22/10, ${RECENT_AGE_LABEL}`);
+      expect(view.morningReadingLine).toBe(`Medido el 22/10 a las 6:00, ${RECENT_AGE_LABEL}`);
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(view.staleWarning).toBeNull();
       expect(view.heightLabel).toBe("7,77 m");
@@ -152,7 +156,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.heightLabel).toBe("7,77 m");
-    expect(view.statusLabel).toBe("Evacuación");
+    expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
     expect(view.staleWarning).toBeNull();
     expect(view.verificationLine).toBe(`${VERIFICATION_LABEL} falló: 22/10 15:17 (ART)`);
   });
@@ -194,16 +198,16 @@ describe("buildRiverPageView", () => {
     expect(view).toEqual({
       kind: "empty",
       emptyMessage: EMPTY_READINGS_TEXT,
-      referenceLevelsLine: formatReferenceLevelsLine(),
+      referenceLevelsLine: formatReferenceLevelsLine(LEVELS),
       verificationLine: null,
     });
   });
 
   test.each([
-    ["6,49", "6,49 m", "Normal"],
-    ["6,50", "6,50 m", "Alerta"],
-    ["6,99", "6,99 m", "Alerta"],
-    ["7,00", "7,00 m", "Evacuación"],
+    ["6,49", "6,49 m", STATUS_BELOW_TEXT],
+    ["6,50", "6,50 m", STATUS_ALERT_TEXT],
+    ["6,99", "6,99 m", STATUS_ALERT_TEXT],
+    ["7,00", "7,00 m", STATUS_EVACUATION_TEXT],
   ] as const)("maps %s to %s and %s", (height, heightLabel, statusLabel) => {
     const view = asReading(
       buildRiverPageView(
@@ -216,7 +220,44 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.heightLabel).toBe(heightLabel);
-    expect(view.statusLabel).toBe(statusLabel);
+    expect(view.status?.label).toBe(statusLabel);
     expect(view.verificationLine).toBeNull();
+  });
+});
+
+describe("buildRiverPageView by city", () => {
+  test("a city without levels shows the height and no status or level line", () => {
+    const view = asReading(buildRiverPageView(pageInput({ levels: null, trendBase: PREVIOUS })));
+
+    expect(view.heightLabel).toBe("7,77\u00a0m");
+    expect(view.status).toBeNull();
+    expect(view.referenceLevelsLine).toBeNull();
+    expect(view.trendLine).toBe("Subió 12\u00a0cm desde el 21/10");
+  });
+
+  test("the same height reads against the levels of the city it belongs to", () => {
+    const formosa = requireCity("formosa").levels;
+    const view = asReading(buildRiverPageView(pageInput({ levels: formosa })));
+
+    expect(view.status?.label).toBe(STATUS_BELOW_TEXT);
+    expect(view.referenceLevelsLine).toBe(formatReferenceLevelsLine(formosa));
+  });
+
+  test("an empty city without levels has no reference line", () => {
+    const view = buildRiverPageView(
+      pageInput({
+        reading: null,
+        levels: null,
+        now: msAfterMorning(MS_PER_HOUR),
+        verification: null,
+      }),
+    );
+
+    expect(view).toEqual({
+      kind: "empty",
+      emptyMessage: EMPTY_READINGS_TEXT,
+      referenceLevelsLine: null,
+      verificationLine: null,
+    });
   });
 });

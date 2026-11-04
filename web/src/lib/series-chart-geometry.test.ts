@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 
 import { shiftCalendarDate } from "./calendar-date";
-import { ALERT_HEIGHT_CM, EVACUATION_HEIGHT_CM } from "./constants";
 import {
   AXIS_FONT_SIZE,
   buildSeriesPlot,
@@ -15,6 +14,9 @@ import {
   type SeriesPlotInput,
   X_TICK_MIN_SPACING,
 } from "./series-chart-geometry";
+
+const ALERT_HEIGHT_CM = 650;
+const EVACUATION_HEIGHT_CM = 700;
 
 const TREND_TODAY_DATE = "2026-10-22";
 const TREND_MIN_SHARE = 0.3;

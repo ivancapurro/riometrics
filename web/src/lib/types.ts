@@ -1,4 +1,33 @@
-export type RiverStatusLabel = "Normal" | "Alerta" | "Evacuación";
+export type RiverStatusLevel = "below" | "alert" | "evacuation";
+
+export type RiverStatus = {
+  level: RiverStatusLevel;
+  label: string;
+};
+
+export type CityLevels = {
+  alertCm: number;
+  evacuationCm: number;
+};
+
+export type ForecastFormat = "tabprono-central" | "tabprono-paraguay";
+
+export type ForecastSource = {
+  format: ForecastFormat;
+  stationId: number;
+  stationName: string;
+  horizonDays: number;
+};
+
+export type City = {
+  slug: string;
+  name: string;
+  river: string;
+  province: string;
+  seriesId: number;
+  levels: CityLevels | null;
+  forecast: ForecastSource | null;
+};
 
 export type MorningReading = {
   height: string | number;
@@ -15,6 +44,7 @@ export type Verification = {
 export type BuildRiverPageInput = {
   reading: MorningReading | null;
   trendBase: MorningReading | null;
+  levels: CityLevels | null;
   now: Date;
   verification: Verification | null;
 };
@@ -25,24 +55,37 @@ export type SeriesReading = {
   calendarDate: string;
 };
 
+export type ForecastPoint = {
+  date: string;
+  lowerCm: number;
+  meanCm: number;
+  upperCm: number;
+};
+
+export type ForecastRun = {
+  issuedDate: string;
+  points: readonly ForecastPoint[];
+};
+
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 export type ReadingPageView = {
   kind: "reading";
   heightLabel: string;
-  statusLabel: RiverStatusLabel;
+  status: RiverStatus | null;
   morningReadingLine: string;
   trendLine: string | null;
-  referenceLevelsLine: string;
+  referenceLevelsLine: string | null;
   verificationLine: string | null;
   staleWarning: string | null;
+  notice: string | null;
   clockSkewMs: number | null;
 };
 
 export type EmptyPageView = {
   kind: "empty";
   emptyMessage: string;
-  referenceLevelsLine: string;
+  referenceLevelsLine: string | null;
   verificationLine: string | null;
 };
 

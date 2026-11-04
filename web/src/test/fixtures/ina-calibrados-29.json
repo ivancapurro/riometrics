@@ -1,0 +1,114 @@
+[
+  {
+    "schema": "Calibrado",
+    "id": 289,
+    "nombre": "tabprono_central",
+    "model_id": 60,
+    "modelo": "tabprono",
+    "activar": true,
+    "outputs": [],
+    "selected": false,
+    "out_id": [29],
+    "area_id": null,
+    "dt": {
+      "years": 0,
+      "months": 0,
+      "days": 1,
+      "hours": 0,
+      "minutes": 0,
+      "seconds": 0,
+      "milliseconds": 0
+    },
+    "t_offset": {
+      "years": 0,
+      "months": 0,
+      "days": 0,
+      "hours": 9,
+      "minutes": 0,
+      "seconds": 0,
+      "milliseconds": 0
+    },
+    "corrida": {
+      "id": 1241339,
+      "forecast_date": "2026-11-03T03:00:00.000Z",
+      "series": [
+        {
+          "series_table": "series",
+          "series_id": 3408,
+          "cor_id": 1241339,
+          "qualifier": "inferior",
+          "pronosticos": [
+            {
+              "timestart": "2026-11-03T03:00:00.000Z",
+              "timeend": "2026-11-03T03:00:00.000Z",
+              "valor": 4.44
+            },
+            {
+              "timestart": "2026-11-10T03:00:00.000Z",
+              "timeend": "2026-11-10T03:00:00.000Z",
+              "valor": 4.2
+            },
+            {
+              "timestart": "2026-11-17T03:00:00.000Z",
+              "timeend": "2026-11-17T03:00:00.000Z",
+              "valor": 4.2
+            }
+          ],
+          "tipo": "puntual",
+          "metadata": null
+        },
+        {
+          "series_table": "series",
+          "series_id": 3408,
+          "cor_id": 1241339,
+          "qualifier": "medio",
+          "pronosticos": [
+            {
+              "timestart": "2026-11-03T03:00:00.000Z",
+              "timeend": "2026-11-03T03:00:00.000Z",
+              "valor": 4.44
+            },
+            {
+              "timestart": "2026-11-10T03:00:00.000Z",
+              "timeend": "2026-11-10T03:00:00.000Z",
+              "valor": 4.56
+            },
+            {
+              "timestart": "2026-11-17T03:00:00.000Z",
+              "timeend": "2026-11-17T03:00:00.000Z",
+              "valor": 4.56
+            }
+          ],
+          "tipo": "puntual",
+          "metadata": null
+        },
+        {
+          "series_table": "series",
+          "series_id": 3408,
+          "cor_id": 1241339,
+          "qualifier": "superior",
+          "pronosticos": [
+            {
+              "timestart": "2026-11-03T03:00:00.000Z",
+              "timeend": "2026-11-03T03:00:00.000Z",
+              "valor": 4.44
+            },
+            {
+              "timestart": "2026-11-10T03:00:00.000Z",
+              "timeend": "2026-11-10T03:00:00.000Z",
+              "valor": 4.8
+            },
+            {
+              "timestart": "2026-11-17T03:00:00.000Z",
+              "timeend": "2026-11-17T03:00:00.000Z",
+              "valor": 4.8
+            }
+          ],
+          "tipo": "puntual",
+          "metadata": null
+        }
+      ],
+      "cal_id": 289
+    }
+  }
+]

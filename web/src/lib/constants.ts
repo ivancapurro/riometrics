@@ -1,11 +1,10 @@
+import type { City } from "./types";
+
 export const CENTIMETERS_PER_METER = 100;
 export const LEVEL_MIN_METERS = -2;
 export const LEVEL_MAX_METERS = 15;
 export const LEVEL_MIN_CM = LEVEL_MIN_METERS * CENTIMETERS_PER_METER;
 export const LEVEL_MAX_CM = LEVEL_MAX_METERS * CENTIMETERS_PER_METER;
-
-export const ALERT_HEIGHT_CM = 650;
-export const EVACUATION_HEIGHT_CM = 700;
 
 export const STALE_READING_AFTER_HOURS = 34;
 export const TREND_YESTERDAY_AGE_DAYS = 1;
@@ -23,10 +22,11 @@ export const MS_PER_MINUTE = 60 * MS_PER_SECOND;
 export const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
-export const SERIES_18_ID = 18;
-export const SERIES_18_ORIGIN = "https://alerta.ina.gob.ar";
-export const SERIES_18_OBSERVATIONS_PATH = "/a5/obs/puntual/series/18/observaciones";
-export const SERIES_18_LOOKBACK_DAYS = 90;
+export const INA_ORIGIN = "https://alerta.ina.gob.ar";
+export const INA_SERIES_PATH = "/a5/obs/puntual/series";
+export const INA_CALIBRADOS_PATH = "/a5/sim/calibrados";
+export const INA_CALIBRADOS_VARIABLE_ID = 2;
+export const OBSERVATIONS_LOOKBACK_DAYS = 90;
 
 /** Longest history window. One request covers every period; the client slices it. */
 export const HISTORY_LOOKBACK_DAYS = 365;
@@ -35,30 +35,26 @@ export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
 /** Provisional default (P-1.1). Change this constant to open on another period. */
 export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;
 
-export const HISTORY_TITLE = "Altura en los últimos días";
+export const HISTORY_TITLE = "Altura y tendencia";
 export const HISTORY_LOADING_TEXT = "Cargando el historial del INA.";
 export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.";
 export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
 export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";
-export const HISTORY_SOURCE_TEXT = "Fuente: INA, escala Paso de la Patria (serie 18).";
 
-export const FORECAST_19_URL =
-  "https://alerta.ina.gob.ar/a5/sim/calibrados?estacion_id=19&var_id=2&includeCorr=true";
 export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_diario";
 /** A forecast issued more than this many days before today gets the stale warning. */
 export const FORECAST_STALE_AFTER_DAYS = 8;
 
 export const FORECAST_TITLE = "Tendencia del INA";
-export const FORECAST_SCOPE_TEXT =
-  "Tendencia para Corrientes. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
+export const FORECAST_HORIZON_LEAD = "Tendencia a";
 export const FORECAST_EMITTED_LEAD = "Emitido por el INA el";
 export const FORECAST_STALE_LEAD = "Tendencia vieja: el INA no publicó una nueva desde el";
-export const FORECAST_NONE_TEXT = "No hay una tendencia vigente del INA para Corrientes.";
+export const FORECAST_EXPIRED_TEXT = "No hay una tendencia vigente del INA para esta ciudad";
+export const FORECAST_NOT_PUBLISHED_TEXT = "El INA no publica una tendencia para esta ciudad";
 export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
 export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
-export const FORECAST_SOURCE_TEXT = "Fuente: INA, tendencia para Corrientes.";
-export const TREND_CHART_LABEL_LEAD = "Tendencia del INA (Corrientes), emitida el";
+export const TREND_NOTE_LEAD = "Tendencia: INA, estación";
 export const TREND_SHOW_TEXT = "Mostrar tendencia";
 export const TREND_HIDE_TEXT = "Ocultar tendencia";
 
@@ -71,7 +67,18 @@ const KIBIBYTES_PER_MEBIBYTE = 1024;
 /** 2 MiB, the same INA body cap pinned for the server client. */
 export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
 
-export const PAGE_TITLE = "Río Paraná en Paso de la Patria";
+export const BRAND_NAME = "Riometrics";
+export const CITY_HEADLINE_LEAD = "Altura del río en";
+export const CITY_QUERY_PARAM = "ciudad";
+export const LAST_CITY_STORAGE_KEY = "riometrics.ciudad";
+export const LAST_READINGS_STORAGE_KEY = "riometrics.ultimas-lecturas";
+export const DEFAULT_CITY_SLUG = "paso-de-la-patria";
+
+export const ALERT_LEVEL_LABEL = "Alerta";
+export const EVACUATION_LEVEL_LABEL = "Evacuación";
+export const STATUS_BELOW_TEXT = "Debajo del nivel de alerta";
+export const STATUS_ALERT_TEXT = "Sobre nivel de alerta";
+export const STATUS_EVACUATION_TEXT = "Sobre nivel de evacuación";
 
 export const REFERENCE_SOURCE = "INA";
 export const RECENT_AGE_LABEL = "recién";
@@ -79,10 +86,182 @@ export const EMPTY_READINGS_TEXT = "El INA no tiene lecturas recientes";
 export const VERIFICATION_LABEL = "Última verificación";
 export const LOADING_TEXT = "Cargando la lectura del INA…";
 export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura del río.";
+export const LAST_KNOWN_NOTICE_TEXT =
+  "El INA no responde. Mostramos la última altura que vimos en este dispositivo.";
 export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
+export const MORNING_READING_LEAD = "Medido el";
+export const TREND_RISE_TEXT = "Subió";
+export const TREND_FALL_TEXT = "Bajó";
+export const TREND_LEVEL_TEXT = "Igual desde el";
+
+const PARANA = "Río Paraná";
+const PARAGUAY = "Río Paraguay";
+const URUGUAY = "Río Uruguay";
+
+/**
+ * Ciudades que se muestran, agrupadas por río. Niveles en centímetros, de
+ * /a5/obs/puntual/estaciones (nivel_alerta, nivel_evacuacion). Ids de serie
+ * verificados contra /a5/obs/puntual/series/{id}/observaciones.
+ */
+export const CITIES: readonly City[] = [
+  {
+    slug: "paso-de-la-patria",
+    name: "Paso de la Patria",
+    river: PARANA,
+    province: "Corrientes",
+    seriesId: 18,
+    levels: { alertCm: 650, evacuationCm: 700 },
+    forecast: {
+      format: "tabprono-central",
+      stationId: 19,
+      stationName: "Corrientes",
+      horizonDays: 14,
+    },
+  },
+  {
+    slug: "corrientes",
+    name: "Corrientes",
+    river: PARANA,
+    province: "Corrientes",
+    seriesId: 19,
+    levels: { alertCm: 650, evacuationCm: 700 },
+    forecast: {
+      format: "tabprono-central",
+      stationId: 19,
+      stationName: "Corrientes",
+      horizonDays: 14,
+    },
+  },
+  {
+    slug: "barranqueras",
+    name: "Barranqueras",
+    river: PARANA,
+    province: "Chaco",
+    seriesId: 20,
+    levels: { alertCm: 600, evacuationCm: 650 },
+    forecast: {
+      format: "tabprono-central",
+      stationId: 20,
+      stationName: "Barranqueras",
+      horizonDays: 14,
+    },
+  },
+  {
+    slug: "goya",
+    name: "Goya",
+    river: PARANA,
+    province: "Corrientes",
+    seriesId: 23,
+    levels: { alertCm: 520, evacuationCm: 570 },
+    forecast: { format: "tabprono-central", stationId: 23, stationName: "Goya", horizonDays: 14 },
+  },
+  {
+    slug: "parana",
+    name: "Paraná",
+    river: PARANA,
+    province: "Entre Ríos",
+    seriesId: 29,
+    levels: { alertCm: 470, evacuationCm: 500 },
+    forecast: { format: "tabprono-central", stationId: 29, stationName: "Paraná", horizonDays: 14 },
+  },
+  {
+    slug: "santa-fe",
+    name: "Santa Fe",
+    river: PARANA,
+    province: "Santa Fe",
+    seriesId: 30,
+    levels: { alertCm: 530, evacuationCm: 570 },
+    forecast: {
+      format: "tabprono-central",
+      stationId: 30,
+      stationName: "Santa Fe",
+      horizonDays: 14,
+    },
+  },
+  {
+    slug: "rosario",
+    name: "Rosario",
+    river: PARANA,
+    province: "Santa Fe",
+    seriesId: 34,
+    levels: { alertCm: 500, evacuationCm: 525 },
+    forecast: {
+      format: "tabprono-central",
+      stationId: 34,
+      stationName: "Rosario",
+      horizonDays: 14,
+    },
+  },
+  {
+    slug: "formosa",
+    name: "Formosa",
+    river: PARAGUAY,
+    province: "Formosa",
+    seriesId: 57,
+    levels: { alertCm: 780, evacuationCm: 830 },
+    forecast: {
+      format: "tabprono-paraguay",
+      stationId: 57,
+      stationName: "Formosa",
+      horizonDays: 8,
+    },
+  },
+  {
+    slug: "santo-tome",
+    name: "Santo Tomé",
+    river: URUGUAY,
+    province: "Corrientes",
+    seriesId: 68,
+    levels: { alertCm: 1150, evacuationCm: 1250 },
+    forecast: null,
+  },
+  {
+    slug: "paso-de-los-libres",
+    name: "Paso de los Libres",
+    river: URUGUAY,
+    province: "Corrientes",
+    seriesId: 72,
+    levels: { alertCm: 750, evacuationCm: 850 },
+    forecast: null,
+  },
+  {
+    slug: "concordia",
+    name: "Concordia",
+    river: URUGUAY,
+    province: "Entre Ríos",
+    seriesId: 79,
+    levels: { alertCm: 1100, evacuationCm: 1250 },
+    forecast: null,
+  },
+  {
+    slug: "concepcion-del-uruguay",
+    name: "Concepción del Uruguay",
+    river: URUGUAY,
+    province: "Entre Ríos",
+    seriesId: 81,
+    levels: { alertCm: 530, evacuationCm: 630 },
+    forecast: null,
+  },
+  {
+    slug: "gualeguaychu",
+    name: "Gualeguaychú",
+    river: URUGUAY,
+    province: "Entre Ríos",
+    seriesId: 99,
+    levels: { alertCm: 350, evacuationCm: 380 },
+    forecast: null,
+  },
+];
+
+export const CLIMATE_OUTLOOK_TITLE = "Perspectiva del clima";
+export const CLIMATE_OUTLOOK_DISCLAIMER =
+  "Es una perspectiva climática, no un pronóstico de altura.";
+/** Edit by hand each month. See docs/perspectiva-clima.md. */
+export const CLIMATE_OUTLOOK_UPDATED_ON = "2026-11-03";
+export const CLIMATE_OUTLOOK_UPDATE_LEAD = "Contenido actualizado a mano el";
 
 export type ClimateOutlookItem = {
   source: string;
@@ -92,12 +271,6 @@ export type ClimateOutlookItem = {
   linkText: string;
 };
 
-export const CLIMATE_OUTLOOK_TITLE = "Perspectiva del clima";
-export const CLIMATE_OUTLOOK_DISCLAIMER =
-  "Es una perspectiva climática, no un pronóstico de altura.";
-/** Edit by hand each month. See docs/perspectiva-clima.md. */
-export const CLIMATE_OUTLOOK_UPDATED_ON = "2026-11-03";
-export const CLIMATE_OUTLOOK_UPDATE_LEAD = "Contenido actualizado a mano el";
 export const CLIMATE_OUTLOOK_ITEMS: readonly ClimateOutlookItem[] = [
   {
     source: "Boletín de Perspectivas Hidroclimáticas, INA-SMN",

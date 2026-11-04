@@ -1,30 +1,40 @@
 import { artCalendarDate } from "./art-time";
 import { CENTIMETERS_PER_METER, LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants";
 import { InaPayloadError } from "./errors";
+import type { ForecastPoint, ForecastRun } from "./types";
 import { toUtcIso } from "./utc-instant";
-
-export type ForecastPoint = {
-  date: string;
-  lowerCm: number;
-  meanCm: number;
-  upperCm: number;
-};
-
-export type ForecastRun = {
-  issuedDate: string;
-  points: readonly ForecastPoint[];
-};
 
 type RawRecord = Record<string, unknown>;
 type Emission = { issuedAt: string; series: readonly unknown[] };
 type Band = ReadonlyMap<string, number>;
 type Bands = { lower: Band; mean: Band; upper: Band };
+type Qualifiers = { lower: string; mean: string; upper: string };
+type TabpronoFormat = { name: string; qualifiers: Qualifiers };
 
-export function parseForecast19(text: string): ForecastRun {
-  const emission = newestEmission(parseCalibrados(text));
+/** Corrida tabprono_central: Corrientes a Rosario, 14 días (hoy, +7, +14). */
+const CENTRAL_FORMAT: TabpronoFormat = {
+  name: "tabprono_central",
+  qualifiers: { lower: "inferior", mean: "medio", upper: "superior" },
+};
+/** Corrida tabprono_paraguay: Puerto Formosa, 8 días. El valor central es "main". */
+const PARAGUAY_FORMAT: TabpronoFormat = {
+  name: "tabprono_paraguay",
+  qualifiers: { lower: "inferior", mean: "main", upper: "superior" },
+};
+
+export function parseTabpronoCentral(text: string): ForecastRun {
+  return parseTabprono(text, CENTRAL_FORMAT);
+}
+
+export function parseTabpronoParaguay(text: string): ForecastRun {
+  return parseTabprono(text, PARAGUAY_FORMAT);
+}
+
+function parseTabprono(text: string, format: TabpronoFormat): ForecastRun {
+  const emission = newestEmission(parseCalibrados(text), format.name);
   return {
     issuedDate: artCalendarDate(new Date(emission.issuedAt)),
-    points: buildPoints(readBands(emission.series)),
+    points: buildPoints(readBands(emission.series, format.qualifiers)),
   };
 }
 
@@ -44,14 +54,21 @@ function parseJson(text: string): unknown {
   }
 }
 
-function newestEmission(calibrados: readonly unknown[]): Emission {
-  const emissions = calibrados.map(emissionOf).filter(isEmission);
+function newestEmission(calibrados: readonly unknown[], name: string): Emission {
+  const emissions = calibrados
+    .filter((item) => isNamed(item, name))
+    .map(emissionOf)
+    .filter(isEmission);
   if (emissions.length === 0) {
     throw new InaPayloadError("INA forecast has no corrida");
   }
   return emissions.reduce((newest, candidate) =>
     candidate.issuedAt > newest.issuedAt ? candidate : newest,
   );
+}
+
+function isNamed(item: unknown, name: string): boolean {
+  return isRecord(item) && item.nombre === name;
 }
 
 function emissionOf(item: unknown): Emission | null {
@@ -85,11 +102,11 @@ function seriesOf(value: unknown): readonly unknown[] {
   return value;
 }
 
-function readBands(series: readonly unknown[]): Bands {
+function readBands(series: readonly unknown[], qualifiers: Qualifiers): Bands {
   return {
-    lower: readBand(series, "inferior"),
-    mean: readBand(series, "medio"),
-    upper: readBand(series, "superior"),
+    lower: readBand(series, qualifiers.lower),
+    mean: readBand(series, qualifiers.mean),
+    upper: readBand(series, qualifiers.upper),
   };
 }
 

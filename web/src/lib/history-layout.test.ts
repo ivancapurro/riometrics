@@ -6,6 +6,6 @@ test("the series chart has no INA fetch of its own", () => {
 
   expect(source).not.toContain("fetch");
   expect(source).not.toContain("alerta.ina");
-  expect(source).not.toContain("parseSeries18");
+  expect(source).not.toContain("parseSeriesText");
   expect(source).not.toContain("riverStatus");
 });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { cityFactory, requireCity } from "../test/builders";
 import {
   HISTORY_DEFAULT_PERIOD_DAYS,
   HISTORY_EMPTY_PERIOD_TEXT,
@@ -8,15 +9,17 @@ import {
   HISTORY_LOADING_TEXT,
   HISTORY_LOOKBACK_DAYS,
   HISTORY_PERIOD_DAYS,
-  HISTORY_SOURCE_TEXT,
   HISTORY_TITLE,
 } from "./constants";
 import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
+  formatHistorySource,
   formatHistorySummary,
   historyLevelMarks,
 } from "./history-copy";
+
+const LEVELS = cityFactory().levels;
 
 describe("history copy", () => {
   test("the chart opens on 30 days until that constant changes", () => {
@@ -29,8 +32,8 @@ describe("history copy", () => {
     expect(HISTORY_LOOKBACK_DAYS).toBe(Math.max(...HISTORY_PERIOD_DAYS));
   });
 
-  test("the title is Altura en los últimos días", () => {
-    expect(HISTORY_TITLE).toBe("Altura en los últimos días");
+  test("the title is Altura y tendencia", () => {
+    expect(HISTORY_TITLE).toBe("Altura y tendencia");
   });
 
   test("the period buttons say 30, 90, and 365 días", () => {
@@ -40,10 +43,14 @@ describe("history copy", () => {
   });
 
   test("the level labels are Alerta 6,50 m and Evacuación 7,00 m", () => {
-    expect(historyLevelMarks().map((level) => level.label)).toEqual([
+    expect(historyLevelMarks(LEVELS).map((level) => level.label)).toEqual([
       "Alerta 6,50\u00A0m",
       "Evacuación 7,00\u00A0m",
     ]);
+  });
+
+  test("a city without levels draws no level marks", () => {
+    expect(historyLevelMarks(null)).toEqual([]);
   });
 
   test("the summary sentence names the maximum and the minimum", () => {
@@ -56,21 +63,33 @@ describe("history copy", () => {
   });
 
   test("a touched point reads DD/MM, the height, and the status", () => {
-    expect(formatHistoryPoint({ date: "2026-10-22", centimeters: 650 })).toBe(
-      "22/10: 6,50\u00A0m (Alerta)",
+    expect(formatHistoryPoint({ date: "2026-10-22", centimeters: 650 }, LEVELS)).toBe(
+      "22/10: 6,50\u00A0m (Sobre nivel de alerta)",
     );
-    expect(formatHistoryPoint({ date: "2026-10-21", centimeters: 700 })).toBe(
-      "21/10: 7,00\u00A0m (Evacuación)",
+    expect(formatHistoryPoint({ date: "2026-10-21", centimeters: 700 }, LEVELS)).toBe(
+      "21/10: 7,00\u00A0m (Sobre nivel de evacuación)",
     );
   });
 
-  test("the history error, the empty period, the gap note, and the source stay verbatim", () => {
+  test("a touched point in a city without levels shows only the height", () => {
+    expect(formatHistoryPoint({ date: "2026-10-22", centimeters: 650 }, null)).toBe(
+      "22/10: 6,50\u00A0m",
+    );
+  });
+
+  test("the source names the city and its series", () => {
+    expect(formatHistorySource(requireCity("paso-de-la-patria"))).toBe(
+      "Fuente: INA, escala Paso de la Patria (serie 18).",
+    );
+    expect(formatHistorySource(requireCity("goya"))).toBe("Fuente: INA, escala Goya (serie 23).");
+  });
+
+  test("the history error, the empty period, and the gap note stay verbatim", () => {
     expect(HISTORY_ERROR_TEXT).toBe("No se pudo cargar el historial del INA.");
     expect(HISTORY_EMPTY_PERIOD_TEXT).toBe("Sin lecturas del INA en este período.");
     expect(HISTORY_GAP_TEXT).toBe("Los cortes de la línea son días sin lectura del INA.");
     expect(HISTORY_GAP_TEXT).not.toContain("Sin datos");
     expect(HISTORY_EMPTY_PERIOD_TEXT).not.toContain("Sin datos");
-    expect(HISTORY_SOURCE_TEXT).toBe("Fuente: INA, escala Paso de la Patria (serie 18).");
   });
 
   test("the loading sentence is Cargando el historial del INA.", () => {

@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, test } from "vitest";
 
-import { rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, rawObservation, rawSeries } from "../test/builders";
 import { InaPayloadError } from "./errors";
-import { parseSeries18Text } from "./parse-series18";
+import { parseSeriesText } from "./parse-series";
 import { quoteValorNumbers } from "./quote-valor";
 import { compareWithTrendBase } from "./trend";
 import { toUtcIso } from "./utc-instant";
@@ -29,10 +31,21 @@ describe("quoteValorNumbers", () => {
   });
 });
 
-describe("parseSeries18Text", () => {
+const PASO_SERIES_ID = cityFactory().seriesId;
+const REAL_SERIES_NOW = new Date("2026-11-03T18:00:00.000Z");
+const REAL_SERIES_18 = readFileSync(
+  new URL("../test/fixtures/ina-observaciones-18.json", import.meta.url),
+  "utf8",
+);
+
+function parseReadings(body: string, now: Date) {
+  return parseSeriesText(body, PASO_SERIES_ID, now);
+}
+
+describe("parseSeriesText", () => {
   test("7,00 m is 700 cm and JSON numbers avoid the float trap", () => {
-    const comma = parseSeries18Text(rawSeries([rawObservation({ valorText: '"7,00"' })]), NOW);
-    const trapped = parseSeries18Text(
+    const comma = parseReadings(rawSeries([rawObservation({ valorText: '"7,00"' })]), NOW);
+    const trapped = parseReadings(
       rawSeries([
         rawObservation({ timestart: "2026-10-21T03:00:00.000Z", valorText: "4.10" }),
         rawObservation({ valorText: "1.15" }),
@@ -47,7 +60,7 @@ describe("parseSeries18Text", () => {
   });
 
   test("keeps inclusive bounds and discards levels outside -2..15 m", () => {
-    const readings = parseSeries18Text(
+    const readings = parseReadings(
       rawSeries([
         rawObservation({ timestart: "2026-10-19T03:00:00.000Z", valorText: "-2" }),
         rawObservation({ timestart: "2026-10-20T03:00:00.000Z", valorText: "15.00" }),
@@ -61,7 +74,7 @@ describe("parseSeries18Text", () => {
   });
 
   test("discards exponents, wrong series, missing zones, and future rows", () => {
-    const readings = parseSeries18Text(
+    const readings = parseReadings(
       rawSeries([
         rawObservation({ valorText: "1e1" }),
         rawObservation({
@@ -84,7 +97,7 @@ describe("parseSeries18Text", () => {
 
   test("does not keep HTML fields from INA", () => {
     const script = "<script>alert(1)</script>";
-    const readings = parseSeries18Text(
+    const readings = parseReadings(
       rawSeries([rawObservation({ valorText: "7.77", nombre: script })]),
       NOW,
     );
@@ -94,7 +107,7 @@ describe("parseSeries18Text", () => {
   });
 
   test("uses the later row when one day has two readings", () => {
-    const readings = parseSeries18Text(
+    const readings = parseReadings(
       rawSeries([
         rawObservation({ timestart: "2026-10-21T03:00:00.000Z", valorText: "7.00" }),
         rawObservation({ timestart: "2026-10-22T03:00:00.000Z", valorText: "7.10" }),
@@ -110,7 +123,7 @@ describe("parseSeries18Text", () => {
   });
 
   test("uses the last earlier reading within 7 days when yesterday is missing", () => {
-    const readings = parseSeries18Text(
+    const readings = parseReadings(
       rawSeries([
         rawObservation({ timestart: "2026-10-20T03:00:00.000Z", valorText: "7.50" }),
         rawObservation({ timestart: "2026-10-22T03:00:00.000Z", valorText: "7.77" }),
@@ -125,16 +138,43 @@ describe("parseSeries18Text", () => {
   });
 
   test("an empty array has no readings", () => {
-    expect(parseSeries18Text("[]", NOW)).toEqual([]);
+    expect(parseReadings("[]", NOW)).toEqual([]);
+  });
+
+  test.each([
+    ["series_id is text", '{"series_id":"18","timestart":"2026-10-22T03:00:00.000Z","valor":7.77}'],
+    ["timestart is not text", '{"series_id":18,"timestart":1700000000000,"valor":7.77}'],
+    ["valor is missing", '{"series_id":18,"timestart":"2026-10-22T03:00:00.000Z"}'],
+  ])("one row whose %s makes the whole payload a broken format", (_label, brokenRow) => {
+    const body = rawSeries([rawObservation({ valorText: "7.77" }), brokenRow]);
+
+    expect(() => parseReadings(body, NOW)).toThrow(InaPayloadError);
   });
 
   test("an array whose rows are all invalid has no readings", () => {
     const invalid = rawSeries([rawObservation({ valorText: "1e1" })]);
-    expect(parseSeries18Text(invalid, NOW)).toEqual([]);
+    expect(parseReadings(invalid, NOW)).toEqual([]);
   });
 
   test("a payload that is not an array is rejected", () => {
-    expect(() => parseSeries18Text('{"valor":7.77}', NOW)).toThrow(InaPayloadError);
-    expect(() => parseSeries18Text("not-json", NOW)).toThrow(InaPayloadError);
+    expect(() => parseReadings('{"valor":7.77}', NOW)).toThrow(InaPayloadError);
+    expect(() => parseReadings("not-json", NOW)).toThrow(InaPayloadError);
+  });
+
+  test("the real INA series 18 response parses one reading per day up to 03/11", () => {
+    const readings = parseReadings(REAL_SERIES_18, REAL_SERIES_NOW);
+
+    expect(readings).toHaveLength(91);
+    expect(readings.at(-1)).toEqual({
+      centimeters: 727,
+      observedAtUtc: "2026-11-03T03:00:00.000Z",
+      calendarDate: "2026-11-03",
+    });
+  });
+
+  test("the same response has no readings for another city's series", () => {
+    const readings = parseSeriesText(REAL_SERIES_18, 68, REAL_SERIES_NOW);
+
+    expect(readings).toEqual([]);
   });
 });

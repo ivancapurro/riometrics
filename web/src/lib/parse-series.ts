@@ -1,17 +1,21 @@
 import { artCalendarDate } from "./art-time";
-import { LEVEL_MAX_CM, LEVEL_MIN_CM, SERIES_18_ID } from "./constants";
+import { LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants";
 import { InaPayloadError, InvalidClockError, InvalidHeightError } from "./errors";
 import { parseHeightCentimeters } from "./height-centimeters";
 import { quoteValorNumbers } from "./quote-valor";
 import type { SeriesReading } from "./types";
 import { toUtcIso } from "./utc-instant";
 
-export function parseSeries18Text(body: string, now: Date): readonly SeriesReading[] {
+export function parseSeriesText(
+  body: string,
+  seriesId: number,
+  now: Date,
+): readonly SeriesReading[] {
   const payload = parsePayload(body);
   if (!Array.isArray(payload)) {
-    throw new InaPayloadError("INA series 18 payload must be an array");
+    throw new InaPayloadError("INA series payload must be an array");
   }
-  return collectReadings(payload, now);
+  return collectReadings(payload, seriesId, now);
 }
 
 function parsePayload(body: string): unknown {
@@ -25,10 +29,14 @@ function parsePayload(body: string): unknown {
   }
 }
 
-function collectReadings(payload: readonly unknown[], now: Date): SeriesReading[] {
+function collectReadings(
+  payload: readonly unknown[],
+  seriesId: number,
+  now: Date,
+): SeriesReading[] {
   const readings: SeriesReading[] = [];
   for (const item of payload) {
-    const reading = acceptItem(item, now);
+    const reading = acceptItem(item, seriesId, now);
     if (reading !== null) {
       readings.push(reading);
     }
@@ -37,19 +45,39 @@ function collectReadings(payload: readonly unknown[], now: Date): SeriesReading[
   return readings;
 }
 
-function acceptItem(item: unknown, now: Date): SeriesReading | null {
-  if (!isRecord(item) || item.series_id !== SERIES_18_ID) {
+type SeriesRow = { series_id: number; timestart: string; valor: unknown };
+
+function acceptItem(item: unknown, seriesId: number, now: Date): SeriesReading | null {
+  const row = seriesRow(item);
+  if (row.series_id !== seriesId) {
     return null;
   }
-  const observedAtUtc = observedAt(item.timestart);
+  const observedAtUtc = observedAt(row.timestart);
   if (observedAtUtc === null || isFuture(observedAtUtc, now)) {
     return null;
   }
-  const centimeters = centimetersInRange(item.valor);
+  const centimeters = centimetersInRange(row.valor);
   if (centimeters === null) {
     return null;
   }
   return readingFrom(centimeters, observedAtUtc);
+}
+
+/** A row without the INA fields means the format changed: the whole payload is refused. */
+function seriesRow(item: unknown): SeriesRow {
+  if (!isSeriesRow(item)) {
+    throw new InaPayloadError("INA series row does not have the expected fields");
+  }
+  return item;
+}
+
+function isSeriesRow(value: unknown): value is SeriesRow {
+  return (
+    isRecord(value) &&
+    typeof value.series_id === "number" &&
+    typeof value.timestart === "string" &&
+    "valor" in value
+  );
 }
 
 function readingFrom(centimeters: number, observedAtUtc: string): SeriesReading {

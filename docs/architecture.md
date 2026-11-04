@@ -4,9 +4,9 @@ riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output:
 
 ## Lectura del INA
 
-`RiverLive` (`web/src/components/river-live.tsx`) corre en el navegador. Pide el texto con `fetchSeries18Text` (`web/src/lib/ina-fetch.ts`).
+`RiverLive` (`web/src/components/river-live.tsx`) corre en el navegador. Pide el texto con `fetchInaText` (`web/src/lib/ina-fetch.ts`), con la URL de la ciudad elegida.
 
-La URL es la serie 18: `https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones`, con `timestart` y `timeend` de los últimos 90 días de calendario ART (`SERIES_18_LOOKBACK_DAYS` en `web/src/lib/constants.ts`, armada en `web/src/lib/series18-url.ts`). Tiene que ser `https`. El GET manda `credentials: "omit"`, `referrerPolicy: "no-referrer"` y `accept: application/json`.
+La URL es la serie de la ciudad: `https://alerta.ina.gob.ar/a5/obs/puntual/series/{seriesId}/observaciones`, con `timestart` y `timeend` de los últimos 90 días de calendario ART (`OBSERVATIONS_LOOKBACK_DAYS` en `web/src/lib/constants.ts`, armada en `web/src/lib/ina-urls.ts`). El id sale de `CITIES`. Tiene que ser `https`. El GET manda `credentials: "omit"`, `referrerPolicy: "no-referrer"` y `accept: application/json`.
 
 El tope del cuerpo es `INA_MAX_BYTES`: 2 MiB (`2 * 1024 * 1024` en `web/src/lib/constants.ts`). `readCappedBytes` (`web/src/lib/read-capped-body.ts`) lo aplica así:
 
@@ -36,7 +36,8 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 
 - sin sinks de HTML, fijado por Biome (`noDangerouslySetInnerHtml`) y por `web/src/lib/text-only.test.ts`
 - render de texto, no de HTML
-- la página no toma texto del usuario
+- el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
+- en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
 - el contenido es el export estático
 - `connect-src` tiene un solo origen, `https://alerta.ina.gob.ar`
 - `form-action 'none'` y `object-src 'none'`

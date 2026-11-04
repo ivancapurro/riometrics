@@ -1,27 +1,32 @@
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import {
-  FORECAST_19_URL,
   FORECAST_ERROR_TEXT,
   HISTORY_ERROR_TEXT,
   INA_UNAVAILABLE_TEXT,
   RETRY_LABEL,
 } from "../lib/constants";
+import { calibradosUrl } from "../lib/ina-urls";
 import type { FetchLike } from "../lib/types";
-import { rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, rawObservation, rawSeries } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const now = () => NOW;
 const warn = () => undefined;
+const CORRIENTES_FORECAST_URL = calibradosUrl(19);
 const SHORT_TIMEOUT_MS = 20;
 const HISTORY_START = "2025-10-22";
 const MAIN_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
 ]);
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 afterEach(() => {
   cleanup();
@@ -37,6 +42,7 @@ test.each([
   async (_label, historyFetch) => {
     render(
       <RiverBoard
+        city={cityFactory()}
         fetch={splitFetch(historyFetch)}
         now={now}
         warn={warn}
@@ -63,6 +69,7 @@ test.each([
 test("when the forecast fails the height and the history stay as they are", async () => {
   render(
     <RiverBoard
+      city={cityFactory()}
       fetch={splitFetch(okHistoryFetch())}
       now={now}
       warn={warn}
@@ -83,7 +90,15 @@ test("when the main reading also fails the page says INA no responde and draws n
   const fetch: FetchLike = async () => {
     throw new TypeError("offline");
   };
-  render(<RiverBoard fetch={fetch} now={now} warn={warn} timeoutMs={SHORT_TIMEOUT_MS} />);
+  render(
+    <RiverBoard
+      city={cityFactory()}
+      fetch={fetch}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
 
   expect((await screen.findByTestId("ina-unavailable")).textContent).toBe(INA_UNAVAILABLE_TEXT);
   expect((await screen.findByTestId("history-error")).textContent).toBe(HISTORY_ERROR_TEXT);
@@ -95,7 +110,7 @@ test("when the main reading also fails the page says INA no responde and draws n
 
 function splitFetch(history: FetchLike): FetchLike {
   return async (url, init) => {
-    if (url === FORECAST_19_URL) {
+    if (url === CORRIENTES_FORECAST_URL) {
       return new Response("no", { status: 500 });
     }
     if (new URL(url).searchParams.get("timestart") === HISTORY_START) {

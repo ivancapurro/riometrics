@@ -31,7 +31,7 @@ const TREND_STROKE_WIDTH = 1.5;
 const RULE_STROKE_WIDTH = 1;
 const TODAY_LABEL_INSET = 4;
 const TODAY_LABEL_LIFT = 11;
-const TODAY_LABEL_TEXT = "hoy";
+const TODAY_LABEL_TEXT = "Hoy";
 
 export type SeriesChartProps = {
   points: readonly ChartDatum[];
@@ -64,21 +64,21 @@ function MeasuredChart({ chart }: { chart: SeriesChartProps }) {
   const plot = buildSeriesPlot({ ...chart, width });
   return (
     <>
-      <TrendCaption trend={plot.trend} />
       <div className="series-chart-plot" ref={ref}>
         <ChartSvg plot={plot} chart={chart} />
         <ChartKeyboard plot={plot} chart={chart} />
       </div>
+      <TrendNote trend={plot.trend} />
     </>
   );
 }
 
-function TrendCaption({ trend }: { trend: PlacedTrend | null }) {
+function TrendNote({ trend }: { trend: PlacedTrend | null }) {
   if (trend === null) {
     return null;
   }
   return (
-    <p className="series-trend-caption" data-testid="series-trend-label">
+    <p className="series-trend-note" data-testid="series-trend-label">
       {trend.label}
     </p>
   );

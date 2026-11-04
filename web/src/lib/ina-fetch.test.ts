@@ -1,6 +1,6 @@
 import { describe, expect, type MockInstance, test, vi } from "vitest";
 
-import { rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, rawObservation, rawSeries } from "../test/builders";
 import {
   InaBodyTooLargeError,
   InaHttpError,
@@ -8,8 +8,8 @@ import {
   InaPayloadError,
   InaTimeoutError,
 } from "./errors";
-import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
-import { series18HistoryObservationsUrl } from "./series18-url";
+import { fetchInaText, type InaRequest } from "./ina-fetch";
+import { seriesHistoryUrl, seriesObservationsUrl } from "./ina-urls";
 import type { FetchLike } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -25,14 +25,21 @@ const HTTP_ERROR_STATUS = 503;
 
 type Captured = { url: string; init: RequestInit };
 
-function deps(fetch: FetchLike, extra: Partial<Series18FetchDeps> = {}): Series18FetchDeps {
-  return { fetch, now: () => NOW, ...extra };
+const PASO_SERIES_ID = cityFactory().seriesId;
+
+function deps(fetch: FetchLike, extra: Partial<InaRequest> = {}): InaRequest {
+  return {
+    fetch,
+    now: () => NOW,
+    url: (now) => seriesObservationsUrl(PASO_SERIES_ID, now),
+    ...extra,
+  };
 }
 
-describe("fetchSeries18Text", () => {
+describe("fetchInaText", () => {
   test("omits credentials, stays on https, and sends no referrer", async () => {
     const captured: Captured[] = [];
-    const text = await fetchSeries18Text(deps(recordingFetch(captured, BODY)));
+    const text = await fetchInaText(deps(recordingFetch(captured, BODY)));
     const call = captured[0];
 
     expect(text).toBe(BODY);
@@ -59,7 +66,7 @@ describe("fetchSeries18Text", () => {
       return new Response(BODY, { status: 200 });
     };
 
-    const text = await fetchSeries18Text(deps(fetch));
+    const text = await fetchInaText(deps(fetch));
 
     expect(text).toBe(BODY);
     expect(calls).toBe(ATTEMPTS_WITH_ONE_RETRY);
@@ -75,7 +82,7 @@ describe("fetchSeries18Text", () => {
       throw new TypeError("offline");
     };
 
-    await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaNetworkError);
+    await expect(fetchInaText(deps(fetch))).rejects.toBeInstanceOf(InaNetworkError);
     expect(calls).toBe(ATTEMPTS_WITH_ONE_RETRY);
   });
 
@@ -86,7 +93,7 @@ describe("fetchSeries18Text", () => {
       return new Response("no", { status: 503 });
     };
 
-    await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
+    await expect(fetchInaText(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
     expect(calls).toBe(SINGLE_ATTEMPT);
   });
 
@@ -97,7 +104,7 @@ describe("fetchSeries18Text", () => {
       return new Response("missing", { status: 404 });
     };
 
-    await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
+    await expect(fetchInaText(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
     expect(calls).toBe(SINGLE_ATTEMPT);
   });
 
@@ -110,7 +117,7 @@ describe("fetchSeries18Text", () => {
     };
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      await expect(fetchSeries18Text(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
+      await expect(fetchInaText(deps(fetch))).rejects.toBeInstanceOf(InaHttpError);
       expect(calls).toBe(SINGLE_ATTEMPT);
       expect(logged).toHaveBeenCalledWith(cancelError);
     } finally {
@@ -126,9 +133,9 @@ describe("fetchSeries18Text", () => {
       throw new Error("the abort should have rejected first");
     };
 
-    await expect(
-      fetchSeries18Text(deps(fetch, { timeoutMs: SHORT_TIMEOUT_MS })),
-    ).rejects.toBeInstanceOf(InaTimeoutError);
+    await expect(fetchInaText(deps(fetch, { timeoutMs: SHORT_TIMEOUT_MS }))).rejects.toBeInstanceOf(
+      InaTimeoutError,
+    );
     expect(calls).toBe(ATTEMPTS_WITH_ONE_RETRY);
   });
 
@@ -141,7 +148,7 @@ describe("fetchSeries18Text", () => {
       return new Response(BODY, { status: 200 });
     };
 
-    await expect(fetchSeries18Text(deps(fetch, { signal: controller.signal }))).rejects.toThrow();
+    await expect(fetchInaText(deps(fetch, { signal: controller.signal }))).rejects.toThrow();
     expect(calls).toBe(0);
   });
 
@@ -154,7 +161,7 @@ describe("fetchSeries18Text", () => {
       throw new TypeError("failed");
     };
 
-    await expect(fetchSeries18Text(deps(fetch, { signal: controller.signal }))).rejects.toThrow(
+    await expect(fetchInaText(deps(fetch, { signal: controller.signal }))).rejects.toThrow(
       TypeError,
     );
     expect(calls).toBe(SINGLE_ATTEMPT);
@@ -172,7 +179,7 @@ describe("fetchSeries18Text", () => {
       const fetch: FetchLike = async () => new Response(stream, { status: 200 });
 
       await expect(
-        fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
+        fetchInaText(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
       ).rejects.toBeInstanceOf(InaBodyTooLargeError);
       expect(parse).not.toHaveBeenCalled();
     } finally {
@@ -187,7 +194,7 @@ describe("fetchSeries18Text", () => {
         new Response("[]", { status: 200, headers: { "content-length": "999999" } });
 
       await expect(
-        fetchSeries18Text(deps(fetch, { maxBytes: DECLARED_LENGTH_CAP_BYTES })),
+        fetchInaText(deps(fetch, { maxBytes: DECLARED_LENGTH_CAP_BYTES })),
       ).rejects.toBeInstanceOf(InaBodyTooLargeError);
       expect(parse).not.toHaveBeenCalled();
     } finally {
@@ -198,7 +205,7 @@ describe("fetchSeries18Text", () => {
   test("accepts a body that is exactly at the cap", async () => {
     const fetch: FetchLike = async () => new Response("[]", { status: 200 });
 
-    await expect(fetchSeries18Text(deps(fetch, { maxBytes: EXACT_CAP_BYTES }))).resolves.toBe("[]");
+    await expect(fetchInaText(deps(fetch, { maxBytes: EXACT_CAP_BYTES }))).resolves.toBe("[]");
   });
 
   test("reports bytes that are not UTF-8 as a payload error", async () => {
@@ -210,9 +217,9 @@ describe("fetchSeries18Text", () => {
     });
     const fetch: FetchLike = async () => new Response(stream, { status: 200 });
 
-    await expect(
-      fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
-    ).rejects.toBeInstanceOf(InaPayloadError);
+    await expect(fetchInaText(deps(fetch, { maxBytes: STREAM_CAP_BYTES }))).rejects.toBeInstanceOf(
+      InaPayloadError,
+    );
   });
 
   test("does not retry an oversized body", async () => {
@@ -223,7 +230,7 @@ describe("fetchSeries18Text", () => {
     };
 
     await expect(
-      fetchSeries18Text(deps(fetch, { maxBytes: DECLARED_LENGTH_CAP_BYTES })),
+      fetchInaText(deps(fetch, { maxBytes: DECLARED_LENGTH_CAP_BYTES })),
     ).rejects.toBeInstanceOf(InaBodyTooLargeError);
     expect(calls).toBe(SINGLE_ATTEMPT);
   });
@@ -235,19 +242,19 @@ describe("fetchSeries18Text", () => {
       return new Response(invalidUtf8(), { status: 200 });
     };
 
-    await expect(
-      fetchSeries18Text(deps(fetch, { maxBytes: STREAM_CAP_BYTES })),
-    ).rejects.toBeInstanceOf(InaPayloadError);
+    await expect(fetchInaText(deps(fetch, { maxBytes: STREAM_CAP_BYTES }))).rejects.toBeInstanceOf(
+      InaPayloadError,
+    );
     expect(calls).toBe(SINGLE_ATTEMPT);
   });
 });
 
-describe("fetchSeries18Text history URL", () => {
+describe("fetchInaText history URL", () => {
   test("uses an injected observations URL and still omits credentials", async () => {
     const captured: Captured[] = [];
-    const historyUrl = series18HistoryObservationsUrl(NOW);
-    const text = await fetchSeries18Text(
-      deps(recordingFetch(captured, BODY), { observationsUrl: () => historyUrl }),
+    const historyUrl = seriesHistoryUrl(PASO_SERIES_ID, NOW);
+    const text = await fetchInaText(
+      deps(recordingFetch(captured, BODY), { url: () => historyUrl }),
     );
 
     expect(text).toBe(BODY);
@@ -258,7 +265,7 @@ describe("fetchSeries18Text history URL", () => {
   });
 });
 
-describe("fetchSeries18Text without AbortSignal.any", () => {
+describe("fetchInaText without AbortSignal.any", () => {
   const hangMs = SHORT_TIMEOUT_MS * HANG_TIMEOUT_MULTIPLIER;
 
   test("fetches when AbortSignal.any is missing and removes the abort listeners", async () => {
@@ -319,9 +326,9 @@ async function withAbortSpies(
   }
 }
 
-function fetchLinked(fetch: FetchLike, extra: Partial<Series18FetchDeps> = {}): Promise<string> {
+function fetchLinked(fetch: FetchLike, extra: Partial<InaRequest> = {}): Promise<string> {
   const controller = new AbortController();
-  return fetchSeries18Text(deps(fetch, { signal: controller.signal, ...extra }));
+  return fetchInaText(deps(fetch, { signal: controller.signal, ...extra }));
 }
 
 function okFetch(): FetchLike {

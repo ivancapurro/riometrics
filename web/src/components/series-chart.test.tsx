@@ -5,7 +5,6 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { shiftCalendarDate } from "../lib/calendar-date";
-import { EVACUATION_HEIGHT_CM } from "../lib/constants";
 import {
   buildSeriesPlot,
   type ChartDatum,
@@ -14,7 +13,9 @@ import {
 } from "../lib/series-chart-geometry";
 import { SeriesChart, type SeriesChartProps } from "./series-chart";
 
-const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
+const EVACUATION_HEIGHT_CM = 700;
+
+const TREND_LABEL = "Tendencia: INA, estación Corrientes, publicada el 22/10";
 const TREND: ChartTrend = {
   todayDate: "2026-10-22",
   label: TREND_LABEL,
@@ -153,7 +154,7 @@ test("the today line and its label are drawn only when a trend is shown", () => 
   const { unmount } = render(<SeriesChart {...chartProps(GAP_POINTS, TREND)} />);
 
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
-  expect(document.body.textContent).toContain("hoy");
+  expect(document.body.textContent).toContain("Hoy");
   unmount();
 
   render(<SeriesChart {...chartProps(GAP_POINTS)} />);
