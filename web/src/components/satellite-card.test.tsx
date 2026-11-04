@@ -36,7 +36,17 @@ function frame(container: HTMLElement): HTMLElement {
 }
 
 function labelText(side: "dry" | "flood"): string | null | undefined {
-  return document.querySelector(`.satellite-label-${side}`)?.textContent;
+  return document.querySelector(`.satellite-label-${side} .satellite-label-height`)?.textContent;
+}
+
+function markerPercents(
+  container: HTMLElement,
+): Array<{ name: string; left: string; top: string }> {
+  return Array.from(container.querySelectorAll<HTMLElement>(".satellite-marker")).map((marker) => ({
+    name: marker.textContent ?? "",
+    left: marker.style.left,
+    top: marker.style.top,
+  }));
 }
 
 function imageIn(container: HTMLElement, side: "dry" | "flood"): HTMLImageElement | null {
@@ -72,22 +82,31 @@ describe("the comparator markup", () => {
     expect(dry?.alt).toContain(`Altura en Paso de la Patria: 0,42${NBSP}m.`);
   });
 
-  test("the labels put the date and the height of the city on each side", () => {
+  test("the labels show the city's own height with its arrow, and the date under it", () => {
     renderCity("corrientes");
 
-    expect(labelText("dry")).toBe(`Bajante · 22/01/2022 · Corrientes 0,07${NBSP}m`);
-    expect(labelText("flood")).toBe(`Crecida · 22/01/2016 · Corrientes 7,37${NBSP}m`);
+    expect(labelText("dry")).toBe(`◀ Bajante · 0,07${NBSP}m`);
+    expect(labelText("flood")).toBe(`Crecida · 7,37${NBSP}m ▶`);
+    expect(document.querySelector(".satellite-label-dry .satellite-label-date")?.textContent).toBe(
+      "22/01/2022",
+    );
+    expect(
+      document.querySelector(".satellite-label-flood .satellite-label-date")?.textContent,
+    ).toBe("22/01/2016");
   });
 
-  test("the attribution is the Worldview credit, with one link per date opening in a new tab", () => {
+  test("the lead names the city and both years, and the footer is one line with the Worldview links", () => {
     renderCity("paso-de-la-patria");
     const attribution = document.querySelector(".satellite-attribution");
     const links = within(attribution as HTMLElement).getAllByRole("link");
 
-    expect(attribution?.textContent).toBe(
-      "Imágenes: NASA Worldview (ver 22/01/2022 · ver 22/01/2016)",
+    expect(document.querySelector(".satellite-card-lead")?.textContent).toBe(
+      "Paso de la Patria con el río bajo (2022) y crecido (2016). Mové la barra.",
     );
-    expect(links.map((link) => link.textContent)).toEqual(["ver 22/01/2022", "ver 22/01/2016"]);
+    expect(attribution?.textContent).toBe(
+      "NASA Worldview (2022 · 2016) · alturas INA, serie 18 · puede haber nubes",
+    );
+    expect(links.map((link) => link.textContent)).toEqual(["2022", "2016"]);
     for (const link of links) {
       expect(link.getAttribute("target")).toBe("_blank");
       expect(link.getAttribute("rel")).toBe("noopener noreferrer");
@@ -100,15 +119,58 @@ describe("the comparator markup", () => {
     );
   });
 
-  test("the negative note appears for a pair with a negative height, and not for Paso", () => {
-    renderCity("santa-fe");
-    expect(screen.getByText(/altura negativa quiere decir/, { exact: false })).toBeTruthy();
-    cleanup();
+  test("a negative height keeps its minus sign and the card has no note under the footer", () => {
+    const { container } = renderCity("santa-fe");
 
-    renderCity("paso-de-la-patria");
-    expect(screen.queryByText(/altura negativa quiere decir/)).toBeNull();
+    expect(labelText("dry")).toBe(`◀ Bajante · -0,22${NBSP}m`);
+    expect(container.querySelector(".satellite-card-note")).toBeNull();
+    expect(container.querySelector(".satellite-card-caption")).toBeNull();
   });
 });
+
+describe("the layout of the section", () => {
+  test("the Bajante and Crecida labels sit under the image, outside its frame", () => {
+    const { container } = renderCity("paso-de-la-patria");
+
+    expect(frame(container).contains(container.querySelector(".satellite-labels"))).toBe(false);
+    expect(container.querySelector(".satellite-labels")).not.toBeNull();
+  });
+
+  test("the place marks are hidden from assistive technology and sit inside the image", () => {
+    const { container } = renderCity("paso-de-la-patria");
+    const marks = container.querySelectorAll(".satellite-marker");
+
+    expect(marks).toHaveLength(3);
+    for (const mark of marks) {
+      expect(mark.getAttribute("aria-hidden")).toBe("true");
+    }
+    for (const { left, top } of markerPercents(container)) {
+      expect(inPercentRange(left)).toBe(true);
+      expect(inPercentRange(top)).toBe(true);
+    }
+  });
+
+  test("the marks name Paso de la Patria and Corrientes, and the river", () => {
+    const { container } = renderCity("corrientes");
+
+    expect(markerPercents(container).map((mark) => mark.name)).toEqual([
+      "Paso de la Patria",
+      "Corrientes",
+      "río Paraná",
+    ]);
+  });
+
+  test("the markup has no style attribute, because the CSP blocks inline styles", () => {
+    const html = renderToStaticMarkup(<SatelliteCard city={requireCity("paso-de-la-patria")} />);
+
+    expect(html).not.toContain(" style=");
+  });
+});
+
+function inPercentRange(value: string): boolean {
+  const percent = Number.parseFloat(value);
+  return value.endsWith("%") && percent >= 0 && percent <= 100;
+}
 
 describe("the comparator from the keyboard", () => {
   test("the arrow keys move the division by 5 percent and show it in the frame", () => {

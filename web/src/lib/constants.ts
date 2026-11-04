@@ -124,27 +124,28 @@ export const ENSO_VERY_LIKELY_PERCENT = 70;
 export const ENSO_NOT_A_FORECAST_TEXT =
   "No es un pronóstico del río: es una tendencia. Para la altura de hoy mirá el gráfico de arriba.";
 export const ENSO_SOURCE_LEAD = "Dato de NOAA (EE. UU.), actualizado el";
+export const ENSO_SOURCE_LINK_TEXT = "Fuente: NOAA, ENSO Diagnostic Discussion";
 export const ENSO_NEXT_UPDATE_LEAD = "Próxima actualización:";
 
 export const SATELLITE_TITLE = "El río desde el satélite";
-export const SATELLITE_LEAD =
-  "La misma zona en la bajante de 2022 y en la crecida de 2016. Mové la barra para comparar.";
+export const SATELLITE_LEAD_LOW_TEXT = "con el río bajo";
+export const SATELLITE_LEAD_HIGH_TEXT = "y crecido";
+export const SATELLITE_LEAD_TAIL = "Mové la barra.";
 export const SATELLITE_DRY_LEAD = "Bajante";
 export const SATELLITE_FLOOD_LEAD = "Crecida";
+export const SATELLITE_DRY_MARK = "◀";
+export const SATELLITE_FLOOD_MARK = "▶";
 export const SATELLITE_LABEL_SEPARATOR = " · ";
+export const SATELLITE_RIVER_LABEL = "río Paraná";
 export const SATELLITE_COMPARE_LEAD = "Comparar bajante del";
 export const SATELLITE_COMPARE_JOIN = "y crecida del";
 export const SATELLITE_IMAGE_ALT_LEAD = "Imagen de satélite del río Paraná en";
 export const SATELLITE_IMAGE_ERROR_LEAD = "No se pudo cargar la imagen del";
 export const SATELLITE_ALL_ERROR_TEXT = "No se pudieron cargar las imágenes de satélite.";
-export const SATELLITE_CAPTION_TEXT =
-  "Imágenes tomadas por satélite el día indicado. Puede haber nubes. Las alturas son del INA para ese día.";
-export const SATELLITE_NEGATIVE_NOTE_TEXT =
-  "Una altura negativa quiere decir que el agua estaba por debajo del cero de la escala.";
-export const SATELLITE_ATTRIBUTION_LEAD = "Imágenes: NASA Worldview";
-export const SATELLITE_VIEW_LINK_LEAD = "ver";
+export const SATELLITE_ATTRIBUTION_LEAD = "NASA Worldview";
 export const SATELLITE_ATTRIBUTION_SEPARATOR = " · ";
-export const SATELLITE_SOURCE_LEAD = "Alturas: INA, serie";
+export const SATELLITE_SOURCE_LEAD = "alturas INA, serie";
+export const SATELLITE_CLOUD_TEXT = "puede haber nubes";
 export const SATELLITE_SOURCES_LINE =
   "Imágenes satelitales: NASA Worldview, capa MODIS Terra Corrected Reflectance (True Color). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Alturas: INA.";
 export const SATELLITE_IMAGE_WIDTH = 712;

@@ -10,6 +10,8 @@
   --color-red: #9b1c1c;
   --color-aguada: #b9dae4;
   --color-grid: #d3dce1;
+  --color-pin: #e8b923;
+  --color-shadow: #000;
 
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
@@ -312,10 +314,7 @@ a:focus-visible,
 .river-upstream-note,
 .river-upstream-source,
 .enso-card-source,
-.satellite-attribution,
-.satellite-card-caption,
-.satellite-card-note,
-.satellite-card-source {
+.satellite-attribution {
   margin: var(--space-sm) 0 0;
   color: var(--color-muted);
   font-size: var(--text-note);
@@ -324,9 +323,7 @@ a:focus-visible,
 
 .enso-card-text,
 .enso-card-source,
-.satellite-card-caption,
-.satellite-card-note,
-.satellite-card-source {
+.satellite-attribution {
   max-width: var(--measure);
 }
 
@@ -346,12 +343,22 @@ a:focus-visible,
   --split: 50%;
   position: relative;
   width: 100%;
-  max-width: 40rem;
+  /* The plot keeps the image ratio; the frame caps the height on wide screens and crops it. */
+  max-height: 32rem;
   aspect-ratio: 712 / 488;
   overflow: hidden;
   border: 1px solid var(--color-frame);
   border-radius: var(--radius);
   background: var(--color-grid);
+}
+
+.satellite-plot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 712 / 488;
+  transform: translateY(-50%);
 }
 
 .satellite-layer {
@@ -425,10 +432,71 @@ a:focus-visible,
   outline-offset: -4px;
 }
 
+.satellite-marker {
+  position: absolute;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--color-sheet);
+  font-size: var(--text-note);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--color-shadow),
+    0 0 3px var(--color-shadow);
+}
+
+.satellite-pin::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.8rem;
+  height: 0.8rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--color-sheet);
+  border-radius: 50%;
+  background: var(--color-pin);
+}
+
+.satellite-pin-name {
+  position: absolute;
+  bottom: 0.7rem;
+  left: 0;
+  transform: translateX(-50%);
+}
+
+.satellite-river-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-style: italic;
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+}
+
 .satellite-labels {
   display: grid;
-  gap: var(--space-xs);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
   margin-top: var(--space-sm);
+}
+
+.satellite-label-dry {
+  text-align: left;
+}
+
+.satellite-label-flood {
+  text-align: right;
+}
+
+.satellite-label-date {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-note);
+  font-weight: 400;
 }
 
 .river-history,
@@ -740,15 +808,6 @@ a:focus-visible,
     display: inline-block;
     width: auto;
   }
-
-  .satellite-labels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-sm);
-  }
-
-  .satellite-label-flood {
-    text-align: right;
-  }
 }
 
 /* Desktop: the reading and the forecast sit beside the wider chart, so the text never stretches. */
@@ -765,7 +824,6 @@ a:focus-visible,
   .brand,
   .city-picker,
   .city-heading,
-  .enso-card,
   .satellite-card,
   .sources {
     grid-column: 1 / -1;

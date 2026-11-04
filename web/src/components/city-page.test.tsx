@@ -172,9 +172,9 @@ test("the satellite card and its credit follow the city, and vanish for a city w
   render(<CityPage enso={null} />);
 
   await waitFor(() => {
-    expect(document.querySelector(".satellite-label-dry")?.textContent).toBe(
-      `Bajante · 22/01/2022 · Corrientes 0,07${NBSP}m`,
-    );
+    expect(
+      document.querySelector(".satellite-label-dry .satellite-label-height")?.textContent,
+    ).toBe(`◀ Bajante · 0,07${NBSP}m`);
   });
   expect(screen.getByTestId("sources").textContent).toContain(SATELLITE_CREDIT_LINE);
 

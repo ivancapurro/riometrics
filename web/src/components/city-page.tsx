@@ -24,16 +24,24 @@ export function CityPage({ enso }: CityPageProps) {
       <title>{cityDocumentTitle(city)}</title>
       <CitySelect selected={city} onChoose={choose} />
       <CityHeading city={city} />
-      {resolved ? <RiverBoard key={`river-${city.slug}`} city={city} /> : <AwaitingCity />}
-      <EnsoCard card={enso} />
+      {resolved ? (
+        <RiverBoard key={`river-${city.slug}`} city={city} enso={enso} />
+      ) : (
+        <AwaitingCity enso={enso} />
+      )}
       <SatelliteCard key={`satellite-${city.slug}`} city={city} />
       <SourcesFooter lines={pageSourceLines(city, enso)} />
     </>
   );
 }
 
-function AwaitingCity() {
-  return <RiverStatusPage view={loadingPageView()} onRetry={() => undefined} />;
+function AwaitingCity({ enso }: { enso: EnsoCardView | null }) {
+  return (
+    <>
+      <RiverStatusPage view={loadingPageView()} onRetry={() => undefined} />
+      <EnsoCard card={enso} />
+    </>
+  );
 }
 
 function CityHeading({ city }: { city: City }) {
