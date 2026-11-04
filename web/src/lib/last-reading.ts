@@ -45,11 +45,24 @@ function storedReadings(store: CityStore | null): Map<string, LastReading> {
   const readings = new Map<string, LastReading>();
   for (const [slug, value] of Object.entries(parseStoredObject(readRaw(store)))) {
     const reading = validReading(value);
-    if (reading !== null && findCity(slug) !== null) {
+    if (reading !== null && isCurrentFor(slug, reading)) {
       readings.set(slug, reading);
     }
   }
   return readings;
+}
+
+/** A reading saved under other thresholds would show levels the catalog no longer has. */
+function isCurrentFor(slug: string, reading: LastReading): boolean {
+  const city = findCity(slug);
+  return city !== null && sameLevels(city.levels, reading.levels);
+}
+
+function sameLevels(catalog: CityLevels | null, stored: CityLevels | null): boolean {
+  if (catalog === null || stored === null) {
+    return catalog === stored;
+  }
+  return catalog.alertCm === stored.alertCm && catalog.evacuationCm === stored.evacuationCm;
 }
 
 function readRaw(store: CityStore | null): string | null {

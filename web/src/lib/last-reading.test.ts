@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { memoryCityStore } from "../test/builders";
+import { memoryCityStore, requireCity } from "../test/builders";
 import type { CityStore } from "./city-storage";
 import { LAST_READINGS_STORAGE_KEY } from "./constants";
 import { type LastReading, readLastReading, rememberLastReading } from "./last-reading";
@@ -31,7 +31,11 @@ describe("the last reading of each city", () => {
     const store = memoryCityStore();
     rememberLastReading(store, PASO, READING);
 
-    rememberLastReading(store, GOYA, { ...READING, centimeters: 520 });
+    rememberLastReading(store, GOYA, {
+      centimeters: 520,
+      calendarDate: READING.calendarDate,
+      levels: requireCity(GOYA).levels,
+    });
 
     expect(readLastReading(store, PASO)).toEqual(READING);
     expect(readLastReading(store, GOYA)?.centimeters).toBe(520);
@@ -45,12 +49,12 @@ describe("the last reading of each city", () => {
     expect(store.getItem(LAST_READINGS_STORAGE_KEY)).toBeNull();
   });
 
-  test("a reading without levels is kept with no levels", () => {
+  test("a reading saved under other thresholds is not read", () => {
     const store = memoryCityStore();
 
-    rememberLastReading(store, PASO, { ...READING, levels: null });
+    rememberLastReading(store, PASO, { ...READING, levels: { alertCm: 999, evacuationCm: 1000 } });
 
-    expect(readLastReading(store, PASO)?.levels).toBeNull();
+    expect(readLastReading(store, PASO)).toBeNull();
   });
 
   test("no storage at all reads nothing and remembers nothing", () => {
@@ -83,6 +87,11 @@ describe("stored values that are not a valid reading", () => {
     ["a date that is not a day", stored({ calendarDate: "2026-02-31" })],
     ["a date in another format", stored({ calendarDate: "22/10/2026" })],
     ["levels that are not numbers", stored({ levels: { alertCm: "650", evacuationCm: 700 } })],
+    [
+      "levels that are infinite",
+      '{"paso-de-la-patria":{"centimeters":777,"calendarDate":"2026-10-22","levels":{"alertCm":1e400,"evacuationCm":700}}}',
+    ],
+    ["levels with no evacuation", stored({ levels: { alertCm: 650 } })],
   ])("%s is read as no reading", (_label, raw) => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
