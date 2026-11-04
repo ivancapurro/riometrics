@@ -1,6 +1,6 @@
 import { BRAND_NAME, CITIES, CITY_HEADLINE_LEAD, DEFAULT_CITY_SLUG } from "./constants";
 import { CityCatalogError } from "./errors";
-import type { City } from "./types";
+import type { City, UpstreamGauge } from "./types";
 
 export type CityGroup = {
   river: string;
@@ -12,6 +12,25 @@ export function findCity(slug: string | null): City | null {
     return null;
   }
   return CITIES.find((city) => city.slug === slug) ?? null;
+}
+
+export function upstreamGaugeOf(city: City): UpstreamGauge | null {
+  const ref = city.upstream;
+  if (ref === null) {
+    return null;
+  }
+  if ("slug" in ref) {
+    return gaugeOfCatalogCity(ref.slug);
+  }
+  return ref;
+}
+
+function gaugeOfCatalogCity(slug: string): UpstreamGauge {
+  const city = findCity(slug);
+  if (city === null) {
+    throw new CityCatalogError(`Upstream city ${slug} is not in CITIES`);
+  }
+  return { seriesId: city.seriesId, name: city.name, levels: city.levels };
 }
 
 export function defaultCity(): City {

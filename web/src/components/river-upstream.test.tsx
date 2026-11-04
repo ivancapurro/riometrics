@@ -1,0 +1,147 @@
+// @vitest-environment happy-dom
+
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+import { UPSTREAM_NOTE_TEXT } from "../lib/constants";
+import type { FetchLike } from "../lib/types";
+import {
+  cityFactory,
+  rawObservation,
+  rawSeries,
+  readForecastFixture,
+  requireCity,
+} from "../test/builders";
+import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
+import { RiverBoard } from "./river-board";
+import { RiverUpstream } from "./river-upstream";
+
+const NBSP = "\u00A0";
+const NOW = new Date("2026-10-22T18:00:00.000Z");
+const now = () => NOW;
+const ITATI_SERIES_PATH = "/series/17/";
+const PASO_SERIES_PATH = "/series/18/";
+const PASO_SLUG = "paso-de-la-patria";
+const CORRIENTES_SLUG = "corrientes";
+const ITATI_HEADING = "Río arriba: Itatí";
+const ITATI_SOURCE = "Fuente: INA, escala Itatí.";
+const ITATI_FAILURE = "Sin dato del INA para Itatí";
+const ITATI_READING_LINE = `6,50${NBSP}m · Medido el 22/10 · Subió 30${NBSP}cm desde el 21/10 · Debajo del nivel de alerta`;
+
+afterEach(() => {
+  cleanup();
+});
+
+test("the card names Itatí and shows its height, reading date, 24 h trend and status", async () => {
+  render(<RiverUpstream city={requireCity(PASO_SLUG)} fetch={okFetch(itatiTwoDays())} now={now} />);
+
+  expect((await screen.findByTestId("upstream-reading")).textContent).toBe(ITATI_READING_LINE);
+  expect(screen.getByRole("heading", { name: ITATI_HEADING })).toBeTruthy();
+  expect(screen.getByTestId("river-upstream").textContent).toContain(UPSTREAM_NOTE_TEXT);
+  expect(screen.getByTestId("river-upstream").textContent).toContain(ITATI_SOURCE);
+});
+
+test("a gauge without levels shows its height with sin niveles de referencia and no status", async () => {
+  const city = cityFactory({ upstream: { seriesId: 17, name: "Itatí", levels: null } });
+  render(<RiverUpstream city={city} fetch={okFetch(itatiTwoDays())} now={now} />);
+
+  const line = await screen.findByTestId("upstream-reading");
+  expect(line.textContent).toBe(
+    `6,50${NBSP}m · Medido el 22/10 · Subió 30${NBSP}cm desde el 21/10 · sin niveles de referencia`,
+  );
+  expect(screen.getByTestId("river-upstream").textContent).not.toContain("nivel de alerta");
+});
+
+test("a gauge reading older than 34 hours says Dato viejo with the reading's day", async () => {
+  const body = rawSeries([
+    rawObservation({ seriesId: 17, timestart: "2026-10-20T03:00:00.000Z", valorText: "6.50" }),
+  ]);
+  render(<RiverUpstream city={requireCity(PASO_SLUG)} fetch={okFetch(body)} now={now} />);
+
+  expect((await screen.findByTestId("upstream-stale")).textContent).toBe("Dato viejo (20/10)");
+});
+
+test("a slow answer for the previous city's gauge never paints under the card of the city chosen next", async () => {
+  const slowItati = deferredResponse();
+  let itatiSignal: AbortSignal | null | undefined;
+  const fetch: FetchLike = async (url, init) => {
+    if (url.includes(ITATI_SERIES_PATH)) {
+      itatiSignal = init.signal;
+      return slowItati.promise;
+    }
+    return new Response(rawSeries([rawObservation({ seriesId: 18, valorText: "4.10" })]), {
+      status: 200,
+    });
+  };
+  const { rerender } = render(
+    <RiverUpstream city={requireCity(PASO_SLUG)} fetch={fetch} now={now} />,
+  );
+
+  rerender(<RiverUpstream city={requireCity(CORRIENTES_SLUG)} fetch={fetch} now={now} />);
+  expect((await screen.findByTestId("upstream-reading")).textContent).toContain(`4,10${NBSP}m`);
+  await act(async () => {
+    slowItati.resolve(new Response(itatiTwoDays("9.99"), { status: 200 }));
+    await flushPendingWork();
+  });
+
+  expect(screen.getByRole("heading", { name: "Río arriba: Paso de la Patria" })).toBeTruthy();
+  expect(document.body.textContent).not.toContain("9,99");
+  expect(document.body.textContent).not.toContain("Itatí");
+  expect(itatiSignal?.aborted).toBe(true);
+});
+
+test("when the Itatí request fails the card says so and the rest of the page stays", async () => {
+  render(<RiverBoard city={requireCity(PASO_SLUG)} fetch={splitFetch()} now={now} />);
+
+  expect((await screen.findByTestId("upstream-unavailable")).textContent).toBe(ITATI_FAILURE);
+  expect((await screen.findByTestId("river-height")).textContent).toContain(`7,77${NBSP}m`);
+  expect(screen.getByTestId("river-history")).toBeTruthy();
+  expect(await screen.findByTestId("forecast-emitted")).toBeTruthy();
+  expect(screen.queryByTestId("ina-unavailable")).toBeNull();
+});
+
+test.each([
+  ["formosa", "Formosa"],
+  ["santo-tome", "Santo Tomé"],
+])("%s has no upstream gauge, so there is no card and no Itatí request", async (slug) => {
+  const seen: string[] = [];
+  const city = requireCity(slug);
+  const fetch: FetchLike = async (url) => {
+    seen.push(url);
+    return new Response(
+      rawSeries([rawObservation({ seriesId: city.seriesId, valorText: "7.77" })]),
+      {
+        status: 200,
+      },
+    );
+  };
+  render(<RiverBoard city={city} fetch={fetch} now={now} />);
+
+  await screen.findByTestId("river-height");
+  expect(screen.queryByTestId("river-upstream")).toBeNull();
+  expect(document.body.textContent).not.toContain("Río arriba");
+  expect(seen.some((url) => url.includes(ITATI_SERIES_PATH))).toBe(false);
+});
+
+function itatiTwoDays(valorText = "6.50"): string {
+  return rawSeries([
+    rawObservation({ seriesId: 17, timestart: "2026-10-21T03:00:00.000Z", valorText: "6.20" }),
+    rawObservation({ seriesId: 17, timestart: "2026-10-22T03:00:00.000Z", valorText }),
+  ]);
+}
+
+function okFetch(body: string): FetchLike {
+  return async () => new Response(body, { status: 200 });
+}
+
+function splitFetch(): FetchLike {
+  const pasoBody = rawSeries([rawObservation({ seriesId: 18, valorText: "7.77" })]);
+  return async (url) => {
+    if (url.includes(ITATI_SERIES_PATH)) {
+      return new Response("no", { status: 500 });
+    }
+    if (url.includes(PASO_SERIES_PATH)) {
+      return new Response(pasoBody, { status: 200 });
+    }
+    return new Response(readForecastFixture(), { status: 200 });
+  };
+}

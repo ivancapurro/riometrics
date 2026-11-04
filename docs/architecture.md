@@ -16,6 +16,8 @@ El tope del cuerpo es `INA_MAX_BYTES`: 2 MiB (`2 * 1024 * 1024` en `web/src/lib/
 
 Después `decodeUtf8` exige UTF-8. Si no lo es, `InaPayloadError`.
 
+La escala de río arriba (`RiverUpstream`, `web/src/components/river-upstream.tsx`) usa la misma lectura, con su propia serie (`upstreamGaugeOf` en `web/src/lib/cities.ts`). Su pedido es independiente: si falla, solo la tarjeta muestra el aviso. Al cambiar de ciudad se aborta el pedido anterior.
+
 El timeout es `INA_TIMEOUT_MS`: 15 segundos (`INA_TIMEOUT_SECONDS = 15` en `web/src/lib/constants.ts`). Un `AbortSignal` corta la lectura. Si vence, es `InaTimeoutError`.
 
 `INA_NETWORK_RETRIES` es 1: un intento más después de un fallo de red o de un timeout. No se reintenta un HTTP que no sea ok, un cuerpo por encima del tope, ni un payload inválido. Si quien llama ya abortó, no hay otro intento.

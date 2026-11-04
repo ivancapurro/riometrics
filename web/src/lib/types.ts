@@ -19,6 +19,15 @@ export type ForecastSource = {
   horizonDays: number;
 };
 
+export type UpstreamGauge = {
+  seriesId: number;
+  name: string;
+  levels: CityLevels | null;
+};
+
+/** A catalog city by slug, or a gauge outside the catalog that carries its own levels. */
+export type UpstreamRef = { slug: string } | UpstreamGauge;
+
 export type City = {
   slug: string;
   name: string;
@@ -27,6 +36,7 @@ export type City = {
   seriesId: number;
   levels: CityLevels | null;
   forecast: ForecastSource | null;
+  upstream: UpstreamRef | null;
 };
 
 export type MorningReading = {
@@ -98,6 +108,11 @@ export type UnavailablePageView = {
   kind: "unavailable";
   message: string;
   retryLabel: string;
+};
+
+export type UpstreamReadingView = {
+  readingLine: string;
+  staleWarning: string | null;
 };
 
 export type RiverContentView = ReadingPageView | EmptyPageView | UnavailablePageView;
