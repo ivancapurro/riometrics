@@ -1,3 +1,4 @@
+import { ENSO_SOURCE_LINK_TEXT, NOAA_ENSO_DISCUSSION_URL } from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
 
 export type EnsoCardProps = {
@@ -18,7 +19,12 @@ export function EnsoCard({ card }: EnsoCardProps) {
           {text}
         </p>
       ))}
-      <p className="enso-card-source">{card.sourceLine}</p>
+      <p className="enso-card-source">
+        {`${card.sourceLine} `}
+        <a href={NOAA_ENSO_DISCUSSION_URL} target="_blank" rel="noopener noreferrer">
+          {ENSO_SOURCE_LINK_TEXT}
+        </a>
+      </p>
     </section>
   );
 }

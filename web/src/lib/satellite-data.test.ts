@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { SATELLITE_IMAGE_MAX_BYTES } from "./constants";
-import { SATELLITE_PAIRS, type SatelliteShot } from "./satellite-data";
+import { SATELLITE_PAIRS, type SatellitePair, type SatelliteShot } from "./satellite-data";
+import { imagePercent, isInsideImage } from "./satellite-geo";
 
 const MODIS_LAYER = "MODIS_Terra_CorrectedReflectance_TrueColor";
 
@@ -69,6 +70,18 @@ describe("the images in public", () => {
     "%s weighs at most the 80 KB cap",
     (imagePath) => {
       expect(statSync(publicFile(imagePath)).size).toBeLessThanOrEqual(SATELLITE_IMAGE_MAX_BYTES);
+    },
+  );
+});
+
+describe("the places drawn on each image", () => {
+  test.each(SATELLITE_PAIRS.map((pair) => [pair.placeLine, pair] as const))(
+    "%s keeps every pin and the river label between 0 and 100 percent",
+    (_placeLine, pair: SatellitePair) => {
+      for (const spot of pair.pins) {
+        expect(isInsideImage(imagePercent(pair.bbox, spot.at)), spot.name).toBe(true);
+      }
+      expect(isInsideImage(imagePercent(pair.bbox, pair.riverLabelAt))).toBe(true);
     },
   );
 });

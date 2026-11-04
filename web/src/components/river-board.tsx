@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
+import type { EnsoCardView } from "../lib/enso-copy";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
+import { EnsoCard } from "./enso-card";
 import { RiverForecast } from "./river-forecast";
 import { RiverHistory } from "./river-history";
 import { RiverLive } from "./river-live";
@@ -10,6 +12,7 @@ import { RiverUpstream } from "./river-upstream";
 
 export type RiverBoardProps = {
   city: City;
+  enso?: EnsoCardView | null;
   fetch?: FetchLike;
   now?: () => Date;
   warn?: (message: string) => void;
@@ -22,6 +25,7 @@ export function RiverBoard(props: RiverBoardProps) {
     <>
       <div className="river-stack">
         <RiverLive city={props.city} fetch={props.fetch} now={props.now} warn={props.warn} />
+        <EnsoCard card={props.enso ?? null} />
         <RiverUpstream
           city={props.city}
           fetch={props.fetch}

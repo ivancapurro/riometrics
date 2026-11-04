@@ -4,11 +4,8 @@ import {
   SATELLITE_ALL_ERROR_TEXT,
   SATELLITE_ATTRIBUTION_LEAD,
   SATELLITE_ATTRIBUTION_SEPARATOR,
-  SATELLITE_CAPTION_TEXT,
-  SATELLITE_LEAD,
-  SATELLITE_NEGATIVE_NOTE_TEXT,
+  SATELLITE_CLOUD_TEXT,
   SATELLITE_TITLE,
-  SATELLITE_VIEW_LINK_LEAD,
 } from "../lib/constants";
 import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
 import type { City } from "../lib/types";
@@ -64,15 +61,10 @@ function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
   }
   return (
     <>
-      <p className="satellite-card-lead">{SATELLITE_LEAD}</p>
+      <p className="satellite-card-lead">{view.lead}</p>
       <SatelliteCompare view={view} failures={failures} onImageError={onImageError} />
       <SatelliteLabels view={view} />
       <SatelliteAttribution view={view} />
-      <p className="satellite-card-caption">{SATELLITE_CAPTION_TEXT}</p>
-      {view.showsNegativeNote ? (
-        <p className="satellite-card-note">{SATELLITE_NEGATIVE_NOTE_TEXT}</p>
-      ) : null}
-      <p className="satellite-card-source">{view.sourceLine}</p>
     </>
   );
 }
@@ -80,8 +72,17 @@ function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
 function SatelliteLabels({ view }: { view: SatelliteView }) {
   return (
     <div className="satellite-labels">
-      <p className="satellite-label satellite-label-dry">{view.dry.label}</p>
-      <p className="satellite-label satellite-label-flood">{view.flood.label}</p>
+      <SideLabel side="dry" image={view.dry} />
+      <SideLabel side="flood" image={view.flood} />
+    </div>
+  );
+}
+
+function SideLabel({ side, image }: { side: SatelliteSide; image: SatelliteImageView }) {
+  return (
+    <div className={`satellite-label satellite-label-${side}`}>
+      <p className="satellite-label-height">{image.label}</p>
+      <p className="satellite-label-date">{image.date}</p>
     </div>
   );
 }
@@ -93,7 +94,7 @@ function SatelliteAttribution({ view }: { view: SatelliteView }) {
       <SatelliteViewLink image={view.dry} />
       {SATELLITE_ATTRIBUTION_SEPARATOR}
       <SatelliteViewLink image={view.flood} />
-      {")"}
+      {`)${SATELLITE_ATTRIBUTION_SEPARATOR}${view.sourceLine}${SATELLITE_ATTRIBUTION_SEPARATOR}${SATELLITE_CLOUD_TEXT}`}
     </p>
   );
 }
@@ -101,7 +102,7 @@ function SatelliteAttribution({ view }: { view: SatelliteView }) {
 function SatelliteViewLink({ image }: { image: SatelliteImageView }) {
   return (
     <a href={image.worldviewUrl} target="_blank" rel="noopener noreferrer">
-      {`${SATELLITE_VIEW_LINK_LEAD} ${image.date}`}
+      {image.year}
     </a>
   );
 }

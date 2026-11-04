@@ -8,6 +8,7 @@ import {
   INA_UNAVAILABLE_TEXT,
   RETRY_LABEL,
 } from "../lib/constants";
+import type { EnsoCardView } from "../lib/enso-copy";
 import { calibradosUrl } from "../lib/ina-urls";
 import type { FetchLike } from "../lib/types";
 import { cityFactory, rawObservation, rawSeries } from "../test/builders";
@@ -23,6 +24,11 @@ const HISTORY_START = "2025-10-22";
 const MAIN_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
 ]);
+const ENSO_CARD: EnsoCardView = {
+  title: "El Niño: está activo",
+  paragraphs: ["El océano Pacífico está más caliente que lo normal."],
+  sourceLine: "Dato de NOAA (EE. UU.), actualizado el 8/10.",
+};
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -86,6 +92,28 @@ test("when the forecast fails the height and the history stay as they are", asyn
   expect(before).toContain("7,77");
 });
 
+test("the El Niño card sits right under the height, before Río arriba and the chart", async () => {
+  render(
+    <RiverBoard
+      city={cityFactory()}
+      enso={ENSO_CARD}
+      fetch={splitFetch(okHistoryFetch())}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
+
+  const height = await screen.findByTestId("river-height");
+  const card = screen.getByTestId("enso-card");
+  const upstream = screen.getByTestId("river-upstream");
+  const history = screen.getByTestId("river-history");
+
+  expect(comesBefore(height, card)).toBe(true);
+  expect(comesBefore(card, upstream)).toBe(true);
+  expect(comesBefore(upstream, history)).toBe(true);
+});
+
 test("when the main reading also fails the page says INA no responde and draws no axes", async () => {
   const fetch: FetchLike = async () => {
     throw new TypeError("offline");
@@ -107,6 +135,10 @@ test("when the main reading also fails the page says INA no responde and draws n
   expect(screen.queryByTestId("river-height")).toBeNull();
   expect(screen.queryByTestId("series-chart")).toBeNull();
 });
+
+function comesBefore(first: Element, second: Element): boolean {
+  return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
 
 function splitFetch(history: FetchLike): FetchLike {
   return async (url, init) => {

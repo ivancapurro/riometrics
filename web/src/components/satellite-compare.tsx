@@ -5,7 +5,7 @@ import {
   SATELLITE_SPLIT_MAX_PERCENT,
   SATELLITE_SPLIT_MIN_PERCENT,
 } from "../lib/constants";
-import type { SatelliteImageView, SatelliteView } from "../lib/satellite";
+import type { SatelliteImageView, SatelliteMarker, SatelliteView } from "../lib/satellite";
 import { useSatelliteSplit } from "./use-satellite-split";
 
 export type SatelliteSide = "dry" | "flood";
@@ -18,39 +18,75 @@ export type SatelliteCompareProps = {
   onImageError: (side: SatelliteSide) => void;
 };
 
+const PERCENT_UNIT = "%";
+
 export function SatelliteCompare({ view, failures, onImageError }: SatelliteCompareProps) {
   const control = useSatelliteSplit();
   return (
     <div className="satellite-frame" ref={control.frameRef}>
-      <SatelliteLayer
-        side="flood"
-        image={view.flood}
-        failed={failures.flood}
-        onError={() => onImageError("flood")}
-      />
-      <SatelliteLayer
-        side="dry"
-        image={view.dry}
-        failed={failures.dry}
-        onError={() => onImageError("dry")}
-      />
-      <div
-        className="satellite-bar"
-        role="slider"
-        tabIndex={0}
-        aria-label={view.compareLabel}
-        aria-valuemin={SATELLITE_SPLIT_MIN_PERCENT}
-        aria-valuemax={SATELLITE_SPLIT_MAX_PERCENT}
-        aria-valuenow={control.split}
-        aria-valuetext={`${control.split}\u00A0%`}
-        onPointerDown={control.onPointerDown}
-        onPointerMove={control.onPointerMove}
-        onPointerUp={control.onPointerEnd}
-        onPointerCancel={control.onPointerEnd}
-        onKeyDown={control.onKeyDown}
-      />
+      <div className="satellite-plot">
+        <SatelliteLayer
+          side="flood"
+          image={view.flood}
+          failed={failures.flood}
+          onError={() => onImageError("flood")}
+        />
+        <SatelliteLayer
+          side="dry"
+          image={view.dry}
+          failed={failures.dry}
+          onError={() => onImageError("dry")}
+        />
+        {view.pins.map((pin) => (
+          <MapPin key={pin.name} marker={pin} />
+        ))}
+        <RiverName marker={view.riverLabel} />
+        <div
+          className="satellite-bar"
+          role="slider"
+          tabIndex={0}
+          aria-label={view.compareLabel}
+          aria-valuemin={SATELLITE_SPLIT_MIN_PERCENT}
+          aria-valuemax={SATELLITE_SPLIT_MAX_PERCENT}
+          aria-valuenow={control.split}
+          aria-valuetext={`${control.split}\u00A0%`}
+          onPointerDown={control.onPointerDown}
+          onPointerMove={control.onPointerMove}
+          onPointerUp={control.onPointerEnd}
+          onPointerCancel={control.onPointerEnd}
+          onKeyDown={control.onKeyDown}
+        />
+      </div>
     </div>
   );
+}
+
+function MapPin({ marker }: { marker: SatelliteMarker }) {
+  return (
+    <span className="satellite-marker satellite-pin" aria-hidden="true" ref={placeMarker(marker)}>
+      <span className="satellite-pin-name">{marker.name}</span>
+    </span>
+  );
+}
+
+function RiverName({ marker }: { marker: SatelliteMarker }) {
+  return (
+    <span className="satellite-marker satellite-river" aria-hidden="true" ref={placeMarker(marker)}>
+      <span className="satellite-river-name">{marker.name}</span>
+    </span>
+  );
+}
+
+/** Set through CSSOM, not through a style attribute, so the CSP keeps working. */
+function placeMarker(marker: SatelliteMarker): (element: HTMLElement | null) => void {
+  return (element) => {
+    if (element === null) {
+      return;
+    }
+    element.style.setProperty("left", `${marker.x}${PERCENT_UNIT}`);
+    element.style.setProperty("top", `${marker.y}${PERCENT_UNIT}`);
+    element.style.setProperty("visibility", "visible");
+  };
 }
 
 type SatelliteLayerProps = {

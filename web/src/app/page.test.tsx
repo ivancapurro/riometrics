@@ -348,10 +348,11 @@ test("the El Niño card uses the same card box as the river upstream card", () =
   );
 });
 
-test("from 64 rem the El Niño card spans both columns below the reading", () => {
+test("from 64 rem the El Niño card sits in the reading column, not across the chart", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-  expect(cssDeclarations(css, ".enso-card")).toContain("grid-column: 1 / -1");
+  expect(cssDeclarations(css, ".river-stack")).toContain("grid-column: 1");
+  expect(cssDeclarations(css, ".enso-card")).not.toContain("grid-column");
 });
 
 test("the satellite card uses the same card box and title as the El Niño card", () => {
@@ -361,7 +362,7 @@ test("the satellite card uses the same card box and title as the El Niño card",
   expect(cssDeclarations(css, ".satellite-card-title")).toContain(
     cssDeclarations(css, ".enso-card-title"),
   );
-  expect(cssDeclarations(css, ".satellite-card-source")).toContain(
+  expect(cssDeclarations(css, ".satellite-attribution")).toContain(
     cssDeclarations(css, ".enso-card-source"),
   );
 });

@@ -20,51 +20,44 @@ type ExpectedCity = {
   dryLabel: string;
   floodLabel: string;
   sourceLine: string;
-  showsNegativeNote: boolean;
 };
 
 const EXPECTED: readonly ExpectedCity[] = [
   {
     slug: "paso-de-la-patria",
-    dryLabel: `Bajante · 22/01/2022 · Paso de la Patria 0,42${NBSP}m`,
-    floodLabel: `Crecida · 22/01/2016 · Paso de la Patria 7,64${NBSP}m`,
-    sourceLine: "Alturas: INA, serie 18.",
-    showsNegativeNote: false,
+    dryLabel: `◀ Bajante · 0,42${NBSP}m`,
+    floodLabel: `Crecida · 7,64${NBSP}m ▶`,
+    sourceLine: "alturas INA, serie 18",
   },
   {
     slug: "corrientes",
-    dryLabel: `Bajante · 22/01/2022 · Corrientes 0,07${NBSP}m`,
-    floodLabel: `Crecida · 22/01/2016 · Corrientes 7,37${NBSP}m`,
-    sourceLine: "Alturas: INA, serie 19.",
-    showsNegativeNote: false,
+    dryLabel: `◀ Bajante · 0,07${NBSP}m`,
+    floodLabel: `Crecida · 7,37${NBSP}m ▶`,
+    sourceLine: "alturas INA, serie 19",
   },
   {
     slug: "barranqueras",
-    dryLabel: `Bajante · 22/01/2022 · Barranqueras 0,10${NBSP}m`,
-    floodLabel: `Crecida · 22/01/2016 · Barranqueras 7,21${NBSP}m`,
-    sourceLine: "Alturas: INA, serie 20.",
-    showsNegativeNote: false,
+    dryLabel: `◀ Bajante · 0,10${NBSP}m`,
+    floodLabel: `Crecida · 7,21${NBSP}m ▶`,
+    sourceLine: "alturas INA, serie 20",
   },
   {
     slug: "santa-fe",
-    dryLabel: `Bajante · 13/01/2022 · Santa Fe -0,22${NBSP}m`,
-    floodLabel: `Crecida · 22/01/2016 · Santa Fe 6,31${NBSP}m`,
-    sourceLine: "Alturas: INA, serie 30.",
-    showsNegativeNote: true,
+    dryLabel: `◀ Bajante · -0,22${NBSP}m`,
+    floodLabel: `Crecida · 6,31${NBSP}m ▶`,
+    sourceLine: "alturas INA, serie 30",
   },
   {
     slug: "parana",
-    dryLabel: `Bajante · 13/01/2022 · Paraná -0,42${NBSP}m`,
-    floodLabel: `Crecida · 22/01/2016 · Paraná 5,97${NBSP}m`,
-    sourceLine: "Alturas: INA, serie 29.",
-    showsNegativeNote: true,
+    dryLabel: `◀ Bajante · -0,42${NBSP}m`,
+    floodLabel: `Crecida · 5,97${NBSP}m ▶`,
+    sourceLine: "alturas INA, serie 29",
   },
   {
     slug: "rosario",
-    dryLabel: `Bajante · 11/01/2022 · Rosario -0,30${NBSP}m`,
-    floodLabel: `Crecida · 27/01/2016 · Rosario 5,42${NBSP}m`,
-    sourceLine: "Alturas: INA, serie 34.",
-    showsNegativeNote: true,
+    dryLabel: `◀ Bajante · -0,30${NBSP}m`,
+    floodLabel: `Crecida · 5,42${NBSP}m ▶`,
+    sourceLine: "alturas INA, serie 34",
   },
 ];
 
@@ -75,7 +68,6 @@ describe("the city to pair mapping", () => {
     expect(view?.dry.label).toBe(expected.dryLabel);
     expect(view?.flood.label).toBe(expected.floodLabel);
     expect(view?.sourceLine).toBe(expected.sourceLine);
-    expect(view?.showsNegativeNote).toBe(expected.showsNegativeNote);
   });
 
   test("the six cities with a pair are exactly the ones in the PO document", () => {
@@ -120,17 +112,33 @@ describe("the heights", () => {
     expect(santaFe?.flood.label).toContain(`6,31${NBSP}m`);
   });
 
-  test("every height in a label or alt text has its date beside it", () => {
+  test("each side's label has its arrow on the side it points to", () => {
     for (const expected of EXPECTED) {
       const view = satelliteViewFor(requireCity(expected.slug));
 
-      expect(view?.dry.label).toMatch(/\d{2}\/\d{2}\/\d{4} · /);
-      expect(view?.flood.label).toMatch(/\d{2}\/\d{2}\/\d{4} · /);
+      expect(view?.dry.label.startsWith("◀ Bajante")).toBe(true);
+      expect(view?.flood.label.endsWith(`m ▶`)).toBe(true);
     }
   });
 });
 
 describe("the view of a city", () => {
+  test("the lead names the city and the years of both images", () => {
+    expect(satelliteViewFor(requireCity("paso-de-la-patria"))?.lead).toBe(
+      "Paso de la Patria con el río bajo (2022) y crecido (2016). Mové la barra.",
+    );
+    expect(satelliteViewFor(requireCity("corrientes"))?.lead).toBe(
+      "Corrientes con el río bajo (2022) y crecido (2016). Mové la barra.",
+    );
+  });
+
+  test("the years are the ones of the dates, for the link text", () => {
+    const view = satelliteViewFor(requireCity("santa-fe"));
+
+    expect(view?.dry.year).toBe("2022");
+    expect(view?.flood.year).toBe("2016");
+  });
+
   test("the compare label names both dates", () => {
     const view = satelliteViewFor(requireCity("paso-de-la-patria"));
 
@@ -162,9 +170,23 @@ describe("the view of a city", () => {
     expect(parana?.dry.label).toContain(`-0,42${NBSP}m`);
     expect(santaFe?.dry.label).toContain(`-0,22${NBSP}m`);
   });
+});
 
-  test("the negative note only shows when a displayed height is negative", () => {
-    expect(satelliteViewFor(requireCity("paso-de-la-patria"))?.showsNegativeNote).toBe(false);
-    expect(satelliteViewFor(requireCity("rosario"))?.showsNegativeNote).toBe(true);
+describe("the places on the image", () => {
+  test("Paso's image marks Paso de la Patria and Corrientes, with the river label", () => {
+    const view = satelliteViewFor(requireCity("corrientes"));
+
+    expect(view?.pins.map((pin) => pin.name)).toEqual(["Paso de la Patria", "Corrientes"]);
+    expect(view?.riverLabel.name).toBe("río Paraná");
+  });
+
+  test("the Santa Fe pair marks Santa Fe and Paraná, and Rosario marks only Rosario", () => {
+    expect(satelliteViewFor(requireCity("parana"))?.pins.map((pin) => pin.name)).toEqual([
+      "Santa Fe",
+      "Paraná",
+    ]);
+    expect(satelliteViewFor(requireCity("rosario"))?.pins.map((pin) => pin.name)).toEqual([
+      "Rosario",
+    ]);
   });
 });
