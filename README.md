@@ -16,7 +16,7 @@ La tendencia del INA (14 días para Paraná de Corrientes a Rosario, 8 días par
 
 Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefectura.
 
-Si el INA no responde, el texto es `INA no responde. No se pudo leer la altura del río.` y hay un botón **Reintentar**. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).
+Si el INA no responde y este navegador ya vio una altura de la ciudad, muestra esa última altura con el aviso `El INA no responde. Mostramos la última altura que vimos en este dispositivo.`, el aviso `Dato viejo: …` y un botón **Reintentar**. Si no hay ninguna guardada, el texto es `INA no responde. No se pudo leer la altura del río.` con el mismo botón. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).
 
 El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`. No hay backend, no hay base de datos y no hay secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
 
