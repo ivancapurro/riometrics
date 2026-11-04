@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { climateIssuedLine, climateUpdatedLine, formatDayMonthYear } from "./climate-outlook";
+import { climateIssuedLine, formatDayMonthYear } from "./climate-outlook";
 import { CLIMATE_OUTLOOK_DISCLAIMER, CLIMATE_OUTLOOK_ITEMS } from "./constants";
 
 const INA_ITEM = CLIMATE_OUTLOOK_ITEMS[0];
@@ -17,10 +17,6 @@ describe("climate outlook lines", () => {
   test("each source says when it was issued", () => {
     expect(climateIssuedLine(requireItem(INA_ITEM))).toBe("Emitido el 16/10/2026.");
     expect(climateIssuedLine(requireItem(NOAA_ITEM))).toBe("Emitido el 08/10/2026.");
-  });
-
-  test("the block says when its text was last updated by hand", () => {
-    expect(climateUpdatedLine()).toBe("Contenido actualizado a mano el 03/11/2026.");
   });
 
   test("the disclaimer says it is a climate outlook and not a height forecast", () => {

@@ -286,9 +286,6 @@ export const CITIES: readonly City[] = [
 export const CLIMATE_OUTLOOK_TITLE = "Perspectiva del clima";
 export const CLIMATE_OUTLOOK_DISCLAIMER =
   "Es una perspectiva climática, no un pronóstico de altura.";
-/** Edit by hand each month. See docs/perspectiva-clima.md. */
-export const CLIMATE_OUTLOOK_UPDATED_ON = "2026-11-03";
-export const CLIMATE_OUTLOOK_UPDATE_LEAD = "Contenido actualizado a mano el";
 
 export type ClimateOutlookItem = {
   source: string;
