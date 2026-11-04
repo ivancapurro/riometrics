@@ -4,6 +4,7 @@ import { forecastRun } from "../test/builders";
 import { buildChartTrend, trendChartLabel, trendDomainEnd } from "./forecast-band";
 
 const TODAY = "2026-11-03";
+const TWO_DAYS_BEFORE_TODAY = "2026-11-01";
 const DAY_BEFORE_TODAY = "2026-11-02";
 const LAST_POINT_DATE = "2026-11-10";
 const TREND_LABEL = "Tendencia: INA, estación Corrientes, publicada el 30/10";
@@ -11,10 +12,11 @@ const STATION = "Corrientes";
 const OUTLOOK_POINT = { lowerCm: 400, meanCm: 450, upperCm: 500 };
 
 describe("buildChartTrend", () => {
-  test("keeps only the forecast days from today on", () => {
+  test("starts at the last forecast day before today and keeps every day from today on", () => {
     const trend = buildChartTrend({
       run: forecastRun({
         points: [
+          { date: TWO_DAYS_BEFORE_TODAY, ...OUTLOOK_POINT },
           { date: DAY_BEFORE_TODAY, ...OUTLOOK_POINT },
           { date: TODAY, ...OUTLOOK_POINT },
           { date: LAST_POINT_DATE, ...OUTLOOK_POINT },
@@ -24,7 +26,11 @@ describe("buildChartTrend", () => {
       stationName: STATION,
     });
 
-    expect(trend?.points.map((point) => point.date)).toEqual([TODAY, LAST_POINT_DATE]);
+    expect(trend?.points.map((point) => point.date)).toEqual([
+      DAY_BEFORE_TODAY,
+      TODAY,
+      LAST_POINT_DATE,
+    ]);
     expect(trend?.todayDate).toBe(TODAY);
   });
 
