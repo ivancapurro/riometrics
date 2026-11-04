@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { RETRY_LABEL } from "../lib/constants";
 import type {
   EmptyPageView,
   ReadingPageView,
@@ -24,7 +25,7 @@ function renderView(props: RiverStatusPageProps): ReactNode {
     case "empty":
       return <EmptyReading view={props.view} />;
     case "reading":
-      return <Reading view={props.view} />;
+      return <Reading view={props.view} onRetry={props.onRetry} />;
     case "unavailable":
       return <Unavailable view={props.view} onRetry={props.onRetry} />;
     default: {
@@ -54,9 +55,10 @@ function EmptyReading({ view }: { view: EmptyPageView }) {
   );
 }
 
-function Reading({ view }: { view: ReadingPageView }) {
+function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void }) {
   return (
     <>
+      <NoticeLine text={view.notice} />
       <StaleWarning text={view.staleWarning} />
       <p className="river-height" data-testid="river-height">
         {view.heightLabel}
@@ -68,7 +70,27 @@ function Reading({ view }: { view: ReadingPageView }) {
       </div>
       <ReferenceLine text={view.referenceLevelsLine} />
       <VerificationLine text={view.verificationLine} />
+      {view.notice === null ? null : <RetryButton label={RETRY_LABEL} onRetry={onRetry} />}
     </>
+  );
+}
+
+function NoticeLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-notice" role="alert" data-testid="ina-notice">
+      {text}
+    </p>
+  );
+}
+
+function RetryButton({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-reading">
+      {label}
+    </button>
   );
 }
 
@@ -96,9 +118,7 @@ function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: ()
       <p className="river-unavailable" role="alert" data-testid="ina-unavailable">
         {view.message}
       </p>
-      <button type="button" className="retry-button" onClick={onRetry} data-testid="retry-reading">
-        {view.retryLabel}
-      </button>
+      <RetryButton label={view.retryLabel} onRetry={onRetry} />
     </>
   );
 }

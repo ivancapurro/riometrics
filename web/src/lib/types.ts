@@ -78,6 +78,7 @@ export type ReadingPageView = {
   referenceLevelsLine: string | null;
   verificationLine: string | null;
   staleWarning: string | null;
+  notice: string | null;
   clockSkewMs: number | null;
 };
 

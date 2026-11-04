@@ -1,10 +1,17 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
-import { RETRY_LABEL } from "../lib/constants";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { LAST_KNOWN_NOTICE_TEXT, RETRY_LABEL } from "../lib/constants";
+import { lastReadingStore, rememberLastReading } from "../lib/last-reading";
 import type { FetchLike } from "../lib/types";
-import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
+import {
+  cityFactory,
+  memoryCityStore,
+  rawObservation,
+  rawSeries,
+  requireCity,
+} from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { RiverLive } from "./river-live";
 
@@ -15,6 +22,10 @@ const CORRIENTES_SLUG = "corrientes";
 const PASO_SERIES_PATH = "/series/18/";
 const now = () => NOW;
 const warn = () => undefined;
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 afterEach(() => {
   cleanup();
@@ -95,6 +106,32 @@ test("two failed fetches then Reintentar reads INA again and shows the reading",
   const height = await screen.findByTestId("river-height");
   expect(height.textContent).toContain("7,77");
   expect(calls).toBe(FAILED_ATTEMPTS + 1);
+});
+
+test("when INA does not respond, the last height this device saw shows with the notice", async () => {
+  const store = memoryCityStore();
+  rememberLastReading(store, PASO_SLUG, {
+    centimeters: 777,
+    calendarDate: "2026-10-22",
+    levels: requireCity(PASO_SLUG).levels,
+  });
+  const offline: FetchLike = async () => {
+    throw new TypeError("offline");
+  };
+
+  render(
+    <RiverLive
+      city={cityFactory()}
+      fetch={offline}
+      now={now}
+      warn={warn}
+      lastReadings={lastReadingStore(() => store)}
+    />,
+  );
+
+  expect((await screen.findByTestId("ina-notice")).textContent).toBe(LAST_KNOWN_NOTICE_TEXT);
+  expect(screen.getByTestId("river-height").textContent).toContain("7,77");
+  expect(screen.getByRole("button", { name: RETRY_LABEL })).toBeTruthy();
 });
 
 function failingThenReading(body: string, nextCall: () => number): FetchLike {

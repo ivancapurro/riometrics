@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   FORECAST_ERROR_TEXT,
   HISTORY_ERROR_TEXT,
@@ -23,6 +23,10 @@ const HISTORY_START = "2025-10-22";
 const MAIN_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
 ]);
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 afterEach(() => {
   cleanup();

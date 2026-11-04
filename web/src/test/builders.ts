@@ -1,4 +1,5 @@
 import { findCity } from "../lib/cities";
+import type { CityStore } from "../lib/city-storage";
 import { DEFAULT_CITY_SLUG, MS_PER_HOUR } from "../lib/constants";
 import type {
   BuildRiverPageInput,
@@ -143,6 +144,16 @@ export function rawObservation(
 
 export function rawSeries(points: readonly string[]): string {
   return `[${points.join(",")}]`;
+}
+
+export function memoryCityStore(): CityStore {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => {
+      items.set(key, value);
+    },
+  };
 }
 
 export function succeededVerification(at = new Date("2026-10-22T18:17:00.000Z")): Verification {

@@ -2,14 +2,16 @@ import { warnIfClockSkew } from "./clock-skew";
 import { isInaReadFailure } from "./ina-failure";
 import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
 import { seriesObservationsUrl } from "./ina-urls";
+import type { LastReadingStore } from "./last-reading";
 import { parseSeriesText } from "./parse-series";
-import { buildRiverPageView, unavailablePageView } from "./river-page-view";
+import { buildRiverPageView, lastKnownPageView, unavailablePageView } from "./river-page-view";
 import { compareWithTrendBase } from "./trend";
 import type { City, EmptyPageView, MorningReading, RiverContentView, SeriesReading } from "./types";
 
 export type LoadRiverPageDeps = InaFetchDeps & {
   city: City;
   warn: (message: string) => void;
+  lastReadings: LastReadingStore;
 };
 
 export type RiverLoadRun = LoadRiverPageDeps & {
@@ -26,10 +28,15 @@ export async function loadRiverPage(deps: LoadRiverPageDeps): Promise<RiverConte
       throw error;
     }
     if (isInaReadFailure(error)) {
-      return unavailablePageView();
+      return failedReadView(deps);
     }
     throw error;
   }
+}
+
+function failedReadView(deps: LoadRiverPageDeps): RiverContentView {
+  const last = deps.lastReadings.read(deps.city.slug);
+  return last === null ? unavailablePageView() : lastKnownPageView(last, deps.now());
 }
 
 export async function runRiverLoad(input: RiverLoadRun): Promise<void> {
@@ -58,6 +65,7 @@ function presentReadings(
   if (chosen.latest === null) {
     return emptyAt(deps);
   }
+  rememberLatest(chosen.latest, deps);
   const view = buildRiverPageView({
     reading: toMorning(chosen.latest),
     trendBase: toMorningOrNull(chosen.trendBase),
@@ -67,6 +75,14 @@ function presentReadings(
   });
   warnIfClockSkew(view.clockSkewMs, deps.warn);
   return view;
+}
+
+function rememberLatest(latest: SeriesReading, deps: LoadRiverPageDeps): void {
+  deps.lastReadings.remember(deps.city.slug, {
+    centimeters: latest.centimeters,
+    calendarDate: latest.calendarDate,
+    levels: deps.city.levels,
+  });
 }
 
 function emptyAt(deps: LoadRiverPageDeps): EmptyPageView {

@@ -2,15 +2,25 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { cityFactory, rawObservation, rawSeries } from "../test/builders";
+import {
+  cityFactory,
+  memoryCityStore,
+  rawObservation,
+  rawSeries,
+  requireCity,
+} from "../test/builders";
 import {
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
+  LAST_KNOWN_NOTICE_TEXT,
   MS_PER_HOUR,
   RECENT_AGE_LABEL,
+  RETRY_LABEL,
 } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
+import { type LastReadingStore, lastReadingStore } from "./last-reading";
 import { type LoadRiverPageDeps, loadRiverPage, runRiverLoad } from "./load-river-page";
+import { formatStaleWarning } from "./stale-warning";
 import type { FetchLike, RiverContentView } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -19,13 +29,33 @@ const SHORT_TIMEOUT_MS = 20;
 const EMPTY_BODY_CAP_BYTES = 0;
 const ATTEMPTS_WITH_ONE_RETRY = 2;
 const INVALID_UTF8_LEAD_BYTE = 0xff;
+const READING_CM = 777;
+const READING_DATE = "2026-10-22";
 
 function okFetch(body: string): FetchLike {
   return async () => new Response(body, { status: 200 });
 }
 
+function sharedReadings(): LastReadingStore {
+  const store = memoryCityStore();
+  return lastReadingStore(() => store);
+}
+
+function failingFetch(): FetchLike {
+  return async () => {
+    throw new TypeError("offline");
+  };
+}
+
 function loadDeps(fetch: FetchLike, extra: Partial<LoadRiverPageDeps> = {}): LoadRiverPageDeps {
-  return { city: cityFactory(), fetch, now: () => NOW, warn: () => undefined, ...extra };
+  return {
+    city: cityFactory(),
+    fetch,
+    now: () => NOW,
+    warn: () => undefined,
+    lastReadings: lastReadingStore(() => memoryCityStore()),
+    ...extra,
+  };
 }
 
 describe("loadRiverPage", () => {
@@ -162,6 +192,67 @@ describe("loadRiverPage", () => {
 
     expect(calls).toBe(2 * ATTEMPTS_WITH_ONE_RETRY);
     expect(seen.map((view) => view.kind)).toEqual(["unavailable", "unavailable"]);
+  });
+});
+
+describe("when INA does not respond", () => {
+  const GOOD_BODY = rawSeries([rawObservation({ valorText: "7.77" })]);
+
+  test("the last height this device saw shows with the notice, the stale warning and Reintentar", async () => {
+    const remembered = sharedReadings();
+    await loadRiverPage(loadDeps(okFetch(GOOD_BODY), { lastReadings: remembered }));
+
+    const view = await loadRiverPage(loadDeps(failingFetch(), { lastReadings: remembered }));
+    const html = renderReading(view);
+
+    expect(view).toMatchObject({
+      kind: "reading",
+      heightLabel: formatHeightMeters(READING_CM),
+      notice: LAST_KNOWN_NOTICE_TEXT,
+      staleWarning: formatStaleWarning(READING_DATE),
+    });
+    expect(html).toContain(LAST_KNOWN_NOTICE_TEXT);
+    expect(html).toContain(formatHeightMeters(READING_CM));
+    expect(html).toContain(RETRY_LABEL);
+    expect(html).not.toContain(INA_UNAVAILABLE_TEXT);
+  });
+
+  test("a payload in the wrong format shows the last height too", async () => {
+    const remembered = sharedReadings();
+    await loadRiverPage(loadDeps(okFetch(GOOD_BODY), { lastReadings: remembered }));
+
+    const view = await loadRiverPage(loadDeps(okFetch("{"), { lastReadings: remembered }));
+
+    expect(view).toMatchObject({ kind: "reading", notice: LAST_KNOWN_NOTICE_TEXT });
+  });
+
+  test("an empty series does not replace the last good reading", async () => {
+    const remembered = sharedReadings();
+    await loadRiverPage(loadDeps(okFetch(GOOD_BODY), { lastReadings: remembered }));
+    await loadRiverPage(loadDeps(okFetch("[]"), { lastReadings: remembered }));
+
+    const view = await loadRiverPage(loadDeps(failingFetch(), { lastReadings: remembered }));
+
+    expect(view).toMatchObject({ kind: "reading", heightLabel: formatHeightMeters(READING_CM) });
+  });
+
+  test("a reading stored for another city is not shown", async () => {
+    const remembered = sharedReadings();
+    await loadRiverPage(loadDeps(okFetch(GOOD_BODY), { lastReadings: remembered }));
+
+    const view = await loadRiverPage(
+      loadDeps(failingFetch(), { city: requireCity("goya"), lastReadings: remembered }),
+    );
+
+    expect(view.kind).toBe("unavailable");
+  });
+
+  test("with nothing stored, a failed read stays INA no responde", async () => {
+    const view = await loadRiverPage(
+      loadDeps(failingFetch(), { lastReadings: lastReadingStore(() => memoryCityStore()) }),
+    );
+
+    expect(view.kind).toBe("unavailable");
   });
 });
 

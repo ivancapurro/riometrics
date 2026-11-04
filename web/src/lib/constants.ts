@@ -70,6 +70,7 @@ export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
 export const BRAND_NAME = "Riometrics";
 export const CITY_QUERY_PARAM = "ciudad";
 export const LAST_CITY_STORAGE_KEY = "riometrics.ciudad";
+export const LAST_READINGS_STORAGE_KEY = "riometrics.ultimas-lecturas";
 export const DEFAULT_CITY_SLUG = "paso-de-la-patria";
 
 export const ALERT_LEVEL_LABEL = "Alerta";
@@ -84,6 +85,8 @@ export const EMPTY_READINGS_TEXT = "El INA no tiene lecturas recientes";
 export const VERIFICATION_LABEL = "Última verificación";
 export const LOADING_TEXT = "Cargando la lectura del INA…";
 export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura del río.";
+export const LAST_KNOWN_NOTICE_TEXT =
+  "El INA no responde. Mostramos la última altura que vimos en este dispositivo.";
 export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL = "La altura real puede ser otra.";

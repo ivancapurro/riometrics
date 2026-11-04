@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { requireCity } from "../test/builders";
+import { memoryCityStore, requireCity } from "../test/builders";
 import { INA_UNAVAILABLE_TEXT, STATUS_BELOW_TEXT } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
+import { lastReadingStore } from "./last-reading";
 import { loadRiverForecast } from "./load-river-forecast";
 import { type LoadRiverPageDeps, loadRiverPage } from "./load-river-page";
 import type { FetchLike, RiverContentView } from "./types";
@@ -36,6 +37,7 @@ function observationDeps(body: string): LoadRiverPageDeps {
     fetch: bodyFetch(body),
     now: () => NOW_OBSERVATIONS,
     warn: () => undefined,
+    lastReadings: lastReadingStore(() => memoryCityStore()),
   };
 }
 

@@ -2,6 +2,7 @@ import { formatDayMonth } from "./calendar-date";
 import {
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
+  LAST_KNOWN_NOTICE_TEXT,
   LOADING_TEXT,
   MORNING_READING_HOUR_ART,
   MORNING_READING_LEAD,
@@ -13,6 +14,7 @@ import {
   heightCentimeters,
   parseHeightCentimeters,
 } from "./height-centimeters";
+import type { LastReading } from "./last-reading";
 import { formatReadingAge, isStaleReading, readingAgeMs } from "./reading-age";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { riverStatus } from "./river-status";
@@ -101,7 +103,22 @@ function readingView(input: ReadingInput): ReadingPageView {
     referenceLevelsLine: input.referenceLevelsLine,
     verificationLine: input.verificationLine,
     staleWarning: isStaleReading(ageMs) ? formatStaleWarning(input.reading.calendarDate) : null,
+    notice: null,
     clockSkewMs: ageMs < 0 ? -ageMs : null,
+  };
+}
+
+export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView {
+  return {
+    ...buildRiverPageView({
+      reading: { height: last.centimeters, calendarDate: last.calendarDate },
+      trendBase: null,
+      levels: last.levels,
+      now,
+      verification: null,
+    }),
+    staleWarning: formatStaleWarning(last.calendarDate),
+    notice: LAST_KNOWN_NOTICE_TEXT,
   };
 }
 

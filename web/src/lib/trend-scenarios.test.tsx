@@ -2,9 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { cityFactory, rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, memoryCityStore, rawObservation, rawSeries } from "../test/builders";
 import { morningAnchor } from "./art-time";
 import { MS_PER_HOUR, STALE_READING_AFTER_HOURS } from "./constants";
+import { lastReadingStore } from "./last-reading";
 import { loadRiverPage } from "./load-river-page";
 import { formatNumberUnit } from "./number-unit";
 import { formatStaleWarning } from "./stale-warning";
@@ -162,6 +163,7 @@ async function readingOn(body: string, now: Date): Promise<ReadingPageView> {
     fetch: async () => new Response(body, { status: 200 }),
     now: () => now,
     warn: () => undefined,
+    lastReadings: lastReadingStore(() => memoryCityStore()),
   });
   if (view.kind !== "reading") {
     throw new Error("expected a reading view");

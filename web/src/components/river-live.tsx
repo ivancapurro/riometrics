@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { browserFetch, defaultNow } from "../lib/browser-defaults";
+import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-defaults";
+import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
 import { loadingPageView } from "../lib/river-page-view";
 import type { City, FetchLike, RiverPageView } from "../lib/types";
@@ -13,6 +14,7 @@ type RiverLiveProps = {
   fetch?: FetchLike;
   now?: () => Date;
   warn?: (message: string) => void;
+  lastReadings?: LastReadingStore;
 };
 
 type RiverBindings = {
@@ -21,6 +23,7 @@ type RiverBindings = {
   fetch: FetchLike;
   now: () => Date;
   warn: (message: string) => void;
+  lastReadings: LastReadingStore;
   setView: (view: RiverPageView) => void;
 };
 
@@ -30,6 +33,7 @@ export function RiverLive(props: RiverLiveProps) {
     fetch: props.fetch ?? browserFetch,
     now: props.now ?? defaultNow,
     warn: props.warn ?? defaultWarn,
+    lastReadings: props.lastReadings ?? defaultLastReadings,
   };
   const { view, retry } = useRiverAttempt(bindings);
   return <RiverStatusPage view={view} onRetry={retry} />;
@@ -46,7 +50,7 @@ function useRiverAttempt(bindings: Omit<RiverBindings, "attempt" | "setView">): 
 }
 
 function useRiverLoad(bindings: RiverBindings): void {
-  const { attempt, city, fetch, now, warn, setView } = bindings;
+  const { attempt, city, fetch, now, warn, lastReadings, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
     // A city change must not keep the previous city's reading under the new title.
@@ -57,13 +61,14 @@ function useRiverLoad(bindings: RiverBindings): void {
       fetch,
       now,
       warn,
+      lastReadings,
       signal: controller.signal,
       onView: setView,
     });
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, city, fetch, now, warn, setView]);
+  }, [attempt, city, fetch, now, warn, lastReadings, setView]);
 }
 
 function startRetry(
