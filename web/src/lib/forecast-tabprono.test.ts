@@ -99,6 +99,21 @@ function payloadWithMean(mean: number | string): string {
   return forecastPayload([forecastCorrida(NEWER_EMISSION, series)]);
 }
 
+test("a run of another model in the same payload is ignored, not read", () => {
+  const items = JSON.parse(
+    forecastPayload([forecastCorrida(NEWER_EMISSION, forecastBands(HOURS))]),
+  );
+  items.push({
+    id: 312,
+    nombre: "tabprono_paraguay",
+    corrida: { forecast_date: "2026-11-30T03:00:00.000Z", series: [] },
+  });
+
+  const run = parseTabpronoCentral(JSON.stringify(items));
+
+  expect(run.issuedDate).toBe("2026-10-30");
+});
+
 describe("parseTabpronoParaguay", () => {
   test("the real Puerto Formosa fixture parses its 8 days from the main series", () => {
     const run = parseTabpronoParaguay(readParaguayForecastFixture());
