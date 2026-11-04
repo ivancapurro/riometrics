@@ -102,10 +102,11 @@ test("the city title scales with clamp and balances its lines", () => {
   expect(cssDeclarations(css, ".city-title")).toContain("text-wrap: balance");
 });
 
-test("the logo scales from the title token and the sources footer spans both columns", () => {
+test("the logo scales from its own clamp token and the sources footer spans both columns", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-  expect(cssDeclarations(css, ".brand")).toContain("font-size: calc(var(--text-title) * 0.75)");
+  expect(css).toContain("--text-brand: clamp(");
+  expect(cssDeclarations(css, ".brand")).toContain("font-size: var(--text-brand)");
   expect(cssDeclarations(css, ".sources")).toContain("grid-column: 1 / -1");
 });
 
