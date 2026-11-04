@@ -1,4 +1,4 @@
-import { CITIES, DEFAULT_CITY_SLUG } from "./constants";
+import { BRAND_NAME, CITIES, CITY_HEADLINE_LEAD, DEFAULT_CITY_SLUG } from "./constants";
 import { CityCatalogError } from "./errors";
 import type { City } from "./types";
 
@@ -32,4 +32,12 @@ export function cityGroupsByRiver(): CityGroup[] {
 
 export function cityRiverLine(city: City): string {
   return `${city.river}, ${city.province}`;
+}
+
+export function cityHeadline(city: City): string {
+  return `${CITY_HEADLINE_LEAD} ${city.name}`;
+}
+
+export function cityDocumentTitle(city: City): string {
+  return `${cityHeadline(city)} | ${BRAND_NAME}`;
 }

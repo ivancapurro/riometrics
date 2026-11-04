@@ -71,15 +71,28 @@ test("a slow reading of the city left behind never paints under the city chosen 
     await flushPendingWork();
   });
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Corrientes");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+    "Altura del río en Corrientes",
+  );
   expect(screen.getByTestId("river-height").textContent).toContain("6,50");
   expect(document.body.textContent).not.toContain("9,99");
+});
+
+test("the document title names the city the page opens on", async () => {
+  window.history.replaceState(null, "", "/?ciudad=goya");
+  vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
+
+  render(<CityPage />);
+
+  await waitFor(() => {
+    expect(document.title).toBe("Altura del río en Goya | Riometrics");
+  });
 });
 
 test("the first HTML shows the default city heading and the loading text, with no board yet", () => {
   const html = renderToStaticMarkup(<CityPage />);
 
-  expect(html).toContain('<h1 class="city-title">Paso de la Patria</h1>');
+  expect(html).toContain('<h1 class="city-title">Altura del río en Paso de la Patria</h1>');
   expect(html).toContain("Cargando la lectura del INA");
   expect(html).not.toContain('data-testid="river-history"');
 });

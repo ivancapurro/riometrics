@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
+import { cityHeadline } from "../lib/cities";
 import {
   BRAND_NAME,
   EMPTY_READINGS_TEXT,
@@ -24,7 +25,7 @@ import {
   requireCity,
   succeededVerification,
 } from "../test/builders";
-import RootLayout, { metadata, viewport } from "./layout";
+import RootLayout, { viewport } from "./layout";
 import HomePage from "./page";
 
 vi.mock("next/font/local", () => ({
@@ -32,7 +33,7 @@ vi.mock("next/font/local", () => ({
 }));
 
 const READING_DATE = "2026-10-22";
-const CITY_NAME = requireCity("paso-de-la-patria").name;
+const CITY_HEADLINE = cityHeadline(requireCity("paso-de-la-patria"));
 const CITY_RIVER_LINE = "Río Paraná, Corrientes";
 const SEVEN_77_METERS = "7,77\u00A0m";
 const REFERENCE_LINE = "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m (fuente: INA)";
@@ -74,6 +75,48 @@ test("the layout clips horizontal overflow for a phone", () => {
   expect(css).not.toContain("min-width: 32");
 });
 
+function cssDeclarations(css: string, selector: string): string {
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const declarations = rules
+    .filter((rule) => (rule[1] ?? "").split(",").some((item) => item.trim() === selector))
+    .map((rule) => rule[2] ?? "");
+  expect(declarations.length, `${selector} has a rule`).toBeGreaterThan(0);
+  return declarations.join("\n");
+}
+
+test("phones get 44 px touch targets on the picker, the period buttons and Reintentar", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(css).toContain("--touch-target: 2.75rem");
+  for (const selector of [".city-select", ".history-period-button", ".retry-button"]) {
+    expect(cssDeclarations(css, selector)).toContain("min-height: var(--touch-target)");
+  }
+  expect(cssDeclarations(css, ".history-period-button")).toContain("width: 100%");
+});
+
+test("the city title scales with clamp and balances its lines", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(css).toContain("--text-title: clamp(");
+  expect(cssDeclarations(css, ".city-title")).toContain("text-wrap: balance");
+});
+
+test("from 64 rem the reading and the forecast sit beside the chart, and text is capped at 55ch", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(css).toContain("@media (min-width: 64rem)");
+  expect(css).toContain("grid-row: 4 / span 2");
+  expect(css).toContain("--measure: 55ch");
+});
+
+test("keyboard focus is visible and motion is opt-in", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(css).toContain("a:focus-visible");
+  expect(css).toContain("--focus-ring:");
+  expect(css).toContain("prefers-reduced-motion: no-preference");
+});
+
 test("the live page starts in Spanish without sample data or a height", () => {
   const html = renderToStaticMarkup(
     <RootLayout>
@@ -95,7 +138,7 @@ test("the brand sits on top, the city selector under it, and the city title unde
   const html = renderToStaticMarkup(<HomePage />);
 
   expect(html).toContain(`<p class="brand">${BRAND_NAME}</p>`);
-  expect(html).toContain(`<h1 class="city-title">${CITY_NAME}</h1>`);
+  expect(html).toContain(`<h1 class="city-title">${CITY_HEADLINE}</h1>`);
   expect(html).toContain(`<p class="city-river">${CITY_RIVER_LINE}</p>`);
   expect(indexOfText(html, `class="brand"`)).toBeLessThan(indexOfText(html, `id="city-select"`));
   expect(indexOfText(html, `id="city-select"`)).toBeLessThan(
@@ -105,7 +148,7 @@ test("the brand sits on top, the city selector under it, and the city title unde
 
 function noop(): void {}
 
-test("the city title is visible above the reading and the document title is the brand", () => {
+test("the city headline is visible above the reading and the document title names the city", () => {
   const view = buildRiverPageView(
     pageInput({
       trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
@@ -118,13 +161,13 @@ test("the city title is visible above the reading and the document title is the 
       <RiverStatusPage view={view} onRetry={noop} />
     </>,
   );
-  const title = indexOfText(html, CITY_NAME);
+  const title = indexOfText(html, CITY_HEADLINE);
   const height = indexOfText(html, SEVEN_77_METERS);
 
-  expect(html).toContain(`<h1 class="city-title">${CITY_NAME}</h1>`);
+  expect(html).toContain(`<h1 class="city-title">${CITY_HEADLINE}</h1>`);
   expect(html).not.toContain("sr-only");
   expect(title).toBeLessThan(height);
-  expect(metadata.title).toBe(BRAND_NAME);
+  expect(html).toContain("<title>Altura del río en Paso de la Patria | Riometrics</title>");
 });
 
 test("loading shows no numbers", () => {

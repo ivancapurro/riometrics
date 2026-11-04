@@ -15,6 +15,25 @@
   --space-md: 0.75rem;
   --space-lg: 1rem;
   --space-xl: 1.5rem;
+  --space-2xl: 2rem;
+  --space-3xl: 3rem;
+
+  --text-note: 0.95rem;
+  --text-body: 1.125rem;
+  --text-lead: 1.25rem;
+  --text-status: 1.75rem;
+  --text-paragraph: 1.0625rem;
+  --text-subtitle: clamp(1rem, 0.9rem + 0.4vw, 1.25rem);
+  --text-section: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --text-title: clamp(1.875rem, 1.2rem + 3.2vw, 3rem);
+  --text-height: clamp(4.5rem, 22vw, 8rem);
+
+  --measure: 55ch;
+  --page-max: 40rem;
+  --page-max-wide: 68rem;
+  --touch-target: 2.75rem;
+  --radius: 0.2rem;
+  --focus-ring: 3px solid var(--color-ink);
 
   --transition-quick: 150ms ease;
 }
@@ -35,7 +54,7 @@ body {
 
 body {
   font-family: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
-  font-size: 1.125rem;
+  font-size: var(--text-body);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
   background: var(--color-paper);
@@ -57,81 +76,83 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
-a:focus-visible {
-  outline: 3px solid var(--color-ink);
+a:focus-visible,
+.city-select:focus-visible,
+.retry-button:focus-visible,
+.history-period-button:focus-visible,
+.trend-toggle:focus-visible,
+.series-chart-keyboard:focus-visible {
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
 .river-page {
   width: 100%;
-  max-width: 40rem;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-xl) var(--space-lg) calc(var(--space-xl) + var(--space-lg));
+  padding: var(--space-xl) var(--space-lg) var(--space-3xl);
   overflow-wrap: anywhere;
 }
 
 .brand {
   margin: 0 0 var(--space-md);
   color: var(--color-ink);
-  font-size: 1rem;
+  font-size: var(--text-lead);
   font-weight: 700;
   line-height: 1.2;
 }
 
 .city-picker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0 0 var(--space-lg);
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xl);
 }
 
 .city-picker-label {
-  flex: 0 0 auto;
   font-weight: 600;
 }
 
 .city-select {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  max-width: 22rem;
-  height: 2.75rem;
+  min-height: var(--touch-target);
   padding: 0 var(--space-md);
   border: 1px solid var(--color-ink);
-  border-radius: 0.2rem;
+  border-radius: var(--radius);
   background: var(--color-sheet);
   color: var(--color-text);
   font: inherit;
   font-weight: 600;
 }
 
-.city-select:focus-visible {
-  outline: 3px solid var(--color-ink);
-  outline-offset: 2px;
-}
-
 .city-heading {
-  margin: 0 0 var(--space-md);
+  margin: 0 0 var(--space-xl);
 }
 
 .city-title {
   margin: 0;
   color: var(--color-ink);
-  font-size: clamp(2.25rem, 9vw, 3rem);
+  font-size: var(--text-title);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.08;
+  text-wrap: balance;
 }
 
 .city-river {
   margin: var(--space-xs) 0 0;
   color: var(--color-muted);
-  font-size: 1.25rem;
+  font-size: var(--text-subtitle);
   font-weight: 400;
+}
+
+.river {
+  min-width: 0;
 }
 
 .river-height {
   margin: var(--space-xs) 0;
   color: var(--color-ink);
-  font-size: clamp(4.5rem, 24vw, 7.5rem);
+  font-size: var(--text-height);
   font-weight: 700;
   line-height: 0.9;
   letter-spacing: -0.01em;
@@ -139,7 +160,7 @@ a:focus-visible {
 
 .river-status {
   margin: var(--space-xs) 0 var(--space-md);
-  font-size: 1.75rem;
+  font-size: var(--text-status);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -158,7 +179,7 @@ a:focus-visible {
 
 .river-readout {
   margin: 0 0 var(--space-md);
-  font-size: 1.125rem;
+  font-size: var(--text-body);
   line-height: 1.35;
 }
 
@@ -179,7 +200,7 @@ a:focus-visible {
 .river-empty,
 .river-loading,
 .river-unavailable {
-  font-size: 1.4rem;
+  font-size: var(--text-lead);
   font-weight: 600;
 }
 
@@ -189,9 +210,9 @@ a:focus-visible {
   max-width: 100%;
   margin-top: var(--space-lg);
   padding: var(--space-md) var(--space-lg);
-  min-height: 2.75rem;
+  min-height: var(--touch-target);
   border: 0;
-  border-radius: 0.2rem;
+  border-radius: var(--radius);
   background: var(--color-ink);
   color: var(--color-sheet);
   font: inherit;
@@ -199,9 +220,13 @@ a:focus-visible {
   line-height: 1.2;
 }
 
-.retry-button:focus-visible {
-  outline: 3px solid var(--color-ink);
-  outline-offset: 2px;
+.river-notice {
+  margin: 0 0 var(--space-md);
+  padding: 0 0 0 var(--space-md);
+  border-left: 0.3rem solid var(--color-ink);
+  color: var(--color-text);
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .river-stale {
@@ -216,28 +241,30 @@ a:focus-visible {
 .river-verification {
   margin: var(--space-xl) 0 0;
   color: var(--color-muted);
-  font-size: 0.95rem;
+  font-size: var(--text-note);
 }
 
 .river-history,
 .river-forecast {
   width: 100%;
   max-width: 100%;
-  margin-top: var(--space-xl);
+  min-width: 0;
+  margin-top: var(--space-2xl);
 }
 
 .river-history-title,
-.river-forecast-title {
+.river-forecast-title,
+.climate-outlook-title {
   margin: 0 0 var(--space-md);
   color: var(--color-ink);
-  font-size: 1.35rem;
+  font-size: var(--text-section);
   font-weight: 700;
   line-height: 1.2;
 }
 
 .history-periods {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-sm);
   margin: 0 0 var(--space-sm);
   padding: 0;
@@ -249,9 +276,9 @@ a:focus-visible {
 .trend-toggle {
   margin: 0;
   padding: var(--space-sm) var(--space-md);
-  min-height: 2.75rem;
+  min-height: var(--touch-target);
   border: 1px solid var(--color-ink);
-  border-radius: 0.2rem;
+  border-radius: var(--radius);
   background: var(--color-sheet);
   color: var(--color-ink);
   font: inherit;
@@ -261,11 +288,12 @@ a:focus-visible {
 }
 
 .history-period-button {
-  flex: 0 0 auto;
+  width: 100%;
 }
 
 .trend-toggle {
   display: block;
+  width: 100%;
   margin: 0 0 var(--space-md);
 }
 
@@ -273,13 +301,6 @@ a:focus-visible {
 .trend-toggle[aria-pressed="true"] {
   background: var(--color-ink);
   color: var(--color-sheet);
-}
-
-.history-period-button:focus-visible,
-.trend-toggle:focus-visible,
-.series-chart-keyboard:focus-visible {
-  outline: 3px solid var(--color-ink);
-  outline-offset: 2px;
 }
 
 .series-chart {
@@ -290,7 +311,7 @@ a:focus-visible {
 .series-trend-note {
   margin: var(--space-xs) 0 var(--space-md);
   color: var(--color-muted);
-  font-size: 0.95rem;
+  font-size: var(--text-note);
   font-weight: 400;
 }
 
@@ -433,7 +454,7 @@ a:focus-visible {
 .river-history-source,
 .river-forecast-source {
   color: var(--color-muted);
-  font-size: 0.95rem;
+  font-size: var(--text-note);
 }
 
 .river-history-empty,
@@ -442,8 +463,14 @@ a:focus-visible {
 .river-forecast-none,
 .river-forecast-error,
 .river-forecast-loading {
-  font-size: 1.25rem;
+  font-size: var(--text-lead);
   font-weight: 600;
+}
+
+.river-forecast-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
 }
 
 .river-forecast-points {
@@ -454,17 +481,9 @@ a:focus-visible {
 }
 
 .climate-outlook {
-  margin-top: var(--space-xl);
-  padding-top: var(--space-lg);
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-xl);
   border-top: 1px solid var(--color-frame);
-}
-
-.climate-outlook-title {
-  margin: 0 0 var(--space-sm);
-  color: var(--color-ink);
-  font-size: 1.35rem;
-  font-weight: 700;
-  line-height: 1.2;
 }
 
 .climate-outlook-disclaimer,
@@ -474,7 +493,7 @@ a:focus-visible {
 
 .climate-outlook-updated {
   color: var(--color-muted);
-  font-size: 0.95rem;
+  font-size: var(--text-note);
 }
 
 .climate-item {
@@ -483,14 +502,14 @@ a:focus-visible {
 
 .climate-item-source {
   margin: 0 0 var(--space-xs);
-  font-size: 1.1rem;
+  font-size: var(--text-body);
   font-weight: 700;
 }
 
 .climate-item-date {
   margin: 0 0 var(--space-xs);
   color: var(--color-muted);
-  font-size: 0.95rem;
+  font-size: var(--text-note);
 }
 
 .climate-item-summary {
@@ -498,8 +517,9 @@ a:focus-visible {
 }
 
 .climate-item-link {
-  display: inline-block;
-  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
   padding: var(--space-sm) 0;
   font-weight: 700;
 }
@@ -509,11 +529,88 @@ a:focus-visible {
 .climate-item-summary,
 .river-forecast-points {
   font-weight: 400;
-  font-size: 1.0625rem;
+  font-size: var(--text-paragraph);
   line-height: 1.6;
   letter-spacing: 0.02em;
   word-spacing: 0.04em;
-  max-width: 34em;
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+@media (min-width: 48rem) {
+  .river-page {
+    padding-inline: var(--space-xl);
+  }
+
+  .city-picker {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .city-picker-label {
+    flex: 0 0 auto;
+  }
+
+  .city-select {
+    flex: 0 1 22rem;
+    width: auto;
+  }
+
+  .history-periods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+  }
+
+  .history-period-button {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .trend-toggle {
+    display: inline-block;
+    width: auto;
+  }
+}
+
+/* Desktop: the reading and the forecast sit beside the wider chart, so the text never stretches. */
+@media (min-width: 64rem) {
+  .river-page {
+    max-width: var(--page-max-wide);
+    padding-inline: var(--space-2xl);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    column-gap: var(--space-3xl);
+    align-items: start;
+  }
+
+  .brand,
+  .city-picker,
+  .city-heading,
+  .climate-outlook {
+    grid-column: 1 / -1;
+  }
+
+  .river {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .river-forecast {
+    grid-column: 1;
+    grid-row: 5;
+  }
+
+  .river-history {
+    grid-column: 2;
+    grid-row: 4 / span 2;
+    margin-top: 0;
+  }
+
+  .retry-button {
+    max-width: 24rem;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

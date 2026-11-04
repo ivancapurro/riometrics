@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { requireCity } from "../test/builders";
-import { cityGroupsByRiver, cityRiverLine, defaultCity, findCity } from "./cities";
+import {
+  cityDocumentTitle,
+  cityGroupsByRiver,
+  cityHeadline,
+  cityRiverLine,
+  defaultCity,
+  findCity,
+} from "./cities";
 import { CITIES } from "./constants";
 
 const PARANA = "Río Paraná";
@@ -100,5 +107,20 @@ describe("findCity", () => {
 describe("cityRiverLine", () => {
   test("reads the river and the province under the city name", () => {
     expect(cityRiverLine(requireCity("paso-de-la-patria"))).toBe("Río Paraná, Corrientes");
+  });
+});
+
+describe("the city headline and the document title", () => {
+  test("the headline names the city and the document title adds the brand", () => {
+    const city = requireCity("paso-de-la-patria");
+
+    expect(cityHeadline(city)).toBe("Altura del río en Paso de la Patria");
+    expect(cityDocumentTitle(city)).toBe("Altura del río en Paso de la Patria | Riometrics");
+  });
+
+  test("the longest city name is kept whole in the headline", () => {
+    expect(cityHeadline(requireCity("concepcion-del-uruguay"))).toBe(
+      "Altura del río en Concepción del Uruguay",
+    );
   });
 });

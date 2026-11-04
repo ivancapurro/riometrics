@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
-import { BRAND_NAME } from "../lib/constants";
 import "./globals.css";
 
 const displayFont = localFont({
@@ -16,7 +15,6 @@ const displayFont = localFont({
 });
 
 export const metadata: Metadata = {
-  title: BRAND_NAME,
   description:
     "Altura de los ríos del Litoral, estado frente a los niveles del INA y antigüedad de la lectura.",
 };

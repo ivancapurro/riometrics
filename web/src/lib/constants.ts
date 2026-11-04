@@ -68,6 +68,7 @@ const KIBIBYTES_PER_MEBIBYTE = 1024;
 export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
 
 export const BRAND_NAME = "Riometrics";
+export const CITY_HEADLINE_LEAD = "Altura del río en";
 export const CITY_QUERY_PARAM = "ciudad";
 export const LAST_CITY_STORAGE_KEY = "riometrics.ciudad";
 export const LAST_READINGS_STORAGE_KEY = "riometrics.ultimas-lecturas";
