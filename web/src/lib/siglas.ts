@@ -1,4 +1,4 @@
-const SIGLA_CODES = ["INA", "NOAA", "SMN"] as const;
+const SIGLA_CODES = ["INA"] as const;
 
 export type SiglaCode = (typeof SIGLA_CODES)[number];
 
@@ -12,15 +12,6 @@ const SIGLAS: Record<SiglaCode, SiglaEntry> = {
     label: "INA (Instituto Nacional del Agua)",
     explanation:
       "el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.",
-  },
-  NOAA: {
-    label: "NOAA (Administración Nacional Oceánica y Atmosférica de Estados Unidos)",
-    explanation:
-      "el organismo que sigue la temperatura del océano Pacífico y dice si estamos en El Niño o La Niña.",
-  },
-  SMN: {
-    label: "SMN (Servicio Meteorológico Nacional)",
-    explanation: "el organismo argentino que pronostica el tiempo.",
   },
 };
 

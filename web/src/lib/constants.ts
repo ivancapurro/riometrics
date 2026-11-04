@@ -282,34 +282,3 @@ export const CITIES: readonly City[] = [
     upstream: { slug: "concepcion-del-uruguay" },
   },
 ];
-
-export const CLIMATE_OUTLOOK_TITLE = "Perspectiva del clima";
-export const CLIMATE_OUTLOOK_DISCLAIMER =
-  "Es una perspectiva climática, no un pronóstico de altura.";
-
-export type ClimateOutlookItem = {
-  source: string;
-  issuedOn: string;
-  summary: string;
-  url: string;
-  linkText: string;
-};
-
-export const CLIMATE_OUTLOOK_ITEMS: readonly ClimateOutlookItem[] = [
-  {
-    source: "Boletín de Perspectivas Hidroclimáticas, INA-SMN",
-    issuedOn: "2026-10-16",
-    summary:
-      "El Niño continúa y es probable que sea fuerte en octubre-diciembre de 2026. Para el Litoral se esperan lluvias superiores a lo normal, expresadas como probabilidad y no en milímetros. La perspectiva de los ríos a 30 días es cualitativa: aguas medias, medias altas o altas, sin altura.",
-    url: "https://www.argentina.gob.ar/ina/el-nino-situacion-hidrometeorologica-en-argentina",
-    linkText: "Ver los boletines del INA",
-  },
-  {
-    source: "Aviso de El Niño, NOAA Climate Prediction Center",
-    issuedOn: "2026-10-08",
-    summary:
-      "El Niño se fortalece. Es probable un evento fuerte a muy fuerte hasta enero-marzo de 2027, con más de 83% de probabilidad.",
-    url: "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
-    linkText: "Ver el aviso de NOAA",
-  },
-];

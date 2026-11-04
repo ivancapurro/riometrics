@@ -1,5 +1,4 @@
 import { upstreamGaugeOf } from "./cities";
-import { climateOutlookTexts } from "./climate-outlook";
 import { UPSTREAM_SOURCE_LEAD } from "./constants";
 import { forecastSourceText } from "./forecast-view";
 import { formatHistorySource } from "./history-copy";
@@ -18,7 +17,6 @@ function pageSourceTexts(city: City): string[] {
     formatReferenceLevelsLine(city.levels),
     forecastSourceText(city),
     upstreamSourceText(city),
-    ...climateOutlookTexts(),
   ].filter(isText);
 }
 
