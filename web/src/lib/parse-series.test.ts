@@ -141,6 +141,16 @@ describe("parseSeriesText", () => {
     expect(parseReadings("[]", NOW)).toEqual([]);
   });
 
+  test.each([
+    ["series_id is text", '{"series_id":"18","timestart":"2026-10-22T03:00:00.000Z","valor":7.77}'],
+    ["timestart is not text", '{"series_id":18,"timestart":1700000000000,"valor":7.77}'],
+    ["valor is missing", '{"series_id":18,"timestart":"2026-10-22T03:00:00.000Z"}'],
+  ])("one row whose %s makes the whole payload a broken format", (_label, brokenRow) => {
+    const body = rawSeries([rawObservation({ valorText: "7.77" }), brokenRow]);
+
+    expect(() => parseReadings(body, NOW)).toThrow(InaPayloadError);
+  });
+
   test("an array whose rows are all invalid has no readings", () => {
     const invalid = rawSeries([rawObservation({ valorText: "1e1" })]);
     expect(parseReadings(invalid, NOW)).toEqual([]);

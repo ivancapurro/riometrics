@@ -45,19 +45,39 @@ function collectReadings(
   return readings;
 }
 
+type SeriesRow = { series_id: number; timestart: string; valor: unknown };
+
 function acceptItem(item: unknown, seriesId: number, now: Date): SeriesReading | null {
-  if (!isRecord(item) || item.series_id !== seriesId) {
+  const row = seriesRow(item);
+  if (row.series_id !== seriesId) {
     return null;
   }
-  const observedAtUtc = observedAt(item.timestart);
+  const observedAtUtc = observedAt(row.timestart);
   if (observedAtUtc === null || isFuture(observedAtUtc, now)) {
     return null;
   }
-  const centimeters = centimetersInRange(item.valor);
+  const centimeters = centimetersInRange(row.valor);
   if (centimeters === null) {
     return null;
   }
   return readingFrom(centimeters, observedAtUtc);
+}
+
+/** A row without the INA fields means the format changed: the whole payload is refused. */
+function seriesRow(item: unknown): SeriesRow {
+  if (!isSeriesRow(item)) {
+    throw new InaPayloadError("INA series row does not have the expected fields");
+  }
+  return item;
+}
+
+function isSeriesRow(value: unknown): value is SeriesRow {
+  return (
+    isRecord(value) &&
+    typeof value.series_id === "number" &&
+    typeof value.timestart === "string" &&
+    "valor" in value
+  );
 }
 
 function readingFrom(centimeters: number, observedAtUtc: string): SeriesReading {
