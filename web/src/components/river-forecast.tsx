@@ -16,6 +16,7 @@ import {
 import {
   buildForecastView,
   type ForecastView,
+  forecastScaleNoteText,
   forecastScopeText,
   forecastSourceText,
 } from "../lib/forecast-view";
@@ -64,7 +65,7 @@ export function RiverForecast(props: RiverForecastProps) {
         {FORECAST_TITLE}
       </h2>
       <ForecastScope city={props.city} />
-      <ForecastBody view={view} now={now} onRetry={retry} />
+      <ForecastBody view={view} city={props.city} now={now} onRetry={retry} />
       <ForecastReportLink />
       <ForecastSource city={props.city} />
     </section>
@@ -137,6 +138,7 @@ function ForecastSource({ city }: { city: City }) {
 
 type ForecastBodyProps = {
   view: ForecastPanel;
+  city: City;
   now: () => Date;
   onRetry: () => void;
 };
@@ -151,7 +153,10 @@ function ForecastBody(props: ForecastBodyProps) {
       return <ForecastNone text={FORECAST_NOT_PUBLISHED_TEXT} />;
     case "ready":
       return (
-        <ForecastContent view={buildForecastView({ run: props.view.run, now: props.now() })} />
+        <ForecastContent
+          view={buildForecastView({ run: props.view.run, now: props.now() })}
+          scaleNote={forecastScaleNoteText(props.city)}
+        />
       );
     default: {
       const exhaustive: never = props.view;
@@ -200,7 +205,8 @@ function ForecastNone({ text }: { text: string }) {
   );
 }
 
-function ForecastContent({ view }: { view: ForecastView }) {
+function ForecastContent(props: { view: ForecastView; scaleNote: string | null }) {
+  const { view } = props;
   if (view.kind === "none") {
     return <ForecastNone text={FORECAST_EXPIRED_TEXT} />;
   }
@@ -211,7 +217,19 @@ function ForecastContent({ view }: { view: ForecastView }) {
       </p>
       <ForecastStale text={view.staleWarning} />
       <ForecastPoints lines={view.pointLines} />
+      <ForecastScaleNote text={props.scaleNote} />
     </>
+  );
+}
+
+function ForecastScaleNote({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="scale-note" data-testid="forecast-scale-note">
+      {text}
+    </p>
   );
 }
 

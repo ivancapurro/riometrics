@@ -16,6 +16,7 @@ import {
   RETRY_LABEL,
 } from "../lib/constants";
 import { buildChartTrend, trendDomainEnd } from "../lib/forecast-band";
+import { forecastScaleNoteText } from "../lib/forecast-view";
 import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
@@ -316,6 +317,7 @@ function HistoryChart(props: {
       domainStart={props.series.domainStart}
       domainEnd={trendDomainEnd(props.series.domainEnd, props.trend)}
       trend={props.trend ?? undefined}
+      trendScaleNote={forecastScaleNoteText(props.city) ?? undefined}
       pointLabel={chartPointLabelFor(props.city.levels)}
       ariaLabel={HISTORY_TITLE}
       idleValueText={summaryText(props.series)}

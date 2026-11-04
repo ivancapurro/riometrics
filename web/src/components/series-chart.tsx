@@ -40,6 +40,7 @@ export type SeriesChartProps = {
   domainStart: string;
   domainEnd: string;
   trend?: ChartTrend;
+  trendScaleNote?: string;
   pointLabel: (point: ChartDatum) => string;
   ariaLabel: string;
   idleValueText: string;
@@ -68,18 +69,32 @@ function MeasuredChart({ chart }: { chart: SeriesChartProps }) {
         <ChartSvg plot={plot} chart={chart} />
         <ChartKeyboard plot={plot} chart={chart} />
       </div>
-      <TrendNote trend={plot.trend} />
+      <TrendNote trend={plot.trend} scaleNote={chart.trendScaleNote} />
     </>
   );
 }
 
-function TrendNote({ trend }: { trend: PlacedTrend | null }) {
+function TrendNote({ trend, scaleNote }: { trend: PlacedTrend | null; scaleNote?: string }) {
   if (trend === null) {
     return null;
   }
   return (
-    <p className="series-trend-note" data-testid="series-trend-label">
-      {trend.label}
+    <>
+      <p className="series-trend-note" data-testid="series-trend-label">
+        {trend.label}
+      </p>
+      <ScaleNote text={scaleNote} />
+    </>
+  );
+}
+
+function ScaleNote({ text }: { text?: string }) {
+  if (text === undefined) {
+    return null;
+  }
+  return (
+    <p className="scale-note" data-testid="series-scale-note">
+      {text}
     </p>
   );
 }
