@@ -1,5 +1,6 @@
 import { parseCalendarDate } from "./calendar-date";
 import {
+  CLIMATE_OUTLOOK_ITEMS,
   CLIMATE_OUTLOOK_UPDATE_LEAD,
   CLIMATE_OUTLOOK_UPDATED_ON,
   type ClimateOutlookItem,
@@ -21,4 +22,8 @@ export function climateIssuedLine(item: ClimateOutlookItem): string {
 
 export function climateUpdatedLine(): string {
   return `${CLIMATE_OUTLOOK_UPDATE_LEAD} ${formatDayMonthYear(CLIMATE_OUTLOOK_UPDATED_ON)}.`;
+}
+
+export function climateOutlookTexts(): string[] {
+  return CLIMATE_OUTLOOK_ITEMS.flatMap((item) => [item.source, item.summary, item.linkText]);
 }

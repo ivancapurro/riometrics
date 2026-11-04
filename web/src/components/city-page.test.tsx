@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -87,6 +87,44 @@ test("the document title names the city the page opens on", async () => {
   await waitFor(() => {
     expect(document.title).toBe("Altura del río en Goya | Riometrics");
   });
+});
+
+test("the sources footer lists exactly the siglas that appear elsewhere on the page", async () => {
+  window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
+  vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
+
+  render(<CityPage />);
+
+  const footer = await screen.findByTestId("sources");
+  const listed = within(footer)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent?.split(" ")[0]);
+  const elsewhere = wordsOutside(footer);
+  const shown = ["INA", "NOAA", "SMN"].filter((code) => elsewhere.has(code));
+
+  expect(listed).toEqual(shown);
+  expect(listed).toEqual(["INA", "NOAA", "SMN"]);
+});
+
+function wordsOutside(footer: HTMLElement): Set<string> {
+  const words = new Set<string>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (!footer.contains(node)) {
+      for (const word of (node.textContent ?? "").split(/[^A-Za-z0-9]+/)) {
+        words.add(word);
+      }
+    }
+  }
+  return words;
+}
+
+test("the sources footer is the last section of the page", () => {
+  const html = renderToStaticMarkup(<CityPage />);
+
+  expect(html.indexOf('data-testid="climate-outlook"')).toBeLessThan(
+    html.indexOf('data-testid="sources"'),
+  );
 });
 
 test("the first HTML shows the default city heading and the loading text, with no board yet", () => {

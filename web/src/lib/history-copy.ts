@@ -4,6 +4,7 @@ import { formatHeightMeters } from "./height-centimeters";
 import type { HistoryExtreme, HistoryExtremes, HistoryPoint } from "./history-series";
 import { formatNumberUnit } from "./number-unit";
 import { riverStatus } from "./river-status";
+import { siglaLabel } from "./siglas";
 import type { City, CityLevels } from "./types";
 
 export type HistoryLevelMark = {
@@ -39,7 +40,7 @@ export function historyLevelMarks(levels: CityLevels | null): readonly HistoryLe
 }
 
 export function formatHistorySource(city: City): string {
-  return `Fuente: INA, escala ${city.name} (serie ${city.seriesId}).`;
+  return `Fuente: ${siglaLabel("INA")}, escala ${city.name} (serie ${city.seriesId}).`;
 }
 
 function extremeClause(name: string, extreme: HistoryExtreme): string {

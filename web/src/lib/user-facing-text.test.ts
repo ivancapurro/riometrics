@@ -26,7 +26,8 @@ import { formatStaleWarning } from "./stale-warning";
 import { formatTrendSpan } from "./trend";
 
 const STALE_EXAMPLE_DATE = "2026-09-01";
-const REFERENCE_LINE = "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m (fuente: INA)";
+const REFERENCE_LINE =
+  "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Instituto Nacional del Agua).";
 const STALE_WARNING_ON_1_SEPTEMBER =
   "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.";
 const THREE_DAY_SPAN = 3;
@@ -66,7 +67,7 @@ test("the verification label says Última verificación", () => {
   expect(VERIFICATION_LABEL).toBe("Última verificación");
 });
 
-test("the reference line names Alerta, Evacuación, and fuente: INA", () => {
+test("the reference line names Alerta, Evacuación, and Fuente: INA with its full name", () => {
   expect(formatReferenceLevelsLine(cityFactory().levels)).toBe(REFERENCE_LINE);
 });
 
@@ -78,7 +79,7 @@ test("the trend section copy is the approved text and never says Pronóstico del
   expect(FORECAST_TITLE).toBe("Tendencia del INA");
   expect(forecastScopeText(requireCity("paso-de-la-patria"))).toBe(PASO_SCOPE_TEXT);
   expect(forecastSourceText(requireCity("paso-de-la-patria"))).toBe(
-    "Fuente: INA, tendencia para Corrientes.",
+    "Fuente: INA (Instituto Nacional del Agua), tendencia para Corrientes.",
   );
   expect(FORECAST_EMITTED_LEAD).toBe("Emitido por el INA el");
   expect(FORECAST_STALE_LEAD).toBe("Tendencia vieja: el INA no publicó una nueva desde el");

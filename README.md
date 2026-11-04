@@ -10,9 +10,11 @@ Muestra la altura en metros, con coma y dos decimales. El estado sale de los niv
 
 Una ciudad sin niveles muestra solo la altura, sin estado. Los niveles y los ids de serie están en `CITIES` (`web/src/lib/constants.ts`).
 
-La medición va en la línea «Medido el … a las 6:00, …». Con menos de 48 h dice `hace ~N h` (la hora más cercana). Desde las 48 h dice `hace N días`. Si el reloj del dispositivo marca una hora anterior a la de la lectura (las 06:00 ART de esa fecha), dice `recién`. Con más de 34 h, arriba avisa `Dato viejo: la última lectura del INA es del …`. La tendencia compara con la lectura anterior de 1 a 7 días: `Subió` o `Bajó` en cm, o `Igual desde el …` sin cm. Si esa base no es de ayer, agrega «(en N días)». Sin base en esa ventana, no hay línea de tendencia.
+La medición va en la línea «Medido el DD/MM por la mañana, …» cuando la lectura tiene sello 00:00 ART, que es como el INA publica la lectura del día. Si tiene una hora real, va «Medido el DD/MM a las HH:MM, …». Con menos de 48 h dice `hace ~N h` (la hora más cercana). Desde las 48 h dice `hace N días`. Si el reloj del dispositivo marca una hora anterior a la de la lectura (las 06:00 ART de esa fecha), dice `recién`. Con más de 34 h, arriba avisa `Dato viejo: la última lectura del INA es del …`. La tendencia compara con la lectura anterior de 1 a 7 días: `Subió` o `Bajó` en cm, o `Igual desde el …` sin cm. Si esa base no es de ayer, agrega «(en N días)». Sin base en esa ventana, no hay línea de tendencia.
 
 La tendencia del INA (14 días para Paraná de Corrientes a Rosario, 8 días para Formosa) sale del pronóstico de la estación. Paso de la Patria usa la de Corrientes. Río Uruguay no tiene tendencia: el INA no la publica.
+
+Cada «Fuente:» nombra la sigla con su nombre completo, por ejemplo `Fuente: INA (Instituto Nacional del Agua), escala Itatí.`. Al pie, «Fuentes y siglas» lista una línea por sigla que aparece en la página, armada desde los textos de las fuentes.
 
 Debajo de la altura, la tarjeta «Río arriba» muestra la escala del INA más cercana río arriba sobre el mismo río: Itatí para Paso de la Patria, Paso de la Patria para Corrientes y Barranqueras, y así. Dice la altura, la fecha de lectura, la variación de 24 h y su estado frente a sus propios niveles. Si la escala no publica niveles, dice `sin niveles de referencia`. Si el INA no responde, dice `Sin dato del INA para …` y el resto de la página no cambia. Formosa y Santo Tomé no tienen escala río arriba en riometrics y no muestran la tarjeta. La relación está en `upstream` de `CITIES`.
 
