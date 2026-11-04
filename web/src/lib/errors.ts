@@ -64,6 +64,23 @@ export class InaPayloadError extends Error {
   }
 }
 
+export class NoaaHttpError extends Error {
+  readonly status: number;
+
+  constructor(url: string, status: number) {
+    super(`NOAA responded with HTTP ${status} for ${url}`);
+    this.name = "NoaaHttpError";
+    this.status = status;
+  }
+}
+
+export class NoaaPayloadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NoaaPayloadError";
+  }
+}
+
 export class InaUrlError extends Error {
   constructor(message: string) {
     super(message);

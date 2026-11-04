@@ -18,6 +18,8 @@ Cada «Fuente:» nombra la sigla con su nombre completo, por ejemplo `Fuente: IN
 
 Debajo de la altura, la tarjeta «Río arriba» muestra la escala del INA más cercana río arriba sobre el mismo río: Itatí para Paso de la Patria, Paso de la Patria para Corrientes y Barranqueras, y así. Dice la altura, la fecha de lectura, la variación de 24 h y su estado frente a sus propios niveles. Si la escala no publica niveles, dice `sin niveles de referencia`. Si el INA no responde, dice `Sin dato del INA para …` y el resto de la página no cambia. Formosa y Santo Tomé no tienen escala río arriba en riometrics y no muestran la tarjeta. La relación está en `upstream` de `CITIES`.
 
+Debajo, la tarjeta «El Niño / La Niña» explica en palabras simples qué pasa con el océano Pacífico y qué suele pasar con el Paraná. Sale del aviso de NOAA (la agencia de clima de Estados Unidos) y se lee en el build, así que se actualiza con cada deploy. Si NOAA no responde, la tarjeta no se muestra. Dice si El Niño o La Niña están activos, si es fuerte, moderado o débil, cuál es la probabilidad de que sigan y hasta cuándo, y la fecha del dato y de la próxima actualización.
+
 Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefectura.
 
 Si el INA no responde y este navegador ya vio una altura de la ciudad, muestra esa última altura con el aviso `El INA no responde. Mostramos la última altura que vimos en este dispositivo.`, el aviso `Dato viejo: …` y un botón **Reintentar**. Si no hay ninguna guardada, el texto es `INA no responde. No se pudo leer la altura del río.` con el mismo botón. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).

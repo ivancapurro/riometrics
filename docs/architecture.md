@@ -22,6 +22,16 @@ El timeout es `INA_TIMEOUT_MS`: 15 segundos (`INA_TIMEOUT_SECONDS = 15` en `web/
 
 `INA_NETWORK_RETRIES` es 1: un intento más después de un fallo de red o de un timeout. No se reintenta un HTTP que no sea ok, un cuerpo por encima del tope, ni un payload inválido. Si quien llama ya abortó, no hay otro intento.
 
+## Lectura de NOAA en el build
+
+La tarjeta de El Niño / La Niña se arma en el build, no en el navegador. `web/src/app/page.tsx` es un server component async que llama a `loadEnsoCard` (`web/src/lib/load-enso-card.ts`) con el `fetch` de Node. Lee dos páginas públicas de NOAA: el aviso (`NOAA_ENSO_DISCUSSION_URL`) y el RONI (`NOAA_RONI_URL`), con timeout de `NOAA_TIMEOUT_MS`. El resultado va como prop a `CityPage`, así que el HTML estático ya trae la tarjeta.
+
+La CSP no cambia: `connect-src` sigue solo con `alerta.ina.gob.ar`, porque NOAA no se consulta desde el navegador. Ninguna URL de NOAA queda en el export.
+
+Si el aviso falla (red, HTTP, estado desconocido o fecha que no se encuentra), no hay tarjeta y el build sigue. Si solo falla el RONI, la tarjeta sale sin la palabra de la fuerza. Si falta el porcentaje o la fecha de la próxima discusión, sale sin esa línea. Cada falla se loguea con `console.warn` durante el build.
+
+La tarjeta se actualiza con cada deploy. Los fixtures de los tests están en `web/src/test/fixtures/noaa-*-2026-11-04.*`; ningún test llama a NOAA.
+
 ## Headers
 
 `web/vercel.json` manda estos headers a `/(.*)`:

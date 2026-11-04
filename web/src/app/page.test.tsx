@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
 import { cityHeadline } from "../lib/cities";
@@ -31,6 +31,46 @@ import HomePage from "./page";
 vi.mock("next/font/local", () => ({
   default: () => ({ variable: "--font-barlow-condensed" }),
 }));
+
+const NOAA_DISCUSSION_FIXTURE = "noaa-ensodisc-2026-11-04.shtml";
+const NOAA_RONI_FIXTURE = "noaa-roni-2026-11-04.txt";
+const EL_NINO_TITLE = "El Niño: está activo y es fuerte";
+
+function noaaFixture(name: string): string {
+  return readFileSync(new URL(`../test/fixtures/${name}`, import.meta.url), "utf8");
+}
+
+function stubNoaaFetch(respond: (url: string) => Promise<Response>): string[] {
+  const requested: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    requested.push(url);
+    return await respond(url);
+  });
+  return requested;
+}
+
+function stubNoaaFixtures(): string[] {
+  return stubNoaaFetch(async (url) => {
+    const name = url.endsWith(".shtml") ? NOAA_DISCUSSION_FIXTURE : NOAA_RONI_FIXTURE;
+    return new Response(noaaFixture(name));
+  });
+}
+
+function stubNoaaUnreachable(): string[] {
+  return stubNoaaFetch(async () => {
+    throw new TypeError("sin red en los tests");
+  });
+}
+
+beforeEach(() => {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  stubNoaaUnreachable();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const READING_DATE = "2026-10-22";
 const CITY_HEADLINE = cityHeadline(requireCity("paso-de-la-patria"));
@@ -126,12 +166,9 @@ test("keyboard focus is visible and motion is opt-in", () => {
   expect(css).toContain("prefers-reduced-motion: no-preference");
 });
 
-test("the live page starts in Spanish without sample data or a height", () => {
-  const html = renderToStaticMarkup(
-    <RootLayout>
-      <HomePage />
-    </RootLayout>,
-  );
+test("the live page starts in Spanish without sample data or a height", async () => {
+  const page = await HomePage();
+  const html = renderToStaticMarkup(<RootLayout>{page}</RootLayout>);
 
   expect(html).toContain('lang="es"');
   expect(html).toContain(BRAND_NAME);
@@ -143,8 +180,8 @@ test("the live page starts in Spanish without sample data or a height", () => {
   expect(html).not.toContain("dangerouslySetInnerHTML");
 });
 
-test("the brand sits on top, the city selector under it, and the city title under that", () => {
-  const html = renderToStaticMarkup(<HomePage />);
+test("the brand sits on top, the city selector under it, and the city title under that", async () => {
+  const html = renderToStaticMarkup(await HomePage());
 
   expect(html).toContain(`<p class="brand" role="img" aria-label="${BRAND_NAME}">`);
   expect(html).toContain(`<h1 class="city-title">${CITY_HEADLINE}</h1>`);
@@ -157,16 +194,17 @@ test("the brand sits on top, the city selector under it, and the city title unde
 
 function noop(): void {}
 
-test("the city headline is visible above the reading and the document title names the city", () => {
+test("the city headline is visible above the reading and the document title names the city", async () => {
   const view = buildRiverPageView(
     pageInput({
       trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
       verification: null,
     }),
   );
+  const page = await HomePage();
   const html = renderToStaticMarkup(
     <>
-      <HomePage />
+      {page}
       <RiverStatusPage view={view} onRetry={noop} />
     </>,
   );
@@ -264,4 +302,54 @@ test("a stale reading renders the warning above the height", () => {
 
   expect(warning).toBeLessThan(height);
   expect(html).toContain(STATUS_EVACUATION_TEXT);
+});
+
+test("the home page reads NOAA only at build time, from its two public pages", async () => {
+  const requested = stubNoaaFixtures();
+
+  await HomePage();
+
+  expect(requested).toEqual([
+    "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
+    "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt",
+  ]);
+});
+
+test("a NOAA outage builds the page with no El Niño card and no error text", async () => {
+  const html = renderToStaticMarkup(await HomePage());
+
+  expect(html).not.toContain('data-testid="enso-card"');
+  expect(html).not.toContain(EL_NINO_TITLE);
+  expect(html).toContain(LOADING_TEXT);
+});
+
+test("with NOAA's pages the home page shows the El Niño card between the board and the sources", async () => {
+  stubNoaaFixtures();
+
+  const html = renderToStaticMarkup(await HomePage());
+
+  expect(html).toContain(`<h2 id="enso-card-title" class="enso-card-title">${EL_NINO_TITLE}</h2>`);
+  expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
+    html.indexOf('<section class="sources"'),
+  );
+  expect(html).toContain("NOAA: la agencia de clima de Estados Unidos");
+});
+
+test("the El Niño card uses the same card box as the river upstream card", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".enso-card")).toContain(cssDeclarations(css, ".river-upstream"));
+  expect(cssDeclarations(css, ".enso-card")).toContain("border: 1px solid var(--color-frame)");
+  expect(cssDeclarations(css, ".enso-card-title")).toContain(
+    cssDeclarations(css, ".river-upstream-title"),
+  );
+  expect(cssDeclarations(css, ".enso-card-source")).toContain(
+    cssDeclarations(css, ".river-upstream-source"),
+  );
+});
+
+test("from 64 rem the El Niño card spans both columns below the reading", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".enso-card")).toContain("grid-column: 1 / -1");
 });
