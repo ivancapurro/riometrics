@@ -5,19 +5,22 @@ import { useEffect, useState } from "react";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import {
   FORECAST_ERROR_TEXT,
+  FORECAST_EXPIRED_TEXT,
   FORECAST_LOADING_TEXT,
-  FORECAST_NONE_TEXT,
+  FORECAST_NOT_PUBLISHED_TEXT,
   FORECAST_REPORT_LINK_TEXT,
   FORECAST_REPORT_URL,
-  FORECAST_SCOPE_TEXT,
-  FORECAST_SOURCE_TEXT,
   FORECAST_TITLE,
   RETRY_LABEL,
 } from "../lib/constants";
-import { buildForecastView, type ForecastView } from "../lib/forecast-view";
-import type { ForecastRun } from "../lib/forecast19";
+import {
+  buildForecastView,
+  type ForecastView,
+  forecastScopeText,
+  forecastSourceText,
+} from "../lib/forecast-view";
 import { type ForecastLoadResult, runRiverForecast } from "../lib/load-river-forecast";
-import type { FetchLike } from "../lib/types";
+import type { City, FetchLike, ForecastRun } from "../lib/types";
 
 type ForecastPanel = ForecastLoadResult | { kind: "loading" };
 type RunReporter = (run: ForecastRun | null) => void;
@@ -25,6 +28,7 @@ type RunReporter = (run: ForecastRun | null) => void;
 const NO_REPORT: RunReporter = () => undefined;
 
 type ForecastBindings = {
+  city: City;
   attempt: number;
   fetch: FetchLike;
   now: () => Date;
@@ -33,6 +37,7 @@ type ForecastBindings = {
 };
 
 export type RiverForecastProps = {
+  city: City;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -42,7 +47,12 @@ export type RiverForecastProps = {
 export function RiverForecast(props: RiverForecastProps) {
   const fetch = props.fetch ?? browserFetch;
   const now = props.now ?? defaultNow;
-  const { view, retry } = useForecastAttempt({ fetch, now, timeoutMs: props.timeoutMs });
+  const { view, retry } = useForecastAttempt({
+    city: props.city,
+    fetch,
+    now,
+    timeoutMs: props.timeoutMs,
+  });
   useReportedRun(view, props.onRun ?? NO_REPORT);
   return (
     <section
@@ -53,12 +63,10 @@ export function RiverForecast(props: RiverForecastProps) {
       <h2 id="river-forecast-title" className="river-forecast-title">
         {FORECAST_TITLE}
       </h2>
-      <p className="river-forecast-scope" data-testid="forecast-scope">
-        {FORECAST_SCOPE_TEXT}
-      </p>
+      <ForecastScope city={props.city} />
       <ForecastBody view={view} now={now} onRetry={retry} />
       <ForecastReportLink />
-      <p className="river-forecast-source">{FORECAST_SOURCE_TEXT}</p>
+      <ForecastSource city={props.city} />
     </section>
   );
 }
@@ -80,11 +88,12 @@ function useReportedRun(view: ForecastPanel, report: RunReporter): void {
 }
 
 function useForecastLoad(bindings: ForecastBindings): void {
-  const { attempt, fetch, now, timeoutMs, setView } = bindings;
+  const { attempt, city, fetch, now, timeoutMs, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
     // React effects cannot be async. runRiverForecast settles every rejection itself.
     void runRiverForecast({
+      city,
       fetch,
       now,
       signal: controller.signal,
@@ -94,7 +103,7 @@ function useForecastLoad(bindings: ForecastBindings): void {
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, fetch, now, timeoutMs, setView]);
+  }, [attempt, city, fetch, now, timeoutMs, setView]);
 }
 
 function startRetry(
@@ -103,6 +112,26 @@ function startRetry(
 ): void {
   setView({ kind: "loading" });
   setAttempt((current) => current + 1);
+}
+
+function ForecastScope({ city }: { city: City }) {
+  const text = forecastScopeText(city);
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-forecast-scope" data-testid="forecast-scope">
+      {text}
+    </p>
+  );
+}
+
+function ForecastSource({ city }: { city: City }) {
+  const text = forecastSourceText(city);
+  if (text === null) {
+    return null;
+  }
+  return <p className="river-forecast-source">{text}</p>;
 }
 
 type ForecastBodyProps = {
@@ -117,6 +146,8 @@ function ForecastBody(props: ForecastBodyProps) {
       return <ForecastLoading />;
     case "unavailable":
       return <ForecastError onRetry={props.onRetry} />;
+    case "none":
+      return <ForecastNone text={FORECAST_NOT_PUBLISHED_TEXT} />;
     case "ready":
       return (
         <ForecastContent view={buildForecastView({ run: props.view.run, now: props.now() })} />
@@ -160,13 +191,17 @@ function ForecastError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function ForecastNone({ text }: { text: string }) {
+  return (
+    <p className="river-forecast-none" data-testid="forecast-none">
+      {text}
+    </p>
+  );
+}
+
 function ForecastContent({ view }: { view: ForecastView }) {
   if (view.kind === "none") {
-    return (
-      <p className="river-forecast-none" data-testid="forecast-none">
-        {FORECAST_NONE_TEXT}
-      </p>
-    );
+    return <ForecastNone text={FORECAST_EXPIRED_TEXT} />;
   }
   return (
     <>

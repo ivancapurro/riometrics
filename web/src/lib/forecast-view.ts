@@ -1,8 +1,14 @@
 import { artCalendarDate } from "./art-time";
 import { calendarDaysBetween, formatDayMonth } from "./calendar-date";
-import { FORECAST_EMITTED_LEAD, FORECAST_STALE_AFTER_DAYS, FORECAST_STALE_LEAD } from "./constants";
-import type { ForecastPoint, ForecastRun } from "./forecast19";
+import {
+  FORECAST_EMITTED_LEAD,
+  FORECAST_HORIZON_LEAD,
+  FORECAST_STALE_AFTER_DAYS,
+  FORECAST_STALE_LEAD,
+} from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
+import { formatNumberUnit } from "./number-unit";
+import type { City, ForecastPoint, ForecastRun } from "./types";
 
 export type ForecastNoneView = { kind: "none" };
 
@@ -32,6 +38,25 @@ export function buildForecastView(input: ForecastViewInput): ForecastView {
     staleWarning: staleWarning(input.run.issuedDate, today),
     pointLines: upcoming.map(pointLine),
   };
+}
+
+export function forecastScopeText(city: City): string | null {
+  const source = city.forecast;
+  if (source === null) {
+    return null;
+  }
+  const horizon = `${FORECAST_HORIZON_LEAD} ${formatNumberUnit(source.horizonDays, "días")}.`;
+  if (source.stationName === city.name) {
+    return horizon;
+  }
+  return `${horizon} ${city.name} no tiene pronóstico propio, así que se usa el de ${source.stationName}.`;
+}
+
+export function forecastSourceText(city: City): string | null {
+  if (city.forecast === null) {
+    return null;
+  }
+  return `Fuente: INA, tendencia para ${city.forecast.stationName}.`;
 }
 
 function emittedLine(issuedDate: string): string {

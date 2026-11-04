@@ -4,12 +4,13 @@ import { rawObservation, rawSeries } from "../test/builders";
 import { artCalendarDate, morningAnchor } from "./art-time";
 import { MS_PER_HOUR, MS_PER_MINUTE } from "./constants";
 import { buildHistorySeries } from "./history-series";
-import { parseSeries18Text } from "./parse-series18";
+import { parseSeriesText } from "./parse-series";
 import { isStaleReading, readingAgeMs } from "./reading-age";
 import type { SeriesReading } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const PERIOD_DAYS = 30;
+const PASO_SERIES_ID = 18;
 
 describe("buildHistorySeries", () => {
   test("keeps the later reading when one day has two", () => {
@@ -127,7 +128,7 @@ describe("buildHistorySeries", () => {
       rawObservation({ timestart: "2026-10-22T02:30:00.000Z", valorText: "5.10" }),
     ]);
     const series = buildHistorySeries({
-      readings: parseSeries18Text(body, now),
+      readings: parseSeriesText(body, PASO_SERIES_ID, now),
       now,
       periodDays: PERIOD_DAYS,
     });
@@ -154,7 +155,7 @@ describe("buildHistorySeries", () => {
       rawObservation({ timestart: "2026-10-20T09:00:00.000Z", valorText: "4.00", seriesId: 99 }),
     ]);
     const series = buildHistorySeries({
-      readings: parseSeries18Text(body, NOW),
+      readings: parseSeriesText(body, PASO_SERIES_ID, NOW),
       now: NOW,
       periodDays: PERIOD_DAYS,
     });

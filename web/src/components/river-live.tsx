@@ -5,16 +5,18 @@ import { useEffect, useState } from "react";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { runRiverLoad } from "../lib/load-river-page";
 import { loadingPageView } from "../lib/river-page-view";
-import type { FetchLike, RiverPageView } from "../lib/types";
+import type { City, FetchLike, RiverPageView } from "../lib/types";
 import { RiverStatusPage } from "./river-status-page";
 
 type RiverLiveProps = {
+  city: City;
   fetch?: FetchLike;
   now?: () => Date;
   warn?: (message: string) => void;
 };
 
 type RiverBindings = {
+  city: City;
   attempt: number;
   fetch: FetchLike;
   now: () => Date;
@@ -24,6 +26,7 @@ type RiverBindings = {
 
 export function RiverLive(props: RiverLiveProps) {
   const bindings = {
+    city: props.city,
     fetch: props.fetch ?? browserFetch,
     now: props.now ?? defaultNow,
     warn: props.warn ?? defaultWarn,
@@ -43,11 +46,12 @@ function useRiverAttempt(bindings: Omit<RiverBindings, "attempt" | "setView">): 
 }
 
 function useRiverLoad(bindings: RiverBindings): void {
-  const { attempt, fetch, now, warn, setView } = bindings;
+  const { attempt, city, fetch, now, warn, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
     // React effects cannot be async. runRiverLoad settles every rejection itself.
     void runRiverLoad({
+      city,
       fetch,
       now,
       warn,
@@ -57,7 +61,7 @@ function useRiverLoad(bindings: RiverBindings): void {
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, fetch, now, warn, setView]);
+  }, [attempt, city, fetch, now, warn, setView]);
 }
 
 function startRetry(

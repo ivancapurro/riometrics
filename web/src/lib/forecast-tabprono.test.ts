@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   type ForecastHour,
   forecastBands,
@@ -6,9 +6,10 @@ import {
   forecastPayload,
   forecastSeries,
   readForecastFixture,
+  readParaguayForecastFixture,
 } from "../test/builders";
 import { InaPayloadError } from "./errors";
-import { parseForecast19 } from "./forecast19";
+import { parseTabpronoCentral, parseTabpronoParaguay } from "./forecast-tabprono";
 
 const OLDER_EMISSION = "2026-10-23T03:00:00.000Z";
 const NEWER_EMISSION = "2026-10-30T03:00:00.000Z";
@@ -19,7 +20,7 @@ const HOURS: readonly ForecastHour[] = [
 ];
 
 test("the real INA fixture parses to its emission date and its points", () => {
-  const run = parseForecast19(readForecastFixture());
+  const run = parseTabpronoCentral(readForecastFixture());
 
   expect(run).toEqual({
     issuedDate: "2026-10-30",
@@ -36,7 +37,7 @@ test("with two runs out of order the newest forecast_date wins", () => {
   const newer = forecastCorrida(NEWER_EMISSION, forecastBands(HOURS));
   const text = forecastPayload([newer, null, older]);
 
-  const run = parseForecast19(text);
+  const run = parseTabpronoCentral(text);
 
   expect(run.issuedDate).toBe("2026-10-30");
   expect(run.points.map((point) => point.date)).toEqual(["2026-11-03", "2026-11-10"]);
@@ -45,7 +46,7 @@ test("with two runs out of order the newest forecast_date wins", () => {
 test("a value of 6.84 m is kept as 684 cm without correction", () => {
   const text = forecastPayload([forecastCorrida(NEWER_EMISSION, forecastBands(HOURS))]);
 
-  const [point] = parseForecast19(text).points;
+  const [point] = parseTabpronoCentral(text).points;
 
   expect(point?.meanCm).toBe(684);
 });
@@ -56,7 +57,7 @@ test("the range limits are accepted", () => {
   ];
   const text = forecastPayload([forecastCorrida(NEWER_EMISSION, forecastBands(edges))]);
 
-  const [point] = parseForecast19(text).points;
+  const [point] = parseTabpronoCentral(text).points;
 
   expect(point).toEqual({ date: "2026-11-03", lowerCm: -200, meanCm: -200, upperCm: 1500 });
 });
@@ -73,7 +74,7 @@ test.each([
   ["a value is below the range", payloadWithMean(-2.01)],
   ["a value is not a number", payloadWithMean("6.84")],
 ])("when %s the parser throws InaPayloadError", (_label, text) => {
-  expect(() => parseForecast19(text)).toThrow(InaPayloadError);
+  expect(() => parseTabpronoCentral(text)).toThrow(InaPayloadError);
 });
 
 function missingSeriesPayload(qualifier: string): string {
@@ -96,4 +97,37 @@ function payloadWithMean(mean: number | string): string {
       : item,
   );
   return forecastPayload([forecastCorrida(NEWER_EMISSION, series)]);
+}
+
+describe("parseTabpronoParaguay", () => {
+  test("the real Puerto Formosa fixture parses its 8 days from the main series", () => {
+    const run = parseTabpronoParaguay(readParaguayForecastFixture());
+
+    expect(run.issuedDate).toBe("2026-11-03");
+    expect(run.points).toHaveLength(8);
+    expect(run.points[0]).toEqual({ date: "2026-11-04", lowerCm: 550, meanCm: 557, upperCm: 565 });
+    expect(run.points[7]).toEqual({ date: "2026-11-11", lowerCm: 488, meanCm: 546, upperCm: 604 });
+  });
+
+  test("a payload without the main series is refused", () => {
+    const text = removeSeries(readParaguayForecastFixture(), "main");
+
+    expect(() => parseTabpronoParaguay(text)).toThrow(InaPayloadError);
+  });
+
+  test("a tabprono_central payload is refused, because it has no main series", () => {
+    expect(() => parseTabpronoParaguay(readForecastFixture())).toThrow(InaPayloadError);
+  });
+
+  test("a tabprono_paraguay payload is refused by the central parser", () => {
+    expect(() => parseTabpronoCentral(readParaguayForecastFixture())).toThrow(InaPayloadError);
+  });
+});
+
+function removeSeries(text: string, qualifier: string): string {
+  const payload = JSON.parse(text) as { corrida: { series: { qualifier: string }[] } }[];
+  for (const item of payload) {
+    item.corrida.series = item.corrida.series.filter((series) => series.qualifier !== qualifier);
+  }
+  return JSON.stringify(payload);
 }

@@ -4,6 +4,7 @@ import type {
   EmptyPageView,
   ReadingPageView,
   RiverPageView,
+  RiverStatus,
   UnavailablePageView,
 } from "../lib/types";
 
@@ -47,7 +48,7 @@ function EmptyReading({ view }: { view: EmptyPageView }) {
       <p className="river-empty" data-testid="empty-readings">
         {view.emptyMessage}
       </p>
-      <p className="river-reference">{view.referenceLevelsLine}</p>
+      <ReferenceLine text={view.referenceLevelsLine} />
       <VerificationLine text={view.verificationLine} />
     </>
   );
@@ -60,15 +61,33 @@ function Reading({ view }: { view: ReadingPageView }) {
       <p className="river-height" data-testid="river-height">
         {view.heightLabel}
       </p>
-      <p className="river-status" data-testid="river-status" data-status={view.statusLabel}>
-        {view.statusLabel}
-      </p>
-      <p className="river-morning">{view.morningReadingLine}</p>
-      <TrendLine text={view.trendLine} />
-      <p className="river-reference">{view.referenceLevelsLine}</p>
+      <StatusLine status={view.status} />
+      <div className="river-readout">
+        <p className="river-morning">{view.morningReadingLine}</p>
+        <TrendLine text={view.trendLine} />
+      </div>
+      <ReferenceLine text={view.referenceLevelsLine} />
       <VerificationLine text={view.verificationLine} />
     </>
   );
+}
+
+function StatusLine({ status }: { status: RiverStatus | null }) {
+  if (status === null) {
+    return null;
+  }
+  return (
+    <p className="river-status" data-testid="river-status" data-status={status.level}>
+      {status.label}
+    </p>
+  );
+}
+
+function ReferenceLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return <p className="river-reference">{text}</p>;
 }
 
 function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: () => void }) {

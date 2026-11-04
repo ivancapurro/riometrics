@@ -1,12 +1,12 @@
+import { CityPage } from "../components/city-page";
 import { ClimateOutlook } from "../components/climate-outlook";
-import { RiverBoard } from "../components/river-board";
-import { PAGE_TITLE } from "../lib/constants";
+import { BRAND_NAME } from "../lib/constants";
 
 export default function HomePage() {
   return (
     <>
-      <h1 className="river-title">{PAGE_TITLE}</h1>
-      <RiverBoard />
+      <p className="brand">{BRAND_NAME}</p>
+      <CityPage />
       <ClimateOutlook />
     </>
   );

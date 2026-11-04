@@ -6,7 +6,8 @@ import { buildChartTrend, trendChartLabel, trendDomainEnd } from "./forecast-ban
 const TODAY = "2026-11-03";
 const DAY_BEFORE_TODAY = "2026-11-02";
 const LAST_POINT_DATE = "2026-11-10";
-const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 30/10";
+const TREND_LABEL = "Tendencia: INA, estación Corrientes, publicada el 30/10";
+const STATION = "Corrientes";
 const OUTLOOK_POINT = { lowerCm: 400, meanCm: 450, upperCm: 500 };
 
 describe("buildChartTrend", () => {
@@ -20,6 +21,7 @@ describe("buildChartTrend", () => {
         ],
       }),
       today: TODAY,
+      stationName: STATION,
     });
 
     expect(trend?.points.map((point) => point.date)).toEqual([TODAY, LAST_POINT_DATE]);
@@ -30,27 +32,32 @@ describe("buildChartTrend", () => {
     const trend = buildChartTrend({
       run: forecastRun({ points: [{ date: DAY_BEFORE_TODAY, ...OUTLOOK_POINT }] }),
       today: TODAY,
+      stationName: STATION,
     });
 
     expect(trend).toBeNull();
   });
 
   test("the trend label names the day the INA issued the forecast", () => {
-    const trend = buildChartTrend({ run: forecastRun({ issuedDate: "2026-10-30" }), today: TODAY });
+    const trend = buildChartTrend({
+      run: forecastRun({ issuedDate: "2026-10-30" }),
+      today: TODAY,
+      stationName: STATION,
+    });
 
     expect(trend?.label).toBe(TREND_LABEL);
   });
 });
 
 describe("trendChartLabel", () => {
-  test("reads Tendencia del INA (Corrientes), emitida el dd/mm", () => {
-    expect(trendChartLabel("2026-10-30")).toBe(TREND_LABEL);
+  test("reads Tendencia: INA, estación <estación>, publicada el dd/mm", () => {
+    expect(trendChartLabel(STATION, "2026-10-30")).toBe(TREND_LABEL);
   });
 });
 
 describe("trendDomainEnd", () => {
   test("the x axis reaches the last trend day", () => {
-    const trend = buildChartTrend({ run: forecastRun(), today: TODAY });
+    const trend = buildChartTrend({ run: forecastRun(), today: TODAY, stationName: STATION });
 
     expect(trendDomainEnd(TODAY, trend)).toBe(LAST_POINT_DATE);
   });

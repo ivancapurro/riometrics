@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, rawObservation, rawSeries } from "../test/builders";
 import {
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
@@ -25,7 +25,7 @@ function okFetch(body: string): FetchLike {
 }
 
 function loadDeps(fetch: FetchLike, extra: Partial<LoadRiverPageDeps> = {}): LoadRiverPageDeps {
-  return { fetch, now: () => NOW, warn: () => undefined, ...extra };
+  return { city: cityFactory(), fetch, now: () => NOW, warn: () => undefined, ...extra };
 }
 
 describe("loadRiverPage", () => {
@@ -49,9 +49,9 @@ describe("loadRiverPage", () => {
       return;
     }
     expect(view.heightLabel).toBe("7,77 m");
-    expect(view.statusLabel).toBe("Evacuación");
-    expect(view.morningReadingLine).toBe("Lectura matinal del 22/10, hace ~9 h");
-    expect(view.trendLine).toBe("sube 12 cm desde el 21/10");
+    expect(view.status?.label).toBe("Sobre nivel de evacuación");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~9 h");
+    expect(view.trendLine).toBe("Subió 12 cm desde el 21/10");
     expect(view.staleWarning).toBeNull();
     expect(warnings).toEqual([]);
     expect(html).toContain("7,77 m");
@@ -76,7 +76,7 @@ describe("loadRiverPage", () => {
       if (view.kind !== "reading") {
         return;
       }
-      expect(view.morningReadingLine).toBe(`Lectura matinal del 22/10, ${RECENT_AGE_LABEL}`);
+      expect(view.morningReadingLine).toBe(`Medido el 22/10 a las 6:00, ${RECENT_AGE_LABEL}`);
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(warnings).toEqual([`Client clock is behind the morning reading by ${MS_PER_HOUR} ms`]);
       expect(consoleWarn).not.toHaveBeenCalled();

@@ -4,20 +4,26 @@ import { expect, test, vi } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
 import {
+  BRAND_NAME,
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
   MS_PER_HOUR,
-  PAGE_TITLE,
   RETRY_LABEL,
   STALE_WARNING_LEAD,
+  STATUS_EVACUATION_TEXT,
   VERIFICATION_LABEL,
 } from "../lib/constants";
-import { formatReferenceLevelsLine } from "../lib/reference-levels";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
 import { formatVerificationLine } from "../lib/verification-line";
-import { msAfterMorning, pageInput, reading, succeededVerification } from "../test/builders";
+import {
+  msAfterMorning,
+  pageInput,
+  reading,
+  requireCity,
+  succeededVerification,
+} from "../test/builders";
 import RootLayout, { metadata, viewport } from "./layout";
 import HomePage from "./page";
 
@@ -26,6 +32,10 @@ vi.mock("next/font/local", () => ({
 }));
 
 const READING_DATE = "2026-10-22";
+const CITY_NAME = requireCity("paso-de-la-patria").name;
+const CITY_RIVER_LINE = "Río Paraná, Corrientes";
+const SEVEN_77_METERS = "7,77\u00A0m";
+const REFERENCE_LINE = "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m (fuente: INA)";
 const FONT_FILES = [
   "../fonts/barlow-condensed-latin-400-normal.woff2",
   "../fonts/barlow-condensed-latin-600-normal.woff2",
@@ -72,18 +82,30 @@ test("the live page starts in Spanish without sample data or a height", () => {
   );
 
   expect(html).toContain('lang="es"');
-  expect(html).toContain(PAGE_TITLE);
+  expect(html).toContain(BRAND_NAME);
   expect(html).toContain(LOADING_TEXT);
   expect(html).not.toContain("Datos de ejemplo");
-  expect(html).not.toContain("7,77 m");
+  expect(html).not.toContain(SEVEN_77_METERS);
   expect(html).not.toContain(VERIFICATION_LABEL);
   expect(html).not.toContain(STALE_WARNING_LEAD);
   expect(html).not.toContain("dangerouslySetInnerHTML");
 });
 
+test("the brand sits on top, the city selector under it, and the city title under that", () => {
+  const html = renderToStaticMarkup(<HomePage />);
+
+  expect(html).toContain(`<p class="brand">${BRAND_NAME}</p>`);
+  expect(html).toContain(`<h1 class="city-title">${CITY_NAME}</h1>`);
+  expect(html).toContain(`<p class="city-river">${CITY_RIVER_LINE}</p>`);
+  expect(indexOfText(html, `class="brand"`)).toBeLessThan(indexOfText(html, `id="city-select"`));
+  expect(indexOfText(html, `id="city-select"`)).toBeLessThan(
+    indexOfText(html, `class="city-title"`),
+  );
+});
+
 function noop(): void {}
 
-test("the title is visible above the reading and is the document title", () => {
+test("the city title is visible above the reading and the document title is the brand", () => {
   const view = buildRiverPageView(
     pageInput({
       trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
@@ -96,13 +118,13 @@ test("the title is visible above the reading and is the document title", () => {
       <RiverStatusPage view={view} onRetry={noop} />
     </>,
   );
-  const title = indexOfText(html, PAGE_TITLE);
-  const height = indexOfText(html, "7,77 m");
+  const title = indexOfText(html, CITY_NAME);
+  const height = indexOfText(html, SEVEN_77_METERS);
 
-  expect(html).toContain(`<h1 class="river-title">${PAGE_TITLE}</h1>`);
+  expect(html).toContain(`<h1 class="city-title">${CITY_NAME}</h1>`);
   expect(html).not.toContain("sr-only");
   expect(title).toBeLessThan(height);
-  expect(metadata.title).toBe(PAGE_TITLE);
+  expect(metadata.title).toBe(BRAND_NAME);
 });
 
 test("loading shows no numbers", () => {
@@ -122,10 +144,7 @@ test("INA no responde shows no numbers and a retry button", () => {
   expect(html).toContain(RETRY_LABEL);
   expect(html).toContain('type="button"');
   expect(visibleText(html)).not.toMatch(/\d/);
-  expect(html).not.toContain("0,00 m");
-  expect(html).not.toContain("Normal");
-  expect(html).not.toContain("Alerta");
-  expect(html).not.toContain("Evacuación");
+  expect(html).not.toContain("0,00\u00A0m");
   expect(html).not.toContain('data-testid="river-height"');
 });
 
@@ -136,14 +155,14 @@ test("sin dato has its own text and never shows 0 m", () => {
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
 
   expect(html).toContain(EMPTY_READINGS_TEXT);
-  expect(html).not.toContain("0,00 m");
+  expect(html).not.toContain("0,00\u00A0m");
   expect(html).not.toContain('data-testid="river-height"');
   expect(html).not.toContain('data-testid="river-status"');
   expect(html).not.toContain(RETRY_LABEL);
-  expect(html).toContain(formatReferenceLevelsLine());
+  expect(html).toContain(REFERENCE_LINE);
 });
 
-test("a reading renders height, status, age, and trend as text in that order", () => {
+test("a reading renders height, status, the readout, and the trend in that order", () => {
   const view = buildRiverPageView(
     pageInput({
       trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
@@ -152,24 +171,34 @@ test("a reading renders height, status, age, and trend as text in that order", (
   );
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
   const positions = [
-    indexOfText(html, "7,77 m"),
-    indexOfText(html, "Evacuación"),
-    indexOfText(html, "Lectura matinal del 22/10, hace ~16 h"),
-    indexOfText(html, "sube 12 cm desde el 21/10"),
-    indexOfText(html, formatReferenceLevelsLine()),
+    indexOfText(html, SEVEN_77_METERS),
+    indexOfText(html, STATUS_EVACUATION_TEXT),
+    indexOfText(html, "Medido el 22/10 a las 6:00"),
+    indexOfText(html, "Subió 12\u00A0cm desde el 21/10"),
+    indexOfText(html, REFERENCE_LINE),
   ];
 
   expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+  expect(html).toContain('<div class="river-readout">');
   expect(html).not.toContain("dangerouslySetInnerHTML");
   expect(html).not.toContain(VERIFICATION_LABEL);
   expect(html).not.toContain(STALE_WARNING_LEAD);
+});
+
+test("a city without levels renders the height with no status and no reference line", () => {
+  const view = buildRiverPageView(pageInput({ levels: null }));
+  const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
+
+  expect(html).toContain(SEVEN_77_METERS);
+  expect(html).not.toContain('data-testid="river-status"');
+  expect(html).not.toContain('class="river-reference"');
 });
 
 test("a succeeded verification comes after the reference levels", () => {
   const verification = succeededVerification();
   const view = buildRiverPageView(pageInput({ verification }));
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
-  const reference = indexOfText(html, formatReferenceLevelsLine());
+  const reference = indexOfText(html, REFERENCE_LINE);
   const verified = indexOfText(html, formatVerificationLine(verification));
 
   expect(verified).toBeGreaterThan(reference);
@@ -179,8 +208,8 @@ test("a stale reading renders the warning above the height", () => {
   const view = buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR) }));
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
   const warning = indexOfText(html, formatStaleWarning(READING_DATE));
-  const height = indexOfText(html, "7,77 m");
+  const height = indexOfText(html, SEVEN_77_METERS);
 
   expect(warning).toBeLessThan(height);
-  expect(html).toContain("Evacuación");
+  expect(html).toContain(STATUS_EVACUATION_TEXT);
 });

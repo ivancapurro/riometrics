@@ -70,3 +70,10 @@ export class InaUrlError extends Error {
     this.name = "InaUrlError";
   }
 }
+
+export class CityCatalogError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CityCatalogError";
+  }
+}

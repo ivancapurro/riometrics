@@ -1,8 +1,8 @@
 import { isInaReadFailure } from "./ina-failure";
-import { fetchSeries18Text, type Series18FetchDeps } from "./ina-fetch";
-import { parseSeries18Text } from "./parse-series18";
-import { series18HistoryObservationsUrl } from "./series18-url";
-import type { SeriesReading } from "./types";
+import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
+import { seriesHistoryUrl } from "./ina-urls";
+import { parseSeriesText } from "./parse-series";
+import type { City, SeriesReading } from "./types";
 
 export type HistoryReady = {
   kind: "ready";
@@ -15,15 +15,19 @@ export type HistoryUnavailable = {
 
 export type HistoryLoadResult = HistoryReady | HistoryUnavailable;
 
-export type HistoryLoadRun = Series18FetchDeps & {
+export type HistoryLoadDeps = InaFetchDeps & {
+  city: City;
+};
+
+export type HistoryLoadRun = HistoryLoadDeps & {
   signal: AbortSignal;
   onView: (view: HistoryLoadResult) => void;
 };
 
-export async function loadRiverHistory(deps: Series18FetchDeps): Promise<HistoryLoadResult> {
+export async function loadRiverHistory(deps: HistoryLoadDeps): Promise<HistoryLoadResult> {
   try {
-    const text = await fetchSeries18Text(historyDeps(deps));
-    return readyReadings(text, deps.now());
+    const text = await fetchInaText(historyRequest(deps));
+    return readyReadings(text, deps);
   } catch (error) {
     return failedHistory(error, deps.signal);
   }
@@ -38,12 +42,12 @@ export async function runRiverHistory(input: HistoryLoadRun): Promise<void> {
   }
 }
 
-function historyDeps(deps: Series18FetchDeps): Series18FetchDeps {
-  return { ...deps, observationsUrl: series18HistoryObservationsUrl };
+function historyRequest(deps: HistoryLoadDeps): InaRequest {
+  return { ...deps, url: (now) => seriesHistoryUrl(deps.city.seriesId, now) };
 }
 
-function readyReadings(text: string, now: Date): HistoryReady {
-  return { kind: "ready", readings: parseSeries18Text(text, now) };
+function readyReadings(text: string, deps: HistoryLoadDeps): HistoryReady {
+  return { kind: "ready", readings: parseSeriesText(text, deps.city.seriesId, deps.now()) };
 }
 
 function failedHistory(error: unknown, signal: AbortSignal | undefined): HistoryLoadResult {

@@ -1,7 +1,14 @@
-import { MS_PER_HOUR, SERIES_18_ID } from "../lib/constants";
-import type { ForecastRun } from "../lib/forecast19";
-import type { BuildRiverPageInput, MorningReading, Verification } from "../lib/types";
+import { findCity } from "../lib/cities";
+import { DEFAULT_CITY_SLUG, MS_PER_HOUR } from "../lib/constants";
+import type {
+  BuildRiverPageInput,
+  City,
+  ForecastRun,
+  MorningReading,
+  Verification,
+} from "../lib/types";
 import calibrados19 from "./fixtures/ina-calibrados-19.json";
+import calibrados57 from "./fixtures/ina-calibrados-57.json";
 
 const READING_MORNING_UTC = "2026-10-22T09:00:00.000Z";
 const FRESH_READING_AGE_HOURS = 16;
@@ -31,6 +38,22 @@ export type RawForecastCorrida = {
 
 export function readForecastFixture(): string {
   return JSON.stringify(calibrados19);
+}
+
+export function readParaguayForecastFixture(): string {
+  return JSON.stringify(calibrados57);
+}
+
+export function requireCity(slug: string): City {
+  const city = findCity(slug);
+  if (city === null) {
+    throw new Error(`Test city ${slug} is not in the catalog`);
+  }
+  return city;
+}
+
+export function cityFactory(overrides: Partial<City> = {}): City {
+  return { ...requireCity(DEFAULT_CITY_SLUG), ...overrides };
 }
 
 export function forecastRun(overrides: Partial<ForecastRun> = {}): ForecastRun {
@@ -101,6 +124,7 @@ export function pageInput(overrides: Partial<BuildRiverPageInput> = {}): BuildRi
   return {
     reading: reading(),
     trendBase: null,
+    levels: cityFactory().levels,
     now: msAfterMorning(FRESH_READING_AGE_HOURS * MS_PER_HOUR),
     verification: succeededVerification(),
     ...overrides,
@@ -112,7 +136,7 @@ export function rawObservation(
 ): string {
   const timestart = input.timestart ?? "2026-10-22T03:00:00.000Z";
   const valorText = input.valorText ?? "7.77";
-  const seriesId = input.seriesId ?? SERIES_18_ID;
+  const seriesId = input.seriesId ?? cityFactory().seriesId;
   const nombre = input.nombre === undefined ? "" : `,"nombre":${JSON.stringify(input.nombre)}`;
   return `{"series_id":${seriesId},"timestart":${JSON.stringify(timestart)},"valor":${valorText}${nombre}}`;
 }

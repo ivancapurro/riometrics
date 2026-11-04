@@ -4,25 +4,28 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { artCalendarDate, morningAnchor } from "../lib/art-time";
 import {
-  EVACUATION_HEIGHT_CM,
   HISTORY_DEFAULT_PERIOD_DAYS,
   HISTORY_EMPTY_PERIOD_TEXT,
   HISTORY_GAP_TEXT,
   HISTORY_LOADING_TEXT,
-  HISTORY_SOURCE_TEXT,
   HISTORY_TITLE,
   MS_PER_HOUR,
   MS_PER_MINUTE,
 } from "../lib/constants";
-import { formatHistoryPeriodLabel, historyLevelMarks } from "../lib/history-copy";
+import {
+  formatHistoryPeriodLabel,
+  formatHistorySource,
+  historyLevelMarks,
+} from "../lib/history-copy";
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
-import { forecastRun, rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, forecastRun, rawObservation, rawSeries, requireCity } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const now = () => NOW;
+const EVACUATION_HEIGHT_CM = 700;
 
 const SUMMARY_30 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 4,00\u00A0m el 22/09.";
 const SUMMARY_90 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 2,00\u00A0m el 21/09.";
@@ -42,7 +45,7 @@ afterEach(() => {
 });
 
 test("the chart opens on 30 days with the alert and evacuation labels", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} />);
 
   expect((await screen.findByTestId("history-summary")).textContent).toBe(SUMMARY_30);
   expect(periodButton(HISTORY_DEFAULT_PERIOD_DAYS).getAttribute("aria-pressed")).toBe("true");
@@ -51,22 +54,54 @@ test("the chart opens on 30 days with the alert and evacuation labels", async ()
   expect(document.body.textContent).toContain("Evacuación 7,00\u00A0m");
   expect(screen.getByTestId("series-level-650")).toBeTruthy();
   expect(screen.getByTestId("series-level-700")).toBeTruthy();
-  expect(document.body.textContent).toContain(HISTORY_SOURCE_TEXT);
+  expect(document.body.textContent).toContain(formatHistorySource(cityFactory()));
 });
 
 test("a forecast from today on draws the trend band, its label, and today's line", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
   await screen.findByTestId("history-summary");
 
   expect(screen.getByTestId("series-trend-label").textContent).toBe(
-    "Tendencia del INA (Corrientes), emitida el 30/10",
+    "Tendencia: INA, estación Corrientes, publicada el 30/10",
   );
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
 });
 
+test("a city the INA gives no trend draws no band, even when a forecast run is passed", async () => {
+  const concordiaBody = rawSeries([
+    rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77", seriesId: 79 }),
+  ]);
+  render(
+    <RiverHistory
+      city={requireCity("concordia")}
+      fetch={okFetch(concordiaBody)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  await screen.findByTestId("history-summary");
+
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+  expect(screen.queryByTestId("series-trend-band")).toBeNull();
+});
+
 test("the trend toggle starts pressed and hides and shows the band", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
   await screen.findByTestId("history-summary");
   const toggle = screen.getByTestId("trend-toggle");
 
@@ -87,7 +122,14 @@ test("the trend toggle starts pressed and hides and shows the band", async () =>
 });
 
 test("the trend toggle keeps the chosen period", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={forecastRun()} />);
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
   await screen.findByTestId("history-summary");
 
   fireEvent.click(periodButton(90));
@@ -98,14 +140,18 @@ test("the trend toggle keeps the chosen period", async () => {
 });
 
 test("without a forecast there is no trend toggle", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
+  render(
+    <RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />,
+  );
   await screen.findByTestId("history-summary");
 
   expect(screen.queryByTestId("trend-toggle")).toBeNull();
 });
 
 test("without a forecast the chart is the same as before the trend", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />);
+  render(
+    <RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />,
+  );
   await screen.findByTestId("history-summary");
 
   expect(screen.queryByTestId("series-trend-band")).toBeNull();
@@ -113,7 +159,7 @@ test("without a forecast the chart is the same as before the trend", async () =>
 });
 
 test("choosing 90 days recalculates the summary for those 90 days", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} />);
   await screen.findByTestId("history-summary");
 
   fireEvent.click(periodButton(90));
@@ -123,7 +169,7 @@ test("choosing 90 days recalculates the summary for those 90 days", async () => 
 });
 
 test("choosing 365 days recalculates the summary for those 365 days", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} />);
   await screen.findByTestId("history-summary");
 
   fireEvent.click(periodButton(365));
@@ -139,7 +185,7 @@ test("the history section requests 365 days once and slices periods locally", as
     expect(init.referrerPolicy).toBe("no-referrer");
     return new Response(PERIOD_BODY, { status: 200 });
   };
-  render(<RiverHistory fetch={fetch} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={fetch} now={now} />);
   await screen.findByTestId("history-summary");
 
   fireEvent.click(periodButton(90));
@@ -160,7 +206,7 @@ test("a missing day breaks the line and says so", async () => {
     { date: "2026-10-21", meters: "4.40" },
     { date: "2026-10-22", meters: "4.50" },
   ]);
-  render(<RiverHistory fetch={okFetch(body)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={now} />);
   await screen.findByTestId("history-summary");
 
   expect(screen.getAllByTestId("series-segment")).toHaveLength(2);
@@ -174,44 +220,52 @@ test("consecutive days draw one line and hide the gap note", async () => {
     { date: "2026-10-21", meters: "4.10" },
     { date: "2026-10-22", meters: "4.20" },
   ]);
-  render(<RiverHistory fetch={okFetch(body)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={now} />);
   await screen.findByTestId("history-summary");
 
   expect(screen.getAllByTestId("series-segment")).toHaveLength(1);
   expect(screen.queryByTestId("history-gap")).toBeNull();
 });
 
-test("tapping 6,50 m says Alerta and 7,00 m says Evacuación", async () => {
+test("tapping 6,50 m and 7,00 m says the status above each level", async () => {
   const body = seriesBody([
     { date: "2026-10-21", meters: "7.00" },
     { date: "2026-10-22", meters: "6.50" },
   ]);
-  render(<RiverHistory fetch={okFetch(body)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={now} />);
   await screen.findByTestId("history-summary");
 
   tapHistoryDate("2026-10-22", [
     { date: "2026-10-21", value: 700 },
     { date: "2026-10-22", value: 650 },
   ]);
-  expect(screen.getByTestId("history-point").textContent).toBe("22/10: 6,50\u00A0m (Alerta)");
+  expect(screen.getByTestId("history-point").textContent).toBe(
+    "22/10: 6,50\u00A0m (Sobre nivel de alerta)",
+  );
 
   tapHistoryDate("2026-10-21", [
     { date: "2026-10-21", value: 700 },
     { date: "2026-10-22", value: 650 },
   ]);
-  expect(screen.getByTestId("history-point").textContent).toBe("21/10: 7,00\u00A0m (Evacuación)");
+  expect(screen.getByTestId("history-point").textContent).toBe(
+    "21/10: 7,00\u00A0m (Sobre nivel de evacuación)",
+  );
 });
 
 test("ArrowRight selects a point from the keyboard", async () => {
-  render(<RiverHistory fetch={okFetch(PERIOD_BODY)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} />);
   await screen.findByTestId("history-summary");
 
   const slider = screen.getByRole("slider");
   fireEvent.keyDown(slider, { key: "ArrowRight" });
 
-  expect(slider.getAttribute("aria-valuetext")).toBe("22/09: 4,00\u00A0m (Normal)");
+  expect(slider.getAttribute("aria-valuetext")).toBe(
+    "22/09: 4,00\u00A0m (Debajo del nivel de alerta)",
+  );
   expect(slider.getAttribute("aria-describedby")).toBe("history-summary");
-  expect(screen.getByTestId("history-point").textContent).toBe("22/09: 4,00\u00A0m (Normal)");
+  expect(screen.getByTestId("history-point").textContent).toBe(
+    "22/09: 4,00\u00A0m (Debajo del nivel de alerta)",
+  );
   expect(screen.getByTestId("history-point").getAttribute("aria-live")).toBeNull();
 });
 
@@ -221,7 +275,7 @@ test("a stale reading is drawn on its own date and not as today", async () => {
     morningAnchor(readingDate).getTime() + 34 * MS_PER_HOUR + MS_PER_MINUTE,
   );
   const body = seriesBody([{ date: readingDate, meters: "5.20" }]);
-  render(<RiverHistory fetch={okFetch(body)} now={() => staleNow} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={() => staleNow} />);
   const latest = await screen.findByTestId("series-point-latest");
 
   expect(latest.getAttribute("data-date")).toBe(readingDate);
@@ -234,7 +288,7 @@ test("a rejected reading is not drawn", async () => {
     rawObservation({ timestart: "2026-10-21T09:00:00.000Z", valorText: "1e1" }),
     rawObservation({ timestart: "2026-10-20T09:00:00.000Z", valorText: "4.00", seriesId: 99 }),
   ]);
-  render(<RiverHistory fetch={okFetch(body)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={now} />);
   const latest = await screen.findByTestId("series-point-latest");
 
   expect(latest.getAttribute("data-date")).toBe("2026-10-22");
@@ -243,7 +297,7 @@ test("a rejected reading is not drawn", async () => {
 
 test("a period with no readings says Sin lecturas del INA en este período", async () => {
   const body = seriesBody([{ date: "2026-07-01", meters: "1.50" }]);
-  render(<RiverHistory fetch={okFetch(body)} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={now} />);
 
   expect((await screen.findByTestId("history-empty")).textContent).toBe(HISTORY_EMPTY_PERIOD_TEXT);
   expect(screen.queryByTestId("series-chart")).toBeNull();
@@ -257,7 +311,7 @@ test("a period with no readings says Sin lecturas del INA en este período", asy
 
 test("while the history request is pending the chart is not drawn", () => {
   const pending: FetchLike = async (_url, init) => hang(init.signal);
-  render(<RiverHistory fetch={pending} now={now} timeoutMs={5_000} />);
+  render(<RiverHistory city={cityFactory()} fetch={pending} now={now} timeoutMs={5_000} />);
 
   expect(screen.getByRole("heading", { name: HISTORY_TITLE })).toBeTruthy();
   expect(screen.getByTestId("history-loading").textContent).toBe(HISTORY_LOADING_TEXT);
@@ -274,7 +328,7 @@ test("Reintentar shows the loading sentence until the next response", async () =
     }
     return hang(init.signal);
   };
-  render(<RiverHistory fetch={fetch} now={now} />);
+  render(<RiverHistory city={cityFactory()} fetch={fetch} now={now} />);
   await screen.findByTestId("history-error");
 
   fireEvent.click(screen.getByTestId("retry-history"));
@@ -308,7 +362,7 @@ function seriesBody(rows: readonly { date: string; meters: string }[]): string {
 function tapHistoryDate(date: string, points: readonly ChartDatum[]): void {
   const plot = buildSeriesPlot({
     points,
-    levels: historyLevelMarks(),
+    levels: historyLevelMarks(cityFactory().levels),
     yMaxAtLeast: EVACUATION_HEIGHT_CM,
     domainStart: "2026-09-22",
     domainEnd: "2026-10-22",

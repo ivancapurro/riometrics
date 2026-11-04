@@ -1,0 +1,189 @@
+[
+  {
+    "schema": "Calibrado",
+    "id": 312,
+    "nombre": "tabprono_paraguay",
+    "model_id": 60,
+    "modelo": "tabprono",
+    "activar": true,
+    "outputs": [],
+    "selected": false,
+    "out_id": [57],
+    "area_id": null,
+    "dt": {
+      "years": 0,
+      "months": 0,
+      "days": 1,
+      "hours": 0,
+      "minutes": 0,
+      "seconds": 0,
+      "milliseconds": 0
+    },
+    "t_offset": {
+      "years": 0,
+      "months": 0,
+      "days": 0,
+      "hours": 9,
+      "minutes": 0,
+      "seconds": 0,
+      "milliseconds": 0
+    },
+    "corrida": {
+      "id": 1241341,
+      "forecast_date": "2026-11-03T12:00:00.000Z",
+      "series": [
+        {
+          "series_table": "series",
+          "series_id": 3127,
+          "cor_id": 1241341,
+          "qualifier": "inferior",
+          "pronosticos": [
+            {
+              "timestart": "2026-11-04T03:00:00.000Z",
+              "timeend": "2026-11-04T03:00:00.000Z",
+              "valor": 5.50094
+            },
+            {
+              "timestart": "2026-11-05T03:00:00.000Z",
+              "timeend": "2026-11-05T03:00:00.000Z",
+              "valor": 5.43855
+            },
+            {
+              "timestart": "2026-11-06T03:00:00.000Z",
+              "timeend": "2026-11-06T03:00:00.000Z",
+              "valor": 5.36374
+            },
+            {
+              "timestart": "2026-11-07T03:00:00.000Z",
+              "timeend": "2026-11-07T03:00:00.000Z",
+              "valor": 5.27562
+            },
+            {
+              "timestart": "2026-11-08T03:00:00.000Z",
+              "timeend": "2026-11-08T03:00:00.000Z",
+              "valor": 5.17798
+            },
+            {
+              "timestart": "2026-11-09T03:00:00.000Z",
+              "timeend": "2026-11-09T03:00:00.000Z",
+              "valor": 5.08746
+            },
+            {
+              "timestart": "2026-11-10T03:00:00.000Z",
+              "timeend": "2026-11-10T03:00:00.000Z",
+              "valor": 4.98612
+            },
+            {
+              "timestart": "2026-11-11T03:00:00.000Z",
+              "timeend": "2026-11-11T03:00:00.000Z",
+              "valor": 4.882
+            }
+          ],
+          "tipo": "puntual",
+          "metadata": null
+        },
+        {
+          "series_table": "series",
+          "series_id": 3127,
+          "cor_id": 1241341,
+          "qualifier": "main",
+          "pronosticos": [
+            {
+              "timestart": "2026-11-04T03:00:00.000Z",
+              "timeend": "2026-11-04T03:00:00.000Z",
+              "valor": 5.57424
+            },
+            {
+              "timestart": "2026-11-05T03:00:00.000Z",
+              "timeend": "2026-11-05T03:00:00.000Z",
+              "valor": 5.56199
+            },
+            {
+              "timestart": "2026-11-06T03:00:00.000Z",
+              "timeend": "2026-11-06T03:00:00.000Z",
+              "valor": 5.54687
+            },
+            {
+              "timestart": "2026-11-07T03:00:00.000Z",
+              "timeend": "2026-11-07T03:00:00.000Z",
+              "valor": 5.52627
+            },
+            {
+              "timestart": "2026-11-08T03:00:00.000Z",
+              "timeend": "2026-11-08T03:00:00.000Z",
+              "valor": 5.50526
+            },
+            {
+              "timestart": "2026-11-09T03:00:00.000Z",
+              "timeend": "2026-11-09T03:00:00.000Z",
+              "valor": 5.49407
+            },
+            {
+              "timestart": "2026-11-10T03:00:00.000Z",
+              "timeend": "2026-11-10T03:00:00.000Z",
+              "valor": 5.47644
+            },
+            {
+              "timestart": "2026-11-11T03:00:00.000Z",
+              "timeend": "2026-11-11T03:00:00.000Z",
+              "valor": 5.4589
+            }
+          ],
+          "tipo": "puntual",
+          "metadata": null
+        },
+        {
+          "series_table": "series",
+          "series_id": 3127,
+          "cor_id": 1241341,
+          "qualifier": "superior",
+          "pronosticos": [
+            {
+              "timestart": "2026-11-04T03:00:00.000Z",
+              "timeend": "2026-11-04T03:00:00.000Z",
+              "valor": 5.64755
+            },
+            {
+              "timestart": "2026-11-05T03:00:00.000Z",
+              "timeend": "2026-11-05T03:00:00.000Z",
+              "valor": 5.68542
+            },
+            {
+              "timestart": "2026-11-06T03:00:00.000Z",
+              "timeend": "2026-11-06T03:00:00.000Z",
+              "valor": 5.73
+            },
+            {
+              "timestart": "2026-11-07T03:00:00.000Z",
+              "timeend": "2026-11-07T03:00:00.000Z",
+              "valor": 5.77692
+            },
+            {
+              "timestart": "2026-11-08T03:00:00.000Z",
+              "timeend": "2026-11-08T03:00:00.000Z",
+              "valor": 5.83253
+            },
+            {
+              "timestart": "2026-11-09T03:00:00.000Z",
+              "timeend": "2026-11-09T03:00:00.000Z",
+              "valor": 5.90069
+            },
+            {
+              "timestart": "2026-11-10T03:00:00.000Z",
+              "timeend": "2026-11-10T03:00:00.000Z",
+              "valor": 5.96676
+            },
+            {
+              "timestart": "2026-11-11T03:00:00.000Z",
+              "timeend": "2026-11-11T03:00:00.000Z",
+              "valor": 6.0358
+            }
+          ],
+          "tipo": "puntual",
+          "metadata": null
+        }
+      ],
+      "cal_id": 312
+    }
+  }
+]

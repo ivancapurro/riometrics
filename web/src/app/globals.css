@@ -70,12 +70,62 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.river-title {
+.brand {
   margin: 0 0 var(--space-md);
   color: var(--color-ink);
-  font-size: 1.6rem;
+  font-size: 1rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.2;
+}
+
+.city-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-lg);
+}
+
+.city-picker-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.city-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 22rem;
+  height: 2.75rem;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-ink);
+  border-radius: 0.2rem;
+  background: var(--color-sheet);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.city-select:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.city-heading {
+  margin: 0 0 var(--space-md);
+}
+
+.city-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: clamp(2.25rem, 9vw, 3rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.city-river {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-muted);
+  font-size: 1.25rem;
+  font-weight: 400;
 }
 
 .river-height {
@@ -89,21 +139,31 @@ a:focus-visible {
 
 .river-status {
   margin: var(--space-xs) 0 var(--space-md);
-  font-size: 2.25rem;
+  font-size: 1.75rem;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.1;
 }
 
-.river-status[data-status="Normal"] {
+.river-status[data-status="below"] {
   color: var(--color-ink);
 }
 
-.river-status[data-status="Alerta"] {
+.river-status[data-status="alert"] {
   color: var(--color-amber);
 }
 
-.river-status[data-status="Evacuación"] {
+.river-status[data-status="evacuation"] {
   color: var(--color-red);
+}
+
+.river-readout {
+  margin: 0 0 var(--space-md);
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.river-readout > p {
+  margin: 0;
 }
 
 .river-morning,
@@ -170,7 +230,7 @@ a:focus-visible {
 .river-forecast-title {
   margin: 0 0 var(--space-md);
   color: var(--color-ink);
-  font-size: 1.3rem;
+  font-size: 1.35rem;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -227,11 +287,11 @@ a:focus-visible {
   max-width: 100%;
 }
 
-.series-trend-caption {
-  margin: 0 0 var(--space-xs);
-  color: var(--color-text);
-  font-size: 1rem;
-  font-weight: 600;
+.series-trend-note {
+  margin: var(--space-xs) 0 var(--space-md);
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  font-weight: 400;
 }
 
 .series-chart-plot {
@@ -402,7 +462,7 @@ a:focus-visible {
 .climate-outlook-title {
   margin: 0 0 var(--space-sm);
   color: var(--color-ink);
-  font-size: 1.3rem;
+  font-size: 1.35rem;
   font-weight: 700;
   line-height: 1.2;
 }

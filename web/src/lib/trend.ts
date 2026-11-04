@@ -1,5 +1,12 @@
 import { calendarDaysBetween, formatDayMonth } from "./calendar-date";
-import { TREND_MAX_BASE_AGE_DAYS, TREND_SPAN_UNIT, TREND_YESTERDAY_AGE_DAYS } from "./constants";
+import {
+  TREND_FALL_TEXT,
+  TREND_LEVEL_TEXT,
+  TREND_MAX_BASE_AGE_DAYS,
+  TREND_RISE_TEXT,
+  TREND_SPAN_UNIT,
+  TREND_YESTERDAY_AGE_DAYS,
+} from "./constants";
 import { latestReadingPerDay } from "./daily-readings";
 import { heightCentimeters } from "./height-centimeters";
 import { formatNumberUnit } from "./number-unit";
@@ -49,12 +56,12 @@ function withSpan(sentence: string, ageDays: number): string {
 function trendSentence(deltaCm: number, previousDate: string): string {
   const when = formatDayMonth(previousDate);
   if (deltaCm > 0) {
-    return `sube ${formatNumberUnit(deltaCm, "cm")} desde el ${when}`;
+    return `${TREND_RISE_TEXT} ${formatNumberUnit(deltaCm, "cm")} desde el ${when}`;
   }
   if (deltaCm < 0) {
-    return `baja ${formatNumberUnit(Math.abs(deltaCm), "cm")} desde el ${when}`;
+    return `${TREND_FALL_TEXT} ${formatNumberUnit(Math.abs(deltaCm), "cm")} desde el ${when}`;
   }
-  return `igual desde el ${when}`;
+  return `${TREND_LEVEL_TEXT} ${when}`;
 }
 
 function isTrendBaseAge(ageDays: number): boolean {

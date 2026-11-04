@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-import { SERIES_18_ORIGIN } from "./constants";
+import { INA_ORIGIN } from "./constants";
 
 const CSP = [
   "default-src 'self'",
@@ -22,7 +22,7 @@ test("vercel.json pins the CSP and Referrer-Policy", () => {
     { key: "Referrer-Policy", value: "no-referrer" },
     { key: "X-Content-Type-Options", value: "nosniff" },
   ]);
-  expect(CSP).toContain(`connect-src ${SERIES_18_ORIGIN}`);
+  expect(CSP).toContain(`connect-src ${INA_ORIGIN}`);
   expect(CSP).not.toContain("*");
   expect(CSP).not.toContain("http://");
 });

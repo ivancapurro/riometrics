@@ -1,11 +1,12 @@
 import { formatDayMonth } from "./calendar-date";
-import { TREND_CHART_LABEL_LEAD } from "./constants";
-import type { ForecastRun } from "./forecast19";
+import { TREND_NOTE_LEAD } from "./constants";
 import type { ChartTrend } from "./series-chart-geometry";
+import type { ForecastRun } from "./types";
 
 export type ForecastBandInput = {
   run: ForecastRun;
   today: string;
+  stationName: string;
 };
 
 export function buildChartTrend(input: ForecastBandInput): ChartTrend | null {
@@ -16,12 +17,12 @@ export function buildChartTrend(input: ForecastBandInput): ChartTrend | null {
   return {
     todayDate: input.today,
     points,
-    label: trendChartLabel(input.run.issuedDate),
+    label: trendChartLabel(input.stationName, input.run.issuedDate),
   };
 }
 
-export function trendChartLabel(issuedDate: string): string {
-  return `${TREND_CHART_LABEL_LEAD} ${formatDayMonth(issuedDate)}`;
+export function trendChartLabel(stationName: string, issuedDate: string): string {
+  return `${TREND_NOTE_LEAD} ${stationName}, publicada el ${formatDayMonth(issuedDate)}`;
 }
 
 export function trendDomainEnd(domainEnd: string, trend: ChartTrend | null): string {

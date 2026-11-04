@@ -1,9 +1,10 @@
 import { formatDayMonth } from "./calendar-date";
-import { ALERT_HEIGHT_CM, EVACUATION_HEIGHT_CM } from "./constants";
+import { ALERT_LEVEL_LABEL, EVACUATION_LEVEL_LABEL } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
 import type { HistoryExtreme, HistoryExtremes, HistoryPoint } from "./history-series";
 import { formatNumberUnit } from "./number-unit";
 import { riverStatus } from "./river-status";
+import type { City, CityLevels } from "./types";
 
 export type HistoryLevelMark = {
   value: number;
@@ -20,14 +21,25 @@ export function formatHistorySummary(extremes: HistoryExtremes): string {
   return `En este período: ${maximum}; ${minimum}.`;
 }
 
-export function formatHistoryPoint(point: HistoryPoint): string {
+export function formatHistoryPoint(point: HistoryPoint, levels: CityLevels | null): string {
   const height = formatHeightMeters(point.centimeters);
-  const status = riverStatus(point.centimeters);
-  return `${formatDayMonth(point.date)}: ${height} (${status})`;
+  const base = `${formatDayMonth(point.date)}: ${height}`;
+  const status = riverStatus(point.centimeters, levels);
+  return status === null ? base : `${base} (${status.label})`;
 }
 
-export function historyLevelMarks(): readonly HistoryLevelMark[] {
-  return [levelMark("Alerta", ALERT_HEIGHT_CM), levelMark("Evacuación", EVACUATION_HEIGHT_CM)];
+export function historyLevelMarks(levels: CityLevels | null): readonly HistoryLevelMark[] {
+  if (levels === null) {
+    return [];
+  }
+  return [
+    levelMark(ALERT_LEVEL_LABEL, levels.alertCm),
+    levelMark(EVACUATION_LEVEL_LABEL, levels.evacuationCm),
+  ];
+}
+
+export function formatHistorySource(city: City): string {
+  return `Fuente: INA, escala ${city.name} (serie ${city.seriesId}).`;
 }
 
 function extremeClause(name: string, extreme: HistoryExtreme): string {

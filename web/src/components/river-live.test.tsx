@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { RETRY_LABEL } from "../lib/constants";
 import type { FetchLike } from "../lib/types";
-import { rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, rawObservation, rawSeries } from "../test/builders";
 import { RiverLive } from "./river-live";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -24,7 +24,7 @@ test("two failed fetches then Reintentar reads INA again and shows the reading",
     return calls;
   });
 
-  render(<RiverLive fetch={fetch} now={now} warn={warn} />);
+  render(<RiverLive city={cityFactory()} fetch={fetch} now={now} warn={warn} />);
   const retry = await screen.findByRole("button", { name: RETRY_LABEL });
 
   expect(calls).toBe(FAILED_ATTEMPTS);
