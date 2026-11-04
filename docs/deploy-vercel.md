@@ -6,7 +6,7 @@ En `main` ya están #18 (tendencia, issue #15) y #19 (issue #17). `git.deploymen
 
 ## Qué se despliega
 
-Se despliega el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. No hay backend: la página lee la serie 18 del INA en el navegador, desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna.
+Se despliega el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. No hay backend: la página lee las series de las ciudades del INA en el navegador, desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna.
 
 En `main`, `web/vercel.json` tiene los mismos headers y `"git": { "deploymentEnabled": false }`.
 
@@ -91,9 +91,9 @@ Fuente: [Encryption and TLS](https://vercel.com/docs/cdn-security/encryption). S
 
 En el navegador, abrí la URL de producción. Primero puede decir «Cargando la lectura del INA…». Después tienen que verse:
 - la altura
-- el estado: Normal, Alerta o Evacuación
-- la antigüedad, en la línea «Lectura matinal del …»
-- la tendencia, con el texto de #18. En los ejemplos, el espacio antes de `cm` y de `días` es U+00A0 (`formatNumberUnit`). `sube 12 cm desde el 19/10 (en 3 días)`. `igual desde el DD/MM` no lleva `cm` (ayer queda `igual desde el 21/10`). Si la base tiene entre 2 y 7 días de calendario ART y la altura no cambió, sigue sin `cm`: `igual desde el 18/10 (en 4 días)`. Si la base tiene más de 7 días, o no hay lectura anterior, no hay línea de tendencia. La altura, el estado y la antigüedad sí.
+- el estado: Debajo del nivel de alerta, Sobre nivel de alerta o Sobre nivel de evacuación
+- la antigüedad, en la línea «Medido el … a las 6:00, …»
+- la tendencia, con el texto de #18. En los ejemplos, el espacio antes de `cm` y de `días` es U+00A0 (`formatNumberUnit`). `Subió 12 cm desde el 19/10 (en 3 días)`. `Igual desde el DD/MM` no lleva `cm` (ayer queda `Igual desde el 21/10`). Si la base tiene entre 2 y 7 días de calendario ART y la altura no cambió, sigue sin `cm`: `Igual desde el 18/10 (en 4 días)`. Si la base tiene más de 7 días, o no hay lectura anterior, no hay línea de tendencia. La altura, el estado y la antigüedad sí.
 
 En producción, la consola no tiene que mostrar violaciones de CSP. En un preview, las violaciones que vienen del Toolbar (`vercel.live`) se esperan. La CSP no se ensancha para dejarlo pasar. Apagar el Toolbar es opcional: **Settings → General → Vercel Toolbar**, Preview en **Off** ([Managing the toolbar](https://vercel.com/docs/vercel-toolbar/managing-toolbar)).
 

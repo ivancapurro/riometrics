@@ -4,9 +4,9 @@ riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output:
 
 ## Lectura del INA
 
-`RiverLive` (`web/src/components/river-live.tsx`) corre en el navegador. Pide el texto con `fetchSeries18Text` (`web/src/lib/ina-fetch.ts`).
+`RiverLive` (`web/src/components/river-live.tsx`) corre en el navegador. Pide el texto con `fetchInaText` (`web/src/lib/ina-fetch.ts`), con la URL de la ciudad elegida.
 
-La URL es la serie 18: `https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones`, con `timestart` y `timeend` de los últimos 90 días de calendario ART (`SERIES_18_LOOKBACK_DAYS` en `web/src/lib/constants.ts`, armada en `web/src/lib/series18-url.ts`). Tiene que ser `https`. El GET manda `credentials: "omit"`, `referrerPolicy: "no-referrer"` y `accept: application/json`.
+La URL es la serie de la ciudad: `https://alerta.ina.gob.ar/a5/obs/puntual/series/{seriesId}/observaciones`, con `timestart` y `timeend` de los últimos 90 días de calendario ART (`OBSERVATIONS_LOOKBACK_DAYS` en `web/src/lib/constants.ts`, armada en `web/src/lib/ina-urls.ts`). El id sale de `CITIES`. Tiene que ser `https`. El GET manda `credentials: "omit"`, `referrerPolicy: "no-referrer"` y `accept: application/json`.
 
 El tope del cuerpo es `INA_MAX_BYTES`: 2 MiB (`2 * 1024 * 1024` en `web/src/lib/constants.ts`). `readCappedBytes` (`web/src/lib/read-capped-body.ts`) lo aplica así:
 

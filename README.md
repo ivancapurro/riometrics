@@ -1,14 +1,18 @@
 # riometrics
 
-Página de la altura del río Paraná en Paso de la Patria.
+Página de la altura de los ríos Paraná, Paraguay y Uruguay en 13 ciudades del Litoral. Por defecto muestra Paso de la Patria. La ciudad va en la URL (`?ciudad=<slug>`) y se recuerda la última elegida en el navegador.
 
-Muestra la altura en metros, con coma y dos decimales. El estado es uno de estos:
+Muestra la altura en metros, con coma y dos decimales. El estado sale de los niveles de la ciudad, de `/a5/obs/puntual/estaciones`:
 
-- Normal, por debajo de 6,50 m
-- Alerta, desde 6,50 m
-- Evacuación, desde 7,00 m
+- Debajo del nivel de alerta, por debajo de 6,50 m en Paso de la Patria
+- Sobre nivel de alerta, desde 6,50 m
+- Sobre nivel de evacuación, desde 7,00 m
 
-La antigüedad va en la línea «Lectura matinal del …». Con menos de 48 h dice `hace ~N h` (la hora más cercana). Desde las 48 h dice `hace N días`. Si el reloj del dispositivo marca una hora anterior a la de la lectura (las 06:00 ART de esa fecha), dice `recién`. Con más de 34 h, arriba avisa `Dato viejo: la última lectura del INA es del …`. La tendencia compara con la lectura anterior de 1 a 7 días: `sube` o `baja` en cm, o `igual` sin cm. Si esa base no es de ayer, agrega «(en N días)». Sin base en esa ventana, no hay línea de tendencia.
+Una ciudad sin niveles muestra solo la altura, sin estado. Los niveles y los ids de serie están en `CITIES` (`web/src/lib/constants.ts`).
+
+La medición va en la línea «Medido el … a las 6:00, …». Con menos de 48 h dice `hace ~N h` (la hora más cercana). Desde las 48 h dice `hace N días`. Si el reloj del dispositivo marca una hora anterior a la de la lectura (las 06:00 ART de esa fecha), dice `recién`. Con más de 34 h, arriba avisa `Dato viejo: la última lectura del INA es del …`. La tendencia compara con la lectura anterior de 1 a 7 días: `Subió` o `Bajó` en cm, o `Igual desde el …` sin cm. Si esa base no es de ayer, agrega «(en N días)». Sin base en esa ventana, no hay línea de tendencia.
+
+La tendencia del INA (14 días para Paraná de Corrientes a Rosario, 8 días para Formosa) sale del pronóstico de la estación. Paso de la Patria usa la de Corrientes. Río Uruguay no tiene tendencia: el INA no la publica.
 
 Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefectura.
 
