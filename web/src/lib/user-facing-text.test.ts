@@ -20,7 +20,7 @@ import {
   TREND_SPAN_UNIT,
   VERIFICATION_LABEL,
 } from "./constants";
-import { forecastScopeText, forecastSourceText } from "./forecast-view";
+import { forecastScaleNoteText, forecastScopeText, forecastSourceText } from "./forecast-view";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { formatStaleWarning } from "./stale-warning";
 import { formatTrendSpan } from "./trend";
@@ -38,6 +38,8 @@ const TREND_SPAN_FOUR_DAYS = "(en 4\u00A0días)";
 const TREND_SPAN_SEVEN_DAYS = "(en 7\u00A0días)";
 const PASO_SCOPE_TEXT =
   "Tendencia a 14\u00A0días. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
+const PASO_SCALE_NOTE_TEXT =
+  "Ojo: la tendencia es de la escala de Corrientes, no de Paso de la Patria. Las dos escalas no miden lo mismo, así que puede haber un salto de algunos centímetros entre una y otra.";
 
 test("the brand is Riometrics, on the page and in the document title", () => {
   expect(BRAND_NAME).toBe("Riometrics");
@@ -90,6 +92,11 @@ test("the trend section copy is the approved text and never says Pronóstico del
   expect(FORECAST_REPORT_LINK_TEXT).toBe("Leer el informe diario del INA");
   expect(FORECAST_REPORT_URL).toBe("https://alerta.ina.gob.ar/a5/diario/reporte_diario");
   expect(FORECAST_TITLE).not.toContain("Pronóstico");
+});
+
+test("the scale note names the station and the city the trend is shown for", () => {
+  expect(forecastScaleNoteText(requireCity("paso-de-la-patria"))).toBe(PASO_SCALE_NOTE_TEXT);
+  expect(forecastScaleNoteText(requireCity("corrientes"))).toBeNull();
 });
 
 test("an older trend base says en N días", () => {

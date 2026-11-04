@@ -60,6 +60,14 @@ export function forecastSourceText(city: City): string | null {
   return `Fuente: ${siglaLabel("INA")}, tendencia para ${city.forecast.stationName}.`;
 }
 
+export function forecastScaleNoteText(city: City): string | null {
+  const source = city.forecast;
+  if (source === null || source.stationName === city.name) {
+    return null;
+  }
+  return `Ojo: la tendencia es de la escala de ${source.stationName}, no de ${city.name}. Las dos escalas no miden lo mismo, así que puede haber un salto de algunos centímetros entre una y otra.`;
+}
+
 function emittedLine(issuedDate: string): string {
   return `${FORECAST_EMITTED_LEAD} ${formatDayMonth(issuedDate)}.`;
 }

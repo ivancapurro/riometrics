@@ -31,6 +31,14 @@ const SUMMARY_30 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 4,00
 const SUMMARY_90 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 2,00\u00A0m el 21/09.";
 const SUMMARY_365 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 1,50\u00A0m el 01/07.";
 
+const CORRIENTES_BODY = rawSeries([
+  rawObservation({
+    timestart: "2026-10-22T09:00:00.000Z",
+    valorText: "5.10",
+    seriesId: requireCity("corrientes").seriesId,
+  }),
+]);
+
 const PERIOD_BODY = seriesBody([
   { date: "2026-07-01", meters: "1.50" },
   { date: "2026-09-21", meters: "2.00" },
@@ -73,6 +81,56 @@ test("a forecast from today on draws the trend band, its label, and today's line
   );
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
+});
+
+test("Paso's trend says it is Corrientes's scale, right under the trend label", async () => {
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  await screen.findByTestId("history-summary");
+
+  expect(screen.getByTestId("series-scale-note").textContent).toContain(
+    "la tendencia es de la escala de Corrientes, no de Paso de la Patria.",
+  );
+  expect(screen.getByTestId("series-trend-label").nextElementSibling).toBe(
+    screen.getByTestId("series-scale-note"),
+  );
+});
+
+test("Corrientes's own trend has no scale note", async () => {
+  render(
+    <RiverHistory
+      city={requireCity("corrientes")}
+      fetch={okFetch(CORRIENTES_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  await screen.findByTestId("history-summary");
+
+  expect(screen.getByTestId("series-trend-label").textContent).toContain("estación Corrientes");
+  expect(screen.queryByTestId("series-scale-note")).toBeNull();
+});
+
+test("hiding the trend hides its scale note too", async () => {
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  await screen.findByTestId("history-summary");
+
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(screen.queryByTestId("series-scale-note")).toBeNull();
 });
 
 test("a city the INA gives no trend draws no band, even when a forecast run is passed", async () => {

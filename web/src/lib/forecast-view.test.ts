@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { forecastRun } from "../test/builders";
-import { buildForecastView } from "./forecast-view";
+import { cityFactory, forecastRun } from "../test/builders";
+import { buildForecastView, forecastScaleNoteText } from "./forecast-view";
 
 const ART_NOON_NOV_2 = new Date("2026-11-02T15:00:00.000Z");
 const ART_NOON_NOV_4 = new Date("2026-11-04T15:00:00.000Z");
@@ -46,6 +46,22 @@ test("the point line gives the exact text with a comma and two decimals", () => 
 
   expect(view).toMatchObject({ kind: "current", emittedLine: EMITTED_LINE });
   expect(view.kind === "current" ? view.pointLines[0] : null).toBe(FIRST_POINT_LINE);
+});
+
+test("the scale note reads both station names from the city, not from fixed text", () => {
+  const city = cityFactory({
+    name: "Villa Prueba",
+    forecast: {
+      format: "tabprono-central",
+      stationId: 1,
+      stationName: "Estación Prueba",
+      horizonDays: 14,
+    },
+  });
+
+  expect(forecastScaleNoteText(city)).toContain(
+    "la tendencia es de la escala de Estación Prueba, no de Villa Prueba.",
+  );
 });
 
 test("points before today are left out of the list", () => {

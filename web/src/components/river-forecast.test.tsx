@@ -29,6 +29,8 @@ const CORRIENTES_FORECAST_URL = calibradosUrl(19);
 const PASO_SCOPE_TEXT =
   "Tendencia a 14\u00A0días. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
 const FIRST_POINT_LINE = "03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
+const PASO_SCALE_NOTE_TEXT =
+  "Ojo: la tendencia es de la escala de Corrientes, no de Paso de la Patria. Las dos escalas no miden lo mismo, así que puede haber un salto de algunos centímetros entre una y otra.";
 
 afterEach(() => {
   cleanup();
@@ -103,6 +105,27 @@ test("Reintentar asks INA again and shows the forecast when it answers", async (
   expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(EMITTED_LINE);
   expect(calls).toBe(2);
   expect(screen.queryByTestId("forecast-error")).toBeNull();
+});
+
+test("Paso's card says the points are Corrientes's scale, after the points", async () => {
+  render(<RiverForecast city={cityFactory()} fetch={okFetch(readForecastFixture())} now={now} />);
+
+  const note = await screen.findByTestId("forecast-scale-note");
+  expect(note.textContent).toBe(PASO_SCALE_NOTE_TEXT);
+  expect(note.previousElementSibling).toBe(screen.getByTestId("forecast-points"));
+});
+
+test("Corrientes's card has no scale note", async () => {
+  render(
+    <RiverForecast
+      city={requireCity("corrientes")}
+      fetch={okFetch(readForecastFixture())}
+      now={now}
+    />,
+  );
+
+  await screen.findByTestId("forecast-emitted");
+  expect(screen.queryByTestId("forecast-scale-note")).toBeNull();
 });
 
 test("the report link opens the INA daily report in a new tab", async () => {
