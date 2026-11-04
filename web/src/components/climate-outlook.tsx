@@ -1,4 +1,4 @@
-import { climateIssuedLine, climateUpdatedLine } from "../lib/climate-outlook";
+import { climateIssuedLine } from "../lib/climate-outlook";
 import {
   CLIMATE_OUTLOOK_DISCLAIMER,
   CLIMATE_OUTLOOK_ITEMS,
@@ -22,7 +22,6 @@ export function ClimateOutlook() {
       {CLIMATE_OUTLOOK_ITEMS.map((item) => (
         <ClimateItem key={item.source} item={item} />
       ))}
-      <p className="climate-outlook-updated">{climateUpdatedLine()}</p>
     </section>
   );
 }

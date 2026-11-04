@@ -127,6 +127,12 @@ test("the sources footer is the last section of the page", () => {
   );
 });
 
+test("the page never says its content was updated by hand", () => {
+  const html = renderToStaticMarkup(<CityPage />);
+
+  expect(html).not.toMatch(/actualizad\S* a mano/i);
+});
+
 test("the first HTML shows the default city heading and the loading text, with no board yet", () => {
   const html = renderToStaticMarkup(<CityPage />);
 
