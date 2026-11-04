@@ -49,6 +49,8 @@ function useRiverLoad(bindings: RiverBindings): void {
   const { attempt, city, fetch, now, warn, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
+    // A city change must not keep the previous city's reading under the new title.
+    setView(loadingPageView());
     // React effects cannot be async. runRiverLoad settles every rejection itself.
     void runRiverLoad({
       city,

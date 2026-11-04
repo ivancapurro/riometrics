@@ -1,19 +1,82 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { RETRY_LABEL } from "../lib/constants";
 import type { FetchLike } from "../lib/types";
-import { cityFactory, rawObservation, rawSeries } from "../test/builders";
+import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
+import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { RiverLive } from "./river-live";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const FAILED_ATTEMPTS = 2;
+const PASO_SLUG = "paso-de-la-patria";
+const CORRIENTES_SLUG = "corrientes";
+const PASO_SERIES_PATH = "/series/18/";
 const now = () => NOW;
 const warn = () => undefined;
 
 afterEach(() => {
   cleanup();
+});
+
+test("a slow reading of the previous city is dropped after the city changes", async () => {
+  const paso = deferredResponse();
+  const fetch: FetchLike = async (url) => {
+    if (url.includes(PASO_SERIES_PATH)) {
+      return paso.promise;
+    }
+    return new Response(
+      rawSeries([
+        rawObservation({ seriesId: requireCity(CORRIENTES_SLUG).seriesId, valorText: "6.50" }),
+      ]),
+      { status: 200 },
+    );
+  };
+  const { rerender } = render(
+    <RiverLive city={requireCity(PASO_SLUG)} fetch={fetch} now={now} warn={warn} />,
+  );
+
+  rerender(<RiverLive city={requireCity(CORRIENTES_SLUG)} fetch={fetch} now={now} warn={warn} />);
+  expect((await screen.findByTestId("river-height")).textContent).toContain("6,50");
+  await act(async () => {
+    paso.resolve(new Response(rawSeries([rawObservation({ valorText: "9.99" })]), { status: 200 }));
+    await flushPendingWork();
+  });
+
+  expect(screen.getByTestId("river-height").textContent).toContain("6,50");
+  expect(document.body.textContent).not.toContain("9,99");
+});
+
+test("a city change drops the previous city's reading until the new city's reading arrives", async () => {
+  const corrientes = deferredResponse();
+  const fetch: FetchLike = async (url) => {
+    if (url.includes(PASO_SERIES_PATH)) {
+      return new Response(rawSeries([rawObservation({ valorText: "7.77" })]), { status: 200 });
+    }
+    return corrientes.promise;
+  };
+  const { rerender } = render(
+    <RiverLive city={requireCity(PASO_SLUG)} fetch={fetch} now={now} warn={warn} />,
+  );
+  expect((await screen.findByTestId("river-height")).textContent).toContain("7,77");
+
+  rerender(<RiverLive city={requireCity(CORRIENTES_SLUG)} fetch={fetch} now={now} warn={warn} />);
+
+  expect(screen.queryByTestId("river-height")).toBeNull();
+  expect(screen.getByTestId("river-loading")).toBeTruthy();
+  await act(async () => {
+    corrientes.resolve(
+      new Response(
+        rawSeries([
+          rawObservation({ seriesId: requireCity(CORRIENTES_SLUG).seriesId, valorText: "6.50" }),
+        ]),
+        { status: 200 },
+      ),
+    );
+    await flushPendingWork();
+  });
+  expect((await screen.findByTestId("river-height")).textContent).toContain("6,50");
 });
 
 test("two failed fetches then Reintentar reads INA again and shows the reading", async () => {

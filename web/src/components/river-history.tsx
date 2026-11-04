@@ -116,6 +116,7 @@ function useHistoryLoad(bindings: HistoryBindings): void {
   const { attempt, city, fetch, now, timeoutMs, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
+    setView({ kind: "loading" });
     // React effects cannot be async. runRiverHistory settles every rejection itself.
     void runRiverHistory({
       city,

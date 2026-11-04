@@ -91,6 +91,7 @@ function useForecastLoad(bindings: ForecastBindings): void {
   const { attempt, city, fetch, now, timeoutMs, setView } = bindings;
   useEffect(() => {
     const controller = new AbortController();
+    setView({ kind: "loading" });
     // React effects cannot be async. runRiverForecast settles every rejection itself.
     void runRiverForecast({
       city,
