@@ -110,6 +110,22 @@ export const UPSTREAM_UNAVAILABLE_LEAD = "Sin dato del INA para";
 export const UPSTREAM_SOURCE_LEAD = `Fuente: ${siglaLabel("INA")}, escala`;
 export const UPSTREAM_LINE_SEPARATOR = " · ";
 
+export const NOAA_ENSO_DISCUSSION_URL =
+  "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml";
+export const NOAA_RONI_URL = "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt";
+export const NOAA_TIMEOUT_MS = 15 * MS_PER_SECOND;
+/** Fuerza de El Niño o La Niña según el valor absoluto del RONI. */
+export const ENSO_MODERATE_RONI = 1;
+export const ENSO_STRONG_RONI = 1.5;
+/** Probabilidades del aviso, en porcentaje. Por debajo de ENSO_LIKELY_PERCENT no hay línea. */
+export const ENSO_LIKELY_PERCENT = 50;
+export const ENSO_VERY_LIKELY_PERCENT = 70;
+
+export const ENSO_NOT_A_FORECAST_TEXT =
+  "No es un pronóstico del río: es una tendencia. Para la altura de hoy mirá el gráfico de arriba.";
+export const ENSO_SOURCE_LEAD = "Dato de NOAA (EE. UU.), actualizado el";
+export const ENSO_NEXT_UPDATE_LEAD = "Próxima actualización:";
+
 const PARANA = "Río Paraná";
 const PARAGUAY = "Río Paraguay";
 const URUGUAY = "Río Uruguay";

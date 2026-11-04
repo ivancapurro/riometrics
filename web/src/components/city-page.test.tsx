@@ -31,7 +31,7 @@ test("the page asks INA only for the city in the URL, never for the default city
     return new Response("[]", { status: 200 });
   });
 
-  render(<CityPage />);
+  render(<CityPage enso={null} />);
 
   await waitFor(() => {
     expect(requested.length).toBeGreaterThan(0);
@@ -56,7 +56,7 @@ test("a slow reading of the city left behind never paints under the city chosen 
     }
     return new Response("[]", { status: 200 });
   });
-  render(<CityPage />);
+  render(<CityPage enso={null} />);
 
   fireEvent.change(await screen.findByTestId("city-select"), {
     target: { value: "corrientes" },
@@ -82,7 +82,7 @@ test("the document title names the city the page opens on", async () => {
   window.history.replaceState(null, "", "/?ciudad=goya");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
 
-  render(<CityPage />);
+  render(<CityPage enso={null} />);
 
   await waitFor(() => {
     expect(document.title).toBe("Altura del río en Goya | Riometrics");
@@ -93,7 +93,7 @@ test("the sources footer lists exactly the siglas that appear elsewhere on the p
   window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
 
-  render(<CityPage />);
+  render(<CityPage enso={null} />);
 
   const footer = await screen.findByTestId("sources");
   const listed = within(footer)
@@ -120,13 +120,41 @@ function wordsOutside(footer: HTMLElement): Set<string> {
 }
 
 test("the sources footer is the last section of the page", () => {
-  const html = renderToStaticMarkup(<CityPage />);
+  const html = renderToStaticMarkup(<CityPage enso={null} />);
 
   expect(html.lastIndexOf("<section")).toBe(html.indexOf('<section class="sources"'));
 });
 
+const EL_NINO_CARD = {
+  title: "El Niño: está activo y es fuerte",
+  paragraphs: ["El océano Pacífico está mucho más caliente que lo normal."],
+  sourceLine: "Dato de NOAA (EE. UU.), actualizado el 8/10.",
+};
+
+test("the El Niño card sits between the river board and the sources footer", () => {
+  const html = renderToStaticMarkup(<CityPage enso={EL_NINO_CARD} />);
+
+  expect(html.indexOf('data-testid="enso-card"')).toBeGreaterThan(
+    html.indexOf('class="city-title"'),
+  );
+  expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
+    html.indexOf('<section class="sources"'),
+  );
+});
+
+test("the footer lists NOAA only when the El Niño card is on the page", () => {
+  const withCard = renderToStaticMarkup(<CityPage enso={EL_NINO_CARD} />);
+  const withoutCard = renderToStaticMarkup(<CityPage enso={null} />);
+
+  expect(withCard).toContain(
+    "<li>NOAA: la agencia de clima de Estados Unidos (de ahí sale el dato de El Niño y La Niña)</li>",
+  );
+  expect(withoutCard).not.toContain("NOAA:");
+  expect(withoutCard).not.toContain('data-testid="enso-card"');
+});
+
 test("the page never says its content was updated by hand", () => {
-  const html = renderToStaticMarkup(<CityPage />);
+  const html = renderToStaticMarkup(<CityPage enso={null} />);
 
   expect(html).not.toMatch(/actualizad\S* a mano/i);
 });
@@ -141,14 +169,14 @@ const REMOVED_CLIMATE_SECTION_TEXTS = [
 test.each(REMOVED_CLIMATE_SECTION_TEXTS)(
   "the page never brings back the removed climate outlook section, which shows %s",
   (text) => {
-    const html = renderToStaticMarkup(<CityPage />);
+    const html = renderToStaticMarkup(<CityPage enso={null} />);
 
     expect(html).not.toContain(text);
   },
 );
 
 test("the first HTML shows the default city heading and the loading text, with no board yet", () => {
-  const html = renderToStaticMarkup(<CityPage />);
+  const html = renderToStaticMarkup(<CityPage enso={null} />);
 
   expect(html).toContain('<h1 class="city-title">Altura del río en Paso de la Patria</h1>');
   expect(html).toContain("Cargando la lectura del INA");

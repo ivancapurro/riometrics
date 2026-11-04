@@ -22,6 +22,15 @@ describe("glossary lines", () => {
     expect(glossaryLinesFor(["Datos de INA-Litoral"])).toEqual([INA_LINE]);
   });
 
+  test("a NOAA source line gets the plain glossary line for NOAA, after INA", () => {
+    expect(
+      glossaryLinesFor(["Datos de NOAA (EE. UU.)", "Fuente: INA (Instituto Nacional del Agua)"]),
+    ).toEqual([
+      INA_LINE,
+      "NOAA: la agencia de clima de Estados Unidos (de ahí sale el dato de El Niño y La Niña)",
+    ]);
+  });
+
   test("a sigla that is not on the page gets no line", () => {
     expect(glossaryLinesFor(["Alerta 6,50 m; Evacuación 7,00 m."])).toEqual([]);
   });
