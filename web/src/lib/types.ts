@@ -42,6 +42,8 @@ export type City = {
 export type MorningReading = {
   height: string | number;
   calendarDate: string;
+  /** The INA stamp in UTC. Missing means no known hour: the reading shows as "por la mañana". */
+  observedAtUtc?: string;
 };
 
 export type VerificationOutcome = "succeeded" | "failed" | "no-new-rows" | "rejected-rows";

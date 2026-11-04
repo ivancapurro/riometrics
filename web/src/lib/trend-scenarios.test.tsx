@@ -91,7 +91,7 @@ test("Lectura mostrada vieja (aviso de 34 h) → tendencia contra la anterior a 
   const trendLine = view.trendLine;
 
   expect(view.morningReadingLine).toBe(
-    `Medido el 20/10 a las 6:00, hace ~${formatNumberUnit(STALE_READING_AFTER_HOURS, "h")}`,
+    `Medido el 20/10 a las 06:00, hace ~${formatNumberUnit(STALE_READING_AFTER_HOURS, "h")}`,
   );
   expect(view.staleWarning).toBe(formatStaleWarning(STALE_SHOWN_DATE));
   expect(trendLine).not.toBeNull();

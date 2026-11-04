@@ -80,7 +80,7 @@ describe("loadRiverPage", () => {
     }
     expect(view.heightLabel).toBe("7,77 m");
     expect(view.status?.label).toBe("Sobre nivel de evacuación");
-    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~9 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~9 h");
     expect(view.trendLine).toBe("Subió 12 cm desde el 21/10");
     expect(view.staleWarning).toBeNull();
     expect(warnings).toEqual([]);
@@ -106,7 +106,7 @@ describe("loadRiverPage", () => {
       if (view.kind !== "reading") {
         return;
       }
-      expect(view.morningReadingLine).toBe(`Medido el 22/10 a las 6:00, ${RECENT_AGE_LABEL}`);
+      expect(view.morningReadingLine).toBe(`Medido el 22/10 por la mañana, ${RECENT_AGE_LABEL}`);
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(warnings).toEqual([`Client clock is behind the morning reading by ${MS_PER_HOUR} ms`]);
       expect(consoleWarn).not.toHaveBeenCalled();

@@ -1,7 +1,30 @@
 import { describe, expect, test } from "vitest";
 
-import { artCalendarDate, formatArtStamp, instantAtArt, morningAnchor } from "./art-time";
+import {
+  artCalendarDate,
+  formatArtClock,
+  formatArtStamp,
+  instantAtArt,
+  isArtMidnight,
+  morningAnchor,
+} from "./art-time";
 import { InvalidArtClockError, InvalidCalendarDateError } from "./errors";
+
+describe("ART clock of a reading", () => {
+  test("formats the hour and minute in ART, zero-padded", () => {
+    expect(formatArtClock(new Date("2026-10-22T18:17:00.000Z"))).toBe("15:17");
+    expect(formatArtClock(new Date("2026-10-22T09:00:00.000Z"))).toBe("06:00");
+  });
+
+  test("recognizes the 00:00 ART stamp that INA uses for a whole day", () => {
+    expect(isArtMidnight(new Date("2026-10-22T03:00:00.000Z"))).toBe(true);
+  });
+
+  test("a stamp one minute off midnight is a real hour", () => {
+    expect(isArtMidnight(new Date("2026-10-22T03:01:00.000Z"))).toBe(false);
+    expect(formatArtClock(new Date("2026-10-22T03:01:00.000Z"))).toBe("00:01");
+  });
+});
 
 describe("morning anchor in ART", () => {
   test("06:00 ART on the reading date is 09:00 UTC", () => {

@@ -79,9 +79,11 @@ describe("history copy", () => {
 
   test("the source names the city and its series", () => {
     expect(formatHistorySource(requireCity("paso-de-la-patria"))).toBe(
-      "Fuente: INA, escala Paso de la Patria (serie 18).",
+      "Fuente: INA (Instituto Nacional del Agua), escala Paso de la Patria (serie 18).",
     );
-    expect(formatHistorySource(requireCity("goya"))).toBe("Fuente: INA, escala Goya (serie 23).");
+    expect(formatHistorySource(requireCity("goya"))).toBe(
+      "Fuente: INA (Instituto Nacional del Agua), escala Goya (serie 23).",
+    );
   });
 
   test("the history error, the empty period, and the gap note stay verbatim", () => {

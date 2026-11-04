@@ -4,9 +4,7 @@ import {
   INA_UNAVAILABLE_TEXT,
   LAST_KNOWN_NOTICE_TEXT,
   LOADING_TEXT,
-  MORNING_READING_HOUR_ART,
   MORNING_READING_LEAD,
-  MORNING_READING_MINUTE_ART,
   RETRY_LABEL,
 } from "./constants";
 import {
@@ -15,7 +13,8 @@ import {
   parseHeightCentimeters,
 } from "./height-centimeters";
 import type { LastReading } from "./last-reading";
-import { formatReadingAge, isStaleReading, readingAgeMs } from "./reading-age";
+import { formatReadingAge, isStaleReading, morningReadingAgeMs } from "./reading-age";
+import { readingTimePhrase } from "./reading-time";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { riverStatus } from "./river-status";
 import { formatStaleWarning } from "./stale-warning";
@@ -93,12 +92,12 @@ function emptyView(shared: SharedLines): EmptyPageView {
 
 function readingView(input: ReadingInput): ReadingPageView {
   const centimeters = centimetersOf(input.reading.height);
-  const ageMs = readingAgeMs(input.reading.calendarDate, input.now);
+  const ageMs = morningReadingAgeMs(input.reading, input.now);
   return {
     kind: "reading",
     heightLabel: formatHeightMeters(centimeters),
     status: riverStatus(centimeters, input.levels),
-    morningReadingLine: morningLine(input.reading.calendarDate, ageMs),
+    morningReadingLine: morningLine(input.reading, ageMs),
     trendLine: trendOf(input, centimeters),
     referenceLevelsLine: input.referenceLevelsLine,
     verificationLine: input.verificationLine,
@@ -111,7 +110,11 @@ function readingView(input: ReadingInput): ReadingPageView {
 export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView {
   return {
     ...buildRiverPageView({
-      reading: { height: last.centimeters, calendarDate: last.calendarDate },
+      reading: {
+        height: last.centimeters,
+        calendarDate: last.calendarDate,
+        observedAtUtc: last.observedAtUtc,
+      },
       trendBase: null,
       levels: last.levels,
       now,
@@ -122,13 +125,9 @@ export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView
   };
 }
 
-function morningLine(calendarDate: string, ageMs: number): string {
-  return `${MORNING_READING_LEAD} ${formatDayMonth(calendarDate)} a las ${formatMorningTime()}, ${formatReadingAge(ageMs)}`;
-}
-
-function formatMorningTime(): string {
-  const minute = String(MORNING_READING_MINUTE_ART).padStart(2, "0");
-  return `${MORNING_READING_HOUR_ART}:${minute}`;
+function morningLine(reading: MorningReading, ageMs: number): string {
+  const when = `${formatDayMonth(reading.calendarDate)} ${readingTimePhrase(reading)}`;
+  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)}`;
 }
 
 function trendOf(input: ReadingInput, latestCm: number): string | null {

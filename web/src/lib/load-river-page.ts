@@ -82,6 +82,7 @@ function rememberLatest(latest: SeriesReading, deps: LoadRiverPageDeps): void {
     centimeters: latest.centimeters,
     calendarDate: latest.calendarDate,
     levels: deps.city.levels,
+    observedAtUtc: latest.observedAtUtc,
   });
 }
 
@@ -96,7 +97,11 @@ function emptyAt(deps: LoadRiverPageDeps): EmptyPageView {
 }
 
 function toMorning(reading: SeriesReading): MorningReading {
-  return { height: reading.centimeters, calendarDate: reading.calendarDate };
+  return {
+    height: reading.centimeters,
+    calendarDate: reading.calendarDate,
+    observedAtUtc: reading.observedAtUtc,
+  };
 }
 
 function toMorningOrNull(reading: SeriesReading | null): MorningReading | null {

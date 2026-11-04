@@ -36,7 +36,8 @@ const READING_DATE = "2026-10-22";
 const CITY_HEADLINE = cityHeadline(requireCity("paso-de-la-patria"));
 const CITY_RIVER_LINE = "Río Paraná, Corrientes";
 const SEVEN_77_METERS = "7,77\u00A0m";
-const REFERENCE_LINE = "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m (fuente: INA)";
+const REFERENCE_LINE =
+  "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Instituto Nacional del Agua).";
 const FONT_FILES = [
   "../fonts/barlow-condensed-latin-400-normal.woff2",
   "../fonts/barlow-condensed-latin-600-normal.woff2",
@@ -101,6 +102,13 @@ test("the city title scales with clamp and balances its lines", () => {
   expect(cssDeclarations(css, ".city-title")).toContain("text-wrap: balance");
 });
 
+test("the logo scales from the title token and the sources footer spans both columns", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".brand")).toContain("font-size: calc(var(--text-title) * 0.75)");
+  expect(cssDeclarations(css, ".sources")).toContain("grid-column: 1 / -1");
+});
+
 test("from 64 rem the reading and the forecast sit beside the chart, and text is capped at 55ch", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
@@ -137,7 +145,7 @@ test("the live page starts in Spanish without sample data or a height", () => {
 test("the brand sits on top, the city selector under it, and the city title under that", () => {
   const html = renderToStaticMarkup(<HomePage />);
 
-  expect(html).toContain(`<p class="brand">${BRAND_NAME}</p>`);
+  expect(html).toContain(`<p class="brand" role="img" aria-label="${BRAND_NAME}">`);
   expect(html).toContain(`<h1 class="city-title">${CITY_HEADLINE}</h1>`);
   expect(html).toContain(`<p class="city-river">${CITY_RIVER_LINE}</p>`);
   expect(indexOfText(html, `class="brand"`)).toBeLessThan(indexOfText(html, `id="city-select"`));
@@ -216,7 +224,7 @@ test("a reading renders height, status, the readout, and the trend in that order
   const positions = [
     indexOfText(html, SEVEN_77_METERS),
     indexOfText(html, STATUS_EVACUATION_TEXT),
-    indexOfText(html, "Medido el 22/10 a las 6:00"),
+    indexOfText(html, "Medido el 22/10 por la mañana"),
     indexOfText(html, "Subió 12\u00A0cm desde el 21/10"),
     indexOfText(html, REFERENCE_LINE),
   ];

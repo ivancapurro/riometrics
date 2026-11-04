@@ -3,11 +3,13 @@ import { findCity } from "./cities";
 import type { CityStore } from "./city-storage";
 import { LAST_READINGS_STORAGE_KEY, LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants";
 import type { CityLevels } from "./types";
+import { toUtcIso } from "./utc-instant";
 
 export type LastReading = {
   centimeters: number;
   calendarDate: string;
   levels: CityLevels | null;
+  observedAtUtc?: string;
 };
 
 export type LastReadingStore = {
@@ -99,7 +101,19 @@ function validReading(value: unknown): LastReading | null {
   ) {
     return null;
   }
-  return { centimeters: value.centimeters, calendarDate: value.calendarDate, levels: value.levels };
+  return {
+    centimeters: value.centimeters,
+    calendarDate: value.calendarDate,
+    levels: value.levels,
+    observedAtUtc: storedObservedAtUtc(value.observedAtUtc),
+  };
+}
+
+function storedObservedAtUtc(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  return toUtcIso(value) ?? undefined;
 }
 
 function isStoredCentimeters(value: unknown): value is number {

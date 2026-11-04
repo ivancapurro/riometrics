@@ -8,6 +8,7 @@ import {
 } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
 import { formatNumberUnit } from "./number-unit";
+import { siglaLabel } from "./siglas";
 import type { City, ForecastPoint, ForecastRun } from "./types";
 
 export type ForecastNoneView = { kind: "none" };
@@ -56,7 +57,7 @@ export function forecastSourceText(city: City): string | null {
   if (city.forecast === null) {
     return null;
   }
-  return `Fuente: INA, tendencia para ${city.forecast.stationName}.`;
+  return `Fuente: ${siglaLabel("INA")}, tendencia para ${city.forecast.stationName}.`;
 }
 
 function emittedLine(issuedDate: string): string {

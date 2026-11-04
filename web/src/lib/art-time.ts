@@ -1,5 +1,6 @@
 import { formatUtcDate, parseCalendarDate } from "./calendar-date";
 import {
+  ART_MIDNIGHT_CLOCK,
   ART_OFFSET_MINUTES,
   ART_TIME_ZONE,
   MORNING_READING_HOUR_ART,
@@ -17,8 +18,25 @@ const artStamp = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const artClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: ART_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 export function morningAnchor(calendarDate: string): Date {
   return instantAtArt(calendarDate, MORNING_READING_HOUR_ART, MORNING_READING_MINUTE_ART);
+}
+
+export function formatArtClock(instant: Date): string {
+  assertInstant(instant);
+  const parts = artClock.formatToParts(instant);
+  return `${part(parts, "hour")}:${part(parts, "minute")}`;
+}
+
+export function isArtMidnight(instant: Date): boolean {
+  return formatArtClock(instant) === ART_MIDNIGHT_CLOCK;
 }
 
 export function artCalendarDate(instant: Date): string {

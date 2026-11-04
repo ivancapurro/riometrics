@@ -37,12 +37,27 @@ describe("buildRiverPageView", () => {
 
     expect(view.heightLabel).toBe("7,77 m");
     expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
-    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~16 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~16 h");
     expect(view.trendLine).toBeNull();
     expect(view.clockSkewMs).toBeNull();
     expect(view.referenceLevelsLine).toBe(formatReferenceLevelsLine(LEVELS));
     expect(view.verificationLine).toBe(`${VERIFICATION_LABEL}: 22/10 15:17 (ART)`);
     expect(view.staleWarning).toBeNull();
+  });
+
+  test("a reading with a real hour says its clock time and ages from that stamp", () => {
+    const view = asReading(
+      buildRiverPageView(
+        pageInput({
+          reading: reading({ observedAtUtc: "2026-10-22T15:00:00.000Z" }),
+          now: new Date("2026-10-22T18:00:00.000Z"),
+        }),
+      ),
+    );
+
+    expect(view.morningReadingLine).toBe(
+      `Medido el 22/10 a las 12:00, hace ~${formatNumberUnit(3, "h")}`,
+    );
   });
 
   test("says the river rose 12 cm since the previous day", () => {
@@ -81,7 +96,7 @@ describe("buildRiverPageView", () => {
     expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
     expect(view.heightLabel).toBe("7,77 m");
     expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
-    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~34 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~34 h");
     expect(view.trendLine).toBe("Subió 12 cm desde el 21/10");
   });
 
@@ -91,7 +106,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.staleWarning).toBeNull();
-    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace ~34 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~34 h");
   });
 
   test("from 48 h the morning line is in days and the reading is stale", () => {
@@ -99,7 +114,7 @@ describe("buildRiverPageView", () => {
       buildRiverPageView(pageInput({ now: msAfterMorning(48 * MS_PER_HOUR) })),
     );
 
-    expect(view.morningReadingLine).toBe("Medido el 22/10 a las 6:00, hace 2 días");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace 2 días");
     expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
   });
 
@@ -122,7 +137,7 @@ describe("buildRiverPageView", () => {
       "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.",
     );
     expect(view.morningReadingLine).toBe(
-      `Medido el 01/09 a las 6:00, hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")}`,
+      `Medido el 01/09 por la mañana, hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")}`,
     );
   });
 
@@ -135,7 +150,7 @@ describe("buildRiverPageView", () => {
         ),
       );
 
-      expect(view.morningReadingLine).toBe(`Medido el 22/10 a las 6:00, ${RECENT_AGE_LABEL}`);
+      expect(view.morningReadingLine).toBe(`Medido el 22/10 por la mañana, ${RECENT_AGE_LABEL}`);
       expect(view.clockSkewMs).toBe(MS_PER_HOUR);
       expect(view.staleWarning).toBeNull();
       expect(view.heightLabel).toBe("7,77 m");

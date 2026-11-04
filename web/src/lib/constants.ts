@@ -1,3 +1,4 @@
+import { siglaLabel } from "./siglas";
 import type { City } from "./types";
 
 export const CENTIMETERS_PER_METER = 100;
@@ -12,6 +13,8 @@ export const TREND_MAX_BASE_AGE_DAYS = 7;
 export const DAY_AGE_FROM_HOURS = 48;
 export const MORNING_READING_HOUR_ART = 6;
 export const MORNING_READING_MINUTE_ART = 0;
+/** INA's daily stamp: 00:00 ART means the reading has no real hour. */
+export const ART_MIDNIGHT_CLOCK = "00:00";
 
 /** America/Argentina/Buenos_Aires is UTC−3 year-round (no DST since 2009). */
 export const ART_OFFSET_MINUTES = 180;
@@ -80,7 +83,6 @@ export const STATUS_BELOW_TEXT = "Debajo del nivel de alerta";
 export const STATUS_ALERT_TEXT = "Sobre nivel de alerta";
 export const STATUS_EVACUATION_TEXT = "Sobre nivel de evacuación";
 
-export const REFERENCE_SOURCE = "INA";
 export const RECENT_AGE_LABEL = "recién";
 export const EMPTY_READINGS_TEXT = "El INA no tiene lecturas recientes";
 export const VERIFICATION_LABEL = "Última verificación";
@@ -93,6 +95,9 @@ export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
 export const MORNING_READING_LEAD = "Medido el";
+export const MORNING_READING_PHRASE = "por la mañana";
+export const CLOCK_READING_LEAD = "a las";
+export const SOURCES_TITLE = "Fuentes y siglas";
 export const TREND_RISE_TEXT = "Subió";
 export const TREND_FALL_TEXT = "Bajó";
 export const TREND_LEVEL_TEXT = "Igual desde el";
@@ -102,7 +107,7 @@ export const UPSTREAM_NOTE_TEXT =
   "Lo que pasa río arriba llega acá después. Cuánto tarda depende del caudal; no hay un dato oficial.";
 export const UPSTREAM_NO_LEVELS_TEXT = "sin niveles de referencia";
 export const UPSTREAM_UNAVAILABLE_LEAD = "Sin dato del INA para";
-export const UPSTREAM_SOURCE_LEAD = "Fuente: INA, escala";
+export const UPSTREAM_SOURCE_LEAD = `Fuente: ${siglaLabel("INA")}, escala`;
 export const UPSTREAM_LINE_SEPARATOR = " · ";
 
 const PARANA = "Río Paraná";

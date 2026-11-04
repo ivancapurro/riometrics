@@ -8,9 +8,15 @@ import {
 } from "./constants";
 import { InvalidClockError } from "./errors";
 import { formatNumberUnit } from "./number-unit";
+import { readingAnchor } from "./reading-time";
+import type { MorningReading } from "./types";
 
 export function readingAgeMs(calendarDate: string, now: Date): number {
   return clockMs(now) - morningAnchor(calendarDate).getTime();
+}
+
+export function morningReadingAgeMs(reading: MorningReading, now: Date): number {
+  return clockMs(now) - readingAnchor(reading).getTime();
 }
 
 export function formatReadingAge(ageMs: number): string {
