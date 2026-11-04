@@ -18,7 +18,7 @@ Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefect
 
 Si el INA no responde, el texto es `INA no responde. No se pudo leer la altura del río.` y hay un botón **Reintentar**. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).
 
-El navegador pide la serie 18 del INA directo, en `https://alerta.ina.gob.ar`. No hay backend, no hay base de datos y no hay secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
+El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`. No hay backend, no hay base de datos y no hay secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
 
 En vivo: <https://riometrics.vercel.app/>
 

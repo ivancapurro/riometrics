@@ -36,7 +36,7 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 
 - sin sinks de HTML, fijado por Biome (`noDangerouslySetInnerHtml`) y por `web/src/lib/text-only.test.ts`
 - render de texto, no de HTML
-- la página no toma texto del usuario
+- el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - el contenido es el export estático
 - `connect-src` tiene un solo origen, `https://alerta.ina.gob.ar`
 - `form-action 'none'` y `object-src 'none'`
