@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { cityFactory, requireCity } from "../test/builders";
-import { CITIES } from "./constants";
+import { CITIES, SATELLITE_SOURCES_LINE } from "./constants";
 import type { EnsoCardView } from "./enso-copy";
 import { pageSourceLines } from "./page-sources";
 
@@ -16,8 +16,15 @@ const ENSO_CARD: EnsoCardView = {
 };
 
 describe("sigla footer for a city page", () => {
-  test("Paso de la Patria lists INA, the only sigla its page shows", () => {
-    expect(pageSourceLines(requireCity("paso-de-la-patria"), null)).toEqual([INA_LINE]);
+  test("Paso de la Patria lists INA and then the satellite credit", () => {
+    expect(pageSourceLines(requireCity("paso-de-la-patria"), null)).toEqual([
+      INA_LINE,
+      SATELLITE_SOURCES_LINE,
+    ]);
+  });
+
+  test("a city with no satellite pair gets no satellite credit", () => {
+    expect(pageSourceLines(requireCity("goya"), null)).not.toContain(SATELLITE_SOURCES_LINE);
   });
 
   test("Formosa, with no upstream card, lists the same sigla", () => {
@@ -39,10 +46,11 @@ describe("sigla footer for a city page", () => {
     }
   });
 
-  test("with the El Niño card on the page, the footer also lists NOAA after INA", () => {
+  test("with the El Niño card on the page, the footer lists NOAA after INA and before the satellite credit", () => {
     expect(pageSourceLines(requireCity("paso-de-la-patria"), ENSO_CARD)).toEqual([
       INA_LINE,
       NOAA_LINE,
+      SATELLITE_SOURCES_LINE,
     ]);
   });
 

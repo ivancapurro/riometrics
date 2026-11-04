@@ -1,15 +1,20 @@
 import { upstreamGaugeOf } from "./cities";
-import { UPSTREAM_SOURCE_LEAD } from "./constants";
+import { SATELLITE_SOURCES_LINE, UPSTREAM_SOURCE_LEAD } from "./constants";
 import type { EnsoCardView } from "./enso-copy";
 import { forecastSourceText } from "./forecast-view";
 import { formatHistorySource } from "./history-copy";
 import { formatReferenceLevelsLine } from "./reference-levels";
+import { satelliteViewFor } from "./satellite";
 import { glossaryLinesFor } from "./siglas";
 import type { City } from "./types";
 
-/** The glossary lines for the siglas this city's page shows, in glossary order. */
+/** The glossary lines for the siglas this city's page shows, then the satellite credit if it has one. */
 export function pageSourceLines(city: City, enso: EnsoCardView | null): string[] {
-  return glossaryLinesFor(pageSourceTexts(city, enso));
+  return [...glossaryLinesFor(pageSourceTexts(city, enso)), ...satelliteSourceLines(city)];
+}
+
+function satelliteSourceLines(city: City): string[] {
+  return satelliteViewFor(city) === null ? [] : [SATELLITE_SOURCES_LINE];
 }
 
 function pageSourceTexts(city: City, enso: EnsoCardView | null): string[] {

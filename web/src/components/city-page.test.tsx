@@ -12,6 +12,9 @@ const PASO_SERIES_ID = 18;
 const CORRIENTES_SERIES_ID = 19;
 const PASO_SERIES_PATH = `/series/${PASO_SERIES_ID}/`;
 const CORRIENTES_SERIES_PATH = `/series/${CORRIENTES_SERIES_ID}/`;
+const SATELLITE_CREDIT_WORD = "Imágenes";
+const SATELLITE_CREDIT_LINE = "Imágenes satelitales: NASA Worldview";
+const NBSP = "\u00A0";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -98,7 +101,8 @@ test("the sources footer lists exactly the siglas that appear elsewhere on the p
   const footer = await screen.findByTestId("sources");
   const listed = within(footer)
     .getAllByRole("listitem")
-    .map((item) => item.textContent?.split(" ")[0]);
+    .map((item) => item.textContent?.split(" ")[0])
+    .filter((word) => word !== SATELLITE_CREDIT_WORD);
   const elsewhere = wordsOutside(footer);
   const shown = ["INA"].filter((code) => elsewhere.has(code));
 
@@ -140,6 +144,50 @@ test("the El Niño card sits between the river board and the sources footer", ()
   expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
     html.indexOf('<section class="sources"'),
   );
+});
+
+test("the satellite card sits between the El Niño card and the sources footer", () => {
+  const html = renderToStaticMarkup(<CityPage enso={EL_NINO_CARD} />);
+
+  expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
+    html.indexOf('data-testid="satellite-card"'),
+  );
+  expect(html.indexOf('data-testid="satellite-card"')).toBeLessThan(
+    html.indexOf('<section class="sources"'),
+  );
+});
+
+test("the satellite card and its credit follow the city, and vanish for a city without a pair", async () => {
+  window.history.replaceState(null, "", "/?ciudad=corrientes");
+  vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
+  render(<CityPage enso={null} />);
+
+  await waitFor(() => {
+    expect(document.querySelector(".satellite-label-dry")?.textContent).toBe(
+      `Bajante · 22/01/2022 · Corrientes 0,07${NBSP}m`,
+    );
+  });
+  expect(screen.getByTestId("sources").textContent).toContain(SATELLITE_CREDIT_LINE);
+
+  fireEvent.change(await screen.findByTestId("city-select"), { target: { value: "goya" } });
+
+  await waitFor(() => {
+    expect(screen.queryByTestId("satellite-card")).toBeNull();
+  });
+  expect(screen.getByTestId("sources").textContent).not.toContain(SATELLITE_CREDIT_LINE);
+});
+
+test("a city without a pair gets no satellite section and no credit line", async () => {
+  window.history.replaceState(null, "", "/?ciudad=goya");
+  vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
+
+  render(<CityPage enso={null} />);
+
+  await waitFor(() => {
+    expect(document.title).toBe("Altura del río en Goya | Riometrics");
+  });
+  expect(screen.queryByTestId("satellite-card")).toBeNull();
+  expect(document.body.innerHTML).not.toContain("satelite");
 });
 
 test("the footer lists NOAA only when the El Niño card is on the page", () => {
