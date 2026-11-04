@@ -353,3 +353,34 @@ test("from 64 rem the El Niño card spans both columns below the reading", () =>
 
   expect(cssDeclarations(css, ".enso-card")).toContain("grid-column: 1 / -1");
 });
+
+test("the satellite card uses the same card box and title as the El Niño card", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".satellite-card")).toContain(cssDeclarations(css, ".enso-card"));
+  expect(cssDeclarations(css, ".satellite-card-title")).toContain(
+    cssDeclarations(css, ".enso-card-title"),
+  );
+  expect(cssDeclarations(css, ".satellite-card-source")).toContain(
+    cssDeclarations(css, ".enso-card-source"),
+  );
+});
+
+test("from 64 rem the satellite card spans both columns below the El Niño card", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".satellite-card")).toContain("grid-column: 1 / -1");
+});
+
+test("only the comparison bar takes touch, so the page still scrolls under a finger", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".satellite-bar")).toContain("touch-action: none");
+  expect(css.match(/touch-action/g)?.length).toBe(1);
+});
+
+test("the comparison keeps the 712 by 488 ratio of the Worldview images", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".satellite-frame")).toContain("aspect-ratio: 712 / 488");
+});

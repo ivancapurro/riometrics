@@ -9,6 +9,7 @@ import { CitySelect } from "./city-select";
 import { EnsoCard } from "./enso-card";
 import { RiverBoard } from "./river-board";
 import { RiverStatusPage } from "./river-status-page";
+import { SatelliteCard } from "./satellite-card";
 import { SourcesFooter } from "./sources-footer";
 import { useCitySelection } from "./use-city-selection";
 
@@ -25,6 +26,7 @@ export function CityPage({ enso }: CityPageProps) {
       <CityHeading city={city} />
       {resolved ? <RiverBoard key={city.slug} city={city} /> : <AwaitingCity />}
       <EnsoCard card={enso} />
+      <SatelliteCard key={city.slug} city={city} />
       <SourcesFooter lines={pageSourceLines(city, enso)} />
     </>
   );

@@ -20,6 +20,15 @@ test("the static export does not ship the test runner", () => {
   }
 });
 
+test("the exported home page carries the satellite section, its images from the site, and its Worldview credit", () => {
+  const html = readFileSync(join(exportedSiteRoot(), "index.html"), "utf8");
+
+  expect(html).toContain('data-testid="satellite-card"');
+  expect(html).toContain("/satelite/wv_paso_2022-01-22.jpg");
+  expect(html).toContain('rel="noopener noreferrer"');
+  expect(html).not.toMatch(/https:\/\/wvs\.earthdata\.nasa\.gov/);
+});
+
 function exportedSiteRoot(): string {
   const root = fileURLToPath(new URL("../../out", import.meta.url));
   if (!existsSync(root)) {
