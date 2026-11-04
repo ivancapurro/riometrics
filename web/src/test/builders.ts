@@ -9,6 +9,7 @@ import type {
   Verification,
 } from "../lib/types";
 import calibrados19 from "./fixtures/ina-calibrados-19.json";
+import calibrados19Nov3 from "./fixtures/ina-calibrados-19-2026-11-03.json";
 import calibrados57 from "./fixtures/ina-calibrados-57.json";
 
 const READING_MORNING_UTC = "2026-10-22T09:00:00.000Z";
@@ -39,6 +40,10 @@ export type RawForecastCorrida = {
 
 export function readForecastFixture(): string {
   return JSON.stringify(calibrados19);
+}
+
+export function readNovember3ForecastFixture(): string {
+  return JSON.stringify(calibrados19Nov3);
 }
 
 export function readParaguayForecastFixture(): string {
