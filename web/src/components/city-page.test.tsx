@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vitest";
 
 import { rawObservation, rawSeries } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
@@ -12,6 +12,14 @@ const PASO_SERIES_ID = 18;
 const CORRIENTES_SERIES_ID = 19;
 const PASO_SERIES_PATH = `/series/${PASO_SERIES_ID}/`;
 const CORRIENTES_SERIES_PATH = `/series/${CORRIENTES_SERIES_ID}/`;
+const SANTA_FE_SERIES_ID = 30;
+const GOYA_SERIES_ID = 23;
+const SERIES_ID_IN_URL = /series\/(\d+)\//;
+const READING_BY_SERIES_ID = new Map<number, string>([
+  [PASO_SERIES_ID, "9.99"],
+  [SANTA_FE_SERIES_ID, "3.21"],
+  [GOYA_SERIES_ID, "1.11"],
+]);
 const SATELLITE_CREDIT_WORD = "Imágenes";
 const SATELLITE_CREDIT_LINE = "Imágenes satelitales: NASA Worldview";
 const NBSP = "\u00A0";
@@ -24,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 test("the page asks INA only for the city in the URL, never for the default city first", async () => {
@@ -230,3 +239,61 @@ test("the first HTML shows the default city heading and the loading text, with n
   expect(html).toContain("Cargando la lectura del INA");
   expect(html).not.toContain('data-testid="river-history"');
 });
+
+test("switching city leaves one river board on the page, with no trace of the city before", async () => {
+  window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.stubGlobal("fetch", async (url: string) => readingByCityFetch(url));
+  render(<CityPage enso={null} />);
+  await waitFor(() => {
+    expect(document.body.textContent).toContain("9,99");
+  });
+
+  await chooseCity("santa-fe");
+  await waitFor(() => {
+    expect(document.body.textContent).toContain("3,21");
+  });
+  expectSingleBoardShowing({ heading: "Altura del río en Santa Fe", height: "3,21" });
+  expect(document.body.textContent).not.toContain("9,99");
+  expect(screen.queryByTestId("satellite-card")).not.toBeNull();
+
+  await chooseCity("goya");
+  await waitFor(() => {
+    expect(document.body.textContent).toContain("1,11");
+  });
+  expectSingleBoardShowing({ heading: "Altura del río en Goya", height: "1,11" });
+  expect(document.body.textContent).not.toContain("3,21");
+  expect(screen.queryByTestId("satellite-card")).toBeNull();
+
+  expect(keyWarnings(consoleError)).toEqual([]);
+});
+
+async function chooseCity(slug: string): Promise<void> {
+  fireEvent.change(await screen.findByTestId("city-select"), { target: { value: slug } });
+}
+
+function readingByCityFetch(url: string): Response {
+  const seriesId = Number(SERIES_ID_IN_URL.exec(url)?.[1]);
+  const valorText = READING_BY_SERIES_ID.get(seriesId);
+  if (valorText === undefined) {
+    return new Response("[]", { status: 200 });
+  }
+  return new Response(rawSeries([rawObservation({ seriesId, valorText })]), { status: 200 });
+}
+
+function expectSingleBoardShowing(input: { heading: string; height: string }): void {
+  expect(document.querySelectorAll(".river-stack")).toHaveLength(1);
+  const heights = screen.getAllByTestId("river-height");
+  expect(heights).toHaveLength(1);
+  expect(heights[0]?.textContent).toContain(input.height);
+  expect(screen.getAllByTestId("river-history")).toHaveLength(1);
+  const titles = document.querySelectorAll("h1");
+  expect(titles).toHaveLength(1);
+  expect(titles[0]?.textContent).toBe(input.heading);
+}
+
+function keyWarnings(consoleError: MockInstance): string[] {
+  return consoleError.mock.calls
+    .map((args: unknown[]) => String(args[0]))
+    .filter((message) => message.includes("same key"));
+}

@@ -24,9 +24,9 @@ export function CityPage({ enso }: CityPageProps) {
       <title>{cityDocumentTitle(city)}</title>
       <CitySelect selected={city} onChoose={choose} />
       <CityHeading city={city} />
-      {resolved ? <RiverBoard key={city.slug} city={city} /> : <AwaitingCity />}
+      {resolved ? <RiverBoard key={`river-${city.slug}`} city={city} /> : <AwaitingCity />}
       <EnsoCard card={enso} />
-      <SatelliteCard key={city.slug} city={city} />
+      <SatelliteCard key={`satellite-${city.slug}`} city={city} />
       <SourcesFooter lines={pageSourceLines(city, enso)} />
     </>
   );
