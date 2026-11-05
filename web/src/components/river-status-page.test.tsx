@@ -34,9 +34,7 @@ test("renders the height band under the current height for Corrientes", () => {
   expect(within(band).getByTestId("river-band-source").textContent).toBe(
     "Umbrales: Prefectura e INA",
   );
-  expect(screen.getByTestId("river-status").textContent).toContain(
-    "(dato del INA, se publica cerca del mediodía)",
-  );
+  expect(screen.getByTestId("river-status").textContent).toBe("Sobre nivel de alerta");
 });
 
 test("stale band output shows the measured date and hides the note", () => {
@@ -62,9 +60,7 @@ test("stale band output shows the measured date and hides the note", () => {
   expect(within(band).getByTestId("river-band-source").textContent).toBe(
     "Umbrales: Prefectura e INA",
   );
-  expect(screen.getByTestId("river-status").textContent).toContain(
-    "(dato del INA, se publica cerca del mediodía)",
-  );
+  expect(screen.getByTestId("river-status").textContent).toBe("Sobre nivel de alerta");
 });
 
 test("another catalog city does not render a band", () => {

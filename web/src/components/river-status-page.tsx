@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { INA_READING_NOTE_TAIL, RETRY_LABEL } from "../lib/constants";
+import { RETRY_LABEL } from "../lib/constants";
 import type {
   EmptyPageView,
   HeightBandView,
@@ -102,7 +102,7 @@ function StatusLine({ status }: { status: RiverStatus | null }) {
   }
   return (
     <p className="river-status" data-testid="river-status" data-status={status.level}>
-      {status.label} {INA_READING_NOTE_TAIL}
+      {status.label}
     </p>
   );
 }

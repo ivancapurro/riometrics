@@ -1,6 +1,7 @@
 import { formatDayMonth } from "./calendar-date";
 import {
   EMPTY_READINGS_TEXT,
+  INA_READING_NOTE_TAIL,
   INA_UNAVAILABLE_TEXT,
   LAST_KNOWN_NOTICE_TEXT,
   LOADING_TEXT,
@@ -141,7 +142,7 @@ export function lastKnownPageView(
 
 function morningLine(reading: MorningReading, ageMs: number): string {
   const when = `${formatDayMonth(reading.calendarDate)} ${readingTimePhrase(reading)}`;
-  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)}`;
+  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)} ${INA_READING_NOTE_TAIL}`;
 }
 
 function trendOf(input: ReadingInput, latestCm: number): string | null {
