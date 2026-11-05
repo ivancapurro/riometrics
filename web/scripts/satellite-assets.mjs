@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -479,14 +478,6 @@ export function manifestCityForLayout(layout) {
   };
 }
 
-export async function readManifestIfExists() {
-  if (!existsSync(MANIFEST_PATH)) {
-    return null;
-  }
-  const raw = await readFile(MANIFEST_PATH, "utf8");
-  return JSON.parse(raw);
-}
-
 export async function writeManifest(manifest) {
   await mkdir(dirname(MANIFEST_PATH), { recursive: true });
   await writeFile(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -495,8 +486,7 @@ export async function writeManifest(manifest) {
 export async function main() {
   const todayIso = new Date().toISOString().slice(0, 10);
   const referenceMonth = monthFromDate(todayIso);
-  const existing = await readManifestIfExists();
-  const manifest = existing ?? {
+  const manifest = {
     referenceMonth,
     cities: SATELLITE_LAYOUTS.map(manifestCityForLayout),
   };

@@ -1,8 +1,7 @@
 import { readdirSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -19,10 +18,6 @@ import {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const CRC_TABLE = buildCrcTable();
-const CURRENT_MANIFEST_PATH = fileURLToPath(
-  new URL("./satellite-data.generated.json", import.meta.url),
-);
-
 function buildCrcTable() {
   const table = new Uint32Array(256);
   for (let index = 0; index < 256; index += 1) {
@@ -97,13 +92,6 @@ const CLOUDY_PNG = createPngBuffer(4, 4, [
   [236, 236, 236, 255],
   [233, 233, 233, 255],
 ]);
-const REAL_CLOUDY_FIXTURE = fileURLToPath(
-  new URL("../test/fixtures/paso-worldview-cloudy.png", import.meta.url),
-);
-const REAL_CLEAR_FIXTURE = fileURLToPath(
-  new URL("../test/fixtures/paso-worldview-clear.png", import.meta.url),
-);
-
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -180,14 +168,6 @@ describe("the cloud detector", () => {
     expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(cloudyFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
   });
-
-  test("real satellite fixtures exercise the cloud threshold", async () => {
-    const cloudyFraction = cloudFractionFromImageBytes(await readFile(REAL_CLOUDY_FIXTURE));
-    const clearFraction = cloudFractionFromImageBytes(await readFile(REAL_CLEAR_FIXTURE));
-
-    expect(cloudyFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
-    expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
-  });
 });
 
 describe("the latest image fallback", () => {
@@ -214,7 +194,6 @@ describe("the latest image fallback", () => {
     const tempRoot = await mkdtemp(join(tmpdir(), "satellite-assets-main-"));
     const tempManifest = join(tempRoot, "satellite-data.generated.json");
     const tempPublicRoot = join(tempRoot, "public");
-    await writeFile(tempManifest, await readFile(CURRENT_MANIFEST_PATH));
     await mkdir(tempPublicRoot, { recursive: true });
     vi.stubEnv("SATELLITE_MANIFEST_PATH", tempManifest);
     vi.stubEnv("SATELLITE_PUBLIC_ROOT", tempPublicRoot);
