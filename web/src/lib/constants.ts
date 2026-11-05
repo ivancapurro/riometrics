@@ -128,29 +128,22 @@ export const ENSO_SOURCE_LINK_TEXT = "Fuente: NOAA, ENSO Diagnostic Discussion";
 export const ENSO_NEXT_UPDATE_LEAD = "Próxima actualización:";
 
 export const SATELLITE_TITLE = "El río desde el satélite";
-export const SATELLITE_LEAD_LOW_TEXT = "con el río bajo";
-export const SATELLITE_LEAD_HIGH_TEXT = "y crecido";
-export const SATELLITE_LEAD_TAIL = "Mové la barra.";
-export const SATELLITE_DRY_LEAD = "Bajante";
-export const SATELLITE_FLOOD_LEAD = "Crecida";
-export const SATELLITE_DRY_MARK = "◀";
-export const SATELLITE_FLOOD_MARK = "▶";
+export const SATELLITE_SUBTITLE =
+  "Cómo está el río ahora comparado con un nivel normal para esta época. Mové la barra.";
+export const SATELLITE_LATEST_LABEL = "◀ Última imagen";
+export const SATELLITE_NORMAL_LABEL = "Nivel normal ▶";
 export const SATELLITE_LABEL_SEPARATOR = " · ";
 export const SATELLITE_RIVER_LABEL = "río Paraná";
-export const SATELLITE_COMPARE_LEAD = "Comparar bajante del";
-export const SATELLITE_COMPARE_JOIN = "y crecida del";
 export const SATELLITE_IMAGE_ALT_LEAD = "Imagen de satélite del río Paraná en";
 export const SATELLITE_IMAGE_ERROR_LEAD = "No se pudo cargar la imagen del";
 export const SATELLITE_ALL_ERROR_TEXT = "No se pudieron cargar las imágenes de satélite.";
-export const SATELLITE_ATTRIBUTION_LEAD = "NASA Worldview";
-export const SATELLITE_ATTRIBUTION_SEPARATOR = " · ";
 export const SATELLITE_SOURCE_LEAD = "alturas INA, serie";
-export const SATELLITE_CLOUD_TEXT = "puede haber nubes";
+export const SATELLITE_CLOUD_TEXT = "con nubes";
 export const SATELLITE_SOURCES_LINE =
   "Imágenes satelitales: NASA Worldview, capa MODIS Terra Corrected Reflectance (True Color). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Alturas: INA.";
 export const SATELLITE_IMAGE_WIDTH = 712;
 export const SATELLITE_IMAGE_HEIGHT = 488;
-export const SATELLITE_IMAGE_MAX_BYTES = 80_000;
+export const SATELLITE_IMAGE_MAX_BYTES = 100_000;
 export const SATELLITE_SPLIT_MIN_PERCENT = 0;
 export const SATELLITE_SPLIT_MAX_PERCENT = 100;
 export const SATELLITE_SPLIT_START_PERCENT = 50;

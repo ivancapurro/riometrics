@@ -22,7 +22,6 @@ const READING_BY_SERIES_ID = new Map<number, string>([
 ]);
 const SATELLITE_CREDIT_WORD = "Imágenes";
 const SATELLITE_CREDIT_LINE = "Imágenes satelitales: NASA Worldview";
-const NBSP = "\u00A0";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -173,8 +172,8 @@ test("the satellite card and its credit follow the city, and vanish for a city w
 
   await waitFor(() => {
     expect(
-      document.querySelector(".satellite-label-dry .satellite-label-height")?.textContent,
-    ).toBe(`◀ Bajante · 0,07${NBSP}m`);
+      document.querySelector(".satellite-label-latest .satellite-label-title")?.textContent,
+    ).toBe("◀ Última imagen");
   });
   expect(screen.getByTestId("sources").textContent).toContain(SATELLITE_CREDIT_LINE);
 

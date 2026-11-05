@@ -24,7 +24,7 @@ test("the exported home page carries the satellite section, its images from the 
   const html = readFileSync(join(exportedSiteRoot(), "index.html"), "utf8");
 
   expect(html).toContain('data-testid="satellite-card"');
-  expect(html).toContain("/satelite/wv_paso_2022-01-22.jpg");
+  expect(html).toContain("/satelite/latest/paso-de-la-patria.jpg");
   expect(html).toContain('rel="noopener noreferrer"');
   expect(html).not.toMatch(/https:\/\/wvs\.earthdata\.nasa\.gov/);
 });

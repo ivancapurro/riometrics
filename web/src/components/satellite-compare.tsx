@@ -8,7 +8,7 @@ import {
 import type { SatelliteImageView, SatelliteMarker, SatelliteView } from "../lib/satellite";
 import { useSatelliteSplit } from "./use-satellite-split";
 
-export type SatelliteSide = "dry" | "flood";
+export type SatelliteSide = "latest" | "normal";
 
 export type SatelliteFailures = Readonly<Record<SatelliteSide, boolean>>;
 
@@ -26,16 +26,16 @@ export function SatelliteCompare({ view, failures, onImageError }: SatelliteComp
     <div className="satellite-frame" ref={control.frameRef}>
       <div className="satellite-plot">
         <SatelliteLayer
-          side="flood"
-          image={view.flood}
-          failed={failures.flood}
-          onError={() => onImageError("flood")}
+          side="normal"
+          image={view.normal}
+          failed={failures.normal}
+          onError={() => onImageError("normal")}
         />
         <SatelliteLayer
-          side="dry"
-          image={view.dry}
-          failed={failures.dry}
-          onError={() => onImageError("dry")}
+          side="latest"
+          image={view.latest}
+          failed={failures.latest}
+          onError={() => onImageError("latest")}
         />
         {view.pins.map((pin) => (
           <MapPin key={pin.name} marker={pin} />

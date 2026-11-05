@@ -3,85 +3,79 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { SATELLITE_IMAGE_MAX_BYTES } from "./constants";
-import { SATELLITE_PAIRS, type SatellitePair, type SatelliteShot } from "./satellite-data";
+import { SATELLITE_CITIES, SATELLITE_REFERENCE_MONTH } from "./satellite-data";
 import { imagePercent, isInsideImage } from "./satellite-geo";
 
 const MODIS_LAYER = "MODIS_Terra_CorrectedReflectance_TrueColor";
 
-const EXPECTED_WORLDVIEW_LINKS = [
-  "https://worldview.earthdata.nasa.gov/?v=-59.1,-27.65,-58.3,-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-01-22-T15:00:00Z",
-  "https://worldview.earthdata.nasa.gov/?v=-59.1,-27.65,-58.3,-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2016-01-22-T15:00:00Z",
-  "https://worldview.earthdata.nasa.gov/?v=-61.0,-31.95,-60.2,-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-01-13-T15:00:00Z",
-  "https://worldview.earthdata.nasa.gov/?v=-61.0,-31.95,-60.2,-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2016-01-22-T15:00:00Z",
-  "https://worldview.earthdata.nasa.gov/?v=-60.9,-33.15,-60.1,-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-01-11-T15:00:00Z",
-  "https://worldview.earthdata.nasa.gov/?v=-60.9,-33.15,-60.1,-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2016-01-27-T15:00:00Z",
-];
-
-const EXPECTED_IMAGE_FILES = [
-  "wv_paso_2022-01-22.jpg",
-  "wv_paso_2016-01-22.jpg",
-  "wv_santafe_2022-01-13.jpg",
-  "wv_santafe_2016-01-22.jpg",
-  "wv_rosario_2022-01-11.jpg",
-  "wv_rosario_2016-01-27.jpg",
-];
-
-function allShots(): SatelliteShot[] {
-  return SATELLITE_PAIRS.flatMap((pair) => [pair.dry, pair.flood]);
+function allImages() {
+  return SATELLITE_CITIES.flatMap((city) => [city.latest, ...city.normals]);
 }
 
 function publicFile(imagePath: string): string {
   return fileURLToPath(new URL(`../../public${imagePath}`, import.meta.url));
 }
 
-describe("the Worldview links", () => {
-  test("are the exact permanent links from the PO table, dry first then flood, per pair", () => {
-    expect(allShots().map((shot) => shot.worldviewUrl)).toEqual(EXPECTED_WORLDVIEW_LINKS);
+describe("the generated satellite manifest", () => {
+  test("keeps the November reference month fixed", () => {
+    expect(SATELLITE_REFERENCE_MONTH).toBe(11);
   });
 
-  test("every link shows the MODIS true-color layer and no other layer", () => {
-    for (const shot of allShots()) {
-      expect(shot.worldviewUrl).toContain(`&l=${MODIS_LAYER}&`);
-      expect(shot.worldviewUrl).not.toMatch(/Landsat|HLS|Sentinel|Coastline|Labels|Reference/i);
+  test("has six cities, each with twelve normal references and one latest image", () => {
+    expect(SATELLITE_CITIES.map((city) => city.slug)).toEqual([
+      "paso-de-la-patria",
+      "corrientes",
+      "barranqueras",
+      "santa-fe",
+      "parana",
+      "rosario",
+    ]);
+    for (const city of SATELLITE_CITIES) {
+      expect(city.normals).toHaveLength(12);
+      expect(city.latest.cloudy).toBeTypeOf("boolean");
+      expect(city.latest.imagePath).toBe(`/satelite/latest/${city.slug}.jpg`);
+      expect(city.normals.map((normal) => normal.imagePath)).toEqual(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
+          (month) => `/satelite/normal/${city.slug}/${String(month).padStart(2, "0")}.jpg`,
+        ),
+      );
     }
   });
 
-  test("every link carries the bbox of its pair, in Worldview's west,south,east,north order", () => {
-    for (const pair of SATELLITE_PAIRS) {
-      const { west, south, east, north } = pair.bbox;
-      for (const shot of [pair.dry, pair.flood]) {
-        expect(shot.worldviewUrl).toContain(`?v=${west},${south},${east},${north}&`);
+  test("every Worldview link carries the MODIS true-color layer and the pair bbox", () => {
+    for (const city of SATELLITE_CITIES) {
+      const bbox = city.bbox;
+      for (const shot of [city.latest, ...city.normals]) {
+        const url = new URL(shot.worldviewUrl);
+        expect(url.searchParams.get("l")).toBe(MODIS_LAYER);
+        expect(url.searchParams.get("v")).toBe(
+          `${bbox.west},${bbox.south},${bbox.east},${bbox.north}`,
+        );
       }
     }
   });
 });
 
 describe("the images in public", () => {
-  test("the six Worldview JPEGs the section uses are in public/satelite", () => {
-    expect(allShots().map((shot) => shot.imagePath)).toEqual(
-      EXPECTED_IMAGE_FILES.map((file) => `/satelite/${file}`),
-    );
-    for (const shot of allShots()) {
+  test("every satelite JPEG exists and stays below the size cap", () => {
+    expect(allImages().map((shot) => shot.imagePath)).toHaveLength(78);
+    for (const shot of allImages()) {
       expect(statSync(publicFile(shot.imagePath)).isFile()).toBe(true);
+      expect(statSync(publicFile(shot.imagePath)).size).toBeLessThanOrEqual(
+        SATELLITE_IMAGE_MAX_BYTES,
+      );
     }
   });
-
-  test.each(allShots().map((shot) => [shot.imagePath] as const))(
-    "%s weighs at most the 80 KB cap",
-    (imagePath) => {
-      expect(statSync(publicFile(imagePath)).size).toBeLessThanOrEqual(SATELLITE_IMAGE_MAX_BYTES);
-    },
-  );
 });
 
 describe("the places drawn on each image", () => {
-  test.each(SATELLITE_PAIRS.map((pair) => [pair.placeLine, pair] as const))(
+  test.each(SATELLITE_CITIES.map((city) => [city.slug, city] as const))(
     "%s keeps every pin and the river label between 0 and 100 percent",
-    (_placeLine, pair: SatellitePair) => {
-      for (const spot of pair.pins) {
-        expect(isInsideImage(imagePercent(pair.bbox, spot.at)), spot.name).toBe(true);
+    (_slug, city) => {
+      for (const spot of city.pins) {
+        expect(isInsideImage(imagePercent(city.bbox, spot.at)), spot.name).toBe(true);
       }
-      expect(isInsideImage(imagePercent(pair.bbox, pair.riverLabelAt))).toBe(true);
+      expect(isInsideImage(imagePercent(city.bbox, city.riverLabelAt))).toBe(true);
     },
   );
 });
