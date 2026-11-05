@@ -51,14 +51,19 @@ type SatelliteBodyProps = {
 };
 
 function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
+  const visibleImage = hasVisibleImage(view, failures);
   return (
     <>
       <p className="satellite-card-lead">{view.lead}</p>
       <SatelliteCompare view={view} failures={failures} onImageError={onImageError} />
-      <SatelliteLabels view={view} failures={failures} />
-      {view.latest !== null && view.normal !== null ? <SatelliteFooter view={view} /> : null}
+      {visibleImage ? <SatelliteLabels view={view} failures={failures} /> : null}
+      {visibleImage ? <SatelliteFooter view={view} /> : null}
     </>
   );
+}
+
+function hasVisibleImage(view: SatelliteView, failures: SatelliteFailures): boolean {
+  return (view.latest !== null && !failures.latest) || (view.normal !== null && !failures.normal);
 }
 
 function SatelliteLabels({ view, failures }: { view: SatelliteView; failures: SatelliteFailures }) {

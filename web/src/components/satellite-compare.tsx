@@ -22,8 +22,19 @@ const PERCENT_UNIT = "%";
 
 export function SatelliteCompare({ view, failures, onImageError }: SatelliteCompareProps) {
   const control = useSatelliteSplit();
+  const hasVisibleImage =
+    (view.latest !== null && !failures.latest) || (view.normal !== null && !failures.normal);
   const canCompare =
     view.latest !== null && view.normal !== null && !failures.latest && !failures.normal;
+  if (!hasVisibleImage) {
+    return (
+      <div className="satellite-frame" ref={control.frameRef}>
+        <div className="satellite-plot">
+          <p className="satellite-error">{SATELLITE_ALL_ERROR_TEXT}</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="satellite-frame" ref={control.frameRef}>
       <div className="satellite-plot">

@@ -272,8 +272,10 @@ describe("when an image fails", () => {
     fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
 
     expect(screen.queryByTestId("satellite-error-all")).toBeNull();
-    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(4);
-    expect(container.querySelector(".satellite-frame")).not.toBeNull();
+    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-pin")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-label")).toHaveLength(0);
   });
 });
 
