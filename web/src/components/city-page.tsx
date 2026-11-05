@@ -4,6 +4,8 @@ import { cityDocumentTitle, cityHeadline, cityRiverLine } from "../lib/cities";
 import type { EnsoCardView } from "../lib/enso-copy";
 import { pageSourceLines } from "../lib/page-sources";
 import { loadingPageView } from "../lib/river-page-view";
+import { satelliteViewFor } from "../lib/satellite";
+import type { SatelliteManifest } from "../lib/satellite-data";
 import type { City } from "../lib/types";
 import { CitySelect } from "./city-select";
 import { EnsoCard } from "./enso-card";
@@ -15,10 +17,12 @@ import { useCitySelection } from "./use-city-selection";
 
 export type CityPageProps = {
   enso: EnsoCardView | null;
+  satelliteManifest: SatelliteManifest;
 };
 
-export function CityPage({ enso }: CityPageProps) {
+export function CityPage({ enso, satelliteManifest }: CityPageProps) {
   const { city, resolved, choose } = useCitySelection();
+  const satelliteView = satelliteViewFor(city, satelliteManifest);
   return (
     <>
       <title>{cityDocumentTitle(city)}</title>
@@ -29,8 +33,8 @@ export function CityPage({ enso }: CityPageProps) {
       ) : (
         <AwaitingCity enso={enso} />
       )}
-      <SatelliteCard key={`satellite-${city.slug}`} city={city} />
-      <SourcesFooter lines={pageSourceLines(city, enso)} />
+      <SatelliteCard view={satelliteView} />
+      <SourcesFooter lines={pageSourceLines(city, enso, satelliteManifest)} />
     </>
   );
 }

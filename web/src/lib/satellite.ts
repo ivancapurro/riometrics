@@ -1,35 +1,31 @@
 import {
-  SATELLITE_COMPARE_JOIN,
-  SATELLITE_COMPARE_LEAD,
-  SATELLITE_DRY_LEAD,
-  SATELLITE_DRY_MARK,
-  SATELLITE_FLOOD_LEAD,
-  SATELLITE_FLOOD_MARK,
+  SATELLITE_ALL_ERROR_TEXT,
+  SATELLITE_CLOUD_TEXT,
   SATELLITE_IMAGE_ALT_LEAD,
   SATELLITE_LABEL_SEPARATOR,
-  SATELLITE_LEAD_HIGH_TEXT,
-  SATELLITE_LEAD_LOW_TEXT,
-  SATELLITE_LEAD_TAIL,
+  SATELLITE_LATEST_LABEL,
+  SATELLITE_NORMAL_LABEL,
   SATELLITE_RIVER_LABEL,
   SATELLITE_SOURCE_LEAD,
+  SATELLITE_SUBTITLE,
 } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
-import {
-  type MapSpot,
-  SATELLITE_PAIRS,
-  type SatelliteCityReading,
-  type SatellitePair,
-  type SatelliteShot,
+import type {
+  SatelliteCityData,
+  SatelliteLatestReference,
+  SatelliteManifest,
+  SatelliteNormalReference,
 } from "./satellite-data";
 import { imagePercent, isInsideImage } from "./satellite-geo";
+import layoutData from "./satellite-layouts.json";
 import type { City } from "./types";
 
 export type SatelliteImageView = {
   date: string;
-  year: string;
+  title: string;
+  summary: string;
   imagePath: string;
   worldviewUrl: string;
-  label: string;
   alt: string;
 };
 
@@ -40,114 +36,198 @@ export type SatelliteMarker = {
   y: number;
 };
 
+export type SatelliteLayout = {
+  slug: string;
+  name: string;
+  placeLine: string;
+  seriesId: number;
+  bbox: SatelliteCityData["bbox"];
+  pins: SatelliteCityData["pins"];
+  riverLabelAt: SatelliteCityData["riverLabelAt"];
+};
+
+export const SATELLITE_LAYOUTS = layoutData as readonly SatelliteLayout[];
+
 export type SatelliteView = {
   lead: string;
   compareLabel: string;
-  dry: SatelliteImageView;
-  flood: SatelliteImageView;
+  latest: SatelliteImageView | null;
+  normal: SatelliteImageView | null;
+  normalMonthLabel: string | null;
+  normalMedianText: string | null;
+  seriesId: number;
   pins: readonly SatelliteMarker[];
   riverLabel: SatelliteMarker;
   sourceLine: string;
 };
 
-type PairReading = {
-  pair: SatellitePair;
-  reading: SatelliteCityReading;
-};
-
-type ImageInput = {
-  shot: SatelliteShot;
-  label: string;
-  height: string;
-  cityName: string;
-  placeLine: string;
-};
-
-const YEAR_LENGTH = 4;
-/** Keeps each arrow on the same line as its word when the label wraps. */
-const NO_BREAK_SPACE = "\u00A0";
+const MONTH_LABELS_ES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+] as const;
 
 /** The satellite section of a city, or null when the city has no pair. */
-export function satelliteViewFor(city: City): SatelliteView | null {
-  const match = pairReadingFor(city.slug);
-  if (match === null) {
+export function satelliteViewFor(city: City, manifest: SatelliteManifest): SatelliteView | null {
+  const layout = satelliteLayoutFor(city.slug);
+  if (layout === null) {
     return null;
   }
-  return buildView(match, city.name);
+  const data = satelliteCityFor(city.slug, manifest.cities);
+  return buildView(layout, city.name, manifest.referenceMonth, data);
 }
 
-function pairReadingFor(citySlug: string): PairReading | null {
-  for (const pair of SATELLITE_PAIRS) {
-    const reading = pair.readings.find((item) => item.citySlug === citySlug);
-    if (reading !== undefined) {
-      return { pair, reading };
+function satelliteLayoutFor(citySlug: string): SatelliteLayout | null {
+  for (const layout of SATELLITE_LAYOUTS) {
+    if (layout.slug === citySlug) {
+      return layout;
     }
   }
   return null;
 }
 
-function buildView({ pair, reading }: PairReading, cityName: string): SatelliteView {
-  const dryHeight = formatHeightMeters(reading.dryCm);
-  const floodHeight = formatHeightMeters(reading.floodCm);
+function satelliteCityFor(
+  citySlug: string,
+  cities: readonly SatelliteCityData[],
+): SatelliteCityData | null {
+  for (const city of cities) {
+    if (city.slug === citySlug) {
+      return city;
+    }
+  }
+  return null;
+}
+
+function buildView(
+  layout: SatelliteLayout,
+  cityName: string,
+  referenceMonth: number,
+  city: SatelliteCityData | null,
+): SatelliteView {
+  const normal = city === null ? null : normalForMonth(city, referenceMonth);
+  const latest = satelliteImageView({
+    image: city?.latest ?? null,
+    title: SATELLITE_LATEST_LABEL,
+    cityName,
+    placeLine: layout.placeLine,
+  });
+  const normalView = satelliteImageView({
+    image: normal,
+    title: SATELLITE_NORMAL_LABEL,
+    cityName,
+    placeLine: layout.placeLine,
+  });
   return {
-    lead: leadText(cityName, pair),
-    compareLabel: `${SATELLITE_COMPARE_LEAD} ${pair.dry.date} ${SATELLITE_COMPARE_JOIN} ${pair.flood.date}`,
-    dry: imageView({
-      shot: pair.dry,
-      label: dryLabel(dryHeight),
-      height: dryHeight,
-      cityName,
-      placeLine: pair.placeLine,
-    }),
-    flood: imageView({
-      shot: pair.flood,
-      label: floodLabel(floodHeight),
-      height: floodHeight,
-      cityName,
-      placeLine: pair.placeLine,
-    }),
-    pins: visiblePins(pair),
-    riverLabel: { name: SATELLITE_RIVER_LABEL, ...imagePercent(pair.bbox, pair.riverLabelAt) },
-    sourceLine: `${SATELLITE_SOURCE_LEAD} ${reading.seriesId}`,
+    lead: SATELLITE_SUBTITLE,
+    compareLabel:
+      latest !== null && normalView !== null
+        ? satelliteCompareLabel(latest.date, normalView.date)
+        : SATELLITE_ALL_ERROR_TEXT,
+    latest,
+    normal: normalView,
+    normalMonthLabel: normal === null ? null : monthLabelFor(normal.month),
+    normalMedianText: normal === null ? null : formatHeightMeters(normal.medianCm),
+    seriesId: layout.seriesId,
+    pins: visiblePins(layout),
+    riverLabel: { name: SATELLITE_RIVER_LABEL, ...imagePercent(layout.bbox, layout.riverLabelAt) },
+    sourceLine: `${SATELLITE_SOURCE_LEAD} ${layout.seriesId}`,
   };
 }
 
-function leadText(cityName: string, pair: SatellitePair): string {
-  const low = `${SATELLITE_LEAD_LOW_TEXT} (${yearOf(pair.dry.date)})`;
-  const high = `${SATELLITE_LEAD_HIGH_TEXT} (${yearOf(pair.flood.date)})`;
-  return `${cityName} ${low} ${high}. ${SATELLITE_LEAD_TAIL}`;
+function normalForMonth(city: SatelliteCityData, referenceMonth: number) {
+  const entry = city.normals.find((item) => item.month === referenceMonth);
+  return entry ?? null;
 }
 
-function dryLabel(height: string): string {
-  const lead = `${SATELLITE_DRY_MARK}${NO_BREAK_SPACE}${SATELLITE_DRY_LEAD}`;
-  return `${lead}${SATELLITE_LABEL_SEPARATOR}${height}`;
+function monthLabelFor(month: number): string {
+  switch (month) {
+    case 1:
+      return MONTH_LABELS_ES[0];
+    case 2:
+      return MONTH_LABELS_ES[1];
+    case 3:
+      return MONTH_LABELS_ES[2];
+    case 4:
+      return MONTH_LABELS_ES[3];
+    case 5:
+      return MONTH_LABELS_ES[4];
+    case 6:
+      return MONTH_LABELS_ES[5];
+    case 7:
+      return MONTH_LABELS_ES[6];
+    case 8:
+      return MONTH_LABELS_ES[7];
+    case 9:
+      return MONTH_LABELS_ES[8];
+    case 10:
+      return MONTH_LABELS_ES[9];
+    case 11:
+      return MONTH_LABELS_ES[10];
+    case 12:
+      return MONTH_LABELS_ES[11];
+    default:
+      throw new Error(`Unexpected month ${month}`);
+  }
 }
 
-function floodLabel(height: string): string {
-  const lead = `${SATELLITE_FLOOD_LEAD}${SATELLITE_LABEL_SEPARATOR}${height}`;
-  return `${lead}${NO_BREAK_SPACE}${SATELLITE_FLOOD_MARK}`;
-}
+type ImageInput = {
+  image: SatelliteLatestReference | SatelliteNormalReference | null;
+  title: string;
+  cityName: string;
+  placeLine: string;
+};
 
-function visiblePins(pair: SatellitePair): SatelliteMarker[] {
-  return pair.pins.map((spot) => markerFor(pair, spot)).filter((marker) => isInsideImage(marker));
-}
-
-function markerFor(pair: SatellitePair, spot: MapSpot): SatelliteMarker {
-  return { name: spot.name, ...imagePercent(pair.bbox, spot.at) };
-}
-
-function imageView(input: ImageInput): SatelliteImageView {
-  const { shot, label, height, cityName, placeLine } = input;
+function satelliteImageView(input: ImageInput): SatelliteImageView | null {
+  const { image, title, cityName, placeLine } = input;
+  if (image === null || image.imagePath === undefined || image.worldviewUrl === undefined) {
+    return null;
+  }
+  const heightText = formatHeightMeters(image.heightCm);
+  const cloudy = "cloudy" in image && image.cloudy === true;
   return {
-    date: shot.date,
-    year: yearOf(shot.date),
-    imagePath: shot.imagePath,
-    worldviewUrl: shot.worldviewUrl,
-    label,
-    alt: `${SATELLITE_IMAGE_ALT_LEAD} ${placeLine}, ${shot.date}. Altura en ${cityName}: ${height}.`,
+    date: image.date,
+    title,
+    summary: satelliteSummaryText(image.date, heightText, cloudy),
+    imagePath: image.imagePath,
+    worldviewUrl: image.worldviewUrl,
+    alt: `${SATELLITE_IMAGE_ALT_LEAD} ${placeLine}, ${image.date}. Altura en ${cityName}: ${heightText}.`,
   };
 }
 
-function yearOf(date: string): string {
-  return date.slice(-YEAR_LENGTH);
+export function satelliteSummaryText(date: string, heightText: string, cloudy = false): string {
+  return `${date}${SATELLITE_LABEL_SEPARATOR}${heightText}${cloudy ? `${SATELLITE_LABEL_SEPARATOR}${SATELLITE_CLOUD_TEXT}` : ""}`;
+}
+
+export function satelliteCompareLabel(latestDate: string, normalDate: string): string {
+  return `Comparar la última imagen del ${latestDate} con el nivel normal del ${normalDate}`;
+}
+
+export function satelliteFooterText(
+  monthLabel: string,
+  medianText: string,
+  seriesId: number,
+): string {
+  return `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${monthLabel} (${medianText}, 1996–2025). NASA Worldview · ${SATELLITE_SOURCE_LEAD} ${seriesId}.`;
+}
+
+function visiblePins(layout: SatelliteLayout): SatelliteMarker[] {
+  return layout.pins
+    .map((spot) => markerFor(layout, spot))
+    .filter((marker) => isInsideImage(marker));
+}
+
+function markerFor(
+  layout: SatelliteLayout,
+  spot: SatelliteCityData["pins"][number],
+): SatelliteMarker {
+  return { name: spot.name, ...imagePercent(layout.bbox, spot.at) };
 }

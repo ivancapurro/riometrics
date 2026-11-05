@@ -1,24 +1,16 @@
 import { useState } from "react";
 
-import {
-  SATELLITE_ALL_ERROR_TEXT,
-  SATELLITE_ATTRIBUTION_LEAD,
-  SATELLITE_ATTRIBUTION_SEPARATOR,
-  SATELLITE_CLOUD_TEXT,
-  SATELLITE_TITLE,
-} from "../lib/constants";
-import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
-import type { City } from "../lib/types";
+import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_TITLE } from "../lib/constants";
+import { type SatelliteImageView, type SatelliteView, satelliteFooterText } from "../lib/satellite";
 import { SatelliteCompare, type SatelliteFailures, type SatelliteSide } from "./satellite-compare";
 
-const NO_FAILURES: SatelliteFailures = { dry: false, flood: false };
+const NO_FAILURES: SatelliteFailures = { latest: false, normal: false };
 
 export type SatelliteCardProps = {
-  city: City;
+  view: SatelliteView | null;
 };
 
-export function SatelliteCard({ city }: SatelliteCardProps) {
-  const view = satelliteViewFor(city);
+export function SatelliteCard({ view }: SatelliteCardProps) {
   const [failures, markFailed] = useImageFailures();
   if (view === null) {
     return null;
@@ -52,57 +44,66 @@ type SatelliteBodyProps = {
 };
 
 function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
-  if (failures.dry && failures.flood) {
-    return (
-      <p className="satellite-card-error" data-testid="satellite-error-all">
-        {SATELLITE_ALL_ERROR_TEXT}
-      </p>
-    );
-  }
+  const visibleImage = hasVisibleImage(view, failures);
   return (
     <>
       <p className="satellite-card-lead">{view.lead}</p>
       <SatelliteCompare view={view} failures={failures} onImageError={onImageError} />
-      <SatelliteLabels view={view} />
-      <SatelliteAttribution view={view} />
+      {visibleImage ? <SatelliteLabels view={view} failures={failures} /> : null}
+      {visibleImage ? <SatelliteFooter view={view} /> : null}
     </>
   );
 }
 
-function SatelliteLabels({ view }: { view: SatelliteView }) {
+function hasVisibleImage(view: SatelliteView, failures: SatelliteFailures): boolean {
+  return (view.latest !== null && !failures.latest) || (view.normal !== null && !failures.normal);
+}
+
+function SatelliteLabels({ view, failures }: { view: SatelliteView; failures: SatelliteFailures }) {
   return (
     <div className="satellite-labels">
-      <SideLabel side="dry" image={view.dry} />
-      <SideLabel side="flood" image={view.flood} />
+      <SideLabel side="latest" image={view.latest} failed={failures.latest} />
+      <SideLabel side="normal" image={view.normal} failed={failures.normal} />
     </div>
   );
 }
 
-function SideLabel({ side, image }: { side: SatelliteSide; image: SatelliteImageView }) {
+function SideLabel({
+  side,
+  image,
+  failed,
+}: {
+  side: SatelliteSide;
+  image: SatelliteImageView | null;
+  failed: boolean;
+}) {
   return (
     <div className={`satellite-label satellite-label-${side}`}>
-      <p className="satellite-label-height">{image.label}</p>
-      <p className="satellite-label-date">{image.date}</p>
+      {image === null || failed ? (
+        <p className="satellite-label-summary satellite-label-warning">
+          {SATELLITE_ALL_ERROR_TEXT}
+        </p>
+      ) : (
+        <>
+          <p className="satellite-label-title">{image.title}</p>
+          <p className="satellite-label-summary">
+            <a href={image.worldviewUrl} target="_blank" rel="noopener noreferrer">
+              {image.summary}
+            </a>
+          </p>
+        </>
+      )}
     </div>
   );
 }
 
-function SatelliteAttribution({ view }: { view: SatelliteView }) {
+function SatelliteFooter({ view }: { view: SatelliteView }) {
+  if (view.normalMonthLabel === null || view.normalMedianText === null) {
+    return null;
+  }
   return (
     <p className="satellite-attribution">
-      {`${SATELLITE_ATTRIBUTION_LEAD} (`}
-      <SatelliteViewLink image={view.dry} />
-      {SATELLITE_ATTRIBUTION_SEPARATOR}
-      <SatelliteViewLink image={view.flood} />
-      {`)${SATELLITE_ATTRIBUTION_SEPARATOR}${view.sourceLine}${SATELLITE_ATTRIBUTION_SEPARATOR}${SATELLITE_CLOUD_TEXT}`}
+      {satelliteFooterText(view.normalMonthLabel, view.normalMedianText, view.seriesId)}
     </p>
-  );
-}
-
-function SatelliteViewLink({ image }: { image: SatelliteImageView }) {
-  return (
-    <a href={image.worldviewUrl} target="_blank" rel="noopener noreferrer">
-      {image.year}
-    </a>
   );
 }

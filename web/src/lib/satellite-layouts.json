@@ -1,0 +1,71 @@
+[
+  {
+    "slug": "paso-de-la-patria",
+    "name": "Paso de la Patria",
+    "placeLine": "Paso de la Patria y Corrientes",
+    "seriesId": 18,
+    "bbox": { "west": "-59.1", "south": "-27.65", "east": "-58.3", "north": "-27.1" },
+    "pins": [
+      { "name": "Paso de la Patria", "at": { "lon": -58.5725, "lat": -27.3172 } },
+      { "name": "Corrientes", "at": { "lon": -58.834, "lat": -27.4806 } }
+    ],
+    "riverLabelAt": { "lon": -58.639, "lat": -27.207 }
+  },
+  {
+    "slug": "corrientes",
+    "name": "Corrientes",
+    "placeLine": "Paso de la Patria y Corrientes",
+    "seriesId": 19,
+    "bbox": { "west": "-59.1", "south": "-27.65", "east": "-58.3", "north": "-27.1" },
+    "pins": [
+      { "name": "Paso de la Patria", "at": { "lon": -58.5725, "lat": -27.3172 } },
+      { "name": "Corrientes", "at": { "lon": -58.834, "lat": -27.4806 } }
+    ],
+    "riverLabelAt": { "lon": -58.639, "lat": -27.207 }
+  },
+  {
+    "slug": "barranqueras",
+    "name": "Barranqueras",
+    "placeLine": "Paso de la Patria y Corrientes",
+    "seriesId": 20,
+    "bbox": { "west": "-59.1", "south": "-27.65", "east": "-58.3", "north": "-27.1" },
+    "pins": [
+      { "name": "Paso de la Patria", "at": { "lon": -58.5725, "lat": -27.3172 } },
+      { "name": "Corrientes", "at": { "lon": -58.834, "lat": -27.4806 } }
+    ],
+    "riverLabelAt": { "lon": -58.639, "lat": -27.207 }
+  },
+  {
+    "slug": "santa-fe",
+    "name": "Santa Fe",
+    "placeLine": "Santa Fe y Paraná",
+    "seriesId": 30,
+    "bbox": { "west": "-61.0", "south": "-31.95", "east": "-60.2", "north": "-31.4" },
+    "pins": [
+      { "name": "Santa Fe", "at": { "lon": -60.7, "lat": -31.6333 } },
+      { "name": "Paraná", "at": { "lon": -60.518, "lat": -31.733 } }
+    ],
+    "riverLabelAt": { "lon": -60.326, "lat": -31.575 }
+  },
+  {
+    "slug": "parana",
+    "name": "Paraná",
+    "placeLine": "Santa Fe y Paraná",
+    "seriesId": 29,
+    "bbox": { "west": "-61.0", "south": "-31.95", "east": "-60.2", "north": "-31.4" },
+    "pins": [
+      { "name": "Santa Fe", "at": { "lon": -60.7, "lat": -31.6333 } },
+      { "name": "Paraná", "at": { "lon": -60.518, "lat": -31.733 } }
+    ],
+    "riverLabelAt": { "lon": -60.326, "lat": -31.575 }
+  },
+  {
+    "slug": "rosario",
+    "name": "Rosario",
+    "placeLine": "Rosario",
+    "seriesId": 34,
+    "bbox": { "west": "-60.9", "south": "-33.15", "east": "-60.1", "north": "-32.6" },
+    "pins": [{ "name": "Rosario", "at": { "lon": -60.639, "lat": -32.9468 } }],
+    "riverLabelAt": { "lon": -60.687, "lat": -32.769 }
+  }
+]

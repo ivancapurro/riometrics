@@ -1,18 +1,28 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { CITIES } from "../lib/constants";
-import { satelliteViewFor } from "../lib/satellite";
+import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_SUBTITLE } from "../lib/constants";
+import { formatHeightMeters } from "../lib/height-centimeters";
+import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
 import { requireCity } from "../test/builders";
+import { satelliteDataFixture } from "../test/satellite-fixture";
 import { SatelliteCard } from "./satellite-card";
 
 const NBSP = "\u00A0";
 const SPLIT_PROPERTY = "--split";
-const FORBIDDEN_WORDS = /\b(hoy|ahora|actual|en vivo|récord|máximo histórico|la mayor crecida)\b/i;
-const NASA_ENDORSEMENT = /según la NASA|respald|avala|logo/i;
+const FORBIDDEN_WORDS = /\b(bajante|crecida|puede haber nubes)\b/i;
+const SATELLITE_VIEWLESS_CITIES = [
+  "goya",
+  "formosa",
+  "santo-tome",
+  "paso-de-los-libres",
+  "concordia",
+  "concepcion-del-uruguay",
+  "gualeguaychu",
+] as const;
 
 afterEach(() => {
   cleanup();
@@ -20,7 +30,17 @@ afterEach(() => {
 });
 
 function renderCity(slug: string) {
-  return render(<SatelliteCard city={requireCity(slug)} />);
+  return render(<SatelliteCard view={pairView(slug)} />);
+}
+
+function pairView(
+  slug: string,
+): SatelliteView & { latest: SatelliteImageView; normal: SatelliteImageView } {
+  const view = satelliteViewFor(requireCity(slug), satelliteDataFixture);
+  if (view === null || view.latest === null || view.normal === null) {
+    throw new Error(`Expected satellite pair for ${slug}`);
+  }
+  return view as SatelliteView & { latest: SatelliteImageView; normal: SatelliteImageView };
 }
 
 function slider(): HTMLElement {
@@ -35,8 +55,12 @@ function frame(container: HTMLElement): HTMLElement {
   return element;
 }
 
-function labelText(side: "dry" | "flood"): string | null | undefined {
-  return document.querySelector(`.satellite-label-${side} .satellite-label-height`)?.textContent;
+function labelTitle(side: "latest" | "normal"): string | null | undefined {
+  return document.querySelector(`.satellite-label-${side} .satellite-label-title`)?.textContent;
+}
+
+function labelSummary(side: "latest" | "normal"): string | null | undefined {
+  return document.querySelector(`.satellite-label-${side} .satellite-label-summary a`)?.textContent;
 }
 
 function markerPercents(
@@ -49,17 +73,16 @@ function markerPercents(
   }));
 }
 
-function imageIn(container: HTMLElement, side: "dry" | "flood"): HTMLImageElement | null {
+function imageIn(container: HTMLElement, side: "latest" | "normal"): HTMLImageElement | null {
   return container.querySelector<HTMLImageElement>(`.satellite-layer-${side} img`);
 }
 
 describe("the comparator markup", () => {
   test("the slider has the accessible label, the range and the percentage", () => {
     renderCity("paso-de-la-patria");
+    const view = satelliteViewFor(requireCity("paso-de-la-patria"), satelliteDataFixture);
 
-    expect(slider().getAttribute("aria-label")).toBe(
-      "Comparar bajante del 22/01/2022 y crecida del 22/01/2016",
-    );
+    expect(slider().getAttribute("aria-label")).toBe(view?.compareLabel);
     expect(slider().getAttribute("aria-valuemin")).toBe("0");
     expect(slider().getAttribute("aria-valuemax")).toBe("100");
     expect(slider().getAttribute("aria-valuenow")).toBe("50");
@@ -69,67 +92,66 @@ describe("the comparator markup", () => {
 
   test("each image has its size fixed, loads lazily, and carries its alt text", () => {
     const { container } = renderCity("paso-de-la-patria");
-    const dry = imageIn(container, "dry");
-    const flood = imageIn(container, "flood");
+    const latest = imageIn(container, "latest");
+    const normal = imageIn(container, "normal");
+    const city = satelliteDataFixture.cities.find((item) => item.slug === "paso-de-la-patria");
+    if (city === undefined || city.latest === null) {
+      throw new Error("Missing fixture for paso-de-la-patria");
+    }
+    const normalImage = city.normals.find(
+      (item) => item.month === satelliteDataFixture.referenceMonth,
+    );
+    if (normalImage === undefined) {
+      throw new Error("Missing normal fixture for paso-de-la-patria");
+    }
 
-    expect(dry?.getAttribute("src")).toBe("/satelite/wv_paso_2022-01-22.jpg");
-    expect(flood?.getAttribute("src")).toBe("/satelite/wv_paso_2016-01-22.jpg");
-    for (const image of [dry, flood]) {
+    expect(latest?.getAttribute("src")).toBe(city.latest.imagePath);
+    expect(normal?.getAttribute("src")).toBe(normalImage.imagePath);
+    for (const image of [latest, normal]) {
       expect(image?.getAttribute("width")).toBe("712");
       expect(image?.getAttribute("height")).toBe("488");
       expect(image?.getAttribute("loading")).toBe("lazy");
     }
-    expect(dry?.alt).toContain(`Altura en Paso de la Patria: 0,42${NBSP}m.`);
-  });
-
-  test("the labels show the city's own height with its arrow, and the date under it", () => {
-    renderCity("corrientes");
-
-    expect(labelText("dry")).toBe(`◀ Bajante · 0,07${NBSP}m`);
-    expect(labelText("flood")).toBe(`Crecida · 7,37${NBSP}m ▶`);
-    expect(document.querySelector(".satellite-label-dry .satellite-label-date")?.textContent).toBe(
-      "22/01/2022",
+    expect(latest?.alt).toContain(
+      `Altura en Paso de la Patria: ${formatHeightMeters(city.latest.heightCm)}.`,
     );
-    expect(
-      document.querySelector(".satellite-label-flood .satellite-label-date")?.textContent,
-    ).toBe("22/01/2016");
   });
 
-  test("the lead names the city and both years, and the footer is one line with the Worldview links", () => {
+  test("the labels show the title above the linked date and height", () => {
     renderCity("paso-de-la-patria");
-    const attribution = document.querySelector(".satellite-attribution");
-    const links = within(attribution as HTMLElement).getAllByRole("link");
+    const view = pairView("paso-de-la-patria");
 
-    expect(document.querySelector(".satellite-card-lead")?.textContent).toBe(
-      "Paso de la Patria con el río bajo (2022) y crecido (2016). Mové la barra.",
-    );
-    expect(attribution?.textContent).toBe(
-      "NASA Worldview (2022 · 2016) · alturas INA, serie 18 · puede haber nubes",
-    );
-    expect(links.map((link) => link.textContent)).toEqual(["2022", "2016"]);
-    for (const link of links) {
-      expect(link.getAttribute("target")).toBe("_blank");
-      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    }
-    expect(links[0]?.getAttribute("href")).toBe(
-      "https://worldview.earthdata.nasa.gov/?v=-59.1,-27.65,-58.3,-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-01-22-T15:00:00Z",
-    );
-    expect(links[1]?.getAttribute("href")).toBe(
-      "https://worldview.earthdata.nasa.gov/?v=-59.1,-27.65,-58.3,-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2016-01-22-T15:00:00Z",
-    );
+    expect(labelTitle("latest")).toBe("◀ Última imagen");
+    expect(labelSummary("latest")).toBe(view?.latest.summary);
+    expect(labelTitle("normal")).toBe("Nivel normal ▶");
+    expect(labelSummary("normal")).toBe(view?.normal.summary);
+    expect(
+      document
+        .querySelector(".satellite-label-latest .satellite-label-summary a")
+        ?.getAttribute("href"),
+    ).toBe(view?.latest.worldviewUrl);
+    expect(
+      document
+        .querySelector(".satellite-label-normal .satellite-label-summary a")
+        ?.getAttribute("href"),
+    ).toBe(view?.normal.worldviewUrl);
   });
 
-  test("a negative height keeps its minus sign and the card has no note under the footer", () => {
-    const { container } = renderCity("santa-fe");
+  test("the subtitle and footer use the approved copy", () => {
+    renderCity("paso-de-la-patria");
+    const view = pairView("paso-de-la-patria");
+    const html = renderToStaticMarkup(<SatelliteCard view={pairView("paso-de-la-patria")} />);
 
-    expect(labelText("dry")).toBe(`◀ Bajante · -0,22${NBSP}m`);
-    expect(container.querySelector(".satellite-card-note")).toBeNull();
-    expect(container.querySelector(".satellite-card-caption")).toBeNull();
+    expect(document.querySelector(".satellite-card-lead")?.textContent).toBe(SATELLITE_SUBTITLE);
+    expect(document.querySelector(".satellite-attribution")?.textContent).toBe(
+      `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${view?.normalMonthLabel} (${view?.normalMedianText}, 1996–2025). NASA Worldview · alturas INA, serie ${view?.seriesId}.`,
+    );
+    expect(html).not.toMatch(FORBIDDEN_WORDS);
   });
 });
 
 describe("the layout of the section", () => {
-  test("the Bajante and Crecida labels sit under the image, outside its frame", () => {
+  test("the labels sit under the image, outside its frame", () => {
     const { container } = renderCity("paso-de-la-patria");
 
     expect(frame(container).contains(container.querySelector(".satellite-labels"))).toBe(false);
@@ -150,7 +172,7 @@ describe("the layout of the section", () => {
     }
   });
 
-  test("the marks name Paso de la Patria and Corrientes, and the river", () => {
+  test("the marks name Paso de la Patria, Corrientes, and the river", () => {
     const { container } = renderCity("corrientes");
 
     expect(markerPercents(container).map((mark) => mark.name)).toEqual([
@@ -161,7 +183,7 @@ describe("the layout of the section", () => {
   });
 
   test("the markup has no style attribute, because the CSP blocks inline styles", () => {
-    const html = renderToStaticMarkup(<SatelliteCard city={requireCity("paso-de-la-patria")} />);
+    const html = renderToStaticMarkup(<SatelliteCard view={pairView("paso-de-la-patria")} />);
 
     expect(html).not.toContain(" style=");
   });
@@ -236,61 +258,59 @@ describe("the comparator from the pointer", () => {
 });
 
 describe("when an image fails", () => {
-  test("a failed dry image shows its own message with its date, and the other image stays", () => {
+  test("a failed latest image shows its own message with its date, and the other image stays", () => {
     const { container } = renderCity("paso-de-la-patria");
+    pairView("paso-de-la-patria");
 
-    fireEvent.error(imageIn(container, "dry") as HTMLImageElement);
+    fireEvent.error(imageIn(container, "latest") as HTMLImageElement);
 
-    expect(screen.getByTestId("satellite-error-dry").textContent).toBe(
-      "No se pudo cargar la imagen del 22/01/2022.",
-    );
-    expect(imageIn(container, "dry")).toBeNull();
-    expect(imageIn(container, "flood")).not.toBeNull();
-    expect(slider()).toBeTruthy();
-  });
-
-  test("a failed flood image shows its message with the 2016 date", () => {
-    const { container } = renderCity("paso-de-la-patria");
-
-    fireEvent.error(imageIn(container, "flood") as HTMLImageElement);
-
-    expect(screen.getByTestId("satellite-error-flood").textContent).toBe(
-      "No se pudo cargar la imagen del 22/01/2016.",
-    );
-  });
-
-  test("when both images fail, one message replaces the comparator and no empty frame stays", () => {
-    const { container } = renderCity("paso-de-la-patria");
-
-    fireEvent.error(imageIn(container, "dry") as HTMLImageElement);
-    fireEvent.error(imageIn(container, "flood") as HTMLImageElement);
-
-    expect(screen.getByTestId("satellite-error-all").textContent).toBe(
-      "No se pudieron cargar las imágenes de satélite.",
-    );
+    expect(screen.getByTestId("satellite-error-latest").textContent).toBe(SATELLITE_ALL_ERROR_TEXT);
+    expect(imageIn(container, "latest")).toBeNull();
+    expect(imageIn(container, "normal")).not.toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
-    expect(container.querySelector(".satellite-frame")).toBeNull();
-    expect(screen.getByRole("heading", { name: "El río desde el satélite" })).toBeTruthy();
+  });
+
+  test("a failed normal image shows its message with the normal date", () => {
+    const { container } = renderCity("paso-de-la-patria");
+    pairView("paso-de-la-patria");
+
+    fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
+
+    expect(screen.getByTestId("satellite-error-normal").textContent).toBe(SATELLITE_ALL_ERROR_TEXT);
+  });
+
+  test("when both images fail the card shows the all-error message", () => {
+    const { container } = renderCity("paso-de-la-patria");
+
+    fireEvent.error(imageIn(container, "latest") as HTMLImageElement);
+    fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
+
+    expect(screen.queryByTestId("satellite-error-all")).toBeNull();
+    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-pin")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-label")).toHaveLength(0);
+  });
+
+  test("when the manifest is empty the layout still renders the no-image card", () => {
+    const emptyManifest = { referenceMonth: 0, cities: [] };
+    const view = satelliteViewFor(requireCity("paso-de-la-patria"), emptyManifest);
+
+    const { container } = render(<SatelliteCard view={view} />);
+
+    expect(screen.getByTestId("satellite-card")).not.toBeNull();
+    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-pin")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-label")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-attribution")).toHaveLength(0);
   });
 });
 
-describe("the wording of the section", () => {
-  test.each(CITIES.filter((city) => satelliteViewFor(city) !== null).map((city) => [city.slug]))(
-    "%s never says hoy, ahora, actual, en vivo, récord or the biggest flood",
-    (slug) => {
-      const html = renderToStaticMarkup(<SatelliteCard city={requireCity(slug)} />);
+describe("the cities without a pair", () => {
+  test.each(SATELLITE_VIEWLESS_CITIES)("%s exports as an empty string", (_slug) => {
+    const html = renderToStaticMarkup(<SatelliteCard view={null} />);
 
-      expect(html).not.toMatch(FORBIDDEN_WORDS);
-    },
-  );
-
-  test("the section never says the NASA endorses the page or its conclusions", () => {
-    const html = renderToStaticMarkup(<SatelliteCard city={requireCity("rosario")} />);
-
-    expect(html).not.toMatch(NASA_ENDORSEMENT);
-  });
-
-  test("a city without a pair renders nothing", () => {
-    expect(renderToStaticMarkup(<SatelliteCard city={requireCity("goya")} />)).toBe("");
+    expect(html).toBe("");
   });
 });

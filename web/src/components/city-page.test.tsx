@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vite
 
 import { rawObservation, rawSeries } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
+import { satelliteDataFixture } from "../test/satellite-fixture";
 import { CityPage } from "./city-page";
 
 const PASO_SERIES_ID = 18;
@@ -22,7 +23,6 @@ const READING_BY_SERIES_ID = new Map<number, string>([
 ]);
 const SATELLITE_CREDIT_WORD = "Imágenes";
 const SATELLITE_CREDIT_LINE = "Imágenes satelitales: NASA Worldview";
-const NBSP = "\u00A0";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -43,7 +43,7 @@ test("the page asks INA only for the city in the URL, never for the default city
     return new Response("[]", { status: 200 });
   });
 
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
 
   await waitFor(() => {
     expect(requested.length).toBeGreaterThan(0);
@@ -68,7 +68,7 @@ test("a slow reading of the city left behind never paints under the city chosen 
     }
     return new Response("[]", { status: 200 });
   });
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
 
   fireEvent.change(await screen.findByTestId("city-select"), {
     target: { value: "corrientes" },
@@ -94,7 +94,7 @@ test("the document title names the city the page opens on", async () => {
   window.history.replaceState(null, "", "/?ciudad=goya");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
 
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
 
   await waitFor(() => {
     expect(document.title).toBe("Altura del río en Goya | Riometrics");
@@ -105,7 +105,7 @@ test("the sources footer lists exactly the siglas that appear elsewhere on the p
   window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
 
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
 
   const footer = await screen.findByTestId("sources");
   const listed = within(footer)
@@ -133,7 +133,9 @@ function wordsOutside(footer: HTMLElement): Set<string> {
 }
 
 test("the sources footer is the last section of the page", () => {
-  const html = renderToStaticMarkup(<CityPage enso={null} />);
+  const html = renderToStaticMarkup(
+    <CityPage enso={null} satelliteManifest={satelliteDataFixture} />,
+  );
 
   expect(html.lastIndexOf("<section")).toBe(html.indexOf('<section class="sources"'));
 });
@@ -145,7 +147,9 @@ const EL_NINO_CARD = {
 };
 
 test("the El Niño card sits between the river board and the sources footer", () => {
-  const html = renderToStaticMarkup(<CityPage enso={EL_NINO_CARD} />);
+  const html = renderToStaticMarkup(
+    <CityPage enso={EL_NINO_CARD} satelliteManifest={satelliteDataFixture} />,
+  );
 
   expect(html.indexOf('data-testid="enso-card"')).toBeGreaterThan(
     html.indexOf('class="city-title"'),
@@ -156,7 +160,9 @@ test("the El Niño card sits between the river board and the sources footer", ()
 });
 
 test("the satellite card sits between the El Niño card and the sources footer", () => {
-  const html = renderToStaticMarkup(<CityPage enso={EL_NINO_CARD} />);
+  const html = renderToStaticMarkup(
+    <CityPage enso={EL_NINO_CARD} satelliteManifest={satelliteDataFixture} />,
+  );
 
   expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
     html.indexOf('data-testid="satellite-card"'),
@@ -169,12 +175,12 @@ test("the satellite card sits between the El Niño card and the sources footer",
 test("the satellite card and its credit follow the city, and vanish for a city without a pair", async () => {
   window.history.replaceState(null, "", "/?ciudad=corrientes");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
 
   await waitFor(() => {
     expect(
-      document.querySelector(".satellite-label-dry .satellite-label-height")?.textContent,
-    ).toBe(`◀ Bajante · 0,07${NBSP}m`);
+      document.querySelector(".satellite-label-latest .satellite-label-title")?.textContent,
+    ).toBe("◀ Última imagen");
   });
   expect(screen.getByTestId("sources").textContent).toContain(SATELLITE_CREDIT_LINE);
 
@@ -190,7 +196,7 @@ test("a city without a pair gets no satellite section and no credit line", async
   window.history.replaceState(null, "", "/?ciudad=goya");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
 
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
 
   await waitFor(() => {
     expect(document.title).toBe("Altura del río en Goya | Riometrics");
@@ -200,8 +206,12 @@ test("a city without a pair gets no satellite section and no credit line", async
 });
 
 test("the footer lists NOAA only when the El Niño card is on the page", () => {
-  const withCard = renderToStaticMarkup(<CityPage enso={EL_NINO_CARD} />);
-  const withoutCard = renderToStaticMarkup(<CityPage enso={null} />);
+  const withCard = renderToStaticMarkup(
+    <CityPage enso={EL_NINO_CARD} satelliteManifest={satelliteDataFixture} />,
+  );
+  const withoutCard = renderToStaticMarkup(
+    <CityPage enso={null} satelliteManifest={satelliteDataFixture} />,
+  );
 
   expect(withCard).toContain(
     "<li>NOAA: la agencia de clima de Estados Unidos (de ahí sale el dato de El Niño y La Niña)</li>",
@@ -211,7 +221,9 @@ test("the footer lists NOAA only when the El Niño card is on the page", () => {
 });
 
 test("the page never says its content was updated by hand", () => {
-  const html = renderToStaticMarkup(<CityPage enso={null} />);
+  const html = renderToStaticMarkup(
+    <CityPage enso={null} satelliteManifest={satelliteDataFixture} />,
+  );
 
   expect(html).not.toMatch(/actualizad\S* a mano/i);
 });
@@ -226,14 +238,18 @@ const REMOVED_CLIMATE_SECTION_TEXTS = [
 test.each(REMOVED_CLIMATE_SECTION_TEXTS)(
   "the page never brings back the removed climate outlook section, which shows %s",
   (text) => {
-    const html = renderToStaticMarkup(<CityPage enso={null} />);
+    const html = renderToStaticMarkup(
+      <CityPage enso={null} satelliteManifest={satelliteDataFixture} />,
+    );
 
     expect(html).not.toContain(text);
   },
 );
 
 test("the first HTML shows the default city heading and the loading text, with no board yet", () => {
-  const html = renderToStaticMarkup(<CityPage enso={null} />);
+  const html = renderToStaticMarkup(
+    <CityPage enso={null} satelliteManifest={satelliteDataFixture} />,
+  );
 
   expect(html).toContain('<h1 class="city-title">Altura del río en Paso de la Patria</h1>');
   expect(html).toContain("Cargando la lectura del INA");
@@ -244,7 +260,7 @@ test("switching city leaves one river board on the page, with no trace of the ci
   window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.stubGlobal("fetch", async (url: string) => readingByCityFetch(url));
-  render(<CityPage enso={null} />);
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
   await waitFor(() => {
     expect(document.body.textContent).toContain("9,99");
   });

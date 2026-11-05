@@ -28,6 +28,8 @@
     "next-env.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
+    "scripts/**/*.d.ts",
+    "scripts/**/*.d.mts",
     "vitest.config.ts",
     "vitest.export.config.ts",
     ".next/types/**/*.ts",
