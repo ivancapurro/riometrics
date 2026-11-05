@@ -143,7 +143,7 @@ export const satelliteDataFixture = {
     pairCity({
       slug: "parana",
       name: "Paraná",
-      seriesId: 31,
+      seriesId: 29,
       latestHeightCm: 650,
       normalHeightCm: 330,
       latestPath: "/satelite/latest/parana.png",

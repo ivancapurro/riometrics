@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_SUBTITLE } from "../lib/constants";
+import { formatHeightMeters } from "../lib/height-centimeters";
 import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
 import { requireCity } from "../test/builders";
 import { satelliteDataFixture } from "../test/satellite-fixture";
@@ -93,15 +94,27 @@ describe("the comparator markup", () => {
     const { container } = renderCity("paso-de-la-patria");
     const latest = imageIn(container, "latest");
     const normal = imageIn(container, "normal");
+    const city = satelliteDataFixture.cities.find((item) => item.slug === "paso-de-la-patria");
+    if (city === undefined || city.latest === null) {
+      throw new Error("Missing fixture for paso-de-la-patria");
+    }
+    const normalImage = city.normals.find(
+      (item) => item.month === satelliteDataFixture.referenceMonth,
+    );
+    if (normalImage === undefined) {
+      throw new Error("Missing normal fixture for paso-de-la-patria");
+    }
 
     expect(latest?.getAttribute("src")).toBe("/satelite/latest/paso-de-la-patria.png");
-    expect(normal?.getAttribute("src")).toBe("/satelite/normal/paso-de-la-patria/11.png");
+    expect(normal?.getAttribute("src")).toBe(normalImage.imagePath);
     for (const image of [latest, normal]) {
       expect(image?.getAttribute("width")).toBe("712");
       expect(image?.getAttribute("height")).toBe("488");
       expect(image?.getAttribute("loading")).toBe("lazy");
     }
-    expect(latest?.alt).toContain(`Altura en Paso de la Patria: 7,20${NBSP}m.`);
+    expect(latest?.alt).toContain(
+      `Altura en Paso de la Patria: ${formatHeightMeters(city.latest.heightCm)}.`,
+    );
   });
 
   test("the labels show the title above the linked date and height", () => {
@@ -277,6 +290,20 @@ describe("when an image fails", () => {
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.querySelectorAll(".satellite-pin")).toHaveLength(0);
     expect(container.querySelectorAll(".satellite-label")).toHaveLength(0);
+  });
+
+  test("when the manifest is empty the layout still renders the no-image card", () => {
+    const emptyManifest = { referenceMonth: 0, cities: [] };
+    const view = satelliteViewFor(requireCity("paso-de-la-patria"), emptyManifest);
+
+    const { container } = render(<SatelliteCard view={view} />);
+
+    expect(screen.getByTestId("satellite-card")).not.toBeNull();
+    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-pin")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-label")).toHaveLength(0);
+    expect(container.querySelectorAll(".satellite-attribution")).toHaveLength(0);
   });
 });
 

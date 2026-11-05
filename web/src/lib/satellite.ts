@@ -63,13 +63,131 @@ const MONTH_LABELS_ES = [
   "diciembre",
 ] as const;
 
+export type SatelliteLayout = {
+  slug: string;
+  placeLine: string;
+  seriesId: number;
+  bbox: SatelliteCityData["bbox"];
+  pins: SatelliteCityData["pins"];
+  riverLabelAt: SatelliteCityData["riverLabelAt"];
+};
+
+export const SATELLITE_LAYOUTS: readonly SatelliteLayout[] = [
+  {
+    slug: "paso-de-la-patria",
+    placeLine: "Paso de la Patria y Corrientes",
+    seriesId: 18,
+    bbox: {
+      west: "-59.1",
+      south: "-27.65",
+      east: "-58.3",
+      north: "-27.1",
+    },
+    pins: [
+      { name: "Paso de la Patria", at: { lon: -58.5725, lat: -27.3172 } },
+      { name: "Corrientes", at: { lon: -58.834, lat: -27.4806 } },
+    ],
+    riverLabelAt: { lon: -58.639, lat: -27.207 },
+  },
+  {
+    slug: "corrientes",
+    placeLine: "Paso de la Patria y Corrientes",
+    seriesId: 19,
+    bbox: {
+      west: "-59.1",
+      south: "-27.65",
+      east: "-58.3",
+      north: "-27.1",
+    },
+    pins: [
+      { name: "Paso de la Patria", at: { lon: -58.5725, lat: -27.3172 } },
+      { name: "Corrientes", at: { lon: -58.834, lat: -27.4806 } },
+    ],
+    riverLabelAt: { lon: -58.639, lat: -27.207 },
+  },
+  {
+    slug: "barranqueras",
+    placeLine: "río Paraná",
+    seriesId: 20,
+    bbox: {
+      west: "-59.1",
+      south: "-27.65",
+      east: "-58.3",
+      north: "-27.1",
+    },
+    pins: [
+      { name: "Barranqueras", at: { lon: -58.9, lat: -27.48 } },
+      { name: "Resistencia", at: { lon: -58.95, lat: -27.44 } },
+    ],
+    riverLabelAt: { lon: -58.88, lat: -27.3 },
+  },
+  {
+    slug: "santa-fe",
+    placeLine: "río Paraná",
+    seriesId: 30,
+    bbox: {
+      west: "-59.1",
+      south: "-27.65",
+      east: "-58.3",
+      north: "-27.1",
+    },
+    pins: [
+      { name: "Santa Fe", at: { lon: -60.7, lat: -31.6 } },
+      { name: "Santo Tomé", at: { lon: -60.8, lat: -31.67 } },
+    ],
+    riverLabelAt: { lon: -60.72, lat: -31.53 },
+  },
+  {
+    slug: "parana",
+    placeLine: "río Paraná",
+    seriesId: 31,
+    bbox: {
+      west: "-59.1",
+      south: "-27.65",
+      east: "-58.3",
+      north: "-27.1",
+    },
+    pins: [
+      { name: "Paraná", at: { lon: -60.53, lat: -31.73 } },
+      { name: "Santa Fe", at: { lon: -60.7, lat: -31.6 } },
+    ],
+    riverLabelAt: { lon: -60.62, lat: -31.62 },
+  },
+  {
+    slug: "rosario",
+    placeLine: "río Paraná",
+    seriesId: 34,
+    bbox: {
+      west: "-59.1",
+      south: "-27.65",
+      east: "-58.3",
+      north: "-27.1",
+    },
+    pins: [
+      { name: "Rosario", at: { lon: -60.63, lat: -32.95 } },
+      { name: "Victoria", at: { lon: -60.82, lat: -32.62 } },
+    ],
+    riverLabelAt: { lon: -60.7, lat: -32.77 },
+  },
+] as const;
+
 /** The satellite section of a city, or null when the city has no pair. */
 export function satelliteViewFor(city: City, manifest: SatelliteManifest): SatelliteView | null {
-  const data = satelliteCityFor(city.slug, manifest.cities);
-  if (data === null) {
+  const layout = satelliteLayoutFor(city.slug);
+  if (layout === null) {
     return null;
   }
-  return buildView(data, city.name, manifest.referenceMonth);
+  const data = satelliteCityFor(city.slug, manifest.cities);
+  return buildView(layout, city.name, manifest.referenceMonth, data);
+}
+
+function satelliteLayoutFor(citySlug: string): SatelliteLayout | null {
+  for (const layout of SATELLITE_LAYOUTS) {
+    if (layout.slug === citySlug) {
+      return layout;
+    }
+  }
+  return null;
 }
 
 function satelliteCityFor(
@@ -85,22 +203,23 @@ function satelliteCityFor(
 }
 
 function buildView(
-  city: SatelliteCityData,
+  layout: SatelliteLayout,
   cityName: string,
   referenceMonth: number,
+  city: SatelliteCityData | null,
 ): SatelliteView {
-  const normal = normalForMonth(city, referenceMonth);
+  const normal = city === null ? null : normalForMonth(city, referenceMonth);
   const latest = satelliteImageView({
-    image: city.latest,
+    image: city?.latest ?? null,
     title: SATELLITE_LATEST_LABEL,
     cityName,
-    placeLine: city.placeLine,
+    placeLine: layout.placeLine,
   });
   const normalView = satelliteImageView({
     image: normal,
     title: SATELLITE_NORMAL_LABEL,
     cityName,
-    placeLine: city.placeLine,
+    placeLine: layout.placeLine,
   });
   return {
     lead: SATELLITE_SUBTITLE,
@@ -112,10 +231,10 @@ function buildView(
     normal: normalView,
     normalMonthLabel: normal === null ? null : monthLabelFor(normal.month),
     normalMedianText: normal === null ? null : formatHeightMeters(normal.medianCm),
-    seriesId: city.seriesId,
-    pins: visiblePins(city),
-    riverLabel: { name: SATELLITE_RIVER_LABEL, ...imagePercent(city.bbox, city.riverLabelAt) },
-    sourceLine: `${SATELLITE_SOURCE_LEAD} ${city.seriesId}`,
+    seriesId: layout.seriesId,
+    pins: visiblePins(layout),
+    riverLabel: { name: SATELLITE_RIVER_LABEL, ...imagePercent(layout.bbox, layout.riverLabelAt) },
+    sourceLine: `${SATELLITE_SOURCE_LEAD} ${layout.seriesId}`,
   };
 }
 
@@ -195,13 +314,15 @@ export function satelliteFooterText(
   return `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${monthLabel} (${medianText}, 1996–2025). NASA Worldview · ${SATELLITE_SOURCE_LEAD} ${seriesId}.`;
 }
 
-function visiblePins(city: SatelliteCityData): SatelliteMarker[] {
-  return city.pins.map((spot) => markerFor(city, spot)).filter((marker) => isInsideImage(marker));
+function visiblePins(layout: SatelliteLayout): SatelliteMarker[] {
+  return layout.pins
+    .map((spot) => markerFor(layout, spot))
+    .filter((marker) => isInsideImage(marker));
 }
 
 function markerFor(
-  city: SatelliteCityData,
+  layout: SatelliteLayout,
   spot: SatelliteCityData["pins"][number],
 ): SatelliteMarker {
-  return { name: spot.name, ...imagePercent(city.bbox, spot.at) };
+  return { name: spot.name, ...imagePercent(layout.bbox, spot.at) };
 }
