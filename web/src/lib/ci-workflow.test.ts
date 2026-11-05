@@ -56,9 +56,9 @@ describe.each(workflows)("$name", (workflow) => {
         ? FORBIDDEN_TRIGGERS.filter(({ name }) => name !== "schedule:")
         : FORBIDDEN_TRIGGERS;
 
-    const found = forbiddenTriggers.filter(({ pattern }) => pattern.test(workflow.text)).map(
-      ({ name }) => name,
-    );
+    const found = forbiddenTriggers
+      .filter(({ pattern }) => pattern.test(workflow.text))
+      .map(({ name }) => name);
 
     expect(found).toEqual([]);
   });
