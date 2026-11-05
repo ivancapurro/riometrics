@@ -82,7 +82,7 @@ test("Ninguna lectura anterior a la mostrada → sin tendencia", async () => {
   expect(html).not.toContain('data-testid="river-trend"');
 });
 
-test("Lectura mostrada vieja (aviso de 34 h) → tendencia contra la anterior a esa, con el aviso arriba", async () => {
+test("Lectura mostrada vieja (aviso de 40 h) → tendencia contra la anterior a esa, con el aviso arriba", async () => {
   const body = rawSeries([point("2026-10-17", LEVEL_765), point(STALE_SHOWN_DATE, LEVEL_777)]);
   const now = oneMillisecondPastStale(STALE_SHOWN_DATE);
 

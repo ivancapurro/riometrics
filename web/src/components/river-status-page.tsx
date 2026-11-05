@@ -62,6 +62,7 @@ function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void
       <StaleWarning text={view.staleWarning} />
       <p className="river-height" data-testid="river-height">
         {view.heightLabel}
+        <span className="river-height-label"> {view.readingLabel}</span>
       </p>
       <StatusLine status={view.status} />
       <div className="river-readout">

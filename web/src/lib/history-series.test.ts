@@ -82,9 +82,9 @@ describe("buildHistorySeries", () => {
     });
   });
 
-  test("a reading exactly 34 h old is not stale and is not plotted as today", () => {
+  test("a reading exactly 40 h old is not stale and is not plotted as today", () => {
     const readingDate = "2026-10-21";
-    const now = new Date(morningAnchor(readingDate).getTime() + 34 * MS_PER_HOUR);
+    const now = new Date(morningAnchor(readingDate).getTime() + 40 * MS_PER_HOUR);
     const series = buildHistorySeries({
       readings: [point(readingDate, 520)],
       now,
@@ -96,9 +96,9 @@ describe("buildHistorySeries", () => {
     expect(series.points).toEqual([{ date: readingDate, centimeters: 520 }]);
   });
 
-  test("a reading 34 h and 1 min old is stale and the last point is that reading", () => {
+  test("a reading 40 h and 1 min old is stale and the last point is that reading", () => {
     const readingDate = "2026-10-21";
-    const now = new Date(morningAnchor(readingDate).getTime() + 34 * MS_PER_HOUR + MS_PER_MINUTE);
+    const now = new Date(morningAnchor(readingDate).getTime() + 40 * MS_PER_HOUR + MS_PER_MINUTE);
     const series = buildHistorySeries({
       readings: [point(readingDate, 520)],
       now,

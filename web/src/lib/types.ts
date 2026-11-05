@@ -84,6 +84,7 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 export type ReadingPageView = {
   kind: "reading";
   heightLabel: string;
+  readingLabel: string;
   status: RiverStatus | null;
   morningReadingLine: string;
   trendLine: string | null;

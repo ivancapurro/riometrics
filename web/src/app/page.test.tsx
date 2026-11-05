@@ -262,6 +262,7 @@ test("a reading renders height, status, the readout, and the trend in that order
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
   const positions = [
     indexOfText(html, SEVEN_77_METERS),
+    indexOfText(html, "Medido el 22/10 (dato del INA, se publica cerca del mediodía)"),
     indexOfText(html, STATUS_EVACUATION_TEXT),
     indexOfText(html, "Medido el 22/10 por la mañana"),
     indexOfText(html, "Subió 12\u00A0cm desde el 21/10"),
@@ -295,7 +296,7 @@ test("a succeeded verification comes after the reference levels", () => {
 });
 
 test("a stale reading renders the warning above the height", () => {
-  const view = buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR) }));
+  const view = buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR + 1) }));
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
   const warning = indexOfText(html, formatStaleWarning(READING_DATE));
   const height = indexOfText(html, SEVEN_77_METERS);

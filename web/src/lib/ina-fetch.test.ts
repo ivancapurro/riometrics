@@ -44,6 +44,7 @@ describe("fetchInaText", () => {
 
     expect(text).toBe(BODY);
     expect(call?.init.credentials).toBe("omit");
+    expect(call?.init.cache).toBe("no-store");
     expect(call?.init.referrerPolicy).toBe("no-referrer");
     expect(call?.init.method).toBe("GET");
     expect(new Headers(call?.init.headers).get("accept")).toBe("application/json");
@@ -71,7 +72,9 @@ describe("fetchInaText", () => {
     expect(text).toBe(BODY);
     expect(calls).toBe(ATTEMPTS_WITH_ONE_RETRY);
     expect(captured[0]?.init.credentials).toBe("omit");
+    expect(captured[0]?.init.cache).toBe("no-store");
     expect(captured[1]?.init.credentials).toBe("omit");
+    expect(captured[1]?.init.cache).toBe("no-store");
     expect(captured[0]?.url).toBe(captured[1]?.url);
   });
 
@@ -260,6 +263,7 @@ describe("fetchInaText history URL", () => {
     expect(text).toBe(BODY);
     expect(captured[0]?.url).toBe(historyUrl);
     expect(captured[0]?.init.credentials).toBe("omit");
+    expect(captured[0]?.init.cache).toBe("no-store");
     expect(captured[0]?.init.referrerPolicy).toBe("no-referrer");
     expect(new URL(historyUrl).searchParams.get("timestart")).toBe("2025-10-22");
   });

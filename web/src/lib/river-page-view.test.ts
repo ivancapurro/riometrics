@@ -36,6 +36,7 @@ describe("buildRiverPageView", () => {
     const view = asReading(buildRiverPageView(pageInput()));
 
     expect(view.heightLabel).toBe("7,77 m");
+    expect(view.readingLabel).toBe("Medido el 22/10 (dato del INA, se publica cerca del mediodía)");
     expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
     expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~16 h");
     expect(view.trendLine).toBeNull();
@@ -89,24 +90,25 @@ describe("buildRiverPageView", () => {
   test("keeps height and status when the reading is stale", () => {
     const view = asReading(
       buildRiverPageView(
-        pageInput({ now: msAfterMorning(34 * MS_PER_HOUR + 1), trendBase: PREVIOUS }),
+        pageInput({ now: msAfterMorning(40 * MS_PER_HOUR + 1), trendBase: PREVIOUS }),
       ),
     );
 
     expect(view.staleWarning).toBe(formatStaleWarning(READING_DATE));
     expect(view.heightLabel).toBe("7,77 m");
+    expect(view.readingLabel).toBe("Medido el 22/10 (dato del INA, se publica cerca del mediodía)");
     expect(view.status?.label).toBe(STATUS_EVACUATION_TEXT);
-    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~34 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~40 h");
     expect(view.trendLine).toBe("Subió 12 cm desde el 21/10");
   });
 
-  test("does not warn at exactly 34 h", () => {
+  test("does not warn at exactly 40 h", () => {
     const view = asReading(
-      buildRiverPageView(pageInput({ now: msAfterMorning(34 * MS_PER_HOUR) })),
+      buildRiverPageView(pageInput({ now: msAfterMorning(40 * MS_PER_HOUR) })),
     );
 
     expect(view.staleWarning).toBeNull();
-    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~34 h");
+    expect(view.morningReadingLine).toBe("Medido el 22/10 por la mañana, hace ~40 h");
   });
 
   test("from 48 h the morning line is in days and the reading is stale", () => {
@@ -134,7 +136,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.staleWarning).toBe(
-      "Dato viejo: la última lectura del INA es del 01/09. La altura real puede ser otra.",
+      "Dato viejo: el INA no publicó la lectura de hoy, la altura real puede ser otra.",
     );
     expect(view.morningReadingLine).toBe(
       `Medido el 01/09 por la mañana, hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")}`,

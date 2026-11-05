@@ -10,7 +10,6 @@ type Workflow = {
 
 const WORKFLOWS_DIR = fileURLToPath(new URL("../../../.github/workflows", import.meta.url));
 const WORKFLOW_FILE = /\.ya?ml$/;
-const READ_PERMISSION = /^[\w-]+: read$/;
 const CHECKOUT_USES = /uses:\s*actions\/checkout@/;
 const PERSIST_FALSE = /persist-credentials:\s*false/g;
 const USES_LINE = /uses:\s*(\S+)/g;
@@ -30,11 +29,15 @@ test("finds the CI workflows under .github/workflows", () => {
 });
 
 describe.each(workflows)("$name", (workflow) => {
-  test("grants only read access, and contents: read is among them", () => {
+  test("grants only read access, except ina-sin-dato.yml may write issues", () => {
     const permissions = topLevelPermissions(workflow.text);
+    const allowedPermissions =
+      workflow.name === "ina-sin-dato.yml"
+        ? ["contents: read", "issues: write"]
+        : ["contents: read"];
 
     expect(permissions).toContain("contents: read");
-    expect(permissions.filter((entry) => !READ_PERMISSION.test(entry))).toEqual([]);
+    expect(permissions.filter((entry) => !allowedPermissions.includes(entry))).toEqual([]);
   });
 
   test("sets persist-credentials: false exactly once in each checkout step", () => {
@@ -53,7 +56,7 @@ describe.each(workflows)("$name", (workflow) => {
 
   test("never uses pull_request_target, secrets. or schedule:", () => {
     const forbiddenTriggers =
-      workflow.name === "redeploy-diario.yml"
+      workflow.name === "redeploy-diario.yml" || workflow.name === "ina-sin-dato.yml"
         ? FORBIDDEN_TRIGGERS.filter(({ name }) => name !== "schedule:")
         : FORBIDDEN_TRIGGERS;
 
@@ -73,7 +76,16 @@ describe.each(workflows)("$name", (workflow) => {
 });
 
 test("detects bracket secret access", () => {
-  expect(secretAccessNames("env: ${{ secrets['X'] }}")).toEqual(["X"]);
+  expect(secretAccessNames(`env: \${{ secrets['X'] }}`)).toEqual(["X"]);
+});
+
+test("rejects issues: write in workflows other than ina-sin-dato.yml", () => {
+  const permissions = topLevelPermissions("permissions:\n  contents: read\n  issues: write\n");
+
+  expect(permissions.filter((entry) => entry === "issues: write")).toHaveLength(1);
+  expect(permissions.filter((entry) => !["contents: read"].includes(entry))).toEqual([
+    "issues: write",
+  ]);
 });
 
 function loadWorkflows(): Workflow[] {

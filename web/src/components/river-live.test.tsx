@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { LAST_KNOWN_NOTICE_TEXT, RETRY_LABEL } from "../lib/constants";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { LAST_KNOWN_NOTICE_TEXT, RETRY_LABEL, RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import { lastReadingStore, rememberLastReading } from "../lib/last-reading";
 import type { FetchLike } from "../lib/types";
 import {
@@ -132,6 +132,81 @@ test("when INA does not respond, the last height this device saw shows with the 
   expect((await screen.findByTestId("ina-notice")).textContent).toBe(LAST_KNOWN_NOTICE_TEXT);
   expect(screen.getByTestId("river-height").textContent).toContain("7,77");
   expect(screen.getByRole("button", { name: RETRY_LABEL })).toBeTruthy();
+});
+
+test("it refreshes on the interval and on tab focus without parallel requests", async () => {
+  vi.useFakeTimers();
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "visible",
+  });
+  const first = deferredResponse();
+  const second = deferredResponse();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return first.promise;
+    }
+    return second.promise;
+  };
+
+  try {
+    render(<RiverLive city={cityFactory()} fetch={fetch} now={now} warn={warn} />);
+    expect(screen.getByTestId("river-loading")).toBeTruthy();
+    expect(calls).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
+    });
+    fireEvent.focus(window);
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    expect(calls).toBe(1);
+
+    await act(async () => {
+      first.resolve(
+        new Response(rawSeries([rawObservation({ valorText: "7.77" })]), { status: 200 }),
+      );
+    });
+
+    expect(calls).toBe(2);
+    await act(async () => {
+      second.resolve(
+        new Response(rawSeries([rawObservation({ valorText: "7.77" })]), { status: 200 }),
+      );
+    });
+    expect(screen.getByTestId("river-height").textContent).toContain("7,77");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("it clears the refresh interval when unmounted", async () => {
+  vi.useFakeTimers();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    return new Response(rawSeries([rawObservation({ valorText: "7.77" })]), { status: 200 });
+  };
+
+  try {
+    const { unmount } = render(
+      <RiverLive city={cityFactory()} fetch={fetch} now={now} warn={warn} />,
+    );
+    expect(screen.getByTestId("river-loading")).toBeTruthy();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId("river-height")).toBeTruthy();
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
+    });
+    expect(calls).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 function failingThenReading(body: string, nextCall: () => number): FetchLike {
