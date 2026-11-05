@@ -1,5 +1,9 @@
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
   buildNormalCandidates,
@@ -14,6 +18,8 @@ import {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const CRC_TABLE = buildCrcTable();
+const CURRENT_MANIFEST_PATH = fileURLToPath(new URL("./satellite-data.generated.json", import.meta.url));
+const CURRENT_PUBLIC_SATELITE_PATH = fileURLToPath(new URL("../../public/satelite", import.meta.url));
 
 function buildCrcTable() {
   const table = new Uint32Array(256);
@@ -90,6 +96,17 @@ const CLOUDY_PNG = createPngBuffer(4, 4, [
   [233, 233, 233, 255],
 ]);
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+async function importSatelliteAssetsFresh() {
+  vi.resetModules();
+  return await import("../../scripts/satellite-assets.mjs");
+}
+
 describe("the median helpers", () => {
   test("the month median keeps the middle value or averages the two in the center", () => {
     expect(monthMedian([3.4, 3.7, 3.9])).toBe(3.7);
@@ -154,6 +171,56 @@ describe("the cloud detector", () => {
     expect(whiteFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(cloudyFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
+  });
+});
+
+describe("the latest image fallback", () => {
+  test("the cloudy fallback completes without the publicPath scope bug", async () => {
+    const tempPublicRoot = await mkdtemp(join(tmpdir(), "satellite-assets-public-"));
+    vi.stubEnv("SATELLITE_PUBLIC_ROOT", tempPublicRoot);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(WHITE_PNG, { status: 200 })),
+    );
+    const { SATELLITE_LAYOUTS, selectLatestReference } = await importSatelliteAssetsFresh();
+    const layout = SATELLITE_LAYOUTS[0];
+    const result = await selectLatestReference({
+      layout,
+      heightsByDate: new Map([["2026-11-05", 720]]),
+      todayIso: "2026-11-05",
+    });
+
+    expect(result.dateIso).toBe("2026-11-05");
+    expect(result.cloudy).toBe(true);
+    expect(await readFile(join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"))).toEqual(
+      WHITE_PNG,
+    );
+  });
+
+  test("NASA or INA failures keep the saved manifest and latest image", async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), "satellite-assets-main-"));
+    const tempManifest = join(tempRoot, "satellite-data.generated.json");
+    const tempPublicRoot = join(tempRoot, "public");
+    await writeFile(tempManifest, await readFile(CURRENT_MANIFEST_PATH));
+    await mkdir(tempPublicRoot, { recursive: true });
+    await cp(CURRENT_PUBLIC_SATELITE_PATH, join(tempPublicRoot, "satelite"), { recursive: true });
+    const beforeManifest = await readFile(tempManifest, "utf8");
+    const beforeImage = await readFile(join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"));
+    vi.stubEnv("SATELLITE_MANIFEST_PATH", tempManifest);
+    vi.stubEnv("SATELLITE_PUBLIC_ROOT", tempPublicRoot);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("network down");
+      }),
+    );
+    const { main } = await importSatelliteAssetsFresh();
+
+    await expect(main()).resolves.toBeUndefined();
+    expect(await readFile(tempManifest, "utf8")).toBe(beforeManifest);
+    expect(await readFile(join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"))).toEqual(
+      beforeImage,
+    );
   });
 });
 
