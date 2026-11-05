@@ -25,8 +25,17 @@ test("renders the height band under the current height for Corrientes", () => {
   );
 
   const band = screen.getByTestId("river-band");
+  const morning = document.querySelector(".river-morning");
 
   expect(screen.getByTestId("river-height").textContent).toContain("6,50");
+  expect(morning?.textContent).toContain(
+    "Medido el 22/10 por la mañana, hace ~16\u00A0h (dato del INA, se publica cerca del mediodía)",
+  );
+  expect(morning).not.toBeNull();
+  if (morning === null) {
+    throw new Error("expected morning line");
+  }
+  expect(morning.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(band).getByTestId("river-band-label").textContent).toBe("Alerta");
   expect(within(band).getByTestId("river-band-note").textContent).toBe(
     "Río en nivel de alerta. Atención en la costa baja.",

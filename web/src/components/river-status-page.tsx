@@ -65,12 +65,12 @@ function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void
         {view.heightLabel}
       </p>
       <StatusLine status={view.status} />
-      <HeightBand band={view.heightBand} />
       <div className="river-readout">
         <p className="river-morning">{view.morningReadingLine}</p>
         <TrendLine text={view.trendLine} />
       </div>
       <ReferenceLine text={view.referenceLevelsLine} />
+      <HeightBand band={view.heightBand} />
       <VerificationLine text={view.verificationLine} />
       {view.notice === null ? null : <RetryButton label={RETRY_LABEL} onRetry={onRetry} />}
     </>
