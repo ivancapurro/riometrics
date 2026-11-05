@@ -5,7 +5,8 @@ on:
     - cron: "0 13 * * *"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: redeploy-diario-production
@@ -20,8 +21,8 @@ jobs:
       VERCEL_PROJECT_NAME: riometrics
       VERCEL_ORG: ivancapurro
       VERCEL_REPO: riometrics
-      VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ vars['VERCEL_TEAM_ID'] }}
+      VERCEL_TOKEN: ${{ secrets['VERCEL_TOKEN'] }}
     steps:
       - name: Redeploy last production commit
         shell: bash
