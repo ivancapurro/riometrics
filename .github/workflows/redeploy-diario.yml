@@ -1,0 +1,149 @@
+name: redeploy-diario
+
+on:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: redeploy-diario-production
+  cancel-in-progress: true
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERCEL_PROJECT_ID: prj_rR1KUixoYV07E4Nii4yIVVRhOZj3
+      VERCEL_PROJECT_NAME: riometrics
+      VERCEL_ORG: ivancapurro
+      VERCEL_REPO: riometrics
+      VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Redeploy last production commit
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -z "${VERCEL_TOKEN:-}" ]]; then
+            echo "falta el secret VERCEL_TOKEN"
+            exit 0
+          fi
+
+          api_request() {
+            local method="$1"
+            local url="$2"
+            local body="${3:-}"
+
+            if [[ -n "${VERCEL_TEAM_ID:-}" ]]; then
+              if [[ "$url" == *"?"* ]]; then
+                url="${url}&teamId=${VERCEL_TEAM_ID}"
+              else
+                url="${url}?teamId=${VERCEL_TEAM_ID}"
+              fi
+            fi
+
+            if [[ -n "$body" ]]; then
+              curl -fsS \
+                -X "$method" \
+                -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+                -H "Content-Type: application/json" \
+                -d "$body" \
+                "$url"
+            else
+              curl -fsS \
+                -X "$method" \
+                -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+                -H "Content-Type: application/json" \
+                "$url"
+            fi
+          }
+
+          deployments_url="https://api.vercel.com/v6/deployments?projectId=${VERCEL_PROJECT_ID}&target=production&limit=100"
+          deployments_json="$(api_request GET "$deployments_url")"
+
+          commit_sha="$(
+            jq -r '
+              [
+                .deployments[]?
+                | select(.readyState == "READY" and .target == "production")
+                | .meta.githubCommitSha // empty
+              ]
+              | first // empty
+            ' <<<"$deployments_json"
+          )"
+
+          if [[ -z "$commit_sha" ]]; then
+            echo "no encontré un deployment READY de producción con meta.githubCommitSha"
+            exit 1
+          fi
+
+          create_body="$(
+            jq -nc \
+              --arg name "$VERCEL_PROJECT_NAME" \
+              --arg project "$VERCEL_PROJECT_ID" \
+              --arg sha "$commit_sha" \
+              --arg org "$VERCEL_ORG" \
+              --arg repo "$VERCEL_REPO" \
+              '{
+                name: $name,
+                project: $project,
+                target: "production",
+                gitSource: {
+                  type: "github",
+                  org: $org,
+                  repo: $repo,
+                  ref: "main",
+                  sha: $sha
+                }
+              }'
+          )"
+
+          create_json="$(api_request POST "https://api.vercel.com/v13/deployments" "$create_body")"
+          deployment_id="$(jq -r '.id // empty' <<<"$create_json")"
+          deployment_url="$(jq -r '.url // empty' <<<"$create_json")"
+          ready_state="$(jq -r '.readyState // empty' <<<"$create_json")"
+
+          if [[ -z "$deployment_id" ]]; then
+            echo "la API de Vercel no devolvió id de deployment"
+            exit 1
+          fi
+
+          echo "sha=$commit_sha deployment_id=$deployment_id readyState=$ready_state url=$deployment_url"
+
+          attempts=0
+          max_attempts=24
+          sleep_seconds=10
+
+          while (( attempts < max_attempts )); do
+            poll_json="$(api_request GET "https://api.vercel.com/v13/deployments/${deployment_id}")"
+            ready_state="$(jq -r '.readyState // empty' <<<"$poll_json")"
+            deployment_url="$(jq -r '.url // empty' <<<"$poll_json")"
+
+            echo "sha=$commit_sha deployment_id=$deployment_id readyState=$ready_state url=$deployment_url"
+
+            case "$ready_state" in
+              READY)
+                exit 0
+                ;;
+              ERROR)
+                echo "el deployment falló"
+                exit 1
+                ;;
+              QUEUED|INITIALIZING|BUILDING|PREPARING|CANCELED|"")
+                ;;
+              *)
+                echo "estado inesperado de deployment: $ready_state"
+                exit 1
+                ;;
+            esac
+
+            ((attempts++))
+            sleep "$sleep_seconds"
+          done
+
+          echo "timeout esperando READY o ERROR para el deployment ${deployment_id}"
+          exit 1
