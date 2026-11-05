@@ -18,8 +18,12 @@ import {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const CRC_TABLE = buildCrcTable();
-const CURRENT_MANIFEST_PATH = fileURLToPath(new URL("./satellite-data.generated.json", import.meta.url));
-const CURRENT_PUBLIC_SATELITE_PATH = fileURLToPath(new URL("../../public/satelite", import.meta.url));
+const CURRENT_MANIFEST_PATH = fileURLToPath(
+  new URL("./satellite-data.generated.json", import.meta.url),
+);
+const CURRENT_PUBLIC_SATELITE_PATH = fileURLToPath(
+  new URL("../../public/satelite", import.meta.url),
+);
 
 function buildCrcTable() {
   const table = new Uint32Array(256);
@@ -205,7 +209,9 @@ describe("the latest image fallback", () => {
     await mkdir(tempPublicRoot, { recursive: true });
     await cp(CURRENT_PUBLIC_SATELITE_PATH, join(tempPublicRoot, "satelite"), { recursive: true });
     const beforeManifest = await readFile(tempManifest, "utf8");
-    const beforeImage = await readFile(join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"));
+    const beforeImage = await readFile(
+      join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"),
+    );
     vi.stubEnv("SATELLITE_MANIFEST_PATH", tempManifest);
     vi.stubEnv("SATELLITE_PUBLIC_ROOT", tempPublicRoot);
     vi.stubGlobal(

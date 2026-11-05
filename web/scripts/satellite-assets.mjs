@@ -20,7 +20,8 @@ const PNG_SIGNATURE = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a,
 const CURRENT_FILE = fileURLToPath(import.meta.url);
 const SCRIPT_DIR = dirname(CURRENT_FILE);
 const WEB_ROOT = resolve(SCRIPT_DIR, "..");
-const MANIFEST_PATH = process.env.SATELLITE_MANIFEST_PATH ?? join(WEB_ROOT, "src/lib/satellite-data.generated.json");
+const MANIFEST_PATH =
+  process.env.SATELLITE_MANIFEST_PATH ?? join(WEB_ROOT, "src/lib/satellite-data.generated.json");
 const PUBLIC_ROOT = process.env.SATELLITE_PUBLIC_ROOT ?? join(WEB_ROOT, "public");
 const MONTH_NAMES_ES = [
   "enero",
