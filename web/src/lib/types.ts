@@ -1,3 +1,7 @@
+export type { HeightBandStationSlug, HeightBandView } from "./height-band";
+
+import type { HeightBandStationSlug, HeightBandView } from "./height-band";
+
 export type RiverStatusLevel = "below" | "alert" | "evacuation";
 
 export type RiverStatus = {
@@ -57,6 +61,7 @@ export type BuildRiverPageInput = {
   reading: MorningReading | null;
   trendBase: MorningReading | null;
   levels: CityLevels | null;
+  stationSlug: HeightBandStationSlug | null;
   now: Date;
   verification: Verification | null;
 };
@@ -84,6 +89,7 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 export type ReadingPageView = {
   kind: "reading";
   heightLabel: string;
+  heightBand: HeightBandView | null;
   status: RiverStatus | null;
   morningReadingLine: string;
   trendLine: string | null;
