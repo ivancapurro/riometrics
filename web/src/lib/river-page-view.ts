@@ -1,7 +1,7 @@
 import { formatDayMonth } from "./calendar-date";
 import {
   EMPTY_READINGS_TEXT,
-  INA_READING_LABEL_TAIL,
+  INA_READING_NOTE_TAIL,
   INA_UNAVAILABLE_TEXT,
   LAST_KNOWN_NOTICE_TEXT,
   LOADING_TEXT,
@@ -97,7 +97,6 @@ function readingView(input: ReadingInput): ReadingPageView {
   return {
     kind: "reading",
     heightLabel: formatHeightMeters(centimeters),
-    readingLabel: readingLabel(input.reading),
     status: riverStatus(centimeters, input.levels),
     morningReadingLine: morningLine(input.reading, ageMs),
     trendLine: trendOf(input, centimeters),
@@ -129,11 +128,7 @@ export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView
 
 function morningLine(reading: MorningReading, ageMs: number): string {
   const when = `${formatDayMonth(reading.calendarDate)} ${readingTimePhrase(reading)}`;
-  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)}`;
-}
-
-function readingLabel(reading: MorningReading): string {
-  return `Medido el ${formatDayMonth(reading.calendarDate)} ${INA_READING_LABEL_TAIL}`;
+  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)} ${INA_READING_NOTE_TAIL}`;
 }
 
 function trendOf(input: ReadingInput, latestCm: number): string | null {

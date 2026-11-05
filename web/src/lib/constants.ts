@@ -97,7 +97,7 @@ export const STALE_WARNING_TAIL =
   "el INA no publicó la lectura de hoy, la altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
 export const MORNING_READING_LEAD = "Medido el";
-export const INA_READING_LABEL_TAIL = "(dato del INA, se publica cerca del mediodía)";
+export const INA_READING_NOTE_TAIL = "(dato del INA, se publica cerca del mediodía)";
 export const MORNING_READING_PHRASE = "por la mañana";
 export const CLOCK_READING_LEAD = "a las";
 export const SOURCES_TITLE = "Fuentes y siglas";
