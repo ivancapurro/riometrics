@@ -1,8 +1,8 @@
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 export const SATELLITE_LAYER = "MODIS_Terra_CorrectedReflectance_TrueColor";
 export const SATELLITE_IMAGE_WIDTH = 712;
@@ -13,6 +13,7 @@ export const SATELLITE_NORMAL_START_YEAR = 2015;
 export const SATELLITE_NORMAL_END_YEAR = 2025;
 export const SATELLITE_NORMAL_MONTHS = 12;
 export const SATELLITE_REFERENCE_MONTH = 11;
+const PNG_SIGNATURE = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const CURRENT_FILE = fileURLToPath(import.meta.url);
 const SCRIPT_DIR = dirname(CURRENT_FILE);
@@ -135,6 +136,12 @@ export function worldviewSnapshotUrl(bbox, dateIso) {
   return url.toString();
 }
 
+export function worldviewSnapshotPngUrl(bbox, dateIso) {
+  const url = new URL(worldviewSnapshotUrl(bbox, dateIso));
+  url.searchParams.set("FORMAT", "image/png");
+  return url.toString();
+}
+
 export function formatDate(dateIso) {
   const [year, month, day] = dateIso.split("-");
   return `${day}/${month}/${year}`;
@@ -195,10 +202,15 @@ export function cloudFractionFromPixels(pixels) {
   return white / (pixels.length / 3);
 }
 
+export function cloudFractionFromImageBytes(imageBytes) {
+  const raw = decodePngToRgb(imageBytes);
+  return cloudFractionFromPixels(raw);
+}
+
 export async function cloudFractionFromImageFile(imagePath) {
   const imageFile = resolve(imagePath);
-  const raw = await decodeImageToRgb(imageFile);
-  return cloudFractionFromPixels(raw);
+  const imageBytes = await readFile(imageFile);
+  return cloudFractionFromImageBytes(imageBytes);
 }
 
 export async function loadObservations(seriesId, endIso) {
@@ -318,50 +330,99 @@ export async function downloadFile(url, path, timeoutMs = SATELLITE_TIMEOUT_MS) 
   await writeFile(path, bytes);
 }
 
-export async function decodeImageToRgb(imageFile) {
-  const args = [
-    "-hide_banner",
-    "-loglevel",
-    "error",
-    "-i",
-    imageFile,
-    "-vf",
-    "scale=128:88:flags=bilinear",
-    "-f",
-    "rawvideo",
-    "-pix_fmt",
-    "rgb24",
-    "pipe:1",
-  ];
-  const { stdout, stderr, status, error } = await spawnCapture("ffmpeg", args);
-  if (error !== null) {
-    throw error;
+export async function fetchBytes(url, timeoutMs = SATELLITE_TIMEOUT_MS) {
+  const response = await fetchWithTimeout(url, timeoutMs);
+  if (!response.ok) {
+    throw new Error(`Download failed with HTTP ${response.status}`);
   }
-  if (status !== 0) {
-    throw new Error(stderr.toString() || `ffmpeg failed for ${imageFile}`);
-  }
-  return new Uint8Array(stdout);
+  return Buffer.from(await response.arrayBuffer());
 }
 
-export async function spawnCapture(command, args) {
-  return await new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
-    const stdout = [];
-    const stderr = [];
-    child.stdout.on("data", (chunk) => stdout.push(chunk));
-    child.stderr.on("data", (chunk) => stderr.push(chunk));
-    child.on("error", (error) =>
-      resolve({ stdout: Buffer.alloc(0), stderr: Buffer.alloc(0), status: 1, error }),
-    );
-    child.on("close", (status) => {
-      resolve({
-        stdout: Buffer.concat(stdout),
-        stderr: Buffer.concat(stderr),
-        status: status ?? 1,
-        error: null,
-      });
-    });
-  });
+export function decodePngToRgb(bytes) {
+  if (bytes.length < PNG_SIGNATURE.length) {
+    throw new Error("PNG payload is too short");
+  }
+  for (let index = 0; index < PNG_SIGNATURE.length; index += 1) {
+    if (bytes[index] !== PNG_SIGNATURE[index]) {
+      throw new Error("Unsupported image format: expected PNG");
+    }
+  }
+
+  let offset = PNG_SIGNATURE.length;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idatParts = [];
+
+  while (offset < bytes.length) {
+    const length = bytes.readUInt32BE(offset);
+    offset += 4;
+    const type = bytes.toString("ascii", offset, offset + 4);
+    offset += 4;
+    const data = bytes.subarray(offset, offset + length);
+    offset += length + 4;
+
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+      continue;
+    }
+    if (type === "IDAT") {
+      idatParts.push(data);
+      continue;
+    }
+    if (type === "IEND") {
+      break;
+    }
+  }
+
+  if (width === 0 || height === 0) {
+    throw new Error("PNG header is missing dimensions");
+  }
+  if (bitDepth !== 8) {
+    throw new Error(`Unsupported PNG bit depth: ${bitDepth}`);
+  }
+  if (interlace !== 0) {
+    throw new Error("Interlaced PNGs are not supported");
+  }
+
+  const channels = getPngChannelCount(colorType);
+  const rowSize = width * channels;
+  const inflated = inflateSync(Buffer.concat(idatParts));
+  const expectedLength = height * (rowSize + 1);
+  if (inflated.length < expectedLength) {
+    throw new Error("PNG payload ended unexpectedly");
+  }
+
+  const rgb = Buffer.alloc(width * height * 3);
+  const previousRow = Buffer.alloc(rowSize);
+  const currentRow = Buffer.alloc(rowSize);
+  let inputOffset = 0;
+
+  for (let y = 0; y < height; y += 1) {
+    const filterType = inflated[inputOffset];
+    inputOffset += 1;
+    for (let x = 0; x < rowSize; x += 1) {
+      currentRow[x] = inflated[inputOffset + x];
+    }
+    inputOffset += rowSize;
+    unfilterPngRow(currentRow, previousRow, channels, filterType);
+    for (let pixel = 0; pixel < width; pixel += 1) {
+      const source = pixel * channels;
+      const target = (y * width + pixel) * 3;
+      rgb[target] = currentRow[source];
+      rgb[target + 1] = currentRow[source + 1];
+      rgb[target + 2] = currentRow[source + 2];
+    }
+    previousRow.set(currentRow);
+  }
+
+  return new Uint8Array(rgb);
 }
 
 export function findCandidateMonthEntries(observations, month, medianCm) {
@@ -472,9 +533,9 @@ async function selectNormalReference({ layout, heightsByDate, month, medianCm })
   let fallbackCandidate = null;
   for (const candidate of orderedCandidates) {
     try {
-      await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
-      const cloudy = await isCloudy(publicPath);
+      const cloudy = await isCloudySnapshot(layout, candidate.date);
       if (!cloudy) {
+        await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
         return {
           month,
           medianCm,
@@ -524,9 +585,9 @@ async function selectLatestReference({ layout, heightsByDate, todayIso }) {
     const imagePath = `/satelite/latest/${layout.slug}.jpg`;
     const publicPath = getPublicSatellitePath(imagePath);
     try {
-      await downloadFile(worldviewSnapshotUrl(layout.bbox, date), publicPath);
-      const cloudy = await isCloudy(publicPath);
+      const cloudy = await isCloudySnapshot(layout, date);
       if (!cloudy) {
+        await downloadFile(worldviewSnapshotUrl(layout.bbox, date), publicPath);
         return {
           date: formatDate(date),
           dateIso: date,
@@ -560,9 +621,69 @@ async function selectLatestReference({ layout, heightsByDate, todayIso }) {
   throw new Error(`No latest image could be refreshed for ${layout.slug}`);
 }
 
-async function isCloudy(imagePath) {
-  const raw = await decodeImageToRgb(imagePath);
-  return cloudFractionFromPixels(raw) > SATELLITE_WHITE_PIXEL_THRESHOLD;
+async function isCloudySnapshot(layout, dateIso) {
+  const raw = await fetchBytes(worldviewSnapshotPngUrl(layout.bbox, dateIso));
+  return cloudFractionFromImageBytes(raw) > SATELLITE_WHITE_PIXEL_THRESHOLD;
+}
+
+function getPngChannelCount(colorType) {
+  if (colorType === 2) {
+    return 3;
+  }
+  if (colorType === 6) {
+    return 4;
+  }
+  throw new Error(`Unsupported PNG color type: ${colorType}`);
+}
+
+function unfilterPngRow(currentRow, previousRow, channels, filterType) {
+  const bytesPerPixel = channels;
+  switch (filterType) {
+    case 0:
+      return;
+    case 1:
+      for (let index = 0; index < currentRow.length; index += 1) {
+        const left = index >= bytesPerPixel ? currentRow[index - bytesPerPixel] : 0;
+        currentRow[index] = (currentRow[index] + left) & 0xff;
+      }
+      return;
+    case 2:
+      for (let index = 0; index < currentRow.length; index += 1) {
+        currentRow[index] = (currentRow[index] + previousRow[index]) & 0xff;
+      }
+      return;
+    case 3:
+      for (let index = 0; index < currentRow.length; index += 1) {
+        const left = index >= bytesPerPixel ? currentRow[index - bytesPerPixel] : 0;
+        const up = previousRow[index];
+        currentRow[index] = (currentRow[index] + Math.floor((left + up) / 2)) & 0xff;
+      }
+      return;
+    case 4:
+      for (let index = 0; index < currentRow.length; index += 1) {
+        const left = index >= bytesPerPixel ? currentRow[index - bytesPerPixel] : 0;
+        const up = previousRow[index];
+        const upLeft = index >= bytesPerPixel ? previousRow[index - bytesPerPixel] : 0;
+        currentRow[index] = (currentRow[index] + paethPredictor(left, up, upLeft)) & 0xff;
+      }
+      return;
+    default:
+      throw new Error(`Unsupported PNG filter type: ${filterType}`);
+  }
+}
+
+function paethPredictor(left, up, upLeft) {
+  const prediction = left + up - upLeft;
+  const leftDistance = Math.abs(prediction - left);
+  const upDistance = Math.abs(prediction - up);
+  const upLeftDistance = Math.abs(prediction - upLeft);
+  if (leftDistance <= upDistance && leftDistance <= upLeftDistance) {
+    return left;
+  }
+  if (upDistance <= upLeftDistance) {
+    return up;
+  }
+  return upLeft;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

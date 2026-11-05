@@ -1,10 +1,10 @@
-import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 
 import {
   buildNormalCandidates,
   chooseNormalCandidate,
-  cloudFractionFromImageFile,
+  cloudFractionFromImageBytes,
   cloudFractionFromPixels,
   medianByMonth,
   monthMedian,
@@ -12,12 +12,58 @@ import {
   satelliteSummaryText,
 } from "../../scripts/satellite-assets.mjs";
 
-const WHITE_FIXTURE = fileURLToPath(
-  new URL("../test/fixtures/satellite-white.jpg", import.meta.url),
-);
-const CLEAR_FIXTURE = fileURLToPath(
-  new URL("../test/fixtures/satellite-clear.jpg", import.meta.url),
-);
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CRC_TABLE = buildCrcTable();
+
+function buildCrcTable() {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let crc = index;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc & 1) !== 0 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+    }
+    table[index] = crc >>> 0;
+  }
+  return table;
+}
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function chunkPng(type, data) {
+  const chunkType = Buffer.from(type, "ascii");
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([chunkType, data])));
+  return Buffer.concat([length, chunkType, data, crc]);
+}
+
+function createSolidPngBuffer([red, green, blue, alpha]) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const raw = Buffer.from([0, red, green, blue, alpha]);
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    chunkPng("IHDR", ihdr),
+    chunkPng("IDAT", deflateSync(raw)),
+    chunkPng("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const WHITE_PNG = createSolidPngBuffer([255, 255, 255, 255]);
+const CLEAR_PNG = createSolidPngBuffer([24, 96, 48, 255]);
 
 describe("the median helpers", () => {
   test("the month median keeps the middle value or averages the two in the center", () => {
@@ -75,9 +121,9 @@ describe("the cloud detector", () => {
     expect(cloudFractionFromPixels(new Uint8Array([0, 128, 0, 0, 128, 0]))).toBe(0);
   });
 
-  test("a white JPEG fixture is cloudy and a colored one is clear", async () => {
-    const whiteFraction = await cloudFractionFromImageFile(WHITE_FIXTURE);
-    const clearFraction = await cloudFractionFromImageFile(CLEAR_FIXTURE);
+  test("a white PNG fixture is cloudy and a colored one is clear", () => {
+    const whiteFraction = cloudFractionFromImageBytes(WHITE_PNG);
+    const clearFraction = cloudFractionFromImageBytes(CLEAR_PNG);
 
     expect(whiteFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
