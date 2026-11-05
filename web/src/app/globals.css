@@ -182,8 +182,12 @@ a:focus-visible,
   min-width: 0;
 }
 
+.river-height-group {
+  margin: var(--space-xs) 0 var(--space-sm);
+}
+
 .river-height {
-  margin: var(--space-xs) 0;
+  margin: 0;
   color: var(--color-ink);
   font-size: var(--text-height);
   font-weight: 700;
@@ -192,11 +196,13 @@ a:focus-visible,
 }
 
 .river-height-label {
+  margin: var(--space-xs) 0 0;
   color: var(--color-muted);
   font-size: var(--text-note);
-  font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.35;
   letter-spacing: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .river-status {

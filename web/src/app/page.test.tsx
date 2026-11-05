@@ -260,6 +260,7 @@ test("a reading renders height, status, the readout, and the trend in that order
     }),
   );
   const html = renderToStaticMarkup(<RiverStatusPage view={view} onRetry={noop} />);
+  expect(html).toContain('<div class="river-height-group">');
   const positions = [
     indexOfText(html, SEVEN_77_METERS),
     indexOfText(html, "Medido el 22/10 (dato del INA, se publica cerca del mediodía)"),

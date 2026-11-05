@@ -60,10 +60,12 @@ function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void
     <>
       <NoticeLine text={view.notice} />
       <StaleWarning text={view.staleWarning} />
-      <p className="river-height" data-testid="river-height">
-        {view.heightLabel}
-        <span className="river-height-label"> {view.readingLabel}</span>
-      </p>
+      <div className="river-height-group">
+        <p className="river-height" data-testid="river-height">
+          {view.heightLabel}
+        </p>
+        <p className="river-height-label">{view.readingLabel}</p>
+      </div>
       <StatusLine status={view.status} />
       <div className="river-readout">
         <p className="river-morning">{view.morningReadingLine}</p>
