@@ -8,6 +8,14 @@ import { rawObservation, rawSeries } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { CityPage } from "./city-page";
 
+vi.mock("../lib/satellite-data", async () => {
+  const { satelliteDataFixture } = await import("../test/satellite-fixture");
+  return {
+    SATELLITE_REFERENCE_MONTH: satelliteDataFixture.referenceMonth,
+    SATELLITE_CITIES: satelliteDataFixture.cities,
+  };
+});
+
 const PASO_SERIES_ID = 18;
 const CORRIENTES_SERIES_ID = 19;
 const PASO_SERIES_PATH = `/series/${PASO_SERIES_ID}/`;

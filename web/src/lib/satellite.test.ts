@@ -1,8 +1,16 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { requireCity } from "../test/builders";
+import { satelliteDataFixture } from "../test/satellite-fixture";
 import { formatHeightMeters } from "./height-centimeters";
 import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "./satellite";
-import { SATELLITE_CITIES, SATELLITE_REFERENCE_MONTH } from "./satellite-data";
+
+vi.mock("./satellite-data", async () => {
+  const { satelliteDataFixture } = await import("../test/satellite-fixture");
+  return {
+    SATELLITE_REFERENCE_MONTH: satelliteDataFixture.referenceMonth,
+    SATELLITE_CITIES: satelliteDataFixture.cities,
+  };
+});
 
 const NBSP = "\u00A0";
 const CITIES_WITH_PAIR = [
@@ -21,7 +29,7 @@ describe("the city to pair mapping", () => {
 
   test("the cities without a pair get no satellite section at all", () => {
     const withPair = new Set<string>(CITIES_WITH_PAIR);
-    const withoutPair = SATELLITE_CITIES.filter((city) => !withPair.has(city.slug));
+    const withoutPair = satelliteDataFixture.cities.filter((city) => !withPair.has(city.slug));
 
     for (const city of withoutPair) {
       expect(satelliteViewFor(requireCity(city.slug)), city.slug).toBeNull();
@@ -101,7 +109,7 @@ describe("the view of a city", () => {
 });
 
 function cityData(slug: (typeof CITIES_WITH_PAIR)[number]) {
-  const city = SATELLITE_CITIES.find((item) => item.slug === slug);
+  const city = satelliteDataFixture.cities.find((item) => item.slug === slug);
   if (city === undefined) {
     throw new Error(`Missing satellite city data for ${slug}`);
   }
@@ -120,7 +128,7 @@ function pairView(slug: (typeof CITIES_WITH_PAIR)[number]): SatelliteView & {
 }
 
 function normalEntry(city: ReturnType<typeof cityData>) {
-  const normal = city.normals.find((item) => item.month === SATELLITE_REFERENCE_MONTH);
+  const normal = city.normals.find((item) => item.month === satelliteDataFixture.referenceMonth);
   if (normal === undefined) {
     throw new Error(`Missing normal reference for ${city.slug}`);
   }

@@ -9,6 +9,14 @@ import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from ".
 import { requireCity } from "../test/builders";
 import { SatelliteCard } from "./satellite-card";
 
+vi.mock("../lib/satellite-data", async () => {
+  const { satelliteDataFixture } = await import("../test/satellite-fixture");
+  return {
+    SATELLITE_REFERENCE_MONTH: satelliteDataFixture.referenceMonth,
+    SATELLITE_CITIES: satelliteDataFixture.cities,
+  };
+});
+
 const NBSP = "\u00A0";
 const SPLIT_PROPERTY = "--split";
 const FORBIDDEN_WORDS = /\b(bajante|crecida|puede haber nubes)\b/i;
