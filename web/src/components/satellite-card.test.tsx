@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { SATELLITE_SUBTITLE } from "../lib/constants";
-import { satelliteViewFor } from "../lib/satellite";
+import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_SUBTITLE } from "../lib/constants";
+import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
 import { requireCity } from "../test/builders";
 import { SatelliteCard } from "./satellite-card";
 
@@ -29,6 +29,16 @@ afterEach(() => {
 
 function renderCity(slug: string) {
   return render(<SatelliteCard city={requireCity(slug)} />);
+}
+
+function pairView(
+  slug: string,
+): SatelliteView & { latest: SatelliteImageView; normal: SatelliteImageView } {
+  const view = satelliteViewFor(requireCity(slug));
+  if (view === null || view.latest === null || view.normal === null) {
+    throw new Error(`Expected satellite pair for ${slug}`);
+  }
+  return view as SatelliteView & { latest: SatelliteImageView; normal: SatelliteImageView };
 }
 
 function slider(): HTMLElement {
@@ -95,7 +105,7 @@ describe("the comparator markup", () => {
 
   test("the labels show the title above the linked date and height", () => {
     renderCity("paso-de-la-patria");
-    const view = satelliteViewFor(requireCity("paso-de-la-patria"));
+    const view = pairView("paso-de-la-patria");
 
     expect(labelTitle("latest")).toBe("◀ Última imagen");
     expect(labelSummary("latest")).toBe(view?.latest.summary);
@@ -115,7 +125,7 @@ describe("the comparator markup", () => {
 
   test("the subtitle and footer use the approved copy", () => {
     renderCity("paso-de-la-patria");
-    const view = satelliteViewFor(requireCity("paso-de-la-patria"));
+    const view = pairView("paso-de-la-patria");
     const html = renderToStaticMarkup(<SatelliteCard city={requireCity("paso-de-la-patria")} />);
 
     expect(document.querySelector(".satellite-card-lead")?.textContent).toBe(SATELLITE_SUBTITLE);
@@ -236,24 +246,26 @@ describe("the comparator from the pointer", () => {
 describe("when an image fails", () => {
   test("a failed latest image shows its own message with its date, and the other image stays", () => {
     const { container } = renderCity("paso-de-la-patria");
+    const view = pairView("paso-de-la-patria");
 
     fireEvent.error(imageIn(container, "latest") as HTMLImageElement);
 
     expect(screen.getByTestId("satellite-error-latest").textContent).toBe(
-      `No se pudo cargar la imagen del ${satelliteViewFor(requireCity("paso-de-la-patria"))?.latest.date}.`,
+      `No se pudo cargar la imagen del ${view.latest.date}.`,
     );
     expect(imageIn(container, "latest")).toBeNull();
     expect(imageIn(container, "normal")).not.toBeNull();
-    expect(slider()).toBeTruthy();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 
   test("a failed normal image shows its message with the normal date", () => {
     const { container } = renderCity("paso-de-la-patria");
+    const view = pairView("paso-de-la-patria");
 
     fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
 
     expect(screen.getByTestId("satellite-error-normal").textContent).toBe(
-      `No se pudo cargar la imagen del ${satelliteViewFor(requireCity("paso-de-la-patria"))?.normal.date}.`,
+      `No se pudo cargar la imagen del ${view.normal.date}.`,
     );
   });
 
@@ -263,10 +275,9 @@ describe("when an image fails", () => {
     fireEvent.error(imageIn(container, "latest") as HTMLImageElement);
     fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
 
-    expect(screen.getByTestId("satellite-error-all").textContent).toBe(
-      "No se pudieron cargar las imágenes de satélite.",
-    );
-    expect(container.querySelector(".satellite-frame")).toBeNull();
+    expect(screen.queryByTestId("satellite-error-all")).toBeNull();
+    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(2);
+    expect(container.querySelector(".satellite-frame")).not.toBeNull();
   });
 });
 

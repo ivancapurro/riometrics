@@ -1,4 +1,5 @@
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,9 +21,6 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const CRC_TABLE = buildCrcTable();
 const CURRENT_MANIFEST_PATH = fileURLToPath(
   new URL("./satellite-data.generated.json", import.meta.url),
-);
-const CURRENT_PUBLIC_SATELITE_PATH = fileURLToPath(
-  new URL("../../public/satelite", import.meta.url),
 );
 
 function buildCrcTable() {
@@ -208,24 +206,16 @@ describe("the latest image fallback", () => {
       todayIso: "2026-11-05",
     });
 
-    expect(result.dateIso).toBe("2026-11-05");
-    expect(result.cloudy).toBe(true);
-    expect(await readFile(join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"))).toEqual(
-      WHITE_PNG,
-    );
+    expect(result).toBeNull();
+    expect(readdirSync(tempPublicRoot)).toEqual([]);
   });
 
-  test("NASA or INA failures keep the saved manifest and latest image", async () => {
+  test("NASA or INA failures keep the build green and mark the manifest empty", async () => {
     const tempRoot = await mkdtemp(join(tmpdir(), "satellite-assets-main-"));
     const tempManifest = join(tempRoot, "satellite-data.generated.json");
     const tempPublicRoot = join(tempRoot, "public");
     await writeFile(tempManifest, await readFile(CURRENT_MANIFEST_PATH));
     await mkdir(tempPublicRoot, { recursive: true });
-    await cp(CURRENT_PUBLIC_SATELITE_PATH, join(tempPublicRoot, "satelite"), { recursive: true });
-    const beforeManifest = await readFile(tempManifest, "utf8");
-    const beforeImage = await readFile(
-      join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"),
-    );
     vi.stubEnv("SATELLITE_MANIFEST_PATH", tempManifest);
     vi.stubEnv("SATELLITE_PUBLIC_ROOT", tempPublicRoot);
     vi.stubGlobal(
@@ -237,9 +227,9 @@ describe("the latest image fallback", () => {
     const { main } = await importSatelliteAssetsFresh();
 
     await expect(main()).resolves.toBeUndefined();
-    expect(await readFile(tempManifest, "utf8")).toBe(beforeManifest);
-    expect(await readFile(join(tempPublicRoot, "satelite/latest/paso-de-la-patria.png"))).toEqual(
-      beforeImage,
+    const manifest = JSON.parse(await readFile(tempManifest, "utf8"));
+    expect(manifest.cities.every((city) => city.latest === null && city.normals.length === 0)).toBe(
+      true,
     );
   });
 });

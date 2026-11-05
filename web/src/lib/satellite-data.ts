@@ -28,8 +28,8 @@ export type SatelliteNormalReference = {
   date: string;
   dateIso: string;
   heightCm: number;
-  imagePath: string;
-  worldviewUrl: string;
+  imagePath?: string;
+  worldviewUrl?: string;
 };
 
 export type SatelliteLatestReference = {
@@ -37,8 +37,8 @@ export type SatelliteLatestReference = {
   dateIso: string;
   heightCm: number;
   cloudy: boolean;
-  imagePath: string;
-  worldviewUrl: string;
+  imagePath?: string;
+  worldviewUrl?: string;
 };
 
 export type SatelliteCityData = {
@@ -49,7 +49,7 @@ export type SatelliteCityData = {
   bbox: SatelliteBbox;
   pins: readonly SatellitePin[];
   riverLabelAt: SatellitePoint;
-  latest: SatelliteLatestReference;
+  latest: SatelliteLatestReference | null;
   normals: readonly SatelliteNormalReference[];
 };
 

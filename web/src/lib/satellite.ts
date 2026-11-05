@@ -1,4 +1,5 @@
 import {
+  SATELLITE_ALL_ERROR_TEXT,
   SATELLITE_CLOUD_TEXT,
   SATELLITE_IMAGE_ALT_LEAD,
   SATELLITE_LABEL_SEPARATOR,
@@ -13,6 +14,8 @@ import {
   SATELLITE_CITIES,
   SATELLITE_REFERENCE_MONTH,
   type SatelliteCityData,
+  type SatelliteLatestReference,
+  type SatelliteNormalReference,
 } from "./satellite-data";
 import { imagePercent, isInsideImage } from "./satellite-geo";
 import type { City } from "./types";
@@ -36,10 +39,10 @@ export type SatelliteMarker = {
 export type SatelliteView = {
   lead: string;
   compareLabel: string;
-  latest: SatelliteImageView;
-  normal: SatelliteImageView;
-  normalMonthLabel: string;
-  normalMedianText: string;
+  latest: SatelliteImageView | null;
+  normal: SatelliteImageView | null;
+  normalMonthLabel: string | null;
+  normalMedianText: string | null;
   seriesId: number;
   pins: readonly SatelliteMarker[];
   riverLabel: SatelliteMarker;
@@ -80,30 +83,29 @@ function satelliteCityFor(citySlug: string): SatelliteCityData | null {
 }
 
 function buildView(city: SatelliteCityData, cityName: string): SatelliteView {
-  const latestHeightText = formatHeightMeters(city.latest.heightCm);
   const normal = normalForMonth(city);
-  const normalHeightText = formatHeightMeters(normal.heightCm);
+  const latest = satelliteImageView({
+    image: city.latest,
+    title: SATELLITE_LATEST_LABEL,
+    cityName,
+    placeLine: city.placeLine,
+  });
+  const normalView = satelliteImageView({
+    image: normal,
+    title: SATELLITE_NORMAL_LABEL,
+    cityName,
+    placeLine: city.placeLine,
+  });
   return {
     lead: SATELLITE_SUBTITLE,
-    compareLabel: satelliteCompareLabel(city.latest.date, normal.date),
-    latest: imageView({
-      image: city.latest,
-      title: SATELLITE_LATEST_LABEL,
-      summary: satelliteSummaryText(city.latest.date, latestHeightText, city.latest.cloudy),
-      cityName,
-      placeLine: city.placeLine,
-      heightText: latestHeightText,
-    }),
-    normal: imageView({
-      image: normal,
-      title: SATELLITE_NORMAL_LABEL,
-      summary: satelliteSummaryText(normal.date, normalHeightText),
-      cityName,
-      placeLine: city.placeLine,
-      heightText: normalHeightText,
-    }),
-    normalMonthLabel: monthLabelFor(normal.month),
-    normalMedianText: formatHeightMeters(normal.medianCm),
+    compareLabel:
+      latest !== null && normalView !== null
+        ? satelliteCompareLabel(latest.date, normalView.date)
+        : SATELLITE_ALL_ERROR_TEXT,
+    latest,
+    normal: normalView,
+    normalMonthLabel: normal === null ? null : monthLabelFor(normal.month),
+    normalMedianText: normal === null ? null : formatHeightMeters(normal.medianCm),
     seriesId: city.seriesId,
     pins: visiblePins(city),
     riverLabel: { name: SATELLITE_RIVER_LABEL, ...imagePercent(city.bbox, city.riverLabelAt) },
@@ -113,10 +115,7 @@ function buildView(city: SatelliteCityData, cityName: string): SatelliteView {
 
 function normalForMonth(city: SatelliteCityData) {
   const entry = city.normals.find((item) => item.month === SATELLITE_REFERENCE_MONTH);
-  if (entry === undefined) {
-    throw new Error(`Missing normal reference for ${city.slug} month ${SATELLITE_REFERENCE_MONTH}`);
-  }
-  return entry;
+  return entry ?? null;
 }
 
 function monthLabelFor(month: number): string {
@@ -151,24 +150,23 @@ function monthLabelFor(month: number): string {
 }
 
 type ImageInput = {
-  image: {
-    date: string;
-    imagePath: string;
-    worldviewUrl: string;
-  };
+  image: SatelliteLatestReference | SatelliteNormalReference | null;
   title: string;
-  summary: string;
   cityName: string;
   placeLine: string;
-  heightText: string;
 };
 
-function imageView(input: ImageInput): SatelliteImageView {
-  const { image, title, summary, cityName, placeLine, heightText } = input;
+function satelliteImageView(input: ImageInput): SatelliteImageView | null {
+  const { image, title, cityName, placeLine } = input;
+  if (image === null || image.imagePath === undefined || image.worldviewUrl === undefined) {
+    return null;
+  }
+  const heightText = formatHeightMeters(image.heightCm);
+  const cloudy = "cloudy" in image && image.cloudy === true;
   return {
     date: image.date,
     title,
-    summary,
+    summary: satelliteSummaryText(image.date, heightText, cloudy),
     imagePath: image.imagePath,
     worldviewUrl: image.worldviewUrl,
     alt: `${SATELLITE_IMAGE_ALT_LEAD} ${placeLine}, ${image.date}. Altura en ${cityName}: ${heightText}.`,

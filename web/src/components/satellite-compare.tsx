@@ -22,6 +22,8 @@ const PERCENT_UNIT = "%";
 
 export function SatelliteCompare({ view, failures, onImageError }: SatelliteCompareProps) {
   const control = useSatelliteSplit();
+  const canCompare =
+    view.latest !== null && view.normal !== null && !failures.latest && !failures.normal;
   return (
     <div className="satellite-frame" ref={control.frameRef}>
       <div className="satellite-plot">
@@ -41,21 +43,23 @@ export function SatelliteCompare({ view, failures, onImageError }: SatelliteComp
           <MapPin key={pin.name} marker={pin} />
         ))}
         <RiverName marker={view.riverLabel} />
-        <div
-          className="satellite-bar"
-          role="slider"
-          tabIndex={0}
-          aria-label={view.compareLabel}
-          aria-valuemin={SATELLITE_SPLIT_MIN_PERCENT}
-          aria-valuemax={SATELLITE_SPLIT_MAX_PERCENT}
-          aria-valuenow={control.split}
-          aria-valuetext={`${control.split}\u00A0%`}
-          onPointerDown={control.onPointerDown}
-          onPointerMove={control.onPointerMove}
-          onPointerUp={control.onPointerEnd}
-          onPointerCancel={control.onPointerEnd}
-          onKeyDown={control.onKeyDown}
-        />
+        {canCompare ? (
+          <div
+            className="satellite-bar"
+            role="slider"
+            tabIndex={0}
+            aria-label={view.compareLabel}
+            aria-valuemin={SATELLITE_SPLIT_MIN_PERCENT}
+            aria-valuemax={SATELLITE_SPLIT_MAX_PERCENT}
+            aria-valuenow={control.split}
+            aria-valuetext={`${control.split}\u00A0%`}
+            onPointerDown={control.onPointerDown}
+            onPointerMove={control.onPointerMove}
+            onPointerUp={control.onPointerEnd}
+            onPointerCancel={control.onPointerEnd}
+            onKeyDown={control.onKeyDown}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -91,7 +95,7 @@ function placeMarker(marker: SatelliteMarker): (element: HTMLElement | null) => 
 
 type SatelliteLayerProps = {
   side: SatelliteSide;
-  image: SatelliteImageView;
+  image: SatelliteImageView | null;
   failed: boolean;
   onError: () => void;
 };
@@ -99,23 +103,25 @@ type SatelliteLayerProps = {
 function SatelliteLayer({ side, image, failed, onError }: SatelliteLayerProps) {
   return (
     <div className={`satellite-layer satellite-layer-${side}`}>
-      {failed ? (
+      {image === null ? null : failed ? (
         <p className="satellite-error" data-testid={`satellite-error-${side}`}>
           {`${SATELLITE_IMAGE_ERROR_LEAD} ${image.date}.`}
         </p>
       ) : (
-        // The static export serves these sized JPEGs from public; next/image would add nothing.
-        // biome-ignore lint/performance/noImgElement: static export, the images are already sized
-        <img
-          className="satellite-image"
-          src={image.imagePath}
-          alt={image.alt}
-          width={SATELLITE_IMAGE_WIDTH}
-          height={SATELLITE_IMAGE_HEIGHT}
-          loading="lazy"
-          decoding="async"
-          onError={onError}
-        />
+        image !== null && (
+          // The static export serves these sized images from public; next/image would add nothing.
+          // biome-ignore lint/performance/noImgElement: static export, the images are already sized
+          <img
+            className="satellite-image"
+            src={image.imagePath}
+            alt={image.alt}
+            width={SATELLITE_IMAGE_WIDTH}
+            height={SATELLITE_IMAGE_HEIGHT}
+            loading="lazy"
+            decoding="async"
+            onError={onError}
+          />
+        )
       )}
     </div>
   );

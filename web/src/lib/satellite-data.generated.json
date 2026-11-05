@@ -34,96 +34,6 @@
       },
       "normals": [
         {
-          "month": 1,
-          "medianCm": 372,
-          "date": "27/01/2024",
-          "dateIso": "2024-01-27",
-          "heightCm": 368,
-          "imagePath": "/satelite/normal/paso-de-la-patria/01.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-01-27T15%3A00%3A00Z"
-        },
-        {
-          "month": 2,
-          "medianCm": 372,
-          "date": "17/02/2023",
-          "dateIso": "2023-02-17",
-          "heightCm": 368,
-          "imagePath": "/satelite/normal/paso-de-la-patria/02.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-02-17T15%3A00%3A00Z"
-        },
-        {
-          "month": 3,
-          "medianCm": 384,
-          "date": "13/03/2019",
-          "dateIso": "2019-03-13",
-          "heightCm": 379,
-          "imagePath": "/satelite/normal/paso-de-la-patria/03.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-03-13T15%3A00%3A00Z"
-        },
-        {
-          "month": 4,
-          "medianCm": 366,
-          "date": "28/04/2024",
-          "dateIso": "2024-04-28",
-          "heightCm": 370,
-          "imagePath": "/satelite/normal/paso-de-la-patria/04.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-04-28T15%3A00%3A00Z"
-        },
-        {
-          "month": 5,
-          "medianCm": 356,
-          "date": "13/05/2024",
-          "dateIso": "2024-05-13",
-          "heightCm": 354,
-          "imagePath": "/satelite/normal/paso-de-la-patria/05.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-05-13T15%3A00%3A00Z"
-        },
-        {
-          "month": 6,
-          "medianCm": 352,
-          "date": "10/06/2022",
-          "dateIso": "2022-06-10",
-          "heightCm": 338,
-          "imagePath": "/satelite/normal/paso-de-la-patria/06.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-06-10T15%3A00%3A00Z"
-        },
-        {
-          "month": 7,
-          "medianCm": 325,
-          "date": "06/07/2025",
-          "dateIso": "2025-07-06",
-          "heightCm": 332,
-          "imagePath": "/satelite/normal/paso-de-la-patria/07.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-07-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 8,
-          "medianCm": 293,
-          "date": "28/08/2023",
-          "dateIso": "2023-08-28",
-          "heightCm": 295,
-          "imagePath": "/satelite/normal/paso-de-la-patria/08.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-08-28T15%3A00%3A00Z"
-        },
-        {
-          "month": 9,
-          "medianCm": 283,
-          "date": "20/09/2023",
-          "dateIso": "2023-09-20",
-          "heightCm": 288,
-          "imagePath": "/satelite/normal/paso-de-la-patria/09.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-09-20T15%3A00%3A00Z"
-        },
-        {
-          "month": 10,
-          "medianCm": 340,
-          "date": "24/10/2025",
-          "dateIso": "2025-10-24",
-          "heightCm": 341,
-          "imagePath": "/satelite/normal/paso-de-la-patria/10.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-10-24T15%3A00%3A00Z"
-        },
-        {
           "month": 11,
           "medianCm": 374,
           "date": "28/11/2022",
@@ -131,15 +41,6 @@
           "heightCm": 378,
           "imagePath": "/satelite/normal/paso-de-la-patria/11.jpg",
           "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-11-28T15%3A00%3A00Z"
-        },
-        {
-          "month": 12,
-          "medianCm": 365,
-          "date": "31/12/2025",
-          "dateIso": "2025-12-31",
-          "heightCm": 352,
-          "imagePath": "/satelite/normal/paso-de-la-patria/12.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-12-31T15%3A00%3A00Z"
         }
       ],
       "latest": {
@@ -184,96 +85,6 @@
       },
       "normals": [
         {
-          "month": 1,
-          "medianCm": 364,
-          "date": "27/01/2024",
-          "dateIso": "2024-01-27",
-          "heightCm": 363,
-          "imagePath": "/satelite/normal/corrientes/01.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-01-27T15%3A00%3A00Z"
-        },
-        {
-          "month": 2,
-          "medianCm": 373,
-          "date": "18/02/2023",
-          "dateIso": "2023-02-18",
-          "heightCm": 383,
-          "imagePath": "/satelite/normal/corrientes/02.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-02-18T15%3A00%3A00Z"
-        },
-        {
-          "month": 3,
-          "medianCm": 376,
-          "date": "25/03/2019",
-          "dateIso": "2019-03-25",
-          "heightCm": 366,
-          "imagePath": "/satelite/normal/corrientes/03.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-03-25T15%3A00%3A00Z"
-        },
-        {
-          "month": 4,
-          "medianCm": 366,
-          "date": "28/04/2024",
-          "dateIso": "2024-04-28",
-          "heightCm": 376,
-          "imagePath": "/satelite/normal/corrientes/04.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-04-28T15%3A00%3A00Z"
-        },
-        {
-          "month": 5,
-          "medianCm": 359,
-          "date": "13/05/2024",
-          "dateIso": "2024-05-13",
-          "heightCm": 360,
-          "imagePath": "/satelite/normal/corrientes/05.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-05-13T15%3A00%3A00Z"
-        },
-        {
-          "month": 6,
-          "medianCm": 347,
-          "date": "10/06/2022",
-          "dateIso": "2022-06-10",
-          "heightCm": 333,
-          "imagePath": "/satelite/normal/corrientes/06.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-06-10T15%3A00%3A00Z"
-        },
-        {
-          "month": 7,
-          "medianCm": 323,
-          "date": "06/07/2025",
-          "dateIso": "2025-07-06",
-          "heightCm": 336,
-          "imagePath": "/satelite/normal/corrientes/07.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-07-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 8,
-          "medianCm": 282,
-          "date": "28/08/2023",
-          "dateIso": "2023-08-28",
-          "heightCm": 280,
-          "imagePath": "/satelite/normal/corrientes/08.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-08-28T15%3A00%3A00Z"
-        },
-        {
-          "month": 9,
-          "medianCm": 270,
-          "date": "02/09/2023",
-          "dateIso": "2023-09-02",
-          "heightCm": 276,
-          "imagePath": "/satelite/normal/corrientes/09.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-09-02T15%3A00%3A00Z"
-        },
-        {
-          "month": 10,
-          "medianCm": 322,
-          "date": "26/10/2025",
-          "dateIso": "2025-10-26",
-          "heightCm": 315,
-          "imagePath": "/satelite/normal/corrientes/10.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-10-26T15%3A00%3A00Z"
-        },
-        {
           "month": 11,
           "medianCm": 367,
           "date": "29/11/2022",
@@ -281,15 +92,6 @@
           "heightCm": 358,
           "imagePath": "/satelite/normal/corrientes/11.jpg",
           "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-11-29T15%3A00%3A00Z"
-        },
-        {
-          "month": 12,
-          "medianCm": 346,
-          "date": "31/12/2025",
-          "dateIso": "2025-12-31",
-          "heightCm": 354,
-          "imagePath": "/satelite/normal/corrientes/12.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-12-31T15%3A00%3A00Z"
         }
       ],
       "latest": {
@@ -334,96 +136,6 @@
       },
       "normals": [
         {
-          "month": 1,
-          "medianCm": 365,
-          "date": "27/01/2024",
-          "dateIso": "2024-01-27",
-          "heightCm": 360,
-          "imagePath": "/satelite/normal/barranqueras/01.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-01-27T15%3A00%3A00Z"
-        },
-        {
-          "month": 2,
-          "medianCm": 371,
-          "date": "18/02/2023",
-          "dateIso": "2023-02-18",
-          "heightCm": 373,
-          "imagePath": "/satelite/normal/barranqueras/02.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-02-18T15%3A00%3A00Z"
-        },
-        {
-          "month": 3,
-          "medianCm": 385,
-          "date": "14/03/2019",
-          "dateIso": "2019-03-14",
-          "heightCm": 370,
-          "imagePath": "/satelite/normal/barranqueras/03.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-03-14T15%3A00%3A00Z"
-        },
-        {
-          "month": 4,
-          "medianCm": 374,
-          "date": "29/04/2024",
-          "dateIso": "2024-04-29",
-          "heightCm": 380,
-          "imagePath": "/satelite/normal/barranqueras/04.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-04-29T15%3A00%3A00Z"
-        },
-        {
-          "month": 5,
-          "medianCm": 362,
-          "date": "13/05/2024",
-          "dateIso": "2024-05-13",
-          "heightCm": 367,
-          "imagePath": "/satelite/normal/barranqueras/05.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-05-13T15%3A00%3A00Z"
-        },
-        {
-          "month": 6,
-          "medianCm": 357,
-          "date": "08/06/2022",
-          "dateIso": "2022-06-08",
-          "heightCm": 351,
-          "imagePath": "/satelite/normal/barranqueras/06.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-06-08T15%3A00%3A00Z"
-        },
-        {
-          "month": 7,
-          "medianCm": 328,
-          "date": "06/07/2025",
-          "dateIso": "2025-07-06",
-          "heightCm": 331,
-          "imagePath": "/satelite/normal/barranqueras/07.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-07-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 8,
-          "medianCm": 290,
-          "date": "28/08/2023",
-          "dateIso": "2023-08-28",
-          "heightCm": 276,
-          "imagePath": "/satelite/normal/barranqueras/08.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-08-28T15%3A00%3A00Z"
-        },
-        {
-          "month": 9,
-          "medianCm": 275,
-          "date": "21/09/2023",
-          "dateIso": "2023-09-21",
-          "heightCm": 282,
-          "imagePath": "/satelite/normal/barranqueras/09.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-09-21T15%3A00%3A00Z"
-        },
-        {
-          "month": 10,
-          "medianCm": 323,
-          "date": "26/10/2025",
-          "dateIso": "2025-10-26",
-          "heightCm": 314,
-          "imagePath": "/satelite/normal/barranqueras/10.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-10-26T15%3A00%3A00Z"
-        },
-        {
           "month": 11,
           "medianCm": 364,
           "date": "16/11/2025",
@@ -431,15 +143,6 @@
           "heightCm": 353,
           "imagePath": "/satelite/normal/barranqueras/11.jpg",
           "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-11-16T15%3A00%3A00Z"
-        },
-        {
-          "month": 12,
-          "medianCm": 352,
-          "date": "31/12/2025",
-          "dateIso": "2025-12-31",
-          "heightCm": 350,
-          "imagePath": "/satelite/normal/barranqueras/12.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-59.1%2C-27.65%2C-58.3%2C-27.1&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-12-31T15%3A00%3A00Z"
         }
       ],
       "latest": {
@@ -484,96 +187,6 @@
       },
       "normals": [
         {
-          "month": 1,
-          "medianCm": 342,
-          "date": "16/01/2018",
-          "dateIso": "2018-01-16",
-          "heightCm": 356,
-          "imagePath": "/satelite/normal/santa-fe/01.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-01-16T15%3A00%3A00Z"
-        },
-        {
-          "month": 2,
-          "medianCm": 380,
-          "date": "06/02/2024",
-          "dateIso": "2024-02-06",
-          "heightCm": 372,
-          "imagePath": "/satelite/normal/santa-fe/02.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-02-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 3,
-          "medianCm": 363,
-          "date": "24/03/2023",
-          "dateIso": "2023-03-24",
-          "heightCm": 370,
-          "imagePath": "/satelite/normal/santa-fe/03.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-03-24T15%3A00%3A00Z"
-        },
-        {
-          "month": 4,
-          "medianCm": 370,
-          "date": "20/04/2023",
-          "dateIso": "2023-04-20",
-          "heightCm": 364,
-          "imagePath": "/satelite/normal/santa-fe/04.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-04-20T15%3A00%3A00Z"
-        },
-        {
-          "month": 5,
-          "medianCm": 372,
-          "date": "04/05/2019",
-          "dateIso": "2019-05-04",
-          "heightCm": 385,
-          "imagePath": "/satelite/normal/santa-fe/05.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-05-04T15%3A00%3A00Z"
-        },
-        {
-          "month": 6,
-          "medianCm": 331,
-          "date": "11/06/2018",
-          "dateIso": "2018-06-11",
-          "heightCm": 324,
-          "imagePath": "/satelite/normal/santa-fe/06.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-06-11T15%3A00%3A00Z"
-        },
-        {
-          "month": 7,
-          "medianCm": 310,
-          "date": "31/07/2019",
-          "dateIso": "2019-07-31",
-          "heightCm": 310,
-          "imagePath": "/satelite/normal/santa-fe/07.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-07-31T15%3A00%3A00Z"
-        },
-        {
-          "month": 8,
-          "medianCm": 288,
-          "date": "13/08/2019",
-          "dateIso": "2019-08-13",
-          "heightCm": 274,
-          "imagePath": "/satelite/normal/santa-fe/08.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-08-13T15%3A00%3A00Z"
-        },
-        {
-          "month": 9,
-          "medianCm": 252,
-          "date": "30/09/2023",
-          "dateIso": "2023-09-30",
-          "heightCm": 253,
-          "imagePath": "/satelite/normal/santa-fe/09.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-09-30T15%3A00%3A00Z"
-        },
-        {
-          "month": 10,
-          "medianCm": 272,
-          "date": "31/10/2025",
-          "dateIso": "2025-10-31",
-          "heightCm": 269,
-          "imagePath": "/satelite/normal/santa-fe/10.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-10-31T15%3A00%3A00Z"
-        },
-        {
           "month": 11,
           "medianCm": 338,
           "date": "06/11/2023",
@@ -581,15 +194,6 @@
           "heightCm": 352,
           "imagePath": "/satelite/normal/santa-fe/11.jpg",
           "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-11-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 12,
-          "medianCm": 315,
-          "date": "31/12/2025",
-          "dateIso": "2025-12-31",
-          "heightCm": 307,
-          "imagePath": "/satelite/normal/santa-fe/12.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-12-31T15%3A00%3A00Z"
         }
       ],
       "latest": {
@@ -634,96 +238,6 @@
       },
       "normals": [
         {
-          "month": 1,
-          "medianCm": 323,
-          "date": "12/01/2018",
-          "dateIso": "2018-01-12",
-          "heightCm": 336,
-          "imagePath": "/satelite/normal/parana/01.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-01-12T15%3A00%3A00Z"
-        },
-        {
-          "month": 2,
-          "medianCm": 344,
-          "date": "06/02/2024",
-          "dateIso": "2024-02-06",
-          "heightCm": 333,
-          "imagePath": "/satelite/normal/parana/02.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-02-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 3,
-          "medianCm": 336,
-          "date": "13/03/2023",
-          "dateIso": "2023-03-13",
-          "heightCm": 348,
-          "imagePath": "/satelite/normal/parana/03.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-03-13T15%3A00%3A00Z"
-        },
-        {
-          "month": 4,
-          "medianCm": 340,
-          "date": "19/04/2023",
-          "dateIso": "2023-04-19",
-          "heightCm": 326,
-          "imagePath": "/satelite/normal/parana/04.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-04-19T15%3A00%3A00Z"
-        },
-        {
-          "month": 5,
-          "medianCm": 339,
-          "date": "19/05/2024",
-          "dateIso": "2024-05-19",
-          "heightCm": 329,
-          "imagePath": "/satelite/normal/parana/05.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-05-19T15%3A00%3A00Z"
-        },
-        {
-          "month": 6,
-          "medianCm": 298,
-          "date": "10/06/2018",
-          "dateIso": "2018-06-10",
-          "heightCm": 290,
-          "imagePath": "/satelite/normal/parana/06.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-06-10T15%3A00%3A00Z"
-        },
-        {
-          "month": 7,
-          "medianCm": 277,
-          "date": "11/07/2025",
-          "dateIso": "2025-07-11",
-          "heightCm": 265,
-          "imagePath": "/satelite/normal/parana/07.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-07-11T15%3A00%3A00Z"
-        },
-        {
-          "month": 8,
-          "medianCm": 258,
-          "date": "12/08/2019",
-          "dateIso": "2019-08-12",
-          "heightCm": 248,
-          "imagePath": "/satelite/normal/parana/08.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-08-12T15%3A00%3A00Z"
-        },
-        {
-          "month": 9,
-          "medianCm": 214,
-          "date": "27/09/2023",
-          "dateIso": "2023-09-27",
-          "heightCm": 226,
-          "imagePath": "/satelite/normal/parana/09.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-09-27T15%3A00%3A00Z"
-        },
-        {
-          "month": 10,
-          "medianCm": 248,
-          "date": "31/10/2025",
-          "dateIso": "2025-10-31",
-          "heightCm": 254,
-          "imagePath": "/satelite/normal/parana/10.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-10-31T15%3A00%3A00Z"
-        },
-        {
           "month": 11,
           "medianCm": 315,
           "date": "30/11/2022",
@@ -731,15 +245,6 @@
           "heightCm": 306,
           "imagePath": "/satelite/normal/parana/11.jpg",
           "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2022-11-30T15%3A00%3A00Z"
-        },
-        {
-          "month": 12,
-          "medianCm": 287,
-          "date": "31/12/2025",
-          "dateIso": "2025-12-31",
-          "heightCm": 298,
-          "imagePath": "/satelite/normal/parana/12.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-61.0%2C-31.95%2C-60.2%2C-31.4&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-12-31T15%3A00%3A00Z"
         }
       ],
       "latest": {
@@ -777,96 +282,6 @@
       },
       "normals": [
         {
-          "month": 1,
-          "medianCm": 326,
-          "date": "16/01/2018",
-          "dateIso": "2018-01-16",
-          "heightCm": 340,
-          "imagePath": "/satelite/normal/rosario/01.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-01-16T15%3A00%3A00Z"
-        },
-        {
-          "month": 2,
-          "medianCm": 362,
-          "date": "09/02/2024",
-          "dateIso": "2024-02-09",
-          "heightCm": 358,
-          "imagePath": "/satelite/normal/rosario/02.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-02-09T15%3A00%3A00Z"
-        },
-        {
-          "month": 3,
-          "medianCm": 346,
-          "date": "31/03/2023",
-          "dateIso": "2023-03-31",
-          "heightCm": 336,
-          "imagePath": "/satelite/normal/rosario/03.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-03-31T15%3A00%3A00Z"
-        },
-        {
-          "month": 4,
-          "medianCm": 346,
-          "date": "19/04/2023",
-          "dateIso": "2023-04-19",
-          "heightCm": 338,
-          "imagePath": "/satelite/normal/rosario/04.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-04-19T15%3A00%3A00Z"
-        },
-        {
-          "month": 5,
-          "medianCm": 357,
-          "date": "06/05/2019",
-          "dateIso": "2019-05-06",
-          "heightCm": 364,
-          "imagePath": "/satelite/normal/rosario/05.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-05-06T15%3A00%3A00Z"
-        },
-        {
-          "month": 6,
-          "medianCm": 319,
-          "date": "15/06/2018",
-          "dateIso": "2018-06-15",
-          "heightCm": 304,
-          "imagePath": "/satelite/normal/rosario/06.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-06-15T15%3A00%3A00Z"
-        },
-        {
-          "month": 7,
-          "medianCm": 295,
-          "date": "18/06/2018",
-          "dateIso": "2018-06-18",
-          "heightCm": 287,
-          "imagePath": "/satelite/normal/rosario/07.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2018-06-18T15%3A00%3A00Z"
-        },
-        {
-          "month": 8,
-          "medianCm": 280,
-          "date": "16/08/2019",
-          "dateIso": "2019-08-16",
-          "heightCm": 271,
-          "imagePath": "/satelite/normal/rosario/08.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2019-08-16T15%3A00%3A00Z"
-        },
-        {
-          "month": 9,
-          "medianCm": 228,
-          "date": "30/09/2023",
-          "dateIso": "2023-09-30",
-          "heightCm": 235,
-          "imagePath": "/satelite/normal/rosario/09.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-09-30T15%3A00%3A00Z"
-        },
-        {
-          "month": 10,
-          "medianCm": 250,
-          "date": "31/10/2025",
-          "dateIso": "2025-10-31",
-          "heightCm": 248,
-          "imagePath": "/satelite/normal/rosario/10.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2025-10-31T15%3A00%3A00Z"
-        },
-        {
           "month": 11,
           "medianCm": 323,
           "date": "09/11/2023",
@@ -874,15 +289,6 @@
           "heightCm": 335,
           "imagePath": "/satelite/normal/rosario/11.jpg",
           "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2023-11-09T15%3A00%3A00Z"
-        },
-        {
-          "month": 12,
-          "medianCm": 296,
-          "date": "30/12/2024",
-          "dateIso": "2024-12-30",
-          "heightCm": 281,
-          "imagePath": "/satelite/normal/rosario/12.jpg",
-          "worldviewUrl": "https://worldview.earthdata.nasa.gov/?v=-60.9%2C-33.15%2C-60.1%2C-32.6&l=MODIS_Terra_CorrectedReflectance_TrueColor&t=2024-12-30T15%3A00%3A00Z"
         }
       ],
       "latest": {

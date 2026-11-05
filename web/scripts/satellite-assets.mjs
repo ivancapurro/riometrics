@@ -474,6 +474,8 @@ export function manifestCityForLayout(layout) {
     bbox: layout.bbox,
     pins: layout.pins,
     riverLabelAt: layout.riverLabelAt,
+    latest: null,
+    normals: [],
   };
 }
 
@@ -492,9 +494,10 @@ export async function writeManifest(manifest) {
 
 export async function main() {
   const todayIso = new Date().toISOString().slice(0, 10);
+  const referenceMonth = monthFromDate(todayIso);
   const existing = await readManifestIfExists();
   const manifest = existing ?? {
-    referenceMonth: SATELLITE_REFERENCE_MONTH,
+    referenceMonth,
     cities: SATELLITE_LAYOUTS.map(manifestCityForLayout),
   };
 
@@ -513,45 +516,31 @@ export async function main() {
     const city =
       manifest.cities.find((item) => item.slug === layout.slug) ?? manifestCityForLayout(layout);
     const observations = observationsBySlug.get(layout.slug);
-    const observedRows = observations ?? [];
+    if (observations === null) {
+      city.latest = null;
+      city.normals = [];
+      nextCities.push(city);
+      continue;
+    }
+
+    const observedRows = observations;
     const heightsByDate = dailyHeightsByDate(observedRows);
-    let latest = city.latest ?? null;
-
-    if ((city.normals ?? []).length === 0 && observations !== null) {
-      const medians = medianByMonth(
-        observedRows.filter((row) => Number(row.date.slice(0, 4)) <= SATELLITE_NORMAL_END_YEAR),
-      );
-      const computedNormals = [];
-      for (let month = 1; month <= SATELLITE_NORMAL_MONTHS; month += 1) {
-        const medianCm = medians.get(month);
-        if (medianCm === undefined) {
-          throw new Error(`Missing median for month ${month} and city ${layout.slug}`);
-        }
-        const selection = await selectNormalReference({ layout, heightsByDate, month, medianCm });
-        computedNormals.push(selection);
-      }
-      city.normals = computedNormals;
-    }
-
-    if (observations !== null) {
-      try {
-        latest = await selectLatestReference({ layout, heightsByDate, todayIso });
-        city.latest = latest;
-      } catch (error) {
-        console.warn(`Keeping backup latest image for ${layout.slug}:`, error.message);
-      }
-    } else if (latest !== null) {
-      console.warn(
-        `Keeping backup latest image for ${layout.slug} because observations are unavailable`,
-      );
-    } else {
-      throw new Error(`No latest image could be refreshed for ${layout.slug}`);
-    }
+    const medians = medianByMonth(
+      observedRows.filter((row) => Number(row.date.slice(0, 4)) <= SATELLITE_NORMAL_END_YEAR),
+    );
+    const medianCm = medians.get(referenceMonth) ?? null;
+    city.latest = await selectLatestReference({ layout, heightsByDate, todayIso });
+    city.normals =
+      medianCm === null
+        ? []
+        : [
+            await selectNormalReference({ layout, heightsByDate, month: referenceMonth, medianCm }),
+          ].filter((entry) => entry !== null);
 
     nextCities.push(city);
   }
 
-  manifest.referenceMonth = manifest.referenceMonth ?? SATELLITE_REFERENCE_MONTH;
+  manifest.referenceMonth = referenceMonth;
   manifest.cities = nextCities;
   await writeManifest(manifest);
 }
@@ -560,58 +549,35 @@ async function selectNormalReference({ layout, heightsByDate, month, medianCm })
   const candidates = buildNormalCandidates({ heightsByDate, month, medianCm });
   const imagePath = `/satelite/normal/${layout.slug}/${String(month).padStart(2, "0")}.jpg`;
   const publicPath = getPublicSatellitePath(imagePath);
-  const orderedCandidates = [
-    ...candidates.sameMonth,
-    ...candidates.previousMonth,
-    ...candidates.nextMonth,
-  ];
-  let fallbackCandidate = null;
-  for (const candidate of orderedCandidates) {
-    try {
-      const cloudy = await isCloudySnapshot(layout, candidate.date);
-      if (!cloudy) {
-        await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
-        return {
-          month,
-          medianCm,
-          date: formatDate(candidate.date),
-          dateIso: candidate.date,
-          heightCm: candidate.heightCm,
-          imagePath,
-          worldviewUrl: worldviewPageUrl(layout.bbox, candidate.date),
-        };
+  for (const group of [candidates.sameMonth, candidates.previousMonth, candidates.nextMonth]) {
+    for (const candidate of group) {
+      try {
+        const cloudy = await isCloudySnapshot(layout, candidate.date);
+        if (!cloudy) {
+          await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
+          return {
+            month,
+            medianCm,
+            date: formatDate(candidate.date),
+            dateIso: candidate.date,
+            heightCm: candidate.heightCm,
+            imagePath,
+            worldviewUrl: worldviewPageUrl(layout.bbox, candidate.date),
+          };
+        }
+      } catch (error) {
+        console.warn(
+          `Skipping normal candidate for ${layout.slug} month ${month} on ${candidate.date}:`,
+          error.message,
+        );
       }
-      if (fallbackCandidate === null) {
-        fallbackCandidate = candidate;
-      }
-    } catch (error) {
-      console.warn(
-        `Skipping normal candidate for ${layout.slug} month ${month} on ${candidate.date}:`,
-        error.message,
-      );
     }
   }
-  if (fallbackCandidate === null) {
-    throw new Error(`No normal candidate found for ${layout.slug} month ${month}`);
-  }
-  await downloadFile(worldviewSnapshotUrl(layout.bbox, fallbackCandidate.date), publicPath);
-  console.warn(
-    `Normal image for ${layout.slug} month ${month} has clouds; using the most recent available candidate`,
-  );
-  return {
-    month,
-    medianCm,
-    date: formatDate(fallbackCandidate.date),
-    dateIso: fallbackCandidate.date,
-    heightCm: fallbackCandidate.heightCm,
-    imagePath,
-    worldviewUrl: worldviewPageUrl(layout.bbox, fallbackCandidate.date),
-  };
+  return null;
 }
 
 export async function selectLatestReference({ layout, heightsByDate, todayIso }) {
   const dates = datesForLatestWindow(todayIso, 10);
-  let fallbackCandidate = null;
   const imagePath = `/satelite/latest/${layout.slug}.png`;
   const publicPath = getPublicSatellitePath(imagePath);
   for (const date of dates) {
@@ -632,28 +598,11 @@ export async function selectLatestReference({ layout, heightsByDate, todayIso })
           worldviewUrl: worldviewPageUrl(layout.bbox, date),
         };
       }
-      if (fallbackCandidate === null) {
-        fallbackCandidate = {
-          date: formatDate(date),
-          dateIso: date,
-          heightCm,
-          cloudy,
-          imagePath,
-          worldviewUrl: worldviewPageUrl(layout.bbox, date),
-        };
-      }
     } catch (error) {
       console.warn(`Failed to refresh latest image for ${layout.slug} on ${date}:`, error.message);
     }
   }
-  if (fallbackCandidate !== null) {
-    await downloadFile(worldviewSnapshotUrl(layout.bbox, fallbackCandidate.dateIso), publicPath);
-    console.warn(
-      `Latest image for ${layout.slug} is cloudy; using the most recent available candidate`,
-    );
-    return fallbackCandidate;
-  }
-  throw new Error(`No latest image could be refreshed for ${layout.slug}`);
+  return null;
 }
 
 async function isCloudySnapshot(layout, dateIso) {

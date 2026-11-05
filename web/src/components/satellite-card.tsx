@@ -51,46 +51,58 @@ type SatelliteBodyProps = {
 };
 
 function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
-  if (failures.latest && failures.normal) {
-    return (
-      <p className="satellite-card-error" data-testid="satellite-error-all">
-        {SATELLITE_ALL_ERROR_TEXT}
-      </p>
-    );
-  }
   return (
     <>
       <p className="satellite-card-lead">{view.lead}</p>
       <SatelliteCompare view={view} failures={failures} onImageError={onImageError} />
-      <SatelliteLabels view={view} />
-      <SatelliteFooter view={view} />
+      <SatelliteLabels view={view} failures={failures} />
+      {view.latest !== null && view.normal !== null ? <SatelliteFooter view={view} /> : null}
     </>
   );
 }
 
-function SatelliteLabels({ view }: { view: SatelliteView }) {
+function SatelliteLabels({ view, failures }: { view: SatelliteView; failures: SatelliteFailures }) {
   return (
     <div className="satellite-labels">
-      <SideLabel side="latest" image={view.latest} />
-      <SideLabel side="normal" image={view.normal} />
+      <SideLabel side="latest" image={view.latest} failed={failures.latest} />
+      <SideLabel side="normal" image={view.normal} failed={failures.normal} />
     </div>
   );
 }
 
-function SideLabel({ side, image }: { side: SatelliteSide; image: SatelliteImageView }) {
+function SideLabel({
+  side,
+  image,
+  failed,
+}: {
+  side: SatelliteSide;
+  image: SatelliteImageView | null;
+  failed: boolean;
+}) {
   return (
     <div className={`satellite-label satellite-label-${side}`}>
-      <p className="satellite-label-title">{image.title}</p>
-      <p className="satellite-label-summary">
-        <a href={image.worldviewUrl} target="_blank" rel="noopener noreferrer">
-          {image.summary}
-        </a>
-      </p>
+      {image === null || failed ? (
+        <p className="satellite-label-summary satellite-label-warning">
+          {SATELLITE_ALL_ERROR_TEXT}
+        </p>
+      ) : (
+        <>
+          <p className="satellite-label-title">{image.title}</p>
+          <p className="satellite-label-summary">
+            <a href={image.worldviewUrl} target="_blank" rel="noopener noreferrer">
+              {image.summary}
+            </a>
+          </p>
+        </>
+      )}
     </div>
   );
 }
 
 function SatelliteFooter({ view }: { view: SatelliteView }) {
+  if (view.normalMonthLabel === null || view.normalMedianText === null) {
+    return null;
+  }
   return (
     <p className="satellite-attribution">
       {satelliteFooterText(view.normalMonthLabel, view.normalMedianText, view.seriesId)}
