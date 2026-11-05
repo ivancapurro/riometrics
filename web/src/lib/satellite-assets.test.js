@@ -99,6 +99,12 @@ const CLOUDY_PNG = createPngBuffer(4, 4, [
   [236, 236, 236, 255],
   [233, 233, 233, 255],
 ]);
+const REAL_CLOUDY_FIXTURE = fileURLToPath(
+  new URL("../test/fixtures/paso-worldview-cloudy.png", import.meta.url),
+);
+const REAL_CLEAR_FIXTURE = fileURLToPath(
+  new URL("../test/fixtures/paso-worldview-clear.png", import.meta.url),
+);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -175,6 +181,14 @@ describe("the cloud detector", () => {
     expect(whiteFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(cloudyFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
+  });
+
+  test("real satellite fixtures exercise the cloud threshold", async () => {
+    const cloudyFraction = cloudFractionFromImageBytes(await readFile(REAL_CLOUDY_FIXTURE));
+    const clearFraction = cloudFractionFromImageBytes(await readFile(REAL_CLEAR_FIXTURE));
+
+    expect(cloudyFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
+    expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
   });
 });
 
