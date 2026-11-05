@@ -143,7 +143,7 @@ export const SATELLITE_SOURCES_LINE =
   "Imágenes satelitales: NASA Worldview, capa MODIS Terra Corrected Reflectance (True Color). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Alturas: INA.";
 export const SATELLITE_IMAGE_WIDTH = 712;
 export const SATELLITE_IMAGE_HEIGHT = 488;
-export const SATELLITE_IMAGE_MAX_BYTES = 100_000;
+export const SATELLITE_IMAGE_MAX_BYTES = 250_000;
 export const SATELLITE_SPLIT_MIN_PERCENT = 0;
 export const SATELLITE_SPLIT_MAX_PERCENT = 100;
 export const SATELLITE_SPLIT_START_PERCENT = 50;

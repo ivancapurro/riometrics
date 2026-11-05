@@ -79,7 +79,7 @@ describe("the view of a city", () => {
     const view = satelliteViewFor(requireCity("paso-de-la-patria"));
 
     expect(view?.latest.alt).toBe(
-      `Imagen de satélite del río Paraná en Paso de la Patria y Corrientes, ${view?.latest.date}. Altura en Paso de la Patria: 7,27${NBSP}m.`,
+      `Imagen de satélite del río Paraná en Paso de la Patria y Corrientes, ${view?.latest.date}. Altura en Paso de la Patria: 7,20${NBSP}m.`,
     );
     expect(view?.normal.alt).toContain(`Altura en Paso de la Patria: 3,78${NBSP}m.`);
   });

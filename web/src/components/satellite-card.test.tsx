@@ -83,14 +83,14 @@ describe("the comparator markup", () => {
     const latest = imageIn(container, "latest");
     const normal = imageIn(container, "normal");
 
-    expect(latest?.getAttribute("src")).toBe("/satelite/latest/paso-de-la-patria.jpg");
+    expect(latest?.getAttribute("src")).toBe("/satelite/latest/paso-de-la-patria.png");
     expect(normal?.getAttribute("src")).toBe("/satelite/normal/paso-de-la-patria/11.jpg");
     for (const image of [latest, normal]) {
       expect(image?.getAttribute("width")).toBe("712");
       expect(image?.getAttribute("height")).toBe("488");
       expect(image?.getAttribute("loading")).toBe("lazy");
     }
-    expect(latest?.alt).toContain(`Altura en Paso de la Patria: 7,27${NBSP}m.`);
+    expect(latest?.alt).toContain(`Altura en Paso de la Patria: 7,20${NBSP}m.`);
   });
 
   test("the labels show the title above the linked date and height", () => {

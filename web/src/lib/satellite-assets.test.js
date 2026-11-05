@@ -44,26 +44,51 @@ function chunkPng(type, data) {
   return Buffer.concat([length, chunkType, data, crc]);
 }
 
-function createSolidPngBuffer([red, green, blue, alpha]) {
+function createPngBuffer(width, height, pixels) {
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(1, 0);
-  ihdr.writeUInt32BE(1, 4);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
-  const raw = Buffer.from([0, red, green, blue, alpha]);
+  const row = [];
+  for (let index = 0; index < pixels.length; index += 1) {
+    if (index % width === 0) {
+      row.push(0);
+    }
+    const [red, green, blue, alpha] = pixels[index];
+    row.push(red, green, blue, alpha);
+  }
   return Buffer.concat([
     PNG_SIGNATURE,
     chunkPng("IHDR", ihdr),
-    chunkPng("IDAT", deflateSync(raw)),
+    chunkPng("IDAT", deflateSync(Buffer.from(row))),
     chunkPng("IEND", Buffer.alloc(0)),
   ]);
 }
 
-const WHITE_PNG = createSolidPngBuffer([255, 255, 255, 255]);
-const CLEAR_PNG = createSolidPngBuffer([24, 96, 48, 255]);
+const WHITE_PNG = createPngBuffer(1, 1, [[255, 255, 255, 255]]);
+const CLEAR_PNG = createPngBuffer(1, 1, [[24, 96, 48, 255]]);
+const CLOUDY_PNG = createPngBuffer(4, 4, [
+  [248, 248, 248, 255],
+  [244, 244, 244, 255],
+  [238, 238, 238, 255],
+  [235, 235, 235, 255],
+  [242, 242, 242, 255],
+  [246, 246, 246, 255],
+  [241, 241, 241, 255],
+  [239, 239, 239, 255],
+  [250, 250, 250, 255],
+  [249, 249, 249, 255],
+  [15, 120, 68, 255],
+  [243, 243, 243, 255],
+  [247, 247, 247, 255],
+  [240, 240, 240, 255],
+  [236, 236, 236, 255],
+  [233, 233, 233, 255],
+]);
 
 describe("the median helpers", () => {
   test("the month median keeps the middle value or averages the two in the center", () => {
@@ -124,9 +149,11 @@ describe("the cloud detector", () => {
   test("a white PNG fixture is cloudy and a colored one is clear", () => {
     const whiteFraction = cloudFractionFromImageBytes(WHITE_PNG);
     const clearFraction = cloudFractionFromImageBytes(CLEAR_PNG);
+    const cloudyFraction = cloudFractionFromImageBytes(CLOUDY_PNG);
 
     expect(whiteFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
     expect(clearFraction).toBeLessThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
+    expect(cloudyFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
   });
 });
 

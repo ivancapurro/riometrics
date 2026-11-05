@@ -7,6 +7,8 @@ import { inflateSync } from "node:zlib";
 export const SATELLITE_LAYER = "MODIS_Terra_CorrectedReflectance_TrueColor";
 export const SATELLITE_IMAGE_WIDTH = 712;
 export const SATELLITE_IMAGE_HEIGHT = 488;
+export const SATELLITE_CLOUD_SAMPLE_WIDTH = 128;
+export const SATELLITE_CLOUD_SAMPLE_HEIGHT = 88;
 export const SATELLITE_TIMEOUT_MS = 15_000;
 export const SATELLITE_WHITE_PIXEL_THRESHOLD = 0.25;
 export const SATELLITE_NORMAL_START_YEAR = 2015;
@@ -123,22 +125,16 @@ export function worldviewPageUrl(bbox, dateIso) {
   return url.toString();
 }
 
-export function worldviewSnapshotUrl(bbox, dateIso) {
+export function worldviewSnapshotUrl(bbox, dateIso, format = "image/png") {
   const url = new URL("https://wvs.earthdata.nasa.gov/api/v1/snapshot");
   url.searchParams.set("REQUEST", "GetSnapshot");
   url.searchParams.set("LAYERS", SATELLITE_LAYER);
   url.searchParams.set("CRS", "EPSG:4326");
   url.searchParams.set("BBOX", `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`);
-  url.searchParams.set("FORMAT", "image/jpeg");
+  url.searchParams.set("FORMAT", format);
   url.searchParams.set("WIDTH", String(SATELLITE_IMAGE_WIDTH));
   url.searchParams.set("HEIGHT", String(SATELLITE_IMAGE_HEIGHT));
   url.searchParams.set("TIME", dateIso);
-  return url.toString();
-}
-
-export function worldviewSnapshotPngUrl(bbox, dateIso) {
-  const url = new URL(worldviewSnapshotUrl(bbox, dateIso));
-  url.searchParams.set("FORMAT", "image/png");
   return url.toString();
 }
 
@@ -203,8 +199,15 @@ export function cloudFractionFromPixels(pixels) {
 }
 
 export function cloudFractionFromImageBytes(imageBytes) {
-  const raw = decodePngToRgb(imageBytes);
-  return cloudFractionFromPixels(raw);
+  const { pixels, width, height } = decodePngToRgb(imageBytes);
+  const sampledPixels = scaleRgbImage(
+    pixels,
+    width,
+    height,
+    SATELLITE_CLOUD_SAMPLE_WIDTH,
+    SATELLITE_CLOUD_SAMPLE_HEIGHT,
+  );
+  return cloudFractionFromPixels(sampledPixels);
 }
 
 export async function cloudFractionFromImageFile(imagePath) {
@@ -422,7 +425,38 @@ export function decodePngToRgb(bytes) {
     previousRow.set(currentRow);
   }
 
-  return new Uint8Array(rgb);
+  return { pixels: new Uint8Array(rgb), width, height };
+}
+
+export function scaleRgbImage(pixels, sourceWidth, sourceHeight, targetWidth, targetHeight) {
+  const scaled = Buffer.alloc(targetWidth * targetHeight * 3);
+  const xRatio = sourceWidth / targetWidth;
+  const yRatio = sourceHeight / targetHeight;
+
+  for (let targetY = 0; targetY < targetHeight; targetY += 1) {
+    const sourceY = (targetY + 0.5) * yRatio - 0.5;
+    const y0 = clamp(Math.floor(sourceY), 0, sourceHeight - 1);
+    const y1 = clamp(y0 + 1, 0, sourceHeight - 1);
+    const yBlend = sourceY - y0;
+    for (let targetX = 0; targetX < targetWidth; targetX += 1) {
+      const sourceX = (targetX + 0.5) * xRatio - 0.5;
+      const x0 = clamp(Math.floor(sourceX), 0, sourceWidth - 1);
+      const x1 = clamp(x0 + 1, 0, sourceWidth - 1);
+      const xBlend = sourceX - x0;
+      const targetIndex = (targetY * targetWidth + targetX) * 3;
+      const topLeft = pixelAt(pixels, sourceWidth, x0, y0);
+      const topRight = pixelAt(pixels, sourceWidth, x1, y0);
+      const bottomLeft = pixelAt(pixels, sourceWidth, x0, y1);
+      const bottomRight = pixelAt(pixels, sourceWidth, x1, y1);
+      for (let channel = 0; channel < 3; channel += 1) {
+        const top = topLeft[channel] + (topRight[channel] - topLeft[channel]) * xBlend;
+        const bottom = bottomLeft[channel] + (bottomRight[channel] - bottomLeft[channel]) * xBlend;
+        scaled[targetIndex + channel] = Math.round(top + (bottom - top) * yBlend);
+      }
+    }
+  }
+
+  return new Uint8Array(scaled);
 }
 
 export function findCandidateMonthEntries(observations, month, medianCm) {
@@ -582,7 +616,7 @@ async function selectLatestReference({ layout, heightsByDate, todayIso }) {
     if (heightCm === undefined) {
       continue;
     }
-    const imagePath = `/satelite/latest/${layout.slug}.jpg`;
+    const imagePath = `/satelite/latest/${layout.slug}.png`;
     const publicPath = getPublicSatellitePath(imagePath);
     try {
       const cloudy = await isCloudySnapshot(layout, date);
@@ -622,8 +656,17 @@ async function selectLatestReference({ layout, heightsByDate, todayIso }) {
 }
 
 async function isCloudySnapshot(layout, dateIso) {
-  const raw = await fetchBytes(worldviewSnapshotPngUrl(layout.bbox, dateIso));
+  const raw = await fetchBytes(worldviewSnapshotUrl(layout.bbox, dateIso));
   return cloudFractionFromImageBytes(raw) > SATELLITE_WHITE_PIXEL_THRESHOLD;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function pixelAt(pixels, width, x, y) {
+  const index = (y * width + x) * 3;
+  return [pixels[index], pixels[index + 1], pixels[index + 2]];
 }
 
 function getPngChannelCount(colorType) {

@@ -33,7 +33,7 @@ describe("the generated satellite manifest", () => {
     for (const city of SATELLITE_CITIES) {
       expect(city.normals).toHaveLength(12);
       expect(city.latest.cloudy).toBeTypeOf("boolean");
-      expect(city.latest.imagePath).toBe(`/satelite/latest/${city.slug}.jpg`);
+      expect(city.latest.imagePath).toBe(`/satelite/latest/${city.slug}.png`);
       expect(city.normals.map((normal) => normal.imagePath)).toEqual(
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
           (month) => `/satelite/normal/${city.slug}/${String(month).padStart(2, "0")}.jpg`,
@@ -57,7 +57,7 @@ describe("the generated satellite manifest", () => {
 });
 
 describe("the images in public", () => {
-  test("every satelite JPEG exists and stays below the size cap", () => {
+  test("every satelite asset exists and stays below the size cap", () => {
     expect(allImages().map((shot) => shot.imagePath)).toHaveLength(78);
     for (const shot of allImages()) {
       expect(statSync(publicFile(shot.imagePath)).isFile()).toBe(true);
