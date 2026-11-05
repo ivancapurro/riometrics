@@ -253,8 +253,6 @@ export function dailyHeightsByDate(observations) {
 
 export function buildNormalCandidates({ heightsByDate, medianCm, month }) {
   const sameMonth = [];
-  const previousMonth = [];
-  const nextMonth = [];
   for (const [date, heightCm] of heightsByDate.entries()) {
     const currentMonth = monthFromDate(date);
     const year = Number(date.slice(0, 4));
@@ -267,36 +265,15 @@ export function buildNormalCandidates({ heightsByDate, medianCm, month }) {
     }
     if (currentMonth === month) {
       sameMonth.push({ date, heightCm });
-      continue;
-    }
-    if (currentMonth === previousMonthNumber(month)) {
-      previousMonth.push({ date, heightCm });
-      continue;
-    }
-    if (currentMonth === nextMonthNumber(month)) {
-      nextMonth.push({ date, heightCm });
     }
   }
   sameMonth.sort((left, right) => right.date.localeCompare(left.date));
-  previousMonth.sort((left, right) => right.date.localeCompare(left.date));
-  nextMonth.sort((left, right) => right.date.localeCompare(left.date));
-  return { sameMonth, previousMonth, nextMonth };
-}
-
-export function previousMonthNumber(month) {
-  return month === 1 ? 12 : month - 1;
-}
-
-export function nextMonthNumber(month) {
-  return month === 12 ? 1 : month + 1;
+  return { sameMonth };
 }
 
 export function chooseNormalCandidate(candidates) {
-  const orderedGroups = [candidates.sameMonth, candidates.previousMonth, candidates.nextMonth];
-  for (const group of orderedGroups) {
-    if (group.length > 0) {
-      return group[0];
-    }
+  if (candidates.sameMonth.length > 0) {
+    return candidates.sameMonth[0];
   }
   return null;
 }
@@ -495,8 +472,7 @@ export async function main() {
   for (const layout of SATELLITE_LAYOUTS) {
     try {
       observationsBySlug.set(layout.slug, await loadObservations(layout.seriesId, todayIso));
-    } catch (error) {
-      console.warn(`Keeping backup satellite data for ${layout.slug}:`, error.message);
+    } catch (_error) {
       observationsBySlug.set(layout.slug, null);
     }
   }
@@ -537,30 +513,25 @@ export async function main() {
 
 async function selectNormalReference({ layout, heightsByDate, month, medianCm }) {
   const candidates = buildNormalCandidates({ heightsByDate, month, medianCm });
-  const imagePath = `/satelite/normal/${layout.slug}/${String(month).padStart(2, "0")}.jpg`;
+  const imagePath = `/satelite/normal/${layout.slug}/${String(month).padStart(2, "0")}.png`;
   const publicPath = getPublicSatellitePath(imagePath);
-  for (const group of [candidates.sameMonth, candidates.previousMonth, candidates.nextMonth]) {
-    for (const candidate of group) {
-      try {
-        const cloudy = await isCloudySnapshot(layout, candidate.date);
-        if (!cloudy) {
-          await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
-          return {
-            month,
-            medianCm,
-            date: formatDate(candidate.date),
-            dateIso: candidate.date,
-            heightCm: candidate.heightCm,
-            imagePath,
-            worldviewUrl: worldviewPageUrl(layout.bbox, candidate.date),
-          };
-        }
-      } catch (error) {
-        console.warn(
-          `Skipping normal candidate for ${layout.slug} month ${month} on ${candidate.date}:`,
-          error.message,
-        );
+  for (const candidate of candidates.sameMonth) {
+    try {
+      const cloudy = await isCloudySnapshot(layout, candidate.date);
+      if (!cloudy) {
+        await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
+        return {
+          month,
+          medianCm,
+          date: formatDate(candidate.date),
+          dateIso: candidate.date,
+          heightCm: candidate.heightCm,
+          imagePath,
+          worldviewUrl: worldviewPageUrl(layout.bbox, candidate.date),
+        };
       }
+    } catch {
+      return null;
     }
   }
   return null;

@@ -123,33 +123,15 @@ describe("the median helpers", () => {
 });
 
 describe("the normal selection helpers", () => {
-  test("same-month candidates win over the neighbor month when they fit the median", () => {
+  test("same-month candidates win when they fit the median", () => {
     const candidates = buildNormalCandidates({
-      heightsByDate: new Map([
-        ["2025-11-28", 378],
-        ["2025-10-19", 371],
-      ]),
+      heightsByDate: new Map([["2025-11-28", 378]]),
       month: 11,
       medianCm: 374,
     });
 
     expect(candidates.sameMonth.map((candidate) => candidate.date)).toEqual(["2025-11-28"]);
-    expect(candidates.previousMonth.map((candidate) => candidate.date)).toEqual(["2025-10-19"]);
     expect(chooseNormalCandidate(candidates)?.date).toBe("2025-11-28");
-  });
-
-  test("the neighbor month is used when the target month has no candidate", () => {
-    const candidates = buildNormalCandidates({
-      heightsByDate: new Map([
-        ["2025-10-19", 371],
-        ["2025-09-03", 390],
-      ]),
-      month: 11,
-      medianCm: 374,
-    });
-
-    expect(candidates.sameMonth).toEqual([]);
-    expect(chooseNormalCandidate(candidates)?.date).toBe("2025-10-19");
   });
 });
 

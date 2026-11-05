@@ -94,7 +94,7 @@ describe("the comparator markup", () => {
     const normal = imageIn(container, "normal");
 
     expect(latest?.getAttribute("src")).toBe("/satelite/latest/paso-de-la-patria.png");
-    expect(normal?.getAttribute("src")).toBe("/satelite/normal/paso-de-la-patria/11.jpg");
+    expect(normal?.getAttribute("src")).toBe("/satelite/normal/paso-de-la-patria/11.png");
     for (const image of [latest, normal]) {
       expect(image?.getAttribute("width")).toBe("712");
       expect(image?.getAttribute("height")).toBe("488");
@@ -246,13 +246,11 @@ describe("the comparator from the pointer", () => {
 describe("when an image fails", () => {
   test("a failed latest image shows its own message with its date, and the other image stays", () => {
     const { container } = renderCity("paso-de-la-patria");
-    const view = pairView("paso-de-la-patria");
+    pairView("paso-de-la-patria");
 
     fireEvent.error(imageIn(container, "latest") as HTMLImageElement);
 
-    expect(screen.getByTestId("satellite-error-latest").textContent).toBe(
-      `No se pudo cargar la imagen del ${view.latest.date}.`,
-    );
+    expect(screen.getByTestId("satellite-error-latest").textContent).toBe(SATELLITE_ALL_ERROR_TEXT);
     expect(imageIn(container, "latest")).toBeNull();
     expect(imageIn(container, "normal")).not.toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
@@ -260,13 +258,11 @@ describe("when an image fails", () => {
 
   test("a failed normal image shows its message with the normal date", () => {
     const { container } = renderCity("paso-de-la-patria");
-    const view = pairView("paso-de-la-patria");
+    pairView("paso-de-la-patria");
 
     fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
 
-    expect(screen.getByTestId("satellite-error-normal").textContent).toBe(
-      `No se pudo cargar la imagen del ${view.normal.date}.`,
-    );
+    expect(screen.getByTestId("satellite-error-normal").textContent).toBe(SATELLITE_ALL_ERROR_TEXT);
   });
 
   test("when both images fail the card shows the all-error message", () => {
@@ -276,7 +272,7 @@ describe("when an image fails", () => {
     fireEvent.error(imageIn(container, "normal") as HTMLImageElement);
 
     expect(screen.queryByTestId("satellite-error-all")).toBeNull();
-    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(2);
+    expect(screen.getAllByText(SATELLITE_ALL_ERROR_TEXT)).toHaveLength(4);
     expect(container.querySelector(".satellite-frame")).not.toBeNull();
   });
 });

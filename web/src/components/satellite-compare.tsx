@@ -1,5 +1,5 @@
 import {
-  SATELLITE_IMAGE_ERROR_LEAD,
+  SATELLITE_ALL_ERROR_TEXT,
   SATELLITE_IMAGE_HEIGHT,
   SATELLITE_IMAGE_WIDTH,
   SATELLITE_SPLIT_MAX_PERCENT,
@@ -103,9 +103,9 @@ type SatelliteLayerProps = {
 function SatelliteLayer({ side, image, failed, onError }: SatelliteLayerProps) {
   return (
     <div className={`satellite-layer satellite-layer-${side}`}>
-      {image === null ? null : failed ? (
+      {image === null || failed ? (
         <p className="satellite-error" data-testid={`satellite-error-${side}`}>
-          {`${SATELLITE_IMAGE_ERROR_LEAD} ${image.date}.`}
+          {SATELLITE_ALL_ERROR_TEXT}
         </p>
       ) : (
         image !== null && (

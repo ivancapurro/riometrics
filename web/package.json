@@ -7,11 +7,11 @@
   },
   "scripts": {
     "lint": "NEXT_TELEMETRY_DISABLED=1 biome check .",
-    "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && NEXT_TELEMETRY_DISABLED=1 tsc --noEmit",
-    "test": "NEXT_TELEMETRY_DISABLED=1 TZ=Pacific/Kiritimati vitest run",
-    "test:export": "NEXT_TELEMETRY_DISABLED=1 TZ=Pacific/Kiritimati vitest run --config vitest.export.config.ts",
+    "typecheck": "npm run prebuild && NEXT_TELEMETRY_DISABLED=1 next typegen && NEXT_TELEMETRY_DISABLED=1 tsc --noEmit",
+    "test": "npm run prebuild && NEXT_TELEMETRY_DISABLED=1 TZ=Pacific/Kiritimati vitest run",
+    "test:export": "npm run prebuild && NEXT_TELEMETRY_DISABLED=1 TZ=Pacific/Kiritimati vitest run --config vitest.export.config.ts",
     "prebuild": "node scripts/satellite-assets.mjs",
-    "build": "NEXT_TELEMETRY_DISABLED=1 next build"
+    "build": "npm run prebuild && NEXT_TELEMETRY_DISABLED=1 next build"
   },
   "dependencies": {
     "next": "16.4.2",
