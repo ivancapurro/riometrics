@@ -1,4 +1,5 @@
-import manifest from "./satellite-data.generated.json";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export type GeoPoint = {
   lon: number;
@@ -58,6 +59,35 @@ export type SatelliteManifest = {
   cities: readonly SatelliteCityData[];
 };
 
-export const SATELLITE_DATA = manifest as SatelliteManifest;
-export const SATELLITE_REFERENCE_MONTH = SATELLITE_DATA.referenceMonth;
-export const SATELLITE_CITIES = SATELLITE_DATA.cities;
+const EMPTY_MANIFEST: SatelliteManifest = {
+  referenceMonth: 0,
+  cities: [],
+};
+
+export function loadSatelliteManifest(manifestPath = defaultManifestPath()): SatelliteManifest {
+  if (!existsSync(manifestPath)) {
+    return EMPTY_MANIFEST;
+  }
+  try {
+    const raw = readFileSync(manifestPath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<SatelliteManifest> | null;
+    if (parsed === null || typeof parsed !== "object") {
+      return EMPTY_MANIFEST;
+    }
+    return {
+      referenceMonth:
+        typeof parsed.referenceMonth === "number"
+          ? parsed.referenceMonth
+          : EMPTY_MANIFEST.referenceMonth,
+      cities: Array.isArray(parsed.cities)
+        ? (parsed.cities as readonly SatelliteCityData[])
+        : EMPTY_MANIFEST.cities,
+    };
+  } catch {
+    return EMPTY_MANIFEST;
+  }
+}
+
+function defaultManifestPath(): string {
+  return join(process.cwd(), "src/lib/satellite-data.generated.json");
+}

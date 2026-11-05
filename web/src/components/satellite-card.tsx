@@ -1,23 +1,16 @@
 import { useState } from "react";
 
 import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_TITLE } from "../lib/constants";
-import {
-  type SatelliteImageView,
-  type SatelliteView,
-  satelliteFooterText,
-  satelliteViewFor,
-} from "../lib/satellite";
-import type { City } from "../lib/types";
+import { type SatelliteImageView, type SatelliteView, satelliteFooterText } from "../lib/satellite";
 import { SatelliteCompare, type SatelliteFailures, type SatelliteSide } from "./satellite-compare";
 
 const NO_FAILURES: SatelliteFailures = { latest: false, normal: false };
 
 export type SatelliteCardProps = {
-  city: City;
+  view: SatelliteView | null;
 };
 
-export function SatelliteCard({ city }: SatelliteCardProps) {
-  const view = satelliteViewFor(city);
+export function SatelliteCard({ view }: SatelliteCardProps) {
   const [failures, markFailed] = useImageFailures();
   if (view === null) {
     return null;

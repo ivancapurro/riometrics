@@ -10,12 +10,11 @@ import {
   SATELLITE_SUBTITLE,
 } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
-import {
-  SATELLITE_CITIES,
-  SATELLITE_REFERENCE_MONTH,
-  type SatelliteCityData,
-  type SatelliteLatestReference,
-  type SatelliteNormalReference,
+import type {
+  SatelliteCityData,
+  SatelliteLatestReference,
+  SatelliteManifest,
+  SatelliteNormalReference,
 } from "./satellite-data";
 import { imagePercent, isInsideImage } from "./satellite-geo";
 import type { City } from "./types";
@@ -65,16 +64,19 @@ const MONTH_LABELS_ES = [
 ] as const;
 
 /** The satellite section of a city, or null when the city has no pair. */
-export function satelliteViewFor(city: City): SatelliteView | null {
-  const data = satelliteCityFor(city.slug);
+export function satelliteViewFor(city: City, manifest: SatelliteManifest): SatelliteView | null {
+  const data = satelliteCityFor(city.slug, manifest.cities);
   if (data === null) {
     return null;
   }
-  return buildView(data, city.name);
+  return buildView(data, city.name, manifest.referenceMonth);
 }
 
-function satelliteCityFor(citySlug: string): SatelliteCityData | null {
-  for (const city of SATELLITE_CITIES) {
+function satelliteCityFor(
+  citySlug: string,
+  cities: readonly SatelliteCityData[],
+): SatelliteCityData | null {
+  for (const city of cities) {
     if (city.slug === citySlug) {
       return city;
     }
@@ -82,8 +84,12 @@ function satelliteCityFor(citySlug: string): SatelliteCityData | null {
   return null;
 }
 
-function buildView(city: SatelliteCityData, cityName: string): SatelliteView {
-  const normal = normalForMonth(city);
+function buildView(
+  city: SatelliteCityData,
+  cityName: string,
+  referenceMonth: number,
+): SatelliteView {
+  const normal = normalForMonth(city, referenceMonth);
   const latest = satelliteImageView({
     image: city.latest,
     title: SATELLITE_LATEST_LABEL,
@@ -113,8 +119,8 @@ function buildView(city: SatelliteCityData, cityName: string): SatelliteView {
   };
 }
 
-function normalForMonth(city: SatelliteCityData) {
-  const entry = city.normals.find((item) => item.month === SATELLITE_REFERENCE_MONTH);
+function normalForMonth(city: SatelliteCityData, referenceMonth: number) {
+  const entry = city.normals.find((item) => item.month === referenceMonth);
   return entry ?? null;
 }
 

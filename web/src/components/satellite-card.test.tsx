@@ -7,15 +7,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_SUBTITLE } from "../lib/constants";
 import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
 import { requireCity } from "../test/builders";
+import { satelliteDataFixture } from "../test/satellite-fixture";
 import { SatelliteCard } from "./satellite-card";
-
-vi.mock("../lib/satellite-data", async () => {
-  const { satelliteDataFixture } = await import("../test/satellite-fixture");
-  return {
-    SATELLITE_REFERENCE_MONTH: satelliteDataFixture.referenceMonth,
-    SATELLITE_CITIES: satelliteDataFixture.cities,
-  };
-});
 
 const NBSP = "\u00A0";
 const SPLIT_PROPERTY = "--split";
@@ -36,13 +29,13 @@ afterEach(() => {
 });
 
 function renderCity(slug: string) {
-  return render(<SatelliteCard city={requireCity(slug)} />);
+  return render(<SatelliteCard view={pairView(slug)} />);
 }
 
 function pairView(
   slug: string,
 ): SatelliteView & { latest: SatelliteImageView; normal: SatelliteImageView } {
-  const view = satelliteViewFor(requireCity(slug));
+  const view = satelliteViewFor(requireCity(slug), satelliteDataFixture);
   if (view === null || view.latest === null || view.normal === null) {
     throw new Error(`Expected satellite pair for ${slug}`);
   }
@@ -86,7 +79,7 @@ function imageIn(container: HTMLElement, side: "latest" | "normal"): HTMLImageEl
 describe("the comparator markup", () => {
   test("the slider has the accessible label, the range and the percentage", () => {
     renderCity("paso-de-la-patria");
-    const view = satelliteViewFor(requireCity("paso-de-la-patria"));
+    const view = satelliteViewFor(requireCity("paso-de-la-patria"), satelliteDataFixture);
 
     expect(slider().getAttribute("aria-label")).toBe(view?.compareLabel);
     expect(slider().getAttribute("aria-valuemin")).toBe("0");
@@ -134,7 +127,7 @@ describe("the comparator markup", () => {
   test("the subtitle and footer use the approved copy", () => {
     renderCity("paso-de-la-patria");
     const view = pairView("paso-de-la-patria");
-    const html = renderToStaticMarkup(<SatelliteCard city={requireCity("paso-de-la-patria")} />);
+    const html = renderToStaticMarkup(<SatelliteCard view={pairView("paso-de-la-patria")} />);
 
     expect(document.querySelector(".satellite-card-lead")?.textContent).toBe(SATELLITE_SUBTITLE);
     expect(document.querySelector(".satellite-attribution")?.textContent).toBe(
@@ -177,7 +170,7 @@ describe("the layout of the section", () => {
   });
 
   test("the markup has no style attribute, because the CSP blocks inline styles", () => {
-    const html = renderToStaticMarkup(<SatelliteCard city={requireCity("paso-de-la-patria")} />);
+    const html = renderToStaticMarkup(<SatelliteCard view={pairView("paso-de-la-patria")} />);
 
     expect(html).not.toContain(" style=");
   });
@@ -288,8 +281,8 @@ describe("when an image fails", () => {
 });
 
 describe("the cities without a pair", () => {
-  test.each(SATELLITE_VIEWLESS_CITIES)("%s exports as an empty string", (slug) => {
-    const html = renderToStaticMarkup(<SatelliteCard city={requireCity(slug)} />);
+  test.each(SATELLITE_VIEWLESS_CITIES)("%s exports as an empty string", (_slug) => {
+    const html = renderToStaticMarkup(<SatelliteCard view={null} />);
 
     expect(html).toBe("");
   });

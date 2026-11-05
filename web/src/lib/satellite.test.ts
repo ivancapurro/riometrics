@@ -1,16 +1,8 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { requireCity } from "../test/builders";
 import { satelliteDataFixture } from "../test/satellite-fixture";
 import { formatHeightMeters } from "./height-centimeters";
 import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "./satellite";
-
-vi.mock("./satellite-data", async () => {
-  const { satelliteDataFixture } = await import("../test/satellite-fixture");
-  return {
-    SATELLITE_REFERENCE_MONTH: satelliteDataFixture.referenceMonth,
-    SATELLITE_CITIES: satelliteDataFixture.cities,
-  };
-});
 
 const NBSP = "\u00A0";
 const CITIES_WITH_PAIR = [
@@ -24,7 +16,7 @@ const CITIES_WITH_PAIR = [
 
 describe("the city to pair mapping", () => {
   test.each(CITIES_WITH_PAIR)("%s shows a satellite view", (slug) => {
-    expect(satelliteViewFor(requireCity(slug))).not.toBeNull();
+    expect(satelliteViewFor(requireCity(slug), satelliteDataFixture)).not.toBeNull();
   });
 
   test("the cities without a pair get no satellite section at all", () => {
@@ -32,14 +24,14 @@ describe("the city to pair mapping", () => {
     const withoutPair = satelliteDataFixture.cities.filter((city) => !withPair.has(city.slug));
 
     for (const city of withoutPair) {
-      expect(satelliteViewFor(requireCity(city.slug)), city.slug).toBeNull();
+      expect(satelliteViewFor(requireCity(city.slug), satelliteDataFixture), city.slug).toBeNull();
     }
   });
 
   test("a city outside the catalog gets no satellite section", () => {
     const unknown = { ...requireCity("goya"), slug: "ciudad-inventada" };
 
-    expect(satelliteViewFor(unknown)).toBeNull();
+    expect(satelliteViewFor(unknown, satelliteDataFixture)).toBeNull();
   });
 });
 
@@ -120,7 +112,7 @@ function pairView(slug: (typeof CITIES_WITH_PAIR)[number]): SatelliteView & {
   latest: SatelliteImageView;
   normal: SatelliteImageView;
 } {
-  const view = satelliteViewFor(requireCity(slug));
+  const view = satelliteViewFor(requireCity(slug), satelliteDataFixture);
   if (view === null || view.latest === null || view.normal === null) {
     throw new Error(`Missing satellite view for ${slug}`);
   }
