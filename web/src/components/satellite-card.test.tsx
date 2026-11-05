@@ -105,7 +105,7 @@ describe("the comparator markup", () => {
       throw new Error("Missing normal fixture for paso-de-la-patria");
     }
 
-    expect(latest?.getAttribute("src")).toBe("/satelite/latest/paso-de-la-patria.png");
+    expect(latest?.getAttribute("src")).toBe(city.latest.imagePath);
     expect(normal?.getAttribute("src")).toBe(normalImage.imagePath);
     for (const image of [latest, normal]) {
       expect(image?.getAttribute("width")).toBe("712");

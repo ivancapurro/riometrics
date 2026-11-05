@@ -2,7 +2,13 @@ import { describe, expect, test } from "vitest";
 import { requireCity } from "../test/builders";
 import { satelliteDataFixture } from "../test/satellite-fixture";
 import { formatHeightMeters } from "./height-centimeters";
-import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "./satellite";
+import {
+  SATELLITE_LAYOUTS,
+  type SatelliteImageView,
+  type SatelliteView,
+  satelliteViewFor,
+} from "./satellite";
+import { imagePercent, isInsideImage } from "./satellite-geo";
 
 const NBSP = "\u00A0";
 const CITIES_WITH_PAIR = [
@@ -32,6 +38,17 @@ describe("the city to pair mapping", () => {
     const unknown = { ...requireCity("goya"), slug: "ciudad-inventada" };
 
     expect(satelliteViewFor(unknown, satelliteDataFixture)).toBeNull();
+  });
+
+  test("every layout keeps its pins inside its bbox", () => {
+    for (const layout of SATELLITE_LAYOUTS) {
+      for (const pin of layout.pins) {
+        expect(
+          isInsideImage(imagePercent(layout.bbox, pin.at)),
+          `${layout.slug} / ${pin.name}`,
+        ).toBe(true);
+      }
+    }
   });
 });
 

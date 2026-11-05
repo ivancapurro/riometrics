@@ -17,6 +17,7 @@ import type {
   SatelliteNormalReference,
 } from "./satellite-data";
 import { imagePercent, isInsideImage } from "./satellite-geo";
+import layoutData from "./satellite-layouts.json";
 import type { City } from "./types";
 
 export type SatelliteImageView = {
@@ -34,6 +35,18 @@ export type SatelliteMarker = {
   x: number;
   y: number;
 };
+
+export type SatelliteLayout = {
+  slug: string;
+  name: string;
+  placeLine: string;
+  seriesId: number;
+  bbox: SatelliteCityData["bbox"];
+  pins: SatelliteCityData["pins"];
+  riverLabelAt: SatelliteCityData["riverLabelAt"];
+};
+
+export const SATELLITE_LAYOUTS = layoutData as readonly SatelliteLayout[];
 
 export type SatelliteView = {
   lead: string;
@@ -61,114 +74,6 @@ const MONTH_LABELS_ES = [
   "octubre",
   "noviembre",
   "diciembre",
-] as const;
-
-export type SatelliteLayout = {
-  slug: string;
-  placeLine: string;
-  seriesId: number;
-  bbox: SatelliteCityData["bbox"];
-  pins: SatelliteCityData["pins"];
-  riverLabelAt: SatelliteCityData["riverLabelAt"];
-};
-
-export const SATELLITE_LAYOUTS: readonly SatelliteLayout[] = [
-  {
-    slug: "paso-de-la-patria",
-    placeLine: "Paso de la Patria y Corrientes",
-    seriesId: 18,
-    bbox: {
-      west: "-59.1",
-      south: "-27.65",
-      east: "-58.3",
-      north: "-27.1",
-    },
-    pins: [
-      { name: "Paso de la Patria", at: { lon: -58.5725, lat: -27.3172 } },
-      { name: "Corrientes", at: { lon: -58.834, lat: -27.4806 } },
-    ],
-    riverLabelAt: { lon: -58.639, lat: -27.207 },
-  },
-  {
-    slug: "corrientes",
-    placeLine: "Paso de la Patria y Corrientes",
-    seriesId: 19,
-    bbox: {
-      west: "-59.1",
-      south: "-27.65",
-      east: "-58.3",
-      north: "-27.1",
-    },
-    pins: [
-      { name: "Paso de la Patria", at: { lon: -58.5725, lat: -27.3172 } },
-      { name: "Corrientes", at: { lon: -58.834, lat: -27.4806 } },
-    ],
-    riverLabelAt: { lon: -58.639, lat: -27.207 },
-  },
-  {
-    slug: "barranqueras",
-    placeLine: "río Paraná",
-    seriesId: 20,
-    bbox: {
-      west: "-59.1",
-      south: "-27.65",
-      east: "-58.3",
-      north: "-27.1",
-    },
-    pins: [
-      { name: "Barranqueras", at: { lon: -58.9, lat: -27.48 } },
-      { name: "Resistencia", at: { lon: -58.95, lat: -27.44 } },
-    ],
-    riverLabelAt: { lon: -58.88, lat: -27.3 },
-  },
-  {
-    slug: "santa-fe",
-    placeLine: "río Paraná",
-    seriesId: 30,
-    bbox: {
-      west: "-59.1",
-      south: "-27.65",
-      east: "-58.3",
-      north: "-27.1",
-    },
-    pins: [
-      { name: "Santa Fe", at: { lon: -60.7, lat: -31.6 } },
-      { name: "Santo Tomé", at: { lon: -60.8, lat: -31.67 } },
-    ],
-    riverLabelAt: { lon: -60.72, lat: -31.53 },
-  },
-  {
-    slug: "parana",
-    placeLine: "río Paraná",
-    seriesId: 31,
-    bbox: {
-      west: "-59.1",
-      south: "-27.65",
-      east: "-58.3",
-      north: "-27.1",
-    },
-    pins: [
-      { name: "Paraná", at: { lon: -60.53, lat: -31.73 } },
-      { name: "Santa Fe", at: { lon: -60.7, lat: -31.6 } },
-    ],
-    riverLabelAt: { lon: -60.62, lat: -31.62 },
-  },
-  {
-    slug: "rosario",
-    placeLine: "río Paraná",
-    seriesId: 34,
-    bbox: {
-      west: "-59.1",
-      south: "-27.65",
-      east: "-58.3",
-      north: "-27.1",
-    },
-    pins: [
-      { name: "Rosario", at: { lon: -60.63, lat: -32.95 } },
-      { name: "Victoria", at: { lon: -60.82, lat: -32.62 } },
-    ],
-    riverLabelAt: { lon: -60.7, lat: -32.77 },
-  },
 ] as const;
 
 /** The satellite section of a city, or null when the city has no pair. */
