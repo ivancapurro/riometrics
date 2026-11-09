@@ -1,0 +1,165 @@
+import { isInaReadFailure } from "./ina-failure";
+import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
+import { seriesDayUrl, seriesObservationsUrl } from "./ina-urls";
+import { parseSeriesText } from "./parse-series";
+import type { City } from "./types";
+import {
+  COMPARISON_YEARS,
+  type ComparisonAnchor,
+  type ComparisonRow,
+  comparisonAnchor,
+  comparisonDay,
+  comparisonRowFor,
+} from "./year-comparison";
+
+export type ComparisonReady = {
+  kind: "ready";
+  anchor: Exclude<ComparisonAnchor, { kind: "none" }>;
+  rows: readonly ComparisonRow[];
+};
+
+export type ComparisonUnavailable = {
+  kind: "unavailable";
+};
+
+export type ComparisonEmpty = {
+  kind: "empty";
+};
+
+export type YearComparisonResult = ComparisonReady | ComparisonUnavailable | ComparisonEmpty;
+
+export type YearComparisonDeps = InaFetchDeps & {
+  city: City;
+};
+
+export type YearComparisonRun = YearComparisonDeps & {
+  signal: AbortSignal;
+  onView: (result: YearComparisonResult) => void;
+};
+
+export async function loadYearComparison(deps: YearComparisonDeps): Promise<YearComparisonResult> {
+  try {
+    const text = await fetchInaText(recentRequest(deps));
+    return await comparisonFromRecent(text, deps);
+  } catch (error) {
+    return failedComparison(error, deps.signal);
+  }
+}
+
+export async function runYearComparison(input: YearComparisonRun): Promise<void> {
+  try {
+    const view = await loadYearComparison(input);
+    publishComparison(view, input);
+  } catch (error) {
+    publishComparisonFailure(error, input);
+  }
+}
+
+async function comparisonFromRecent(
+  text: string,
+  deps: YearComparisonDeps,
+): Promise<YearComparisonResult> {
+  const now = deps.now();
+  const readings = parseSeriesText(text, deps.city.seriesId, now);
+  const anchor = comparisonAnchor(readings, now);
+  if (anchor.kind === "none") {
+    return { kind: "empty" };
+  }
+  const rows = await loadComparisonRows(deps, anchor.reading.calendarDate);
+  return { kind: "ready", anchor, rows };
+}
+
+async function loadComparisonRows(
+  deps: YearComparisonDeps,
+  anchorDate: string,
+): Promise<ComparisonRow[]> {
+  const years = COMPARISON_YEARS.map((year) => loadComparisonYear(deps, anchorDate, year));
+  return await Promise.all(years);
+}
+
+async function loadComparisonYear(
+  deps: YearComparisonDeps,
+  anchorDate: string,
+  year: number,
+): Promise<ComparisonRow> {
+  const day = comparisonDay(anchorDate, year);
+  if (day === null) {
+    return comparisonRowFor(anchorDate, year, { kind: "readings", readings: [] });
+  }
+  try {
+    const text = await fetchInaText(dayRequest(deps, day));
+    return rowFromText(text, deps, anchorDate, year);
+  } catch (error) {
+    return failedYear(error, deps, anchorDate, year);
+  }
+}
+
+function rowFromText(
+  text: string,
+  deps: YearComparisonDeps,
+  anchorDate: string,
+  year: number,
+): ComparisonRow {
+  const readings = parseSeriesText(text, deps.city.seriesId, deps.now());
+  return comparisonRowFor(anchorDate, year, { kind: "readings", readings });
+}
+
+function failedYear(
+  error: unknown,
+  deps: YearComparisonDeps,
+  anchorDate: string,
+  year: number,
+): ComparisonRow {
+  if (deps.signal?.aborted === true) {
+    throw error;
+  }
+  if (isInaReadFailure(error)) {
+    return comparisonRowFor(anchorDate, year, { kind: "failed" });
+  }
+  throw error;
+}
+
+function failedComparison(error: unknown, signal: AbortSignal | undefined): YearComparisonResult {
+  if (signal?.aborted === true) {
+    throw error;
+  }
+  if (isInaReadFailure(error)) {
+    return { kind: "unavailable" };
+  }
+  throw error;
+}
+
+function recentRequest(deps: YearComparisonDeps): InaRequest {
+  return inaRequest(deps, (now) => seriesObservationsUrl(deps.city.seriesId, now));
+}
+
+function dayRequest(deps: YearComparisonDeps, day: string): InaRequest {
+  return inaRequest(deps, () => seriesDayUrl(deps.city.seriesId, day));
+}
+
+function inaRequest(deps: YearComparisonDeps, url: (now: Date) => string): InaRequest {
+  return {
+    fetch: deps.fetch,
+    now: deps.now,
+    signal: deps.signal,
+    timeoutMs: deps.timeoutMs,
+    url,
+  };
+}
+
+function publishComparison(view: YearComparisonResult, input: YearComparisonRun): void {
+  if (input.signal.aborted) {
+    return;
+  }
+  input.onView(view);
+}
+
+function publishComparisonFailure(error: unknown, input: YearComparisonRun): void {
+  if (input.signal.aborted) {
+    return;
+  }
+  input.onView({ kind: "unavailable" });
+  if (!isInaReadFailure(error)) {
+    console.error(error);
+  }
+}
