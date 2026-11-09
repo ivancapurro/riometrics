@@ -1,4 +1,5 @@
 import { warnIfClockSkew } from "./clock-skew";
+import { stationSlugForHeightBand } from "./height-band";
 import { isInaReadFailure } from "./ina-failure";
 import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
 import { seriesObservationsUrl } from "./ina-urls";
@@ -36,7 +37,9 @@ export async function loadRiverPage(deps: LoadRiverPageDeps): Promise<RiverConte
 
 function failedReadView(deps: LoadRiverPageDeps): RiverContentView {
   const last = deps.lastReadings.read(deps.city.slug);
-  return last === null ? unavailablePageView() : lastKnownPageView(last, deps.now());
+  return last === null
+    ? unavailablePageView()
+    : lastKnownPageView(last, deps.city.slug, deps.now());
 }
 
 export async function runRiverLoad(input: RiverLoadRun): Promise<void> {
@@ -70,6 +73,7 @@ function presentReadings(
     reading: toMorning(chosen.latest),
     trendBase: toMorningOrNull(chosen.trendBase),
     levels: deps.city.levels,
+    stationSlug: stationSlugForHeightBand(deps.city.slug),
     now: deps.now(),
     verification: null,
   });
@@ -91,6 +95,7 @@ function emptyAt(deps: LoadRiverPageDeps): EmptyPageView {
     reading: null,
     trendBase: null,
     levels: deps.city.levels,
+    stationSlug: stationSlugForHeightBand(deps.city.slug),
     now: deps.now(),
     verification: null,
   });

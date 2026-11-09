@@ -21,6 +21,7 @@ import {
   VERIFICATION_LABEL,
 } from "./constants";
 import { forecastScaleNoteText, forecastScopeText, forecastSourceText } from "./forecast-view";
+import { HEIGHT_BAND_COPY_STRINGS } from "./height-band";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { formatStaleWarning } from "./stale-warning";
 import { formatTrendSpan } from "./trend";
@@ -104,4 +105,13 @@ test("an older trend base says en N días", () => {
   expect(formatTrendSpan(THREE_DAY_SPAN)).toBe(TREND_SPAN_THREE_DAYS);
   expect(formatTrendSpan(FOUR_DAY_SPAN)).toBe(TREND_SPAN_FOUR_DAYS);
   expect(formatTrendSpan(SEVEN_DAY_SPAN)).toBe(TREND_SPAN_SEVEN_DAYS);
+});
+
+test("the height band copy keeps the source line and avoids forbidden words", () => {
+  expect(HEIGHT_BAND_COPY_STRINGS).toContain("Umbrales: Prefectura e INA");
+  for (const text of HEIGHT_BAND_COPY_STRINGS) {
+    expect(text).not.toContain("alerta oficial");
+    expect(text).not.toContain("récord");
+    expect(text).not.toContain("máximo histórico");
+  }
 });

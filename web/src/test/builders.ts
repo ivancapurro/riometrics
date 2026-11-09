@@ -131,6 +131,7 @@ export function pageInput(overrides: Partial<BuildRiverPageInput> = {}): BuildRi
     reading: reading(),
     trendBase: null,
     levels: cityFactory().levels,
+    stationSlug: null,
     now: msAfterMorning(FRESH_READING_AGE_HOURS * MS_PER_HOUR),
     verification: succeededVerification(),
     ...overrides,

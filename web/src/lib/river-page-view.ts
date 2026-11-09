@@ -8,6 +8,7 @@ import {
   MORNING_READING_LEAD,
   RETRY_LABEL,
 } from "./constants";
+import { formatHeightBandView, stationSlugForHeightBand } from "./height-band";
 import {
   formatHeightMeters,
   heightCentimeters,
@@ -41,6 +42,7 @@ type ReadingInput = SharedLines & {
   reading: MorningReading;
   trendBase: MorningReading | null;
   levels: CityLevels | null;
+  stationSlug: BuildRiverPageInput["stationSlug"];
   now: Date;
 };
 
@@ -58,6 +60,7 @@ export function buildRiverPageView(input: BuildRiverPageInput): ReadingPageView 
     reading: input.reading,
     trendBase: input.trendBase,
     levels: input.levels,
+    stationSlug: input.stationSlug,
     now: input.now,
     ...shared,
   });
@@ -97,6 +100,12 @@ function readingView(input: ReadingInput): ReadingPageView {
   return {
     kind: "reading",
     heightLabel: formatHeightMeters(centimeters),
+    heightBand: formatHeightBandView(
+      input.stationSlug,
+      centimeters,
+      input.reading.calendarDate,
+      isStaleReading(ageMs),
+    ),
     status: riverStatus(centimeters, input.levels),
     morningReadingLine: morningLine(input.reading, ageMs),
     trendLine: trendOf(input, centimeters),
@@ -108,7 +117,11 @@ function readingView(input: ReadingInput): ReadingPageView {
   };
 }
 
-export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView {
+export function lastKnownPageView(
+  last: LastReading,
+  stationSlug: string,
+  now: Date,
+): ReadingPageView {
   return {
     ...buildRiverPageView({
       reading: {
@@ -118,6 +131,7 @@ export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView
       },
       trendBase: null,
       levels: last.levels,
+      stationSlug: stationSlugForHeightBand(stationSlug),
       now,
       verification: null,
     }),

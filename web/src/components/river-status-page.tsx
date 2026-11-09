@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { RETRY_LABEL } from "../lib/constants";
 import type {
   EmptyPageView,
+  HeightBandView,
   ReadingPageView,
   RiverPageView,
   RiverStatus,
@@ -69,6 +70,7 @@ function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void
         <TrendLine text={view.trendLine} />
       </div>
       <ReferenceLine text={view.referenceLevelsLine} />
+      <HeightBand band={view.heightBand} />
       <VerificationLine text={view.verificationLine} />
       {view.notice === null ? null : <RetryButton label={RETRY_LABEL} onRetry={onRetry} />}
     </>
@@ -110,6 +112,30 @@ function ReferenceLine({ text }: { text: string | null }) {
     return null;
   }
   return <p className="river-reference">{text}</p>;
+}
+
+function HeightBand({ band }: { band: HeightBandView | null }) {
+  if (band === null) {
+    return null;
+  }
+  const detailTestId = band.detailLine.startsWith("Medido el")
+    ? "river-band-date"
+    : "river-band-note";
+  return (
+    <section className="river-band" aria-label={`Rango ${band.label}`} data-testid="river-band">
+      <p className="river-band-label" data-testid="river-band-label" data-band-level={band.level}>
+        {band.label}
+      </p>
+      <p className="river-band-detail" data-testid={detailTestId}>
+        {band.detailLine}
+      </p>
+      {band.sourceLine === null ? null : (
+        <p className="river-band-source" data-testid="river-band-source">
+          {band.sourceLine}
+        </p>
+      )}
+    </section>
+  );
 }
 
 function Unavailable({ view, onRetry }: { view: UnavailablePageView; onRetry: () => void }) {
