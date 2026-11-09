@@ -15,6 +15,8 @@ These rules apply to every change in this repo, tests included.
 
 Clean Code and SOLID apply everywhere, including tests.
 
+UI work should follow the frontend-design skill in `.cursor/skills/frontend-design/`.
+
 ### Review gate
 
 - The Tech Lead reviews the change.
