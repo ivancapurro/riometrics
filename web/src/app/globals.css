@@ -457,13 +457,13 @@ a:focus-visible,
   }
 
   .river-past-day-caption {
-    font-size: 0.8rem;
+    font-size: 0.7rem;
   }
 
   .river-past-day-month-step {
-    flex: 0 0 1.75rem;
-    width: 1.75rem;
-    min-height: 2rem;
+    flex: 0 0 1.5rem;
+    width: 1.5rem;
+    min-height: 1.75rem;
   }
 
   .river-past-day-weekday {
