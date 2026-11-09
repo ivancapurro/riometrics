@@ -164,9 +164,7 @@ function PastDayLines({ report }: { report: PastDayReport }) {
           <p className="river-past-day-line" data-testid="past-day-height">
             {report.heightLine}
           </p>
-          <p className="river-past-day-line" data-testid="past-day-comparison">
-            {report.comparisonLine}
-          </p>
+          <ComparisonLine text={report.comparisonLine} />
         </>
       );
     default: {
@@ -174,6 +172,17 @@ function PastDayLines({ report }: { report: PastDayReport }) {
       return exhaustive;
     }
   }
+}
+
+function ComparisonLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-past-day-line" data-testid="past-day-comparison">
+      {text}
+    </p>
+  );
 }
 
 function PastDayError({ onRetry }: { onRetry: () => void }) {

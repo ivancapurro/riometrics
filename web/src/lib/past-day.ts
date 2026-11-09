@@ -25,7 +25,7 @@ export type PastDayWindow = {
 export type PastDayReading = {
   kind: "reading";
   heightLine: string;
-  comparisonLine: string;
+  comparisonLine: string | null;
 };
 
 export type PastDayMissing = {
@@ -83,8 +83,15 @@ function readingReport(selected: SeriesReading, latest: SeriesReading): PastDayR
   return {
     kind: "reading",
     heightLine: formatPastHeight(selected),
-    comparisonLine: formatComparison(selected, latest),
+    comparisonLine: comparisonAgainstLatest(selected, latest),
   };
+}
+
+function comparisonAgainstLatest(selected: SeriesReading, latest: SeriesReading): string | null {
+  if (selected.calendarDate === latest.calendarDate) {
+    return null;
+  }
+  return formatComparison(selected, latest);
 }
 
 function formatPastHeight(reading: SeriesReading): string {

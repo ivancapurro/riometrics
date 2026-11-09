@@ -113,13 +113,13 @@ describe("the height of a past day", () => {
     });
   });
 
-  test("the picked day itself, when it is the latest, says igual que that date", () => {
+  test("the latest published day shows only its height", () => {
     const report = reportPastDay([morningReading("2026-11-09", 365)], "2026-11-09");
 
-    expect(report).toMatchObject({
+    expect(report).toEqual({
       kind: "reading",
       heightLine: `Altura del 09/11 (lectura de la mañana): 3,65${NBSP}m`,
-      comparisonLine: "igual que el 09/11",
+      comparisonLine: null,
     });
   });
 

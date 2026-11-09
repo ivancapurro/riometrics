@@ -92,7 +92,9 @@ test("the arrows move one day and a day without a reading says so", async () => 
   fireEvent.change(dateInput(), { target: { value: WINDOW_MAX } });
   expect(nextButton().disabled).toBe(true);
   expect(previousButton().disabled).toBe(false);
-  expect(screen.getByTestId("past-day-comparison").textContent).toBe("igual que el 09/11");
+  expect(screen.getByTestId("past-day-height").textContent).toContain("09/11");
+  expect(screen.queryByTestId("past-day-comparison")).toBeNull();
+  expect(screen.getByTestId("past-day").textContent).not.toContain("igual que");
 });
 
 test("a day picked while INA is still answering does not say the day is missing", async () => {
