@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { formatDayMonthYear, parseCalendarDate } from "../lib/calendar-date";
 import {
@@ -20,6 +20,8 @@ import {
 } from "../lib/past-day-calendar";
 
 const MONTH_STEP = { previous: -1, next: 1 } as const;
+const ESCAPE_KEY = "Escape";
+const DISMISS_EVENTS = ["keydown", "pointerdown"] as const;
 
 type MonthStep = keyof typeof MONTH_STEP;
 
@@ -50,8 +52,10 @@ type DayCellProps = {
 
 export function PastDayPicker({ day, window, onDay }: PastDayPickerProps) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useDismissWhenOpen(open, rootRef, setOpen);
   return (
-    <div className="river-past-day-picker">
+    <div className="river-past-day-picker" ref={rootRef}>
       <DateButton day={day} open={open} onToggle={() => setOpen((current) => !current)} />
       {open ? (
         <DayCalendar
@@ -65,6 +69,38 @@ export function PastDayPicker({ day, window, onDay }: PastDayPickerProps) {
       ) : null}
     </div>
   );
+}
+
+function useDismissWhenOpen(
+  open: boolean,
+  rootRef: { current: HTMLDivElement | null },
+  setOpen: (open: false) => void,
+): void {
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const onDocumentEvent = (event: Event): void => {
+      if (shouldDismissCalendar(event, rootRef.current)) {
+        setOpen(false);
+      }
+    };
+    for (const type of DISMISS_EVENTS) {
+      document.addEventListener(type, onDocumentEvent);
+    }
+    return () => {
+      for (const type of DISMISS_EVENTS) {
+        document.removeEventListener(type, onDocumentEvent);
+      }
+    };
+  }, [open, rootRef, setOpen]);
+}
+
+function shouldDismissCalendar(event: Event, root: HTMLElement | null): boolean {
+  if (event instanceof KeyboardEvent) {
+    return event.key === ESCAPE_KEY;
+  }
+  return root !== null && event.target instanceof Node && !root.contains(event.target);
 }
 
 function DateButton(props: { day: string | null; open: boolean; onToggle: () => void }) {

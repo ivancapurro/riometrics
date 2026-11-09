@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "vitest";
 
 import { formatDayMonthYear } from "../lib/calendar-date";
 import {
+  PAST_DAY_CALENDAR_LABEL,
   PAST_DAY_DATE_PLACEHOLDER,
   PAST_DAY_ERROR_TEXT,
   PAST_DAY_MISSING_TEXT,
@@ -89,6 +90,24 @@ test("the oldest selectable day shows its comparison against the day before", as
   );
   fireEvent.click(dateField());
   expect(calendarDay(FETCH_START).disabled).toBe(true);
+});
+
+test("Escape closes the calendar", () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  fireEvent.click(dateField());
+
+  expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).toBeNull();
+});
+
+test("a pointer outside the picker closes the calendar", () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  fireEvent.click(dateField());
+
+  expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).toBeNull();
 });
 
 test("days outside the week window cannot be chosen", () => {
