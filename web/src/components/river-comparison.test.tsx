@@ -1,0 +1,161 @@
+// @vitest-environment happy-dom
+
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import { formatHistorySource } from "../lib/history-copy";
+import type { FetchLike } from "../lib/types";
+import {
+  COMPARISON_LOADING_TEXT,
+  COMPARISON_TITLE,
+  COMPARISON_UNAVAILABLE_TEXT,
+  PEAKS_TITLE,
+  SCALE_ZERO_NOTE,
+} from "../lib/year-comparison-copy";
+import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
+import { hang } from "../test/fetch-stubs";
+import { RiverComparison } from "./river-comparison";
+
+const NBSP = "\u00A0";
+const NOW = new Date("2026-11-09T15:00:00.000Z");
+const now = () => NOW;
+const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
+const PENDING_TIMEOUT_MS = 5_000;
+const LAST_READING_NOTICE = "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA.";
+
+afterEach(() => {
+  cleanup();
+});
+
+test("Paso shows today's height against the same date, and sin dato when that year has none", async () => {
+  render(
+    <RiverComparison
+      city={cityFactory()}
+      fetch={comparisonFetch(
+        { "1983-11-09": dayBody("1983-11-09", "5.10") },
+        dayBody("2026-11-09", "7.09"),
+      )}
+      now={now}
+    />,
+  );
+
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `09/11/2026: 7,09${NBSP}m`,
+  );
+  expect(rowText("09/11/1983")).toBe(`09/11/1983: 5,10${NBSP}m`);
+  expect(rowText("09/11/1992")).toBe("09/11/1992: sin dato");
+  expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
+    COMPARISON_TITLE,
+  );
+  expect(screen.getByRole("heading", { name: PEAKS_TITLE }).textContent).toBe(PEAKS_TITLE);
+  expect(screen.getByTestId("river-comparison").textContent).toContain(
+    formatHistorySource(cityFactory()),
+  );
+  expect(screen.queryByTestId("comparison-notice")).toBeNull();
+});
+
+test("the scale note and the ranking are already visible while the comparison loads", () => {
+  const pending: FetchLike = async (_url, init) => hang(init.signal);
+  render(
+    <RiverComparison
+      city={cityFactory()}
+      fetch={pending}
+      now={now}
+      timeoutMs={PENDING_TIMEOUT_MS}
+    />,
+  );
+
+  expect(screen.getByTestId("comparison-loading").textContent).toBe(COMPARISON_LOADING_TEXT);
+  expect(screen.getByTestId("scale-zero-note").textContent).toBe(SCALE_ZERO_NOTE);
+  expect(screen.getByTestId("peak-ranking").textContent).toContain(`1983: 9,54${NBSP}m (21/06)`);
+  expect(screen.getByTestId("peak-ranking").textContent).toContain("2026 (en curso)");
+});
+
+test("when INA fails the ranking stays and today says Sin dato del INA", async () => {
+  const fetch: FetchLike = async () => {
+    throw new TypeError("offline");
+  };
+  render(<RiverComparison city={cityFactory()} fetch={fetch} now={now} />);
+
+  expect(screen.getByTestId("scale-zero-note").textContent).toBe(SCALE_ZERO_NOTE);
+  expect(screen.getByTestId("peak-ranking").textContent).toContain(`1983: 9,54${NBSP}m (21/06)`);
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `09/11/2026: ${COMPARISON_UNAVAILABLE_TEXT}`,
+  );
+  expect(screen.queryByTestId("comparison-row")).toBeNull();
+});
+
+test("a height above a ranked peak shows 2026 in that position and never says the banned words", async () => {
+  render(
+    <RiverComparison
+      city={cityFactory()}
+      fetch={comparisonFetch({}, dayBody("2026-11-09", "9.00"))}
+      now={now}
+    />,
+  );
+  await screen.findByTestId("comparison-today");
+
+  const ranking = screen.getByTestId("peak-ranking").textContent ?? "";
+  expect(ranking.indexOf("1983")).toBeLessThan(ranking.indexOf("2026"));
+  expect(ranking.indexOf("2026")).toBeLessThan(ranking.indexOf("1992"));
+  expect(ranking).toContain(`9,00${NBSP}m hasta el 09/11`);
+  expect(screen.getByTestId("river-comparison").textContent).not.toMatch(BANNED_FLOOD_WORDS);
+});
+
+test("when today has no reading, the section compares the last one and says so", async () => {
+  render(
+    <RiverComparison
+      city={cityFactory()}
+      fetch={comparisonFetch({}, dayBody("2026-11-07", "6.20"))}
+      now={now}
+    />,
+  );
+
+  expect((await screen.findByTestId("comparison-notice")).textContent).toBe(LAST_READING_NOTICE);
+  expect(screen.getByTestId("comparison-today").textContent).toBe(`07/11/2026: 6,20${NBSP}m`);
+  expect(rowText("07/11/1983")).toBe("07/11/1983: sin dato");
+});
+
+test("another city does not show the Paso comparison and does not ask INA for it", () => {
+  const seen: string[] = [];
+  const fetch: FetchLike = async (url) => {
+    seen.push(url);
+    return new Response("[]", { status: 200 });
+  };
+  render(<RiverComparison city={requireCity("corrientes")} fetch={fetch} now={now} />);
+
+  expect(screen.queryByTestId("river-comparison")).toBeNull();
+  expect(seen).toEqual([]);
+});
+
+function rowText(label: string): string {
+  const row = screen
+    .getAllByTestId("comparison-row")
+    .find((item) => item.textContent?.startsWith(label));
+  if (row === undefined) {
+    throw new Error(`Missing comparison row ${label}`);
+  }
+  return row.textContent ?? "";
+}
+
+function dayBody(date: string, meters: string): string {
+  return rawSeries([
+    rawObservation({
+      timestart: `${date}T03:00:00.000Z`,
+      valorText: meters,
+      seriesId: 18,
+    }),
+  ]);
+}
+
+function comparisonFetch(days: Record<string, string>, recent: string): FetchLike {
+  return async (url) => {
+    const params = new URL(url).searchParams;
+    const start = params.get("timestart");
+    const end = params.get("timeend");
+    if (start !== null && start === end) {
+      return new Response(days[start] ?? "[]", { status: 200 });
+    }
+    return new Response(recent, { status: 200 });
+  };
+}

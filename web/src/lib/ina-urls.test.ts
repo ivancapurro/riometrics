@@ -2,7 +2,13 @@ import { describe, expect, test } from "vitest";
 
 import { INA_ORIGIN } from "./constants";
 import { InaUrlError } from "./errors";
-import { assertHttpsUrl, calibradosUrl, seriesHistoryUrl, seriesObservationsUrl } from "./ina-urls";
+import {
+  assertHttpsUrl,
+  calibradosUrl,
+  seriesDayUrl,
+  seriesHistoryUrl,
+  seriesObservationsUrl,
+} from "./ina-urls";
 
 const PASO_SERIES_ID = 18;
 const CORRIENTES_STATION_ID = 19;
@@ -62,6 +68,18 @@ describe("seriesHistoryUrl", () => {
 
     expect(url.searchParams.get("timeend")).toBe("2026-10-22");
     expect(url.searchParams.get("timestart")).toBe("2025-10-22");
+  });
+});
+
+describe("seriesDayUrl", () => {
+  test("asks INA for one calendar day, with the same start and end", () => {
+    const url = new URL(seriesDayUrl(PASO_SERIES_ID, "1983-06-21"));
+
+    expect(url.origin).toBe(INA_ORIGIN);
+    expect(url.protocol).toBe("https:");
+    expect(url.pathname).toBe(PASO_OBSERVATIONS_PATH);
+    expect(url.searchParams.get("timestart")).toBe("1983-06-21");
+    expect(url.searchParams.get("timeend")).toBe("1983-06-21");
   });
 });
 

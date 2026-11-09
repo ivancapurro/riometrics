@@ -1,0 +1,575 @@
+{
+  "source": "INA (Instituto Nacional del Agua), escala Paso de la Patria, serie 18. https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones?timestart=1956-01-01&timeend=2026-11-09",
+  "seriesId": 18,
+  "fromYear": 1956,
+  "peaks": [
+    {
+      "year": 1956,
+      "centimeters": 617,
+      "date": "1956-06-13",
+      "incomplete": true,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1957,
+      "centimeters": 670,
+      "date": "1957-10-03",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1958,
+      "centimeters": 504,
+      "date": "1958-12-31",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1959,
+      "centimeters": 691,
+      "date": "1959-02-18",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1960,
+      "centimeters": 519,
+      "date": "1960-02-22",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1961,
+      "centimeters": 710,
+      "date": "1961-03-24",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1962,
+      "centimeters": 544,
+      "date": "1962-03-11",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1963,
+      "centimeters": 544,
+      "date": "1963-02-02",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1964,
+      "centimeters": 509,
+      "date": "1964-03-02",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1965,
+      "centimeters": 732,
+      "date": "1965-12-29",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1966,
+      "centimeters": 840,
+      "date": "1966-03-01",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1967,
+      "centimeters": 592,
+      "date": "1967-03-13",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1968,
+      "centimeters": 478,
+      "date": "1968-02-03",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1969,
+      "centimeters": 522,
+      "date": "1969-01-16",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1970,
+      "centimeters": 430,
+      "date": "1970-03-21",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1971,
+      "centimeters": 590,
+      "date": "1971-01-19",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1972,
+      "centimeters": 628,
+      "date": "1972-12-09",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1973,
+      "centimeters": 630,
+      "date": "1973-02-06",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1974,
+      "centimeters": 638,
+      "date": "1974-02-01",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1975,
+      "centimeters": 578,
+      "date": "1975-12-17",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1976,
+      "centimeters": 538,
+      "date": "1976-06-17",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1977,
+      "centimeters": 731,
+      "date": "1977-02-21",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1978,
+      "centimeters": 532,
+      "date": "1978-02-05",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1979,
+      "centimeters": 633,
+      "date": "1979-11-08",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1980,
+      "centimeters": 702,
+      "date": "1980-03-15",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1981,
+      "centimeters": 643,
+      "date": "1981-02-05",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1982,
+      "centimeters": 809,
+      "date": "1982-12-11",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1983,
+      "centimeters": 954,
+      "date": "1983-06-21",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1984,
+      "centimeters": 605,
+      "date": "1984-01-19",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1985,
+      "centimeters": 593,
+      "date": "1985-02-24",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1986,
+      "centimeters": 565,
+      "date": "1986-05-28",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1987,
+      "centimeters": 754,
+      "date": "1987-05-29",
+      "incomplete": true,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1988,
+      "centimeters": 563,
+      "date": "1988-06-01",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1989,
+      "centimeters": 686,
+      "date": "1989-09-23",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1990,
+      "centimeters": 808,
+      "date": "1990-02-01",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1991,
+      "centimeters": 570,
+      "date": "1991-04-21",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1992,
+      "centimeters": 890,
+      "date": "1992-06-07",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1993,
+      "centimeters": 647,
+      "date": "1993-10-13",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1994,
+      "centimeters": 557,
+      "date": "1994-07-06",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1995,
+      "centimeters": 705,
+      "date": "1995-01-25",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1996,
+      "centimeters": 625,
+      "date": "1996-10-19",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1997,
+      "centimeters": 795,
+      "date": "1997-02-11",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1998,
+      "centimeters": 869,
+      "date": "1998-05-04",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 1999,
+      "centimeters": 542,
+      "date": "1999-07-15",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2000,
+      "centimeters": 553,
+      "date": "2000-10-24",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2001,
+      "centimeters": 619,
+      "date": "2001-03-02",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2002,
+      "centimeters": 563,
+      "date": "2002-05-29",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2003,
+      "centimeters": 599,
+      "date": "2003-02-28",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2004,
+      "centimeters": 532,
+      "date": "2004-11-12",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2005,
+      "centimeters": 584,
+      "date": "2005-02-12",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2006,
+      "centimeters": 469,
+      "date": "2006-04-01",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2007,
+      "centimeters": 676,
+      "date": "2007-03-06",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2008,
+      "centimeters": 493,
+      "date": "2008-11-08",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2009,
+      "centimeters": 699,
+      "date": "2009-10-30",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2010,
+      "centimeters": 696,
+      "date": "2010-01-26",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2011,
+      "centimeters": 667,
+      "date": "2011-04-01",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2012,
+      "centimeters": 567,
+      "date": "2012-06-28",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2013,
+      "centimeters": 756,
+      "date": "2013-07-03",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2014,
+      "centimeters": 741,
+      "date": "2014-06-18",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2015,
+      "centimeters": 773,
+      "date": "2015-12-21",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2016,
+      "centimeters": 778,
+      "date": "2016-01-11",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2017,
+      "centimeters": 623,
+      "date": "2017-06-13",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2018,
+      "centimeters": 675,
+      "date": "2018-01-26",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2019,
+      "centimeters": 542,
+      "date": "2019-05-15",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2020,
+      "centimeters": 324,
+      "date": "2020-02-08",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2021,
+      "centimeters": 483,
+      "date": "2021-02-07",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2022,
+      "centimeters": 502,
+      "date": "2022-10-27",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2023,
+      "centimeters": 744,
+      "date": "2023-11-10",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2024,
+      "centimeters": 488,
+      "date": "2024-12-16",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2025,
+      "centimeters": 395,
+      "date": "2025-12-26",
+      "incomplete": false,
+      "inProgress": false,
+      "throughDate": null
+    },
+    {
+      "year": 2026,
+      "centimeters": 777,
+      "date": "2026-10-23",
+      "incomplete": false,
+      "inProgress": true,
+      "throughDate": "2026-11-09"
+    }
+  ]
+}
