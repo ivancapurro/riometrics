@@ -600,6 +600,7 @@ a:focus-visible,
   font-style: italic;
   font-weight: 600;
   transform: translate(-50%, -50%);
+  z-index: 1;
 }
 
 .satellite-labels {
