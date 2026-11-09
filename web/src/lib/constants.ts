@@ -32,6 +32,8 @@ export const INA_CALIBRADOS_VARIABLE_ID = 2;
 export const OBSERVATIONS_LOOKBACK_DAYS = 90;
 /** Today and the previous days, inclusive, in the ART calendar. */
 export const PAST_DAY_LOOKBACK_DAYS = 7;
+/** Extra ART day fetched so the oldest selectable day can compare with the day before. */
+export const PAST_DAY_FETCH_EXTRA_DAYS = 1;
 
 /** Longest history window. One request covers every period; the client slices it. */
 export const HISTORY_LOOKBACK_DAYS = 365;
@@ -101,6 +103,11 @@ export const TREND_SPAN_UNIT = "días";
 export const MORNING_READING_LEAD = "Medido el";
 export const INA_READING_NOTE_TAIL = "(dato del INA, se publica cerca del mediodía)";
 export const PAST_DAY_DATE_LABEL = "Altura de un día";
+export const PAST_DAY_DATE_PLACEHOLDER = "dd/mm/aaaa";
+export const PAST_DAY_RANGE_HINT = "Solo se puede elegir hasta una semana atrás";
+export const PAST_DAY_CALENDAR_LABEL = "Elegir fecha";
+export const PAST_DAY_PREVIOUS_MONTH_LABEL = "Mes anterior";
+export const PAST_DAY_NEXT_MONTH_LABEL = "Mes siguiente";
 export const PAST_DAY_PREVIOUS_LABEL = "Día anterior";
 export const PAST_DAY_NEXT_LABEL = "Día siguiente";
 export const PAST_DAY_HEIGHT_LEAD = "Altura del";

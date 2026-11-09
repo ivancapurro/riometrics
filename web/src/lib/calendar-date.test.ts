@@ -1,6 +1,18 @@
 import { describe, expect, test } from "vitest";
 
-import { calendarDaysBetween, formatMonthAbbreviation, isMissingDayBetween } from "./calendar-date";
+import {
+  calendarDaysBetween,
+  formatDayMonthYear,
+  formatMonthAbbreviation,
+  isMissingDayBetween,
+} from "./calendar-date";
+
+describe("formatDayMonthYear", () => {
+  test("always prints dd/mm/yyyy, including a November day that looks like February in en-US", () => {
+    expect(formatDayMonthYear("2026-11-02")).toBe("02/11/2026");
+    expect(formatDayMonthYear("2026-02-11")).toBe("11/02/2026");
+  });
+});
 
 describe("formatMonthAbbreviation", () => {
   test("names the month in Spanish with three letters", () => {

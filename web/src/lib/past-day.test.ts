@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { PAST_DAY_MISSING_TEXT } from "./constants";
+import { PAST_DAY_MISSING_TEXT, PAST_DAY_RANGE_HINT } from "./constants";
 import { NUMBER_UNIT_SEPARATOR } from "./number-unit";
 import {
   adjacentPastDay,
@@ -73,48 +73,55 @@ describe("choosing a day", () => {
 });
 
 describe("the height of a past day", () => {
-  test("formats a higher morning reading with a plus, a comma and two decimals", () => {
+  test("formats a higher morning reading against the previous day, not today", () => {
     const report = reportPastDay(
-      [morningReading("2026-11-08", 400), morningReading("2026-11-09", 365)],
-      "2026-11-08",
+      [
+        morningReading("2026-11-01", 378),
+        morningReading("2026-11-02", 400),
+        morningReading("2026-11-09", 365),
+      ],
+      "2026-11-02",
     );
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 08/11 (lectura de la mañana): 4,00${NBSP}m`,
-      comparisonLine: `+0,35${NBSP}m respecto del 09/11`,
+      heightLine: `Altura del 02/11 (lectura de la mañana): 4,00${NBSP}m`,
+      comparisonLine: `+0,22${NBSP}m respecto del 01/11`,
     });
     expect(report.kind === "reading" && report.heightLine).not.toMatch(/\d{2}:\d{2}/);
   });
 
-  test("formats a lower morning reading with a minus sign", () => {
+  test("formats a lower morning reading with a minus sign against the previous day", () => {
     const report = reportPastDay(
-      [morningReading("2026-11-08", 353), morningReading("2026-11-09", 365)],
+      [morningReading("2026-11-07", 365), morningReading("2026-11-08", 353)],
       "2026-11-08",
     );
 
     expect(report).toEqual({
       kind: "reading",
       heightLine: `Altura del 08/11 (lectura de la mañana): 3,53${NBSP}m`,
-      comparisonLine: `${MINUS}0,12${NBSP}m respecto del 09/11`,
+      comparisonLine: `${MINUS}0,12${NBSP}m respecto del 07/11`,
     });
   });
 
-  test("a reading level with the latest says igual que and names that date", () => {
+  test("a reading level with the previous day says igual que and names that date", () => {
     const report = reportPastDay(
-      [morningReading("2026-11-08", 365), morningReading("2026-11-09", 365)],
+      [morningReading("2026-11-07", 365), morningReading("2026-11-08", 365)],
       "2026-11-08",
     );
 
     expect(report).toEqual({
       kind: "reading",
       heightLine: `Altura del 08/11 (lectura de la mañana): 3,65${NBSP}m`,
-      comparisonLine: "igual que el 09/11",
+      comparisonLine: "igual que el 07/11",
     });
   });
 
-  test("the latest published day shows only its height", () => {
-    const report = reportPastDay([morningReading("2026-11-09", 365)], "2026-11-09");
+  test("the selected day with no previous-day reading shows only its height", () => {
+    const report = reportPastDay(
+      [morningReading("2026-11-07", 400), morningReading("2026-11-09", 365)],
+      "2026-11-09",
+    );
 
     expect(report).toEqual({
       kind: "reading",
@@ -123,16 +130,16 @@ describe("the height of a past day", () => {
     });
   });
 
-  test("when today is unpublished the comparison names the latest day that is", () => {
+  test("does not fall back to a later day when the previous day has no reading", () => {
     const report = reportPastDay(
-      [morningReading("2026-11-07", 400), morningReading("2026-11-08", 365)],
+      [morningReading("2026-11-07", 400), morningReading("2026-11-09", 365)],
       "2026-11-07",
     );
 
     expect(report).toEqual({
       kind: "reading",
       heightLine: `Altura del 07/11 (lectura de la mañana): 4,00${NBSP}m`,
-      comparisonLine: `+0,35${NBSP}m respecto del 08/11`,
+      comparisonLine: null,
     });
   });
 
@@ -143,6 +150,7 @@ describe("the height of a past day", () => {
     );
 
     expect(PAST_DAY_MISSING_TEXT).toBe("Sin dato para ese día");
+    expect(PAST_DAY_RANGE_HINT).toBe("Solo se puede elegir hasta una semana atrás");
     expect(report).toEqual({ kind: "missing" });
   });
 
@@ -152,12 +160,15 @@ describe("the height of a past day", () => {
       ...morningReading("2026-11-08", 200),
       observedAtUtc: "2026-11-08T15:00:00.000Z",
     };
-    const report = reportPastDay([earlier, later, morningReading("2026-11-09", 200)], "2026-11-08");
+    const report = reportPastDay(
+      [morningReading("2026-11-07", 200), earlier, later, morningReading("2026-11-09", 200)],
+      "2026-11-08",
+    );
 
     expect(report).toEqual({
       kind: "reading",
       heightLine: `Altura del 08/11 (lectura de la mañana): 2,00${NBSP}m`,
-      comparisonLine: "igual que el 09/11",
+      comparisonLine: "igual que el 07/11",
     });
   });
 });

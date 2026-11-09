@@ -65,11 +65,14 @@ export function choosePastDay(
 export function reportPastDay(readings: readonly SeriesReading[], day: string): PastDayReport {
   const byDate = latestReadingPerDay(readings);
   const selected = byDate.get(day);
-  const latest = newestReading(byDate);
-  if (selected === undefined || latest === null) {
+  if (selected === undefined) {
     return { kind: "missing" };
   }
-  return readingReport(selected, latest);
+  return {
+    kind: "reading",
+    heightLine: formatPastHeight(selected),
+    comparisonLine: comparisonAgainstPrevious(selected, byDate),
+  };
 }
 
 function dayInside(value: string, window: PastDayWindow): string | null {
@@ -79,19 +82,15 @@ function dayInside(value: string, window: PastDayWindow): string | null {
   return value;
 }
 
-function readingReport(selected: SeriesReading, latest: SeriesReading): PastDayReading {
-  return {
-    kind: "reading",
-    heightLine: formatPastHeight(selected),
-    comparisonLine: comparisonAgainstLatest(selected, latest),
-  };
-}
-
-function comparisonAgainstLatest(selected: SeriesReading, latest: SeriesReading): string | null {
-  if (selected.calendarDate === latest.calendarDate) {
+function comparisonAgainstPrevious(
+  selected: SeriesReading,
+  byDate: Map<string, SeriesReading>,
+): string | null {
+  const previous = byDate.get(shiftCalendarDate(selected.calendarDate, -1));
+  if (previous === undefined) {
     return null;
   }
-  return formatComparison(selected, latest);
+  return formatComparison(selected, previous);
 }
 
 function formatPastHeight(reading: SeriesReading): string {
@@ -100,9 +99,9 @@ function formatPastHeight(reading: SeriesReading): string {
   return `${PAST_DAY_HEIGHT_LEAD} ${day} (${PAST_DAY_MORNING_NOTE}): ${height}`;
 }
 
-function formatComparison(selected: SeriesReading, latest: SeriesReading): string {
-  const day = formatDayMonth(latest.calendarDate);
-  const deltaCm = selected.centimeters - latest.centimeters;
+function formatComparison(selected: SeriesReading, previous: SeriesReading): string {
+  const day = formatDayMonth(previous.calendarDate);
+  const deltaCm = selected.centimeters - previous.centimeters;
   if (deltaCm === 0) {
     return `${PAST_DAY_EQUAL_LEAD} ${day}`;
   }
@@ -113,14 +112,4 @@ function formatSignedMeters(deltaCm: number): string {
   const meters = formatHeightMeters(Math.abs(deltaCm));
   const sign = deltaCm > 0 ? COMPARISON_PLUS : COMPARISON_MINUS;
   return `${sign}${meters}`;
-}
-
-function newestReading(byDate: Map<string, SeriesReading>): SeriesReading | null {
-  let newest: SeriesReading | null = null;
-  for (const reading of byDate.values()) {
-    if (newest === null || reading.calendarDate > newest.calendarDate) {
-      newest = reading;
-    }
-  }
-  return newest;
 }

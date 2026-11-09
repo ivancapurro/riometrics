@@ -1,13 +1,17 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
+import { formatDayMonthYear } from "../lib/calendar-date";
 import {
+  PAST_DAY_CALENDAR_LABEL,
+  PAST_DAY_DATE_PLACEHOLDER,
   PAST_DAY_ERROR_TEXT,
   PAST_DAY_MISSING_TEXT,
   PAST_DAY_NEXT_LABEL,
   PAST_DAY_PREVIOUS_LABEL,
+  PAST_DAY_RANGE_HINT,
   RETRY_LABEL,
 } from "../lib/constants";
 import { NUMBER_UNIT_SEPARATOR } from "../lib/number-unit";
@@ -19,12 +23,15 @@ import { PastDayHeight } from "./past-day-height";
 const NOW = new Date("2026-11-09T18:00:00.000Z");
 const WINDOW_MIN = "2026-11-02";
 const WINDOW_MAX = "2026-11-09";
+const FETCH_START = "2026-11-01";
 const SERIES_PATH = "/a5/obs/puntual/series/18/observaciones";
 const NBSP = NUMBER_UNIT_SEPARATOR;
 const now = () => NOW;
 
 const WEEK = rawSeries([
+  rawObservation({ timestart: "2026-11-01T03:00:00.000Z", valorText: "3.78" }),
   rawObservation({ timestart: "2026-11-02T03:00:00.000Z", valorText: "4.00" }),
+  rawObservation({ timestart: "2026-11-06T03:00:00.000Z", valorText: "3.65" }),
   rawObservation({ timestart: "2026-11-07T03:00:00.000Z", valorText: "3.53" }),
   rawObservation({ timestart: "2026-11-09T03:00:00.000Z", valorText: "3.65" }),
 ]);
@@ -37,19 +44,16 @@ test("the day starts empty, inside the last seven ART days, with the arrows disa
   const requested: string[] = [];
   render(<PastDayHeight city={cityFactory()} fetch={recordFetch(requested, WEEK)} now={now} />);
 
-  const input = screen.getByTestId("past-day-date");
+  const field = dateField();
   await waitFor(() => {
     expect(requested).toHaveLength(1);
   });
   const url = new URL(requested[0] ?? "");
 
-  expect(input).toBeInstanceOf(HTMLInputElement);
-  expect((input as HTMLInputElement).value).toBe("");
-  expect((input as HTMLInputElement).min).toBe(WINDOW_MIN);
-  expect((input as HTMLInputElement).max).toBe(WINDOW_MAX);
-  expect(input.getAttribute("type")).toBe("date");
+  expect(field.textContent).toBe(PAST_DAY_DATE_PLACEHOLDER);
+  expect(field.getAttribute("title")).toBe(PAST_DAY_RANGE_HINT);
   expect(url.pathname).toBe(SERIES_PATH);
-  expect(url.searchParams.get("timestart")).toBe(WINDOW_MIN);
+  expect(url.searchParams.get("timestart")).toBe(FETCH_START);
   expect(url.searchParams.get("timeend")).toBe(WINDOW_MAX);
   expect(previousButton().disabled).toBe(true);
   expect(nextButton().disabled).toBe(true);
@@ -58,40 +62,100 @@ test("the day starts empty, inside the last seven ART days, with the arrows disa
   expect(screen.queryByTestId("past-day-comparison")).toBeNull();
 });
 
-test("a picked morning reading shows its height and the difference from the latest day", async () => {
+test("the picker shows dd/mm/yyyy and compares against the previous day", async () => {
   render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
-  fireEvent.change(screen.getByTestId("past-day-date"), { target: { value: "2026-11-02" } });
+  pickCalendarDay(WINDOW_MIN);
 
   const card = screen.getByTestId("past-day");
+  expect(dateField().textContent).toBe("02/11/2026");
   expect((await within(card).findByTestId("past-day-height")).textContent).toBe(
     `Altura del 02/11 (lectura de la mañana): 4,00${NBSP}m`,
   );
   expect(within(card).getByTestId("past-day-comparison").textContent).toBe(
-    `+0,35${NBSP}m respecto del 09/11`,
+    `+0,22${NBSP}m respecto del 01/11`,
   );
   expect(card.textContent).not.toContain("Medido el");
   expect(card.textContent).not.toContain("Alerta");
   expect(within(card).queryByTestId("river-status")).toBeNull();
 });
 
+test("the oldest selectable day shows its comparison against the day before", async () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  pickCalendarDay(WINDOW_MIN);
+
+  expect(dateField().textContent).toBe("02/11/2026");
+  expect(previousButton().disabled).toBe(true);
+  expect((await screen.findByTestId("past-day-comparison")).textContent).toBe(
+    `+0,22${NBSP}m respecto del 01/11`,
+  );
+  fireEvent.click(dateField());
+  expect(calendarDay(FETCH_START).disabled).toBe(true);
+});
+
+test("opening the calendar scrolls it into view", () => {
+  const scrollIntoView = vi
+    .spyOn(HTMLElement.prototype, "scrollIntoView")
+    .mockImplementation(() => undefined);
+  try {
+    render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+    fireEvent.click(dateField());
+    const popup = screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL });
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.instances).toContain(popup);
+  } finally {
+    scrollIntoView.mockRestore();
+  }
+});
+
+test("Escape closes the calendar", () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  fireEvent.click(dateField());
+
+  expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).toBeNull();
+});
+
+test("a pointer outside the picker closes the calendar", () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  fireEvent.click(dateField());
+
+  expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).toBeNull();
+});
+
+test("days outside the week window cannot be chosen", () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  fireEvent.click(dateField());
+
+  expect(calendarDay("2026-11-01").disabled).toBe(true);
+  expect(calendarDay("2026-11-10").disabled).toBe(true);
+  expect(calendarDay(WINDOW_MIN).disabled).toBe(false);
+  expect(calendarDay(WINDOW_MAX).disabled).toBe(false);
+  expect(screen.getByText("noviembre 2026")).not.toBeNull();
+  expect(screen.getByText("lun")).not.toBeNull();
+});
+
 test("the arrows move one day and a day without a reading says so", async () => {
   render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
-  fireEvent.change(dateInput(), { target: { value: WINDOW_MIN } });
+  pickCalendarDay(WINDOW_MIN);
   await screen.findByTestId("past-day-height");
 
   expect(previousButton().disabled).toBe(true);
   expect(nextButton().disabled).toBe(false);
   fireEvent.click(nextButton());
 
-  expect(dateInput().value).toBe("2026-11-03");
+  expect(dateField().textContent).toBe("03/11/2026");
   expect(screen.getByTestId("past-day-missing").textContent).toBe(PAST_DAY_MISSING_TEXT);
   expect(screen.queryByTestId("past-day-height")).toBeNull();
   expect(screen.getByTestId("past-day").textContent).not.toContain("4,00");
   expect(screen.getByTestId("past-day").textContent).not.toContain("3,53");
 
-  fireEvent.change(dateInput(), { target: { value: WINDOW_MAX } });
+  pickCalendarDay(WINDOW_MAX);
   expect(nextButton().disabled).toBe(true);
   expect(previousButton().disabled).toBe(false);
+  expect(dateField().textContent).toBe("09/11/2026");
   expect(screen.getByTestId("past-day-height").textContent).toContain("09/11");
   expect(screen.queryByTestId("past-day-comparison")).toBeNull();
   expect(screen.getByTestId("past-day").textContent).not.toContain("igual que");
@@ -101,7 +165,7 @@ test("a day picked while INA is still answering does not say the day is missing"
   const pending = deferredResponse();
   const fetch: FetchLike = async () => pending.promise;
   render(<PastDayHeight city={cityFactory()} fetch={fetch} now={now} />);
-  fireEvent.change(dateInput(), { target: { value: "2026-11-08" } });
+  pickCalendarDay("2026-11-08");
 
   expect(screen.queryByTestId("past-day-missing")).toBeNull();
   expect(screen.queryByTestId("past-day-height")).toBeNull();
@@ -125,7 +189,7 @@ test("a failed INA read does not call the day empty, and Reintentar reads it aga
     return new Response(WEEK, { status: 200 });
   };
   render(<PastDayHeight city={cityFactory()} fetch={fetch} now={now} />);
-  fireEvent.change(dateInput(), { target: { value: "2026-11-07" } });
+  pickCalendarDay("2026-11-07");
 
   expect((await screen.findByTestId("past-day-error")).textContent).toBe(PAST_DAY_ERROR_TEXT);
   expect(screen.queryByTestId("past-day-missing")).toBeNull();
@@ -133,17 +197,26 @@ test("a failed INA read does not call the day empty, and Reintentar reads it aga
 
   expect((await screen.findByTestId("past-day-height")).textContent).toContain(`3,53${NBSP}m`);
   expect(screen.getByTestId("past-day-comparison").textContent).toBe(
-    `\u22120,12${NBSP}m respecto del 09/11`,
+    `\u22120,12${NBSP}m respecto del 06/11`,
   );
   expect(calls).toBe(2);
 });
 
-function dateInput(): HTMLInputElement {
-  const input = screen.getByTestId("past-day-date");
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error("past day control is not a date input");
+function dateField(): HTMLButtonElement {
+  const field = screen.getByTestId("past-day-date");
+  if (!(field instanceof HTMLButtonElement)) {
+    throw new Error("past day control is not a button");
   }
-  return input;
+  return field;
+}
+
+function pickCalendarDay(day: string): void {
+  fireEvent.click(dateField());
+  fireEvent.click(calendarDay(day));
+}
+
+function calendarDay(day: string): HTMLButtonElement {
+  return buttonNamed(formatDayMonthYear(day));
 }
 
 function previousButton(): HTMLButtonElement {

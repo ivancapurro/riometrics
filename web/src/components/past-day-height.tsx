@@ -14,7 +14,6 @@ import {
 import { type PastDayLoadResult, runPastDay } from "../lib/load-past-day";
 import {
   adjacentPastDay,
-  choosePastDay,
   type PastDayReport,
   type PastDayStep,
   type PastDayWindow,
@@ -22,6 +21,7 @@ import {
   reportPastDay,
 } from "../lib/past-day";
 import type { City, FetchLike } from "../lib/types";
+import { PastDayPicker } from "./past-day-picker";
 
 type PastDayPanel = PastDayLoadResult | { kind: "loading" };
 
@@ -82,24 +82,9 @@ function DayControls({ day, window, onDay }: DayControlProps) {
   return (
     <div className="river-past-day-controls">
       <StepButton step="previous" day={day} window={window} onDay={onDay} />
-      <DateField day={day} window={window} onDay={onDay} />
+      <PastDayPicker day={day} window={window} onDay={onDay} />
       <StepButton step="next" day={day} window={window} onDay={onDay} />
     </div>
-  );
-}
-
-function DateField({ day, window, onDay }: DayControlProps) {
-  return (
-    <input
-      id="past-day-date"
-      className="river-past-day-date"
-      type="date"
-      min={window.min}
-      max={window.max}
-      value={day ?? ""}
-      onChange={(event) => onDay(choosePastDay(event.currentTarget.value, day, window))}
-      data-testid="past-day-date"
-    />
   );
 }
 
