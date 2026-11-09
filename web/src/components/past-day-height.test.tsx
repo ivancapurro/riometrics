@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { formatDayMonthYear } from "../lib/calendar-date";
 import {
@@ -90,6 +90,21 @@ test("the oldest selectable day shows its comparison against the day before", as
   );
   fireEvent.click(dateField());
   expect(calendarDay(FETCH_START).disabled).toBe(true);
+});
+
+test("opening the calendar scrolls it into view", () => {
+  const scrollIntoView = vi
+    .spyOn(HTMLElement.prototype, "scrollIntoView")
+    .mockImplementation(() => undefined);
+  try {
+    render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+    fireEvent.click(dateField());
+    const popup = screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL });
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.instances).toContain(popup);
+  } finally {
+    scrollIntoView.mockRestore();
+  }
 });
 
 test("Escape closes the calendar", () => {

@@ -22,6 +22,7 @@ import {
 const MONTH_STEP = { previous: -1, next: 1 } as const;
 const ESCAPE_KEY = "Escape";
 const DISMISS_EVENTS = ["keydown", "pointerdown"] as const;
+const SCROLL_NEAREST = "nearest" as const;
 
 type MonthStep = keyof typeof MONTH_STEP;
 
@@ -96,6 +97,12 @@ function useDismissWhenOpen(
   }, [open, rootRef, setOpen]);
 }
 
+function useScrollPopupIntoView(popupRef: { current: HTMLElement | null }): void {
+  useEffect(() => {
+    popupRef.current?.scrollIntoView({ block: SCROLL_NEAREST });
+  }, [popupRef]);
+}
+
 function shouldDismissCalendar(event: Event, root: HTMLElement | null): boolean {
   if (event instanceof KeyboardEvent) {
     return event.key === ESCAPE_KEY;
@@ -130,9 +137,12 @@ function dateButtonLabel(day: string | null): string {
 }
 
 function DayCalendar(props: CalendarProps) {
+  const popupRef = useRef<HTMLDivElement>(null);
   const [month, setMonth] = useState(props.day ?? props.window.max);
+  useScrollPopupIntoView(popupRef);
   return (
     <div
+      ref={popupRef}
       id="past-day-calendar"
       className="river-past-day-calendar"
       role="dialog"

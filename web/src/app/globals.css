@@ -410,9 +410,12 @@ a:focus-visible,
 }
 
 .river-past-day-caption {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-weight: 700;
   text-align: center;
+  white-space: nowrap;
 }
 
 .river-past-day-month-step {
@@ -445,6 +448,27 @@ a:focus-visible,
   color: var(--color-muted);
   font-size: var(--text-note);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 24rem) {
+  .river-past-day-month {
+    gap: var(--space-xs);
+  }
+
+  .river-past-day-caption {
+    font-size: var(--text-note);
+  }
+
+  .river-past-day-month-step {
+    flex-basis: 2rem;
+    width: 2rem;
+    min-height: 2.25rem;
+  }
+
+  .river-past-day-weekday {
+    font-size: 0.75rem;
+  }
 }
 
 .river-past-day-day {
