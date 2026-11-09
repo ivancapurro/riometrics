@@ -1,0 +1,171 @@
+import { describe, expect, test } from "vitest";
+
+import { PAST_DAY_MISSING_TEXT } from "./constants";
+import { NUMBER_UNIT_SEPARATOR } from "./number-unit";
+import {
+  adjacentPastDay,
+  choosePastDay,
+  type PastDayWindow,
+  pastDayWindow,
+  reportPastDay,
+} from "./past-day";
+import type { SeriesReading } from "./types";
+
+const NBSP = NUMBER_UNIT_SEPARATOR;
+const MINUS = "\u2212";
+const WEEK: PastDayWindow = { min: "2026-11-02", max: "2026-11-09" };
+
+describe("past day window in ART", () => {
+  test("spans today and the seven days before it", () => {
+    expect(pastDayWindow(new Date("2026-11-09T18:00:00.000Z"))).toEqual(WEEK);
+  });
+
+  test("the window rolls at midnight ART, which is 03:00 UTC", () => {
+    expect(pastDayWindow(new Date("2026-11-10T02:59:00.000Z"))).toEqual({
+      min: "2026-11-02",
+      max: "2026-11-09",
+    });
+    expect(pastDayWindow(new Date("2026-11-10T03:00:00.000Z"))).toEqual({
+      min: "2026-11-03",
+      max: "2026-11-10",
+    });
+  });
+
+  test("a month boundary stays on the ART calendar", () => {
+    expect(pastDayWindow(new Date("2026-03-01T02:59:00.000Z"))).toEqual({
+      min: "2026-02-21",
+      max: "2026-02-28",
+    });
+    expect(pastDayWindow(new Date("2026-03-01T03:00:00.000Z"))).toEqual({
+      min: "2026-02-22",
+      max: "2026-03-01",
+    });
+  });
+});
+
+describe("steps of one day", () => {
+  test("moves one day and stops at the ends of the window", () => {
+    expect(adjacentPastDay("2026-11-02", "previous", WEEK)).toBeNull();
+    expect(adjacentPastDay("2026-11-02", "next", WEEK)).toBe("2026-11-03");
+    expect(adjacentPastDay("2026-11-09", "next", WEEK)).toBeNull();
+    expect(adjacentPastDay("2026-11-09", "previous", WEEK)).toBe("2026-11-08");
+  });
+
+  test("crosses a month without skipping a day", () => {
+    const window = { min: "2026-02-26", max: "2026-03-05" };
+
+    expect(adjacentPastDay("2026-02-28", "next", window)).toBe("2026-03-01");
+    expect(adjacentPastDay("2026-03-01", "previous", window)).toBe("2026-02-28");
+  });
+});
+
+describe("choosing a day", () => {
+  test("accepts a day inside the window and ignores one outside it", () => {
+    expect(choosePastDay("2026-11-02", null, WEEK)).toBe("2026-11-02");
+    expect(choosePastDay("2026-11-01", "2026-11-04", WEEK)).toBe("2026-11-04");
+    expect(choosePastDay("2026-11-10", "2026-11-04", WEEK)).toBe("2026-11-04");
+    expect(choosePastDay("2026-11-31", "2026-11-04", WEEK)).toBe("2026-11-04");
+  });
+
+  test("an empty value clears the day", () => {
+    expect(choosePastDay("", "2026-11-04", WEEK)).toBeNull();
+  });
+});
+
+describe("the height of a past day", () => {
+  test("formats a higher morning reading with a plus, a comma and two decimals", () => {
+    const report = reportPastDay(
+      [morningReading("2026-11-08", 400), morningReading("2026-11-09", 365)],
+      "2026-11-08",
+    );
+
+    expect(report).toEqual({
+      kind: "reading",
+      heightLine: `Altura del 08/11 (lectura de la mañana): 4,00${NBSP}m`,
+      comparisonLine: `+0,35${NBSP}m respecto del 09/11`,
+    });
+    expect(report.kind === "reading" && report.heightLine).not.toMatch(/\d{2}:\d{2}/);
+  });
+
+  test("formats a lower morning reading with a minus sign", () => {
+    const report = reportPastDay(
+      [morningReading("2026-11-08", 353), morningReading("2026-11-09", 365)],
+      "2026-11-08",
+    );
+
+    expect(report).toEqual({
+      kind: "reading",
+      heightLine: `Altura del 08/11 (lectura de la mañana): 3,53${NBSP}m`,
+      comparisonLine: `${MINUS}0,12${NBSP}m respecto del 09/11`,
+    });
+  });
+
+  test("a reading level with the latest says igual que and names that date", () => {
+    const report = reportPastDay(
+      [morningReading("2026-11-08", 365), morningReading("2026-11-09", 365)],
+      "2026-11-08",
+    );
+
+    expect(report).toEqual({
+      kind: "reading",
+      heightLine: `Altura del 08/11 (lectura de la mañana): 3,65${NBSP}m`,
+      comparisonLine: "igual que el 09/11",
+    });
+  });
+
+  test("the latest published day shows only its height", () => {
+    const report = reportPastDay([morningReading("2026-11-09", 365)], "2026-11-09");
+
+    expect(report).toEqual({
+      kind: "reading",
+      heightLine: `Altura del 09/11 (lectura de la mañana): 3,65${NBSP}m`,
+      comparisonLine: null,
+    });
+  });
+
+  test("when today is unpublished the comparison names the latest day that is", () => {
+    const report = reportPastDay(
+      [morningReading("2026-11-07", 400), morningReading("2026-11-08", 365)],
+      "2026-11-07",
+    );
+
+    expect(report).toEqual({
+      kind: "reading",
+      heightLine: `Altura del 07/11 (lectura de la mañana): 4,00${NBSP}m`,
+      comparisonLine: `+0,35${NBSP}m respecto del 08/11`,
+    });
+  });
+
+  test("a day with no reading is missing and a neighbouring day is not used", () => {
+    const report = reportPastDay(
+      [morningReading("2026-11-07", 400), morningReading("2026-11-09", 365)],
+      "2026-11-08",
+    );
+
+    expect(PAST_DAY_MISSING_TEXT).toBe("Sin dato para ese día");
+    expect(report).toEqual({ kind: "missing" });
+  });
+
+  test("two readings on the picked day use the later one and do not blend them", () => {
+    const earlier = morningReading("2026-11-08", 100);
+    const later = {
+      ...morningReading("2026-11-08", 200),
+      observedAtUtc: "2026-11-08T15:00:00.000Z",
+    };
+    const report = reportPastDay([earlier, later, morningReading("2026-11-09", 200)], "2026-11-08");
+
+    expect(report).toEqual({
+      kind: "reading",
+      heightLine: `Altura del 08/11 (lectura de la mañana): 2,00${NBSP}m`,
+      comparisonLine: "igual que el 09/11",
+    });
+  });
+});
+
+function morningReading(calendarDate: string, centimeters: number): SeriesReading {
+  return {
+    centimeters,
+    calendarDate,
+    observedAtUtc: `${calendarDate}T03:00:00.000Z`,
+  };
+}

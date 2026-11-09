@@ -8,6 +8,7 @@ import {
   seriesDayUrl,
   seriesHistoryUrl,
   seriesObservationsUrl,
+  seriesPastDayUrl,
 } from "./ina-urls";
 
 const PASO_SERIES_ID = 18;
@@ -68,6 +69,32 @@ describe("seriesHistoryUrl", () => {
 
     expect(url.searchParams.get("timeend")).toBe("2026-10-22");
     expect(url.searchParams.get("timestart")).toBe("2025-10-22");
+  });
+});
+
+describe("seriesPastDayUrl", () => {
+  test("asks INA only for today and the seven ART days before it", () => {
+    const url = new URL(seriesPastDayUrl(PASO_SERIES_ID, new Date("2026-11-09T18:00:00.000Z")));
+
+    expect(url.origin).toBe(INA_ORIGIN);
+    expect(url.protocol).toBe("https:");
+    expect(url.pathname).toBe(PASO_OBSERVATIONS_PATH);
+    expect(url.searchParams.get("timestart")).toBe("2026-11-02");
+    expect(url.searchParams.get("timeend")).toBe("2026-11-09");
+  });
+
+  test("the past-day window ends on the ART date, which changes at 03:00 UTC", () => {
+    const beforeMidnight = new URL(
+      seriesPastDayUrl(PASO_SERIES_ID, new Date("2026-11-10T02:59:00.000Z")),
+    );
+    const afterMidnight = new URL(
+      seriesPastDayUrl(PASO_SERIES_ID, new Date("2026-11-10T03:00:00.000Z")),
+    );
+
+    expect(beforeMidnight.searchParams.get("timeend")).toBe("2026-11-09");
+    expect(beforeMidnight.searchParams.get("timestart")).toBe("2026-11-02");
+    expect(afterMidnight.searchParams.get("timeend")).toBe("2026-11-10");
+    expect(afterMidnight.searchParams.get("timestart")).toBe("2026-11-03");
   });
 });
 

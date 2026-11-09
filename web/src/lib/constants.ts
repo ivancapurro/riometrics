@@ -30,6 +30,8 @@ export const INA_SERIES_PATH = "/a5/obs/puntual/series";
 export const INA_CALIBRADOS_PATH = "/a5/sim/calibrados";
 export const INA_CALIBRADOS_VARIABLE_ID = 2;
 export const OBSERVATIONS_LOOKBACK_DAYS = 90;
+/** Today and the previous days, inclusive, in the ART calendar. */
+export const PAST_DAY_LOOKBACK_DAYS = 7;
 
 /** Longest history window. One request covers every period; the client slices it. */
 export const HISTORY_LOOKBACK_DAYS = 365;
@@ -98,6 +100,15 @@ export const STALE_WARNING_TAIL =
 export const TREND_SPAN_UNIT = "días";
 export const MORNING_READING_LEAD = "Medido el";
 export const INA_READING_NOTE_TAIL = "(dato del INA, se publica cerca del mediodía)";
+export const PAST_DAY_DATE_LABEL = "Altura de un día";
+export const PAST_DAY_PREVIOUS_LABEL = "Día anterior";
+export const PAST_DAY_NEXT_LABEL = "Día siguiente";
+export const PAST_DAY_HEIGHT_LEAD = "Altura del";
+export const PAST_DAY_MORNING_NOTE = "lectura de la mañana";
+export const PAST_DAY_RELATIVE_LEAD = "respecto del";
+export const PAST_DAY_EQUAL_LEAD = "igual que el";
+export const PAST_DAY_MISSING_TEXT = "Sin dato para ese día";
+export const PAST_DAY_ERROR_TEXT = "No se pudo leer la altura del INA.";
 export const MORNING_READING_PHRASE = "por la mañana";
 export const CLOCK_READING_LEAD = "a las";
 export const SOURCES_TITLE = "Fuentes y siglas";
