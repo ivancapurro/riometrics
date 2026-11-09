@@ -130,11 +130,11 @@ jobs:
               READY)
                 exit 0
                 ;;
-              ERROR)
+              ERROR|CANCELED)
                 echo "el deployment falló"
                 exit 1
                 ;;
-              QUEUED|INITIALIZING|BUILDING|PREPARING|CANCELED|"")
+              INITIALIZING|QUEUED|BUILDING|PREPARING|"")
                 ;;
               *)
                 echo "estado inesperado de deployment: $ready_state"
@@ -142,7 +142,7 @@ jobs:
                 ;;
             esac
 
-            ((attempts++))
+            attempts=$((attempts + 1))
             sleep "$sleep_seconds"
           done
 
