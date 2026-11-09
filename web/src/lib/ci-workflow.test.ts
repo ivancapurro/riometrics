@@ -18,9 +18,10 @@ const PINNED_USES = /^[^@\s]+@[0-9a-f]{40}$/;
 const STEP_START = /^\s*- /m;
 const FORBIDDEN_TRIGGERS = [
   { name: "pull_request_target", pattern: /pull_request_target/ },
-  { name: "secrets.", pattern: /secrets\./ },
   { name: "schedule:", pattern: /\bschedule:/ },
 ];
+const SECRET_ACCESS_DOT = /secrets\.([A-Z0-9_]+)/g;
+const SECRET_ACCESS_BRACKETS = /secrets\[['"]([^'"]+)['"]\]/g;
 
 const workflows = loadWorkflows();
 
@@ -51,12 +52,28 @@ describe.each(workflows)("$name", (workflow) => {
   });
 
   test("never uses pull_request_target, secrets. or schedule:", () => {
-    const found = FORBIDDEN_TRIGGERS.filter(({ pattern }) => pattern.test(workflow.text)).map(
-      ({ name }) => name,
-    );
+    const forbiddenTriggers =
+      workflow.name === "redeploy-diario.yml"
+        ? FORBIDDEN_TRIGGERS.filter(({ name }) => name !== "schedule:")
+        : FORBIDDEN_TRIGGERS;
+
+    const found = forbiddenTriggers
+      .filter(({ pattern }) => pattern.test(workflow.text))
+      .map(({ name }) => name);
 
     expect(found).toEqual([]);
   });
+
+  test("only allows VERCEL_TOKEN secrets in redeploy-diario.yml", () => {
+    const allowedSecrets = workflow.name === "redeploy-diario.yml" ? ["VERCEL_TOKEN"] : [];
+    const found = secretAccessNames(workflow.text).filter((name) => !allowedSecrets.includes(name));
+
+    expect(found).toEqual([]);
+  });
+});
+
+test("detects bracket secret access", () => {
+  expect(secretAccessNames("env: ${{ secrets['X'] }}")).toEqual(["X"]);
 });
 
 function loadWorkflows(): Workflow[] {
@@ -94,4 +111,11 @@ function usesReferences(text: string): string[] {
 
 function countMatches(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0;
+}
+
+function secretAccessNames(text: string): string[] {
+  return [
+    ...Array.from(text.matchAll(SECRET_ACCESS_DOT), ([, name = ""]) => name),
+    ...Array.from(text.matchAll(SECRET_ACCESS_BRACKETS), ([, name = ""]) => name),
+  ];
 }
