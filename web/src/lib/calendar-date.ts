@@ -38,6 +38,11 @@ export function formatDayMonth(value: string): string {
   return `${pad2(date.day)}/${pad2(date.month)}`;
 }
 
+export function formatDayMonthYear(value: string): string {
+  const date = parseCalendarDate(value);
+  return `${pad2(date.day)}/${pad2(date.month)}/${pad4(date.year)}`;
+}
+
 const MONTH_ABBREVIATIONS_ES = [
   "ene",
   "feb",
