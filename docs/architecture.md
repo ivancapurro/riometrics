@@ -32,6 +32,17 @@ Si el aviso falla (red, HTTP, estado desconocido o fecha que no se encuentra), n
 
 La tarjeta se actualiza con cada deploy. Los fixtures de los tests están en `web/src/test/fixtures/noaa-*-2026-11-04.*`; ningún test llama a NOAA.
 
+## Hoy contra otros años
+
+Solo Paso de la Patria. `RiverComparison` (`web/src/components/river-comparison.tsx`) pide dos cosas al INA, con el mismo `fetchInaText` que el gráfico:
+
+- la serie reciente (`seriesObservationsUrl`, 90 días) para la altura de hoy
+- un día por año (`seriesDayUrl`: `timestart` y `timeend` iguales) para 1983, 1992, 1998, 2014 y 2023
+
+No pide la serie completa. Si hoy no hay lectura, o tiene más de 34 h, compara la última lectura y lo dice. Si el INA no responde, el ranking sigue (es un JSON) y la fila de hoy dice `Sin dato del INA`.
+
+Los picos están en `web/src/lib/annual-peaks.json`. Los regenera `web/scripts/annual-peaks.mjs` desde la serie 18; el build no lo corre. 1956 y 1987 van marcados incompletos. La nota del cero de la escala se renderiza con el ranking. `connect-src` no cambia: los pedidos nuevos van a `https://alerta.ina.gob.ar`.
+
 ## Headers
 
 `web/vercel.json` manda estos headers a `/(.*)`:

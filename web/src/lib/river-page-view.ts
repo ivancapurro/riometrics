@@ -1,12 +1,14 @@
 import { formatDayMonth } from "./calendar-date";
 import {
   EMPTY_READINGS_TEXT,
+  INA_READING_NOTE_TAIL,
   INA_UNAVAILABLE_TEXT,
   LAST_KNOWN_NOTICE_TEXT,
   LOADING_TEXT,
   MORNING_READING_LEAD,
   RETRY_LABEL,
 } from "./constants";
+import { formatHeightBandView, stationSlugForHeightBand } from "./height-band";
 import {
   formatHeightMeters,
   heightCentimeters,
@@ -40,6 +42,7 @@ type ReadingInput = SharedLines & {
   reading: MorningReading;
   trendBase: MorningReading | null;
   levels: CityLevels | null;
+  stationSlug: BuildRiverPageInput["stationSlug"];
   now: Date;
 };
 
@@ -57,6 +60,7 @@ export function buildRiverPageView(input: BuildRiverPageInput): ReadingPageView 
     reading: input.reading,
     trendBase: input.trendBase,
     levels: input.levels,
+    stationSlug: input.stationSlug,
     now: input.now,
     ...shared,
   });
@@ -96,6 +100,12 @@ function readingView(input: ReadingInput): ReadingPageView {
   return {
     kind: "reading",
     heightLabel: formatHeightMeters(centimeters),
+    heightBand: formatHeightBandView(
+      input.stationSlug,
+      centimeters,
+      input.reading.calendarDate,
+      isStaleReading(ageMs),
+    ),
     status: riverStatus(centimeters, input.levels),
     morningReadingLine: morningLine(input.reading, ageMs),
     trendLine: trendOf(input, centimeters),
@@ -107,7 +117,11 @@ function readingView(input: ReadingInput): ReadingPageView {
   };
 }
 
-export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView {
+export function lastKnownPageView(
+  last: LastReading,
+  stationSlug: string,
+  now: Date,
+): ReadingPageView {
   return {
     ...buildRiverPageView({
       reading: {
@@ -117,6 +131,7 @@ export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView
       },
       trendBase: null,
       levels: last.levels,
+      stationSlug: stationSlugForHeightBand(stationSlug),
       now,
       verification: null,
     }),
@@ -127,7 +142,7 @@ export function lastKnownPageView(last: LastReading, now: Date): ReadingPageView
 
 function morningLine(reading: MorningReading, ageMs: number): string {
   const when = `${formatDayMonth(reading.calendarDate)} ${readingTimePhrase(reading)}`;
-  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)}`;
+  return `${MORNING_READING_LEAD} ${when}, ${formatReadingAge(ageMs)} ${INA_READING_NOTE_TAIL}`;
 }
 
 function trendOf(input: ReadingInput, latestCm: number): string | null {

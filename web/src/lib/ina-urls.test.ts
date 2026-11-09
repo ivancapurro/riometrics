@@ -5,6 +5,7 @@ import { InaUrlError } from "./errors";
 import {
   assertHttpsUrl,
   calibradosUrl,
+  seriesDayUrl,
   seriesHistoryUrl,
   seriesObservationsUrl,
   seriesPastDayUrl,
@@ -94,6 +95,18 @@ describe("seriesPastDayUrl", () => {
     expect(beforeMidnight.searchParams.get("timestart")).toBe("2026-11-02");
     expect(afterMidnight.searchParams.get("timeend")).toBe("2026-11-10");
     expect(afterMidnight.searchParams.get("timestart")).toBe("2026-11-03");
+  });
+});
+
+describe("seriesDayUrl", () => {
+  test("asks INA for one calendar day, with the same start and end", () => {
+    const url = new URL(seriesDayUrl(PASO_SERIES_ID, "1983-06-21"));
+
+    expect(url.origin).toBe(INA_ORIGIN);
+    expect(url.protocol).toBe("https:");
+    expect(url.pathname).toBe(PASO_OBSERVATIONS_PATH);
+    expect(url.searchParams.get("timestart")).toBe("1983-06-21");
+    expect(url.searchParams.get("timeend")).toBe("1983-06-21");
   });
 });
 

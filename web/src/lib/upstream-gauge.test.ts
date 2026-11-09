@@ -84,7 +84,7 @@ describe("buildUpstreamReadingView", () => {
     expect(view.readingLine).toBe(`6,50${NBSP}m · Medido el 22/10 · sin niveles de referencia`);
   });
 
-  test("warns Dato viejo with the reading's day when the reading is older than 34 hours", () => {
+  test("warns Dato viejo with the reading's day when the reading is older than 40 hours", () => {
     const view = buildUpstreamReadingView({
       gauge: itati(),
       latest: reading("2026-10-20", 650),

@@ -94,6 +94,7 @@ En el navegador, abrí la URL de producción. Primero puede decir «Cargando la 
 - el estado: Debajo del nivel de alerta, Sobre nivel de alerta o Sobre nivel de evacuación
 - la antigüedad, en la línea «Medido el … por la mañana, …» (lectura con sello 00:00) o «Medido el … a las HH:MM, …» (lectura con hora real)
 - al pie, «Fuentes y siglas», con una línea por cada sigla que aparece en la página (hoy solo INA)
+- en Paso de la Patria, debajo del gráfico, «Hoy contra otros años», el ranking de picos desde 1956 y la nota del cero de la escala. Una fecha sin lectura dice `sin dato`
 - la tendencia, con el texto de #18. En los ejemplos, el espacio antes de `cm` y de `días` es U+00A0 (`formatNumberUnit`). `Subió 12 cm desde el 19/10 (en 3 días)`. `Igual desde el DD/MM` no lleva `cm` (ayer queda `Igual desde el 21/10`). Si la base tiene entre 2 y 7 días de calendario ART y la altura no cambió, sigue sin `cm`: `Igual desde el 18/10 (en 4 días)`. Si la base tiene más de 7 días, o no hay lectura anterior, no hay línea de tendencia. La altura, el estado y la antigüedad sí.
 
 En producción, la consola no tiene que mostrar violaciones de CSP. En un preview, las violaciones que vienen del Toolbar (`vercel.live`) se esperan. La CSP no se ensancha para dejarlo pasar. Apagar el Toolbar es opcional: **Settings → General → Vercel Toolbar**, Preview en **Off** ([Managing the toolbar](https://vercel.com/docs/vercel-toolbar/managing-toolbar)).

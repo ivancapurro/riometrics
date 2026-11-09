@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-defaults";
+import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
 import { loadingPageView } from "../lib/river-page-view";
@@ -25,6 +26,8 @@ type RiverBindings = {
   warn: (message: string) => void;
   lastReadings: LastReadingStore;
   setView: (view: RiverPageView) => void;
+  beginLoad: () => void;
+  finishLoad: () => void;
 };
 
 export function RiverLive(props: RiverLiveProps) {
@@ -39,20 +42,26 @@ export function RiverLive(props: RiverLiveProps) {
   return <RiverStatusPage view={view} onRetry={retry} />;
 }
 
-function useRiverAttempt(bindings: Omit<RiverBindings, "attempt" | "setView">): {
+function useRiverAttempt(
+  bindings: Omit<RiverBindings, "attempt" | "setView" | "beginLoad" | "finishLoad">,
+): {
   view: RiverPageView;
   retry: () => void;
 } {
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<RiverPageView>(loadingPageView());
-  useRiverLoad({ ...bindings, attempt, setView });
+  const refresh = useRiverRefresh(setAttempt);
+  useRiverLoad({ ...bindings, attempt, setView, ...refresh });
+  useRiverAutoRefresh(refresh.requestRefresh);
   return { view, retry: () => startRetry(setView, setAttempt) };
 }
 
 function useRiverLoad(bindings: RiverBindings): void {
-  const { attempt, city, fetch, now, warn, lastReadings, setView } = bindings;
+  const { attempt, city, fetch, now, warn, lastReadings, setView, beginLoad, finishLoad } =
+    bindings;
   useEffect(() => {
     const controller = new AbortController();
+    beginLoad();
     // A city change must not keep the previous city's reading under the new title.
     setView(loadingPageView());
     // React effects cannot be async. runRiverLoad settles every rejection itself.
@@ -64,11 +73,15 @@ function useRiverLoad(bindings: RiverBindings): void {
       lastReadings,
       signal: controller.signal,
       onView: setView,
+    }).finally(() => {
+      if (!controller.signal.aborted) {
+        finishLoad();
+      }
     });
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, city, fetch, now, warn, lastReadings, setView]);
+  }, [attempt, beginLoad, city, fetch, finishLoad, lastReadings, now, setView, warn]);
 }
 
 function startRetry(
@@ -77,6 +90,67 @@ function startRetry(
 ): void {
   setView(loadingPageView());
   setAttempt((current) => current + 1);
+}
+
+type LoadRefreshControls = {
+  beginLoad: () => void;
+  finishLoad: () => void;
+  requestRefresh: () => void;
+};
+
+function useRiverRefresh(
+  setAttempt: (update: (current: number) => number) => void,
+): LoadRefreshControls {
+  const inFlightRef = useRef(false);
+  const scheduledRef = useRef(false);
+  const pendingRef = useRef(false);
+
+  const beginLoad = useCallback(() => {
+    scheduledRef.current = false;
+    inFlightRef.current = true;
+  }, []);
+
+  const finishLoad = useCallback(() => {
+    inFlightRef.current = false;
+    if (!pendingRef.current) {
+      return;
+    }
+    pendingRef.current = false;
+    scheduledRef.current = true;
+    setAttempt((current) => current + 1);
+  }, [setAttempt]);
+
+  const requestRefresh = useCallback(() => {
+    if (scheduledRef.current) {
+      return;
+    }
+    if (inFlightRef.current) {
+      pendingRef.current = true;
+      return;
+    }
+    scheduledRef.current = true;
+    setAttempt((current) => current + 1);
+  }, [setAttempt]);
+
+  return { beginLoad, finishLoad, requestRefresh };
+}
+
+function useRiverAutoRefresh(requestRefresh: () => void): void {
+  useEffect(() => {
+    const handleVisibilityChange = (): void => {
+      if (document.visibilityState === "visible") {
+        requestRefresh();
+      }
+    };
+    const intervalId = window.setInterval(requestRefresh, RIVER_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", requestRefresh);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", requestRefresh);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [requestRefresh]);
 }
 
 function defaultWarn(message: string): void {

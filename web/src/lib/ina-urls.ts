@@ -23,6 +23,14 @@ export function seriesPastDayUrl(seriesId: number, now: Date): string {
   return seriesRangeUrl(seriesId, now, PAST_DAY_LOOKBACK_DAYS);
 }
 
+export function seriesDayUrl(seriesId: number, calendarDate: string): string {
+  const url = new URL(`${INA_SERIES_PATH}/${seriesId}/observaciones`, INA_ORIGIN);
+  url.searchParams.set("timestart", calendarDate);
+  url.searchParams.set("timeend", calendarDate);
+  assertHttpsUrl(url);
+  return url.toString();
+}
+
 export function calibradosUrl(stationId: number): string {
   const url = new URL(INA_CALIBRADOS_PATH, INA_ORIGIN);
   url.searchParams.set("estacion_id", String(stationId));

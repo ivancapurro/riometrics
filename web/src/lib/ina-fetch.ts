@@ -87,6 +87,7 @@ function requestInit(signal: AbortSignal): RequestInit {
   return {
     method: "GET",
     credentials: "omit",
+    cache: "no-store",
     referrerPolicy: "no-referrer",
     headers: { accept: "application/json" },
     signal,
