@@ -7,7 +7,7 @@ export const LEVEL_MAX_METERS = 15;
 export const LEVEL_MIN_CM = LEVEL_MIN_METERS * CENTIMETERS_PER_METER;
 export const LEVEL_MAX_CM = LEVEL_MAX_METERS * CENTIMETERS_PER_METER;
 
-export const STALE_READING_AFTER_HOURS = 34;
+export const STALE_READING_AFTER_HOURS = 40;
 export const TREND_YESTERDAY_AGE_DAYS = 1;
 export const TREND_MAX_BASE_AGE_DAYS = 7;
 export const DAY_AGE_FROM_HOURS = 48;
@@ -43,6 +43,7 @@ export const HISTORY_LOADING_TEXT = "Cargando el historial del INA.";
 export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.";
 export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
 export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";
+export const RIVER_REFRESH_INTERVAL_MS = 30 * MS_PER_MINUTE;
 
 export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_diario";
 /** A forecast issued more than this many days before today gets the stale warning. */
@@ -92,9 +93,11 @@ export const LAST_KNOWN_NOTICE_TEXT =
   "El INA no responde. Mostramos la última altura que vimos en este dispositivo.";
 export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
-export const STALE_WARNING_TAIL = "La altura real puede ser otra.";
+export const STALE_WARNING_TAIL =
+  "el INA no publicó la lectura de hoy, la altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
 export const MORNING_READING_LEAD = "Medido el";
+export const INA_READING_NOTE_TAIL = "(dato del INA, se publica cerca del mediodía)";
 export const MORNING_READING_PHRASE = "por la mañana";
 export const CLOCK_READING_LEAD = "a las";
 export const SOURCES_TITLE = "Fuentes y siglas";

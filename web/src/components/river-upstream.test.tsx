@@ -51,7 +51,7 @@ test("a gauge without levels shows its height with sin niveles de referencia and
   expect(screen.getByTestId("river-upstream").textContent).not.toContain("nivel de alerta");
 });
 
-test("a gauge reading older than 34 hours says Dato viejo with the reading's day", async () => {
+test("a gauge reading older than 40 hours says Dato viejo with the reading's day", async () => {
   const body = rawSeries([
     rawObservation({ seriesId: 17, timestart: "2026-10-20T03:00:00.000Z", valorText: "6.50" }),
   ]);

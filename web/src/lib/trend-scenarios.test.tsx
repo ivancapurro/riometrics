@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { RiverStatusPage } from "../components/river-status-page";
 import { cityFactory, memoryCityStore, rawObservation, rawSeries } from "../test/builders";
 import { morningAnchor } from "./art-time";
-import { MS_PER_HOUR, STALE_READING_AFTER_HOURS } from "./constants";
+import { INA_READING_NOTE_TAIL, MS_PER_HOUR, STALE_READING_AFTER_HOURS } from "./constants";
 import { lastReadingStore } from "./last-reading";
 import { loadRiverPage } from "./load-river-page";
 import { formatNumberUnit } from "./number-unit";
@@ -82,7 +82,7 @@ test("Ninguna lectura anterior a la mostrada → sin tendencia", async () => {
   expect(html).not.toContain('data-testid="river-trend"');
 });
 
-test("Lectura mostrada vieja (aviso de 34 h) → tendencia contra la anterior a esa, con el aviso arriba", async () => {
+test("Lectura mostrada vieja (aviso de 40 h) → tendencia contra la anterior a esa, con el aviso arriba", async () => {
   const body = rawSeries([point("2026-10-17", LEVEL_765), point(STALE_SHOWN_DATE, LEVEL_777)]);
   const now = oneMillisecondPastStale(STALE_SHOWN_DATE);
 
@@ -91,7 +91,7 @@ test("Lectura mostrada vieja (aviso de 34 h) → tendencia contra la anterior a 
   const trendLine = view.trendLine;
 
   expect(view.morningReadingLine).toBe(
-    `Medido el 20/10 a las 06:00, hace ~${formatNumberUnit(STALE_READING_AFTER_HOURS, "h")}`,
+    `Medido el 20/10 a las 06:00, hace ~${formatNumberUnit(STALE_READING_AFTER_HOURS, "h")} ${INA_READING_NOTE_TAIL}`,
   );
   expect(view.staleWarning).toBe(formatStaleWarning(STALE_SHOWN_DATE));
   expect(trendLine).not.toBeNull();

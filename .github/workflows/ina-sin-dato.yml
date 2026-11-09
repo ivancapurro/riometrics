@@ -1,0 +1,73 @@
+name: ina-sin-dato
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ina-sin-dato
+  cancel-in-progress: true
+
+jobs:
+  check-ina:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: INA sin dato hoy
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check the INA reading and manage the issue
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          today_art="$(TZ=America/Argentina/Buenos_Aires date +%F)"
+          url="https://alerta.ina.gob.ar/a5/obs/puntual/series/18/observaciones?timestart=${today_art}&timeend=${today_art}"
+
+          has_reading=0
+          if response="$(curl -fsS --max-time 20 "$url")"; then
+            has_reading="$(
+              jq -r --arg today "$today_art" '
+                if type == "array" and any(.[]?; (.series_id == 18) and ((.timestart // "") | split("T")[0] == $today))
+                then "1"
+                else "0"
+                end
+              ' <<<"$response" 2>/dev/null || echo 0
+            )"
+          fi
+
+          issue_number="$(
+            gh api search/issues \
+              -f q="repo:${REPO} type:issue state:open in:title \"${TITLE}\"" |
+              jq -r --arg title "$TITLE" '[.items[]? | select(.title == $title and (.pull_request | not)) | .number][0] // empty'
+          )"
+
+          if [[ "$has_reading" == "1" ]]; then
+            if [[ -n "$issue_number" ]]; then
+              gh api "repos/${REPO}/issues/${issue_number}/comments" \
+                -X POST \
+                -f body="El INA ya publicó la lectura de hoy para la serie 18 (Paso de la Patria). Cierro este issue."
+              gh api "repos/${REPO}/issues/${issue_number}" \
+                -X PATCH \
+                -f state=closed
+            fi
+            exit 0
+          fi
+
+          if [[ -n "$issue_number" ]]; then
+            gh api "repos/${REPO}/issues/${issue_number}/comments" \
+              -X POST \
+              -f body="Sigue sin dato de hoy para la serie 18 (Paso de la Patria) en ART: ${today_art}."
+            exit 0
+          fi
+
+          gh api "repos/${REPO}/issues" \
+            -X POST \
+            -f title="$TITLE" \
+            -f body="La serie 18 (Paso de la Patria) no publicó la lectura de hoy en ART: ${today_art}."

@@ -32,12 +32,12 @@ describe("formatReadingAge", () => {
 });
 
 describe("isStaleReading", () => {
-  test("a reading 34 h old is not stale", () => {
-    expect(isStaleReading(34 * MS_PER_HOUR)).toBe(false);
+  test("a reading 40 h old is not stale", () => {
+    expect(isStaleReading(40 * MS_PER_HOUR)).toBe(false);
   });
 
-  test("a reading older than 34 h is stale", () => {
-    expect(isStaleReading(34 * MS_PER_HOUR + 1)).toBe(true);
+  test("a reading older than 40 h is stale", () => {
+    expect(isStaleReading(40 * MS_PER_HOUR + 1)).toBe(true);
   });
 });
 

@@ -8,6 +8,7 @@
   --color-amber: #8a4f00;
   --color-orange: #d98a2b;
   --color-red: #9b1c1c;
+  --color-green: #1f6d38;
   --color-aguada: #b9dae4;
   --color-grid: #d3dce1;
   --color-pin: #e8b923;
@@ -189,6 +190,57 @@ a:focus-visible,
   font-weight: 700;
   line-height: 0.9;
   letter-spacing: -0.01em;
+}
+
+.river-band {
+  --band-accent: var(--color-ink);
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-frame);
+  border-left: 0.35rem solid var(--band-accent);
+  border-radius: var(--radius);
+  background: var(--color-sheet);
+}
+
+.river-band[data-band-level="normal"] {
+  --band-accent: var(--color-green);
+}
+
+.river-band[data-band-level="high"] {
+  --band-accent: var(--color-amber);
+}
+
+.river-band[data-band-level="alert"] {
+  --band-accent: var(--color-orange);
+}
+
+.river-band[data-band-level="evacuation"] {
+  --band-accent: var(--color-red);
+}
+
+.river-band-label {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-lead);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.river-band-detail {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.river-band-source {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-note);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .river-status {

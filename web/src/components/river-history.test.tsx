@@ -330,7 +330,7 @@ test("ArrowRight selects a point from the keyboard", async () => {
 test("a stale reading is drawn on its own date and not as today", async () => {
   const readingDate = "2026-10-21";
   const staleNow = new Date(
-    morningAnchor(readingDate).getTime() + 34 * MS_PER_HOUR + MS_PER_MINUTE,
+    morningAnchor(readingDate).getTime() + 40 * MS_PER_HOUR + MS_PER_MINUTE,
   );
   const body = seriesBody([{ date: readingDate, meters: "5.20" }]);
   render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={() => staleNow} />);
