@@ -8,6 +8,7 @@ import {
   FORECAST_TITLE,
   HISTORY_TITLE,
   PAST_DAY_DATE_LABEL,
+  RAIN_TITLE,
   SATELLITE_TITLE,
   SOURCES_TITLE,
   UPSTREAM_TITLE_LEAD,
@@ -192,6 +193,7 @@ function buildNavItems(props: MobileNavProps): MobileNavItem[] {
     { id: "river-history-title", label: HISTORY_TITLE },
     { id: "river-forecast-title", label: FORECAST_TITLE },
     ...comparisonNavItems(props.city),
+    { id: "rain-forecast-title", label: RAIN_TITLE },
     ...(props.hasSatellite ? [{ id: "satellite-card-title", label: SATELLITE_TITLE }] : []),
     { id: "sources-title", label: SOURCES_TITLE },
   ];

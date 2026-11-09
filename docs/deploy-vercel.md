@@ -74,7 +74,7 @@ curl -sI "https://<dominio>/no-existe"
 `Content-Security-Policy` tiene que ser exactamente este valor, sin directivas de más:
 
 ```text
-default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
 ```
 
 También:
@@ -103,7 +103,7 @@ En producción, la consola no tiene que mostrar violaciones de CSP. En un previe
 
 El texto exacto es `INA no responde. No se pudo leer la altura del río.` Hay un botón **Reintentar**. Eso es un fallo de la lectura en el navegador (red, timeout, HTTP, cuerpo o payload). No hay un servidor que reiniciar ni una env var que completar.
 
-Apretá **Reintentar**. Si sigue igual, mirá la consola. Una violación de CSP sobre `connect-src` corta la lectura: el header tiene que permitir `https://alerta.ina.gob.ar` y nada más. Comparalo con el `curl -sI` de producción.
+Apretá **Reintentar**. Si sigue igual, mirá la consola. Una violación de CSP sobre `connect-src` corta la lectura: el header tiene que permitir `https://alerta.ina.gob.ar` y `https://api.open-meteo.com`, y nada más. Comparalo con el `curl -sI` de producción.
 
 `El INA no tiene lecturas recientes` es otra pantalla: la respuesta llegó y no hay lecturas usables. No es «INA no responde».
 
@@ -114,7 +114,7 @@ Apretá **Reintentar**. Si sigue igual, mirá la consola. Una violación de CSP 
 - render de texto, no de HTML
 - la página no toma texto del usuario
 - el contenido es el export estático
-- `connect-src` tiene un solo origen, `https://alerta.ina.gob.ar`
+- `connect-src` tiene dos orígenes: `https://alerta.ina.gob.ar` y `https://api.open-meteo.com`
 - `form-action 'none'` y `object-src 'none'`
 
 El backlog es una meta CSP con hashes por página, generados en un paso de postbuild. Este deploy no lo hace. La CSP no se abre para el Toolbar.

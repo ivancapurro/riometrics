@@ -113,6 +113,7 @@ a:focus-visible,
 #river-forecast-title,
 #river-comparison-title,
 #river-peaks-title,
+#rain-forecast-title,
 #satellite-card-title,
 #sources-title {
   scroll-margin-top: var(--space-3xl);
@@ -513,7 +514,8 @@ a:focus-visible,
 .river-upstream,
 .enso-card,
 .satellite-card,
-.river-past-day {
+.river-past-day,
+.rain-forecast {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -711,7 +713,8 @@ a:focus-visible,
 
 .river-upstream-title,
 .enso-card-title,
-.satellite-card-title {
+.satellite-card-title,
+.rain-forecast-title {
   margin: 0 0 var(--space-xs);
   color: var(--color-ink);
   font-size: var(--text-lead);
@@ -721,7 +724,8 @@ a:focus-visible,
 
 .river-upstream-line,
 .enso-card-text,
-.satellite-label {
+.satellite-label,
+.rain-forecast-line {
   margin: var(--space-xs) 0;
   font-size: var(--text-body);
   font-weight: 600;
@@ -733,7 +737,8 @@ a:focus-visible,
 .river-upstream-note,
 .river-upstream-source,
 .enso-card-source,
-.satellite-attribution {
+.satellite-attribution,
+.rain-forecast-source {
   margin: var(--space-sm) 0 0;
   color: var(--color-muted);
   font-size: var(--text-note);
@@ -742,8 +747,16 @@ a:focus-visible,
 
 .enso-card-text,
 .enso-card-source,
-.satellite-attribution {
+.satellite-attribution,
+.rain-forecast-source {
   max-width: var(--measure);
+}
+
+.rain-forecast-days {
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 100%;
 }
 
 .satellite-card-lead {
@@ -1578,6 +1591,7 @@ a:focus-visible,
   .brand,
   .city-picker,
   .city-heading,
+  .rain-forecast,
   .satellite-card,
   .sources {
     grid-column: 1 / -1;
