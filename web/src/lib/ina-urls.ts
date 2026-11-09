@@ -7,6 +7,7 @@ import {
   INA_ORIGIN,
   INA_SERIES_PATH,
   OBSERVATIONS_LOOKBACK_DAYS,
+  PAST_DAY_FETCH_EXTRA_DAYS,
   PAST_DAY_LOOKBACK_DAYS,
 } from "./constants";
 import { InaUrlError } from "./errors";
@@ -20,7 +21,7 @@ export function seriesHistoryUrl(seriesId: number, now: Date): string {
 }
 
 export function seriesPastDayUrl(seriesId: number, now: Date): string {
-  return seriesRangeUrl(seriesId, now, PAST_DAY_LOOKBACK_DAYS);
+  return seriesRangeUrl(seriesId, now, PAST_DAY_LOOKBACK_DAYS + PAST_DAY_FETCH_EXTRA_DAYS);
 }
 
 export function seriesDayUrl(seriesId: number, calendarDate: string): string {

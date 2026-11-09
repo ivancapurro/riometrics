@@ -22,6 +22,7 @@ import { PastDayHeight } from "./past-day-height";
 const NOW = new Date("2026-11-09T18:00:00.000Z");
 const WINDOW_MIN = "2026-11-02";
 const WINDOW_MAX = "2026-11-09";
+const FETCH_START = "2026-11-01";
 const SERIES_PATH = "/a5/obs/puntual/series/18/observaciones";
 const NBSP = NUMBER_UNIT_SEPARATOR;
 const now = () => NOW;
@@ -51,7 +52,7 @@ test("the day starts empty, inside the last seven ART days, with the arrows disa
   expect(field.textContent).toBe(PAST_DAY_DATE_PLACEHOLDER);
   expect(field.getAttribute("title")).toBe(PAST_DAY_RANGE_HINT);
   expect(url.pathname).toBe(SERIES_PATH);
-  expect(url.searchParams.get("timestart")).toBe(WINDOW_MIN);
+  expect(url.searchParams.get("timestart")).toBe(FETCH_START);
   expect(url.searchParams.get("timeend")).toBe(WINDOW_MAX);
   expect(previousButton().disabled).toBe(true);
   expect(nextButton().disabled).toBe(true);
@@ -75,6 +76,19 @@ test("the picker shows dd/mm/yyyy and compares against the previous day", async 
   expect(card.textContent).not.toContain("Medido el");
   expect(card.textContent).not.toContain("Alerta");
   expect(within(card).queryByTestId("river-status")).toBeNull();
+});
+
+test("the oldest selectable day shows its comparison against the day before", async () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  pickCalendarDay(WINDOW_MIN);
+
+  expect(dateField().textContent).toBe("02/11/2026");
+  expect(previousButton().disabled).toBe(true);
+  expect((await screen.findByTestId("past-day-comparison")).textContent).toBe(
+    `+0,22${NBSP}m respecto del 01/11`,
+  );
+  fireEvent.click(dateField());
+  expect(calendarDay(FETCH_START).disabled).toBe(true);
 });
 
 test("days outside the week window cannot be chosen", () => {

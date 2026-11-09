@@ -32,6 +32,8 @@ export const INA_CALIBRADOS_VARIABLE_ID = 2;
 export const OBSERVATIONS_LOOKBACK_DAYS = 90;
 /** Today and the previous days, inclusive, in the ART calendar. */
 export const PAST_DAY_LOOKBACK_DAYS = 7;
+/** Extra ART day fetched so the oldest selectable day can compare with the day before. */
+export const PAST_DAY_FETCH_EXTRA_DAYS = 1;
 
 /** Longest history window. One request covers every period; the client slices it. */
 export const HISTORY_LOOKBACK_DAYS = 365;

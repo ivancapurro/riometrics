@@ -73,13 +73,13 @@ describe("seriesHistoryUrl", () => {
 });
 
 describe("seriesPastDayUrl", () => {
-  test("asks INA only for today and the seven ART days before it", () => {
+  test("asks INA from the day before the selectable window through today", () => {
     const url = new URL(seriesPastDayUrl(PASO_SERIES_ID, new Date("2026-11-09T18:00:00.000Z")));
 
     expect(url.origin).toBe(INA_ORIGIN);
     expect(url.protocol).toBe("https:");
     expect(url.pathname).toBe(PASO_OBSERVATIONS_PATH);
-    expect(url.searchParams.get("timestart")).toBe("2026-11-02");
+    expect(url.searchParams.get("timestart")).toBe("2026-11-01");
     expect(url.searchParams.get("timeend")).toBe("2026-11-09");
   });
 
@@ -92,9 +92,9 @@ describe("seriesPastDayUrl", () => {
     );
 
     expect(beforeMidnight.searchParams.get("timeend")).toBe("2026-11-09");
-    expect(beforeMidnight.searchParams.get("timestart")).toBe("2026-11-02");
+    expect(beforeMidnight.searchParams.get("timestart")).toBe("2026-11-01");
     expect(afterMidnight.searchParams.get("timeend")).toBe("2026-11-10");
-    expect(afterMidnight.searchParams.get("timestart")).toBe("2026-11-03");
+    expect(afterMidnight.searchParams.get("timestart")).toBe("2026-11-02");
   });
 });
 
