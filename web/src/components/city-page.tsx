@@ -9,6 +9,7 @@ import type { SatelliteManifest } from "../lib/satellite-data";
 import type { City } from "../lib/types";
 import { CitySelect } from "./city-select";
 import { EnsoCard } from "./enso-card";
+import { MobileNav } from "./mobile-nav";
 import { RiverBoard } from "./river-board";
 import { RiverStatusPage } from "./river-status-page";
 import { SatelliteCard } from "./satellite-card";
@@ -26,6 +27,7 @@ export function CityPage({ enso, satelliteManifest }: CityPageProps) {
   return (
     <>
       <title>{cityDocumentTitle(city)}</title>
+      <MobileNav city={city} hasEnso={enso !== null} hasSatellite={satelliteView !== null} />
       <CitySelect selected={city} onChoose={choose} />
       <CityHeading city={city} />
       {resolved ? (

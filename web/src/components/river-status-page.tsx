@@ -16,7 +16,11 @@ export type RiverStatusPageProps = {
 };
 
 export function RiverStatusPage(props: RiverStatusPageProps) {
-  return <section className="river">{renderView(props)}</section>;
+  return (
+    <section id="lectura-actual" className="river">
+      {renderView(props)}
+    </section>
+  );
 }
 
 function renderView(props: RiverStatusPageProps): ReactNode {

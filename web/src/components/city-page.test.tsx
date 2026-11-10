@@ -280,9 +280,21 @@ test("switching city leaves one river board on the page, with no trace of the ci
   expectSingleBoardShowing({ heading: "Altura del río en Goya", height: "1,11" });
   expect(document.body.textContent).not.toContain("3,21");
   expect(screen.queryByTestId("satellite-card")).toBeNull();
+  expectMobileNavTogglesAndDismisses();
 
   expect(keyWarnings(consoleError)).toEqual([]);
 });
+
+function expectMobileNavTogglesAndDismisses(): void {
+  const toggle = screen.getByTestId("mobile-nav-toggle");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByTestId("mobile-nav-panel").textContent).toContain("Lectura actual");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByTestId("mobile-nav-panel")).toBeNull();
+}
 
 async function chooseCity(slug: string): Promise<void> {
   fireEvent.change(await screen.findByTestId("city-select"), { target: { value: slug } });
