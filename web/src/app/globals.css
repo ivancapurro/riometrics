@@ -1109,7 +1109,7 @@ a:focus-visible,
   }
 }
 
-/* Desktop: the reading and the forecast sit beside the wider chart, so the text never stretches. */
+/* Desktop: the reading sits beside the chart and its trend forecast, so the two columns end at about the same height. */
 @media (min-width: 64rem) {
   .river-page {
     max-width: var(--page-max-wide);
@@ -1134,20 +1134,21 @@ a:focus-visible,
     min-width: 0;
   }
 
-  .river-forecast {
-    grid-column: 1;
-    grid-row: 6;
+  .river-side {
+    grid-column: 2;
+    grid-row: 4 / span 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .river-history {
-    grid-column: 2;
-    grid-row: 4 / span 2;
     margin-top: 0;
   }
 
   .river-comparison {
     grid-column: 1 / -1;
-    grid-row: 7;
+    grid-row: 6;
   }
 
   .retry-button {

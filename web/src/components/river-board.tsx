@@ -41,25 +41,27 @@ export function RiverBoard(props: RiverBoardProps) {
           timeoutMs={props.timeoutMs}
         />
       </div>
-      <RiverHistory
-        city={props.city}
-        fetch={props.fetch}
-        now={props.now}
-        timeoutMs={props.timeoutMs}
-        forecast={forecast}
-      />
+      <div className="river-side">
+        <RiverHistory
+          city={props.city}
+          fetch={props.fetch}
+          now={props.now}
+          timeoutMs={props.timeoutMs}
+          forecast={forecast}
+        />
+        <RiverForecast
+          city={props.city}
+          fetch={props.fetch}
+          now={props.now}
+          timeoutMs={props.timeoutMs}
+          onRun={setForecast}
+        />
+      </div>
       <RiverComparison
         city={props.city}
         fetch={props.fetch}
         now={props.now}
         timeoutMs={props.timeoutMs}
-      />
-      <RiverForecast
-        city={props.city}
-        fetch={props.fetch}
-        now={props.now}
-        timeoutMs={props.timeoutMs}
-        onRun={setForecast}
       />
     </>
   );
