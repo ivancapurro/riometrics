@@ -316,6 +316,7 @@ function expectMobileNavTogglesAndDismisses(): void {
   fireEvent.click(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByTestId("mobile-nav-panel").textContent).toContain("Lectura actual");
+  expect(screen.getByTestId("mobile-nav-panel").textContent).toContain("Lluvia prevista (7 días)");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByTestId("mobile-nav-panel")).toBeNull();

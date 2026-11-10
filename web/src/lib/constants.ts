@@ -26,6 +26,10 @@ export const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export const INA_ORIGIN = "https://alerta.ina.gob.ar";
+export const OPEN_METEO_ORIGIN = "https://api.open-meteo.com";
+export const OPEN_METEO_FORECAST_PATH = "/v1/forecast";
+export const OPEN_METEO_HOME_URL = "https://open-meteo.com/";
+export const OPEN_METEO_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 export const INA_SERIES_PATH = "/a5/obs/puntual/series";
 export const INA_CALIBRADOS_PATH = "/a5/sim/calibrados";
 export const INA_CALIBRADOS_VARIABLE_ID = 2;
@@ -147,6 +151,22 @@ export const ENSO_NOT_A_FORECAST_TEXT =
 export const ENSO_SOURCE_LEAD = "Dato de NOAA (EE. UU.), actualizado el";
 export const ENSO_SOURCE_LINK_TEXT = "Fuente: NOAA, ENSO Diagnostic Discussion";
 export const ENSO_NEXT_UPDATE_LEAD = "Próxima actualización:";
+
+/** Paso de la Patria, Corrientes. The only rain point (P-7.1). */
+export const RAIN_LATITUDE = -27.3172;
+export const RAIN_LONGITUDE = -58.5725;
+export const RAIN_FORECAST_DAYS = 7;
+export const RAIN_PLACE_NAME = "Paso de la Patria";
+export const RAIN_TITLE = "Lluvia prevista (7 días)";
+export const RAIN_LOADING_TEXT = "Cargando la lluvia prevista.";
+export const RAIN_ERROR_TEXT = "Sin pronóstico de lluvia";
+export const RAIN_MISSING_TEXT = "sin dato";
+export const RAIN_UNIT = "mm";
+export const RAIN_ATTRIBUTION_LEAD = "Datos de lluvia:";
+export const OPEN_METEO_NAME = "Open-Meteo.com";
+export const OPEN_METEO_LICENSE_NAME = "CC BY 4.0";
+export const RAIN_CONSULTED_LEAD = "Consultado el";
+export const RAIN_CONSULTED_TAIL = "(ART).";
 
 export const SATELLITE_TITLE = "El río desde el satélite";
 export const SATELLITE_SUBTITLE =

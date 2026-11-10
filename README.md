@@ -22,11 +22,13 @@ Debajo del gráfico, solo en Paso de la Patria, «Hoy contra otros años» compa
 
 Debajo, la tarjeta «El Niño / La Niña» explica en palabras simples qué pasa con el océano Pacífico y qué suele pasar con el Paraná. Sale del aviso de NOAA (la agencia de clima de Estados Unidos) y se lee en el build, así que se actualiza con cada deploy. Si NOAA no responde, la tarjeta no se muestra. Dice si El Niño o La Niña están activos, si es fuerte, moderado o débil, cuál es la probabilidad de que sigan y hasta cuándo, y la fecha del dato y de la próxima actualización.
 
+La tarjeta «Lluvia prevista (7 días)» muestra la lluvia prevista por día, en mm, para Paso de la Patria. El navegador la pide a Open-Meteo. Si no responde, dice `Sin pronóstico de lluvia`. No convierte esa lluvia en altura del río.
+
 Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefectura.
 
 Si el INA no responde y este navegador ya vio una altura de la ciudad, muestra esa última altura con el aviso `El INA no responde. Mostramos la última altura que vimos en este dispositivo.`, el aviso `Dato viejo: …` y un botón **Reintentar**. Si no hay ninguna guardada, el texto es `INA no responde. No se pudo leer la altura del río.` con el mismo botón. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).
 
-El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`. No hay backend, no hay base de datos y no hay secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
+El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`, y la lluvia prevista de Paso de la Patria a `https://api.open-meteo.com`. No hay backend, no hay base de datos y no hay secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
 
 En vivo: <https://riometrics.vercel.app/>
 

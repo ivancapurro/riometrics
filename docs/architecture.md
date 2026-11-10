@@ -26,7 +26,7 @@ El timeout es `INA_TIMEOUT_MS`: 15 segundos (`INA_TIMEOUT_SECONDS = 15` en `web/
 
 La tarjeta de El Niño / La Niña se arma en el build, no en el navegador. `web/src/app/page.tsx` es un server component async que llama a `loadEnsoCard` (`web/src/lib/load-enso-card.ts`) con el `fetch` de Node. Lee dos páginas públicas de NOAA: el aviso (`NOAA_ENSO_DISCUSSION_URL`) y el RONI (`NOAA_RONI_URL`), con timeout de `NOAA_TIMEOUT_MS`. El resultado va como prop a `CityPage`, así que el HTML estático ya trae la tarjeta.
 
-La CSP no cambia: `connect-src` sigue solo con `alerta.ina.gob.ar`, porque NOAA no se consulta desde el navegador. Ninguna URL de NOAA queda en el export.
+NOAA no se consulta desde el navegador, así que no entra en `connect-src`. Ninguna URL de NOAA queda en el export.
 
 Si el aviso falla (red, HTTP, estado desconocido o fecha que no se encuentra), no hay tarjeta y el build sigue. Si solo falla el RONI, la tarjeta sale sin la palabra de la fuerza. Si falta el porcentaje o la fecha de la próxima discusión, sale sin esa línea. Cada falla se loguea con `console.warn` durante el build.
 
@@ -41,13 +41,19 @@ Solo Paso de la Patria. `RiverComparison` (`web/src/components/river-comparison.
 
 No pide la serie completa. Si hoy no hay lectura, o tiene más de 34 h, compara la última lectura y lo dice. Si el INA no responde, el ranking sigue (es un JSON) y la fila de hoy dice `Sin dato del INA`.
 
-Los picos están en `web/src/lib/annual-peaks.json`. Los regenera `web/scripts/annual-peaks.mjs` desde la serie 18; el build no lo corre. 1956 y 1987 van marcados incompletos. La nota del cero de la escala se renderiza con el ranking. `connect-src` no cambia: los pedidos nuevos van a `https://alerta.ina.gob.ar`.
+Los picos están en `web/src/lib/annual-peaks.json`. Los regenera `web/scripts/annual-peaks.mjs` desde la serie 18; el build no lo corre. 1956 y 1987 van marcados incompletos. La nota del cero de la escala se renderiza con el ranking. Esos pedidos van a `https://alerta.ina.gob.ar`.
+
+## Lluvia prevista
+
+La tarjeta «Lluvia prevista (7 días)» corre en el navegador, para un solo punto: Paso de la Patria, Corrientes (latitud -27.3172, longitud -58.5725). Hace un GET a `https://api.open-meteo.com/v1/forecast` con `daily=precipitation_sum`, `forecast_days=7` y `timezone=America/Argentina/Buenos_Aires`. No hay key. No convierte los milímetros en altura del río.
+
+Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la página no cambia. Al lado de los días está la atribución a Open-Meteo (CC BY 4.0).
 
 ## Headers
 
 `web/vercel.json` manda estos headers a `/(.*)`:
 
-- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
 - `Referrer-Policy`: `no-referrer`
 - `X-Content-Type-Options`: `nosniff`
 
@@ -62,7 +68,7 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 - el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
 - el contenido es el export estático
-- `connect-src` tiene un solo origen, `https://alerta.ina.gob.ar`
+- `connect-src` tiene dos orígenes: `https://alerta.ina.gob.ar` y `https://api.open-meteo.com`
 - `form-action 'none'` y `object-src 'none'`
 
 El backlog es una meta CSP con hashes por página, generados en un paso de postbuild. Este deploy no lo hace. La CSP no se abre para el Toolbar.

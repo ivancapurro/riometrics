@@ -88,6 +88,13 @@ export class InaUrlError extends Error {
   }
 }
 
+export class RainForecastError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RainForecastError";
+  }
+}
+
 export class CityCatalogError extends Error {
   constructor(message: string) {
     super(message);

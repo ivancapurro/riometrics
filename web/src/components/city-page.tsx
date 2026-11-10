@@ -10,6 +10,7 @@ import type { City } from "../lib/types";
 import { CitySelect } from "./city-select";
 import { EnsoCard } from "./enso-card";
 import { MobileNav } from "./mobile-nav";
+import { RainForecast } from "./rain-forecast";
 import { RiverBoard } from "./river-board";
 import { RiverStatusPage } from "./river-status-page";
 import { SatelliteCard } from "./satellite-card";
@@ -35,6 +36,7 @@ export function CityPage({ enso, satelliteManifest }: CityPageProps) {
       ) : (
         <AwaitingCity enso={enso} />
       )}
+      <RainForecast />
       <SatelliteCard view={satelliteView} />
       <SourcesFooter lines={pageSourceLines(city, enso, satelliteManifest)} />
     </>
