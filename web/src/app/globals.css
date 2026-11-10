@@ -115,7 +115,7 @@ a:focus-visible,
 #river-peaks-title,
 #satellite-card-title,
 #sources-title {
-  scroll-margin-top: var(--space-lg);
+  scroll-margin-top: var(--space-3xl);
 }
 
 .river-page {
@@ -170,6 +170,8 @@ a:focus-visible,
 .mobile-nav {
   grid-column: 1;
   grid-row: 1;
+  position: relative;
+  z-index: 3;
   width: 100%;
   margin: 0 0 var(--space-md);
 }
@@ -221,6 +223,11 @@ a:focus-visible,
 }
 
 .mobile-nav-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 3;
   width: 100%;
   margin-top: var(--space-sm);
   padding: var(--space-sm) var(--space-md);

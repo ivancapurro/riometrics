@@ -285,6 +285,31 @@ test("switching city leaves one river board on the page, with no trace of the ci
   expect(keyWarnings(consoleError)).toEqual([]);
 });
 
+test("picking a secciones item closes the menu and scrolls to the section", async () => {
+  window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
+  vi.stubGlobal("fetch", async (url: string) => readingByCityFetch(url));
+  render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
+  await waitFor(() => {
+    expect(document.body.textContent).toContain("9,99");
+  });
+
+  const scrollIntoView = vi
+    .spyOn(HTMLElement.prototype, "scrollIntoView")
+    .mockImplementation(() => undefined);
+  fireEvent.click(screen.getByTestId("mobile-nav-toggle"));
+  const target = document.getElementById("past-day-label");
+  expect(target).not.toBeNull();
+  fireEvent.click(screen.getByRole("link", { name: "Altura de un día" }));
+  expect(screen.getByTestId("mobile-nav-toggle").getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByTestId("mobile-nav-panel")).toBeNull();
+  expect(scrollIntoView).toHaveBeenCalledWith({
+    behavior: expect.any(String),
+    block: "start",
+  });
+  expect(scrollIntoView.mock.instances).toContain(target);
+  scrollIntoView.mockRestore();
+});
+
 function expectMobileNavTogglesAndDismisses(): void {
   const toggle = screen.getByTestId("mobile-nav-toggle");
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
