@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { formatDayMonthYear } from "../lib/calendar-date";
 import {
   PAST_DAY_CALENDAR_LABEL,
+  PAST_DAY_DATE_LABEL,
   PAST_DAY_DATE_PLACEHOLDER,
   PAST_DAY_ERROR_TEXT,
   PAST_DAY_MISSING_TEXT,
@@ -60,6 +61,20 @@ test("the day starts empty, inside the last seven ART days, with the arrows disa
   expect(screen.queryByTestId("past-day-height")).toBeNull();
   expect(screen.queryByTestId("past-day-missing")).toBeNull();
   expect(screen.queryByTestId("past-day-comparison")).toBeNull();
+});
+
+test("the date control says Elegir fecha, is named by its label, and opens the calendar", () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+
+  const field = dateField();
+  expect(field.textContent).toBe("Elegir fecha");
+  expect(screen.getByRole("button", { name: PAST_DAY_DATE_LABEL })).toBe(field);
+  expect(field.disabled).toBe(false);
+  expect(field.getAttribute("aria-expanded")).toBe("false");
+
+  fireEvent.click(field);
+  expect(field.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
 });
 
 test("the picker shows dd/mm/yyyy and compares against the previous day", async () => {
