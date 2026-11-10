@@ -3,13 +3,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
+import { PASO_ANNUAL_PEAKS, peakRanking } from "../lib/annual-peaks";
 import { formatHistorySource } from "../lib/history-copy";
 import type { FetchLike } from "../lib/types";
 import {
   COMPARISON_LOADING_TEXT,
   COMPARISON_TITLE,
   COMPARISON_UNAVAILABLE_TEXT,
-  PEAKS_TITLE,
+  peaksTitle,
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
 import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
@@ -21,8 +22,7 @@ const NOW = new Date("2026-11-09T15:00:00.000Z");
 const now = () => NOW;
 const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
 const PENDING_TIMEOUT_MS = 5_000;
-const LAST_READING_NOTICE =
-  "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA (Inst. Nacional del Agua).";
+const LAST_READING_NOTICE = "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA.";
 
 afterEach(() => {
   cleanup();
@@ -50,7 +50,8 @@ test("Paso shows today's height against the same date, and sin dato when that ye
   expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
     COMPARISON_TITLE,
   );
-  expect(screen.getByRole("heading", { name: PEAKS_TITLE }).textContent).toBe(PEAKS_TITLE);
+  const peaksHeading = peaksTitle(peakRanking(PASO_ANNUAL_PEAKS.peaks, null).rows);
+  expect(screen.getByRole("heading", { name: peaksHeading }).textContent).toBe(peaksHeading);
   expect(screen.getByTestId("river-comparison").textContent).toContain(
     formatHistorySource(cityFactory()),
   );
@@ -74,7 +75,7 @@ test("the scale note and the ranking are already visible while the comparison lo
   expect(screen.getByTestId("peak-ranking").textContent).toContain("2026 (en curso)");
 });
 
-test("when INA fails the ranking stays and today says Sin dato del INA (Inst. Nacional del Agua)", async () => {
+test("when INA fails the ranking stays and today says Sin dato del INA", async () => {
   const fetch: FetchLike = async () => {
     throw new TypeError("offline");
   };
@@ -88,7 +89,7 @@ test("when INA fails the ranking stays and today says Sin dato del INA (Inst. Na
   expect(screen.queryByTestId("comparison-row")).toBeNull();
 });
 
-test("a height above a ranked peak shows 2026 ordered by year descending and never says the banned words", async () => {
+test("a height above a ranked peak shows 2026 ordered by year ascending and never says the banned words", async () => {
   render(
     <RiverComparison
       city={cityFactory()}
@@ -99,8 +100,8 @@ test("a height above a ranked peak shows 2026 ordered by year descending and nev
   await screen.findByTestId("comparison-today");
 
   const ranking = screen.getByTestId("peak-ranking").textContent ?? "";
-  expect(ranking.indexOf("2026")).toBeLessThan(ranking.indexOf("1992"));
-  expect(ranking.indexOf("1992")).toBeLessThan(ranking.indexOf("1983"));
+  expect(ranking.indexOf("1983")).toBeLessThan(ranking.indexOf("1992"));
+  expect(ranking.indexOf("1992")).toBeLessThan(ranking.indexOf("2026"));
   expect(ranking).toContain(`9,00${NBSP}m hasta el 09/11`);
   expect(screen.getByTestId("river-comparison").textContent).not.toMatch(BANNED_FLOOD_WORDS);
 });

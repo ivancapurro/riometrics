@@ -54,7 +54,7 @@ export function parseAnnualPeaks(value: unknown): AnnualPeakCatalog {
 export function peakRanking(peaks: readonly AnnualPeak[], live: SeriesReading | null): PeakRanking {
   const adjusted = peaks.map((peak) => withLivePeak(peak, live));
   const highest = [...adjusted].sort(byPeakRank).slice(0, ANNUAL_PEAK_RANK_COUNT);
-  const rows = highest.sort(byPeakYearDesc);
+  const rows = highest.sort(byPeakYearAsc);
   return { rows, inProgressNote: inProgressAside(rows, adjusted) };
 }
 
@@ -91,8 +91,8 @@ function byPeakRank(left: AnnualPeak, right: AnnualPeak): number {
   return right.date.localeCompare(left.date);
 }
 
-function byPeakYearDesc(left: AnnualPeak, right: AnnualPeak): number {
-  return right.year - left.year;
+function byPeakYearAsc(left: AnnualPeak, right: AnnualPeak): number {
+  return left.year - right.year;
 }
 
 function inProgressAside(

@@ -24,7 +24,7 @@ import { RiverForecast } from "./river-forecast";
 const NOW = new Date("2026-11-02T15:00:00.000Z");
 const now = () => NOW;
 const SHORT_TIMEOUT_MS = 20;
-const EMITTED_LINE = "Emitido por el INA (Inst. Nacional del Agua) el 30/10.";
+const EMITTED_LINE = "Emitido por el INA el 30/10.";
 const CORRIENTES_FORECAST_URL = calibradosUrl(19);
 const PASO_SCOPE_TEXT =
   "Tendencia a 14\u00A0días. Paso de la Patria no tiene pronóstico propio, así que se usa el de Corrientes.";
@@ -194,7 +194,7 @@ test("Formosa asks INA for its own 8-day forecast and shows its days", async () 
   render(<RiverForecast city={requireCity("formosa")} fetch={fetch} now={now} />);
 
   expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(
-    "Emitido por el INA (Inst. Nacional del Agua) el 03/11.",
+    "Emitido por el INA el 03/11.",
   );
   const lines = screen.getAllByRole("listitem").map((item) => item.textContent);
   expect(lines).toHaveLength(8);

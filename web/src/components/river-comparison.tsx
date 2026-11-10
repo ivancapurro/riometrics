@@ -28,7 +28,7 @@ import {
   formatPeakRow,
   IN_PROGRESS_LABEL,
   MISSING_DAY_TEXT,
-  PEAKS_TITLE,
+  peaksTitle,
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
 
@@ -262,7 +262,7 @@ function PeakList({ ranking }: { ranking: PeakRanking }) {
   return (
     <>
       <h3 id="river-peaks-title" className="river-comparison-subtitle">
-        {PEAKS_TITLE}
+        {peaksTitle(ranking.rows)}
       </h3>
       <ol className="peak-ranking-list" data-testid="peak-ranking">
         {ranking.rows.map((peak) => (

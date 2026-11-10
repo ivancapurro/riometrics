@@ -24,7 +24,7 @@ const PASO_SLUG = "paso-de-la-patria";
 const CORRIENTES_SLUG = "corrientes";
 const ITATI_HEADING = "Río arriba: Itatí";
 const ITATI_SOURCE = "Fuente: INA (Inst. Nacional del Agua), escala Itatí.";
-const ITATI_FAILURE = "Sin dato del INA (Inst. Nacional del Agua) para Itatí";
+const ITATI_FAILURE = "Sin dato del INA para Itatí";
 const ITATI_READING_LINE = `6,50${NBSP}m · Medido el 22/10 · Subió 30${NBSP}cm desde el 21/10 · Debajo del nivel de alerta`;
 
 afterEach(() => {

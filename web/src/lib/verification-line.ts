@@ -14,7 +14,7 @@ function lineFor(outcome: VerificationOutcome, when: string): string {
     case "failed":
       return `${VERIFICATION_LABEL} falló: ${when} (ART)`;
     case "no-new-rows":
-      return `${VERIFICATION_LABEL}: sin datos nuevos del INA (Inst. Nacional del Agua) (${when} ART)`;
+      return `${VERIFICATION_LABEL}: sin datos nuevos del INA (${when} ART)`;
     case "rejected-rows":
       return `${VERIFICATION_LABEL} con problemas: ${when} (ART)`;
     default: {

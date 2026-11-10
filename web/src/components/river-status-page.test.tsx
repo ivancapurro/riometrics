@@ -29,7 +29,7 @@ test("renders the height band under the current height for Corrientes", () => {
 
   expect(screen.getByTestId("river-height").textContent).toContain("6,50");
   expect(morning?.textContent).toContain(
-    "Medido el 22/10 por la mañana, hace ~16\u00A0h (dato del INA (Inst. Nacional del Agua), se publica cerca del mediodía)",
+    "Medido el 22/10 por la mañana, hace ~16\u00A0h (dato del INA, se publica cerca del mediodía)",
   );
   expect(morning).not.toBeNull();
   if (morning === null) {

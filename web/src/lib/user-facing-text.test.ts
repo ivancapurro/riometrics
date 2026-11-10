@@ -30,7 +30,7 @@ const STALE_EXAMPLE_DATE = "2026-09-01";
 const REFERENCE_LINE =
   "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Inst. Nacional del Agua).";
 const STALE_WARNING_ON_1_SEPTEMBER =
-  "Dato viejo: el INA (Inst. Nacional del Agua) no publicó la lectura de hoy, la altura real puede ser otra.";
+  "Dato viejo: el INA no publicó la lectura de hoy, la altura real puede ser otra.";
 const THREE_DAY_SPAN = 3;
 const FOUR_DAY_SPAN = 4;
 const SEVEN_DAY_SPAN = 7;
@@ -46,14 +46,12 @@ test("the brand is Riometrics, on the page and in the document title", () => {
   expect(BRAND_NAME).toBe("Riometrics");
 });
 
-test("the empty state says El INA (Inst. Nacional del Agua) no tiene lecturas recientes", () => {
-  expect(EMPTY_READINGS_TEXT).toBe("El INA (Inst. Nacional del Agua) no tiene lecturas recientes");
+test("the empty state says El INA no tiene lecturas recientes", () => {
+  expect(EMPTY_READINGS_TEXT).toBe("El INA no tiene lecturas recientes");
 });
 
 test("the unavailable sentence is the current INA no responde text", () => {
-  expect(INA_UNAVAILABLE_TEXT).toBe(
-    "INA (Inst. Nacional del Agua) no responde. No se pudo leer la altura del río.",
-  );
+  expect(INA_UNAVAILABLE_TEXT).toBe("INA no responde. No se pudo leer la altura del río.");
 });
 
 test("the retry button says Reintentar", () => {
@@ -61,7 +59,7 @@ test("the retry button says Reintentar", () => {
 });
 
 test("the loading sentence is the current Cargando text", () => {
-  expect(LOADING_TEXT).toBe("Cargando la lectura del INA (Inst. Nacional del Agua)…");
+  expect(LOADING_TEXT).toBe("Cargando la lectura del INA…");
 });
 
 test("a clock behind the morning reading says recién", () => {
@@ -86,23 +84,13 @@ test("the trend section copy is the approved text and never says Pronóstico del
   expect(forecastSourceText(requireCity("paso-de-la-patria"))).toBe(
     "Fuente: INA (Inst. Nacional del Agua), tendencia para Corrientes.",
   );
-  expect(FORECAST_EMITTED_LEAD).toBe("Emitido por el INA (Inst. Nacional del Agua) el");
-  expect(FORECAST_STALE_LEAD).toBe(
-    "Tendencia vieja: el INA (Inst. Nacional del Agua) no publicó una nueva desde el",
-  );
-  expect(FORECAST_EXPIRED_TEXT).toBe(
-    "No hay una tendencia vigente del INA (Inst. Nacional del Agua) para esta ciudad",
-  );
-  expect(FORECAST_NOT_PUBLISHED_TEXT).toBe(
-    "El INA (Inst. Nacional del Agua) no publica una tendencia para esta ciudad",
-  );
-  expect(FORECAST_ERROR_TEXT).toBe(
-    "No se pudo leer la tendencia del INA (Inst. Nacional del Agua).",
-  );
-  expect(FORECAST_LOADING_TEXT).toBe("Cargando la tendencia del INA (Inst. Nacional del Agua).");
-  expect(FORECAST_REPORT_LINK_TEXT).toBe(
-    "Leer el informe diario del INA (Inst. Nacional del Agua)",
-  );
+  expect(FORECAST_EMITTED_LEAD).toBe("Emitido por el INA el");
+  expect(FORECAST_STALE_LEAD).toBe("Tendencia vieja: el INA no publicó una nueva desde el");
+  expect(FORECAST_EXPIRED_TEXT).toBe("No hay una tendencia vigente del INA para esta ciudad");
+  expect(FORECAST_NOT_PUBLISHED_TEXT).toBe("El INA no publica una tendencia para esta ciudad");
+  expect(FORECAST_ERROR_TEXT).toBe("No se pudo leer la tendencia del INA.");
+  expect(FORECAST_LOADING_TEXT).toBe("Cargando la tendencia del INA.");
+  expect(FORECAST_REPORT_LINK_TEXT).toBe("Leer el informe diario del INA");
   expect(FORECAST_REPORT_URL).toBe("https://alerta.ina.gob.ar/a5/diario/reporte_diario");
   expect(FORECAST_TITLE).not.toContain("Pronóstico");
 });

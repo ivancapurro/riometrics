@@ -4,18 +4,20 @@ import { formatHeightMeters } from "./height-centimeters";
 import type { ComparisonValue } from "./year-comparison";
 
 export const COMPARISON_TITLE = "Hoy contra otros años";
-export const PEAKS_TITLE =
-  "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1956)";
+export function peaksTitle(rows: readonly { year: number }[]): string {
+  const year = rows[0]?.year;
+  return `Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde ${year})`;
+}
 export const SCALE_ZERO_NOTE =
   "No está confirmado que el cero de la escala de Paso de la Patria sea el mismo desde 1956. Las alturas de años viejos pueden no ser comparables con las de hoy.";
 export const MISSING_DAY_TEXT = "sin dato";
-export const COMPARISON_UNAVAILABLE_TEXT = "Sin dato del INA (Inst. Nacional del Agua)";
+export const COMPARISON_UNAVAILABLE_TEXT = "Sin dato del INA";
 export const INCOMPLETE_YEAR_NOTE = "año incompleto: el pico real pudo ser mayor";
-export const COMPARISON_LOADING_TEXT = "Cargando la comparación del INA (Inst. Nacional del Agua).";
+export const COMPARISON_LOADING_TEXT = "Cargando la comparación del INA.";
 export const IN_PROGRESS_LABEL = "en curso";
 
 const LAST_READING_NOTICE_LEAD = "Sin lectura de hoy: comparamos el";
-const LAST_READING_NOTICE_TAIL = "la última lectura del INA (Inst. Nacional del Agua).";
+const LAST_READING_NOTICE_TAIL = "la última lectura del INA.";
 
 export function formatDayMonthYear(value: string): string {
   const date = parseCalendarDate(value);

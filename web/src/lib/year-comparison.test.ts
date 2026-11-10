@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { rawObservation, rawSeries, requireCity } from "../test/builders";
+import { PASO_ANNUAL_PEAKS, peakRanking } from "./annual-peaks";
 import { seriesDayUrl, seriesObservationsUrl } from "./ina-urls";
 import { loadYearComparison, runYearComparison } from "./load-year-comparison";
 import type { FetchLike, SeriesReading } from "./types";
@@ -20,7 +21,7 @@ import {
   formatLastReadingNotice,
   INCOMPLETE_YEAR_NOTE,
   MISSING_DAY_TEXT,
-  PEAKS_TITLE,
+  peaksTitle,
   SCALE_ZERO_NOTE,
 } from "./year-comparison-copy";
 
@@ -31,8 +32,7 @@ const LEAP_DAY = new Date("2024-02-29T15:00:00.000Z");
 const ANCHOR = "2026-11-09";
 const HEIGHT_LINE = `28/10/1998: 5,00${NBSP}m`;
 const MISSING_LINE = "28/10/2014: sin dato";
-const LAST_READING_NOTICE =
-  "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA (Inst. Nacional del Agua).";
+const LAST_READING_NOTICE = "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA.";
 const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
 const COMPARISON_SOURCES = [
   "../components/river-comparison.tsx",
@@ -45,20 +45,30 @@ const COMPARISON_SOURCES = [
 describe("comparison copy", () => {
   test("the approved texts stay exact", () => {
     expect(COMPARISON_TITLE).toBe("Hoy contra otros años");
-    expect(PEAKS_TITLE).toBe(
-      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1956)",
-    );
     expect(SCALE_ZERO_NOTE).toBe(
       "No está confirmado que el cero de la escala de Paso de la Patria sea el mismo desde 1956. Las alturas de años viejos pueden no ser comparables con las de hoy.",
     );
     expect(MISSING_DAY_TEXT).toBe("sin dato");
-    expect(COMPARISON_UNAVAILABLE_TEXT).toBe("Sin dato del INA (Inst. Nacional del Agua)");
+    expect(COMPARISON_UNAVAILABLE_TEXT).toBe("Sin dato del INA");
     expect(INCOMPLETE_YEAR_NOTE).toBe("año incompleto: el pico real pudo ser mayor");
     expect(formatComparisonLine("28/10/1998", { kind: "height", centimeters: 500 })).toBe(
       HEIGHT_LINE,
     );
     expect(formatComparisonLine("28/10/2014", { kind: "missing" })).toBe(MISSING_LINE);
     expect(formatLastReadingNotice("2026-11-07")).toBe(LAST_READING_NOTICE);
+  });
+
+  test("title year equals the first shown year with current catalog", () => {
+    const ranking = peakRanking(PASO_ANNUAL_PEAKS.peaks, null);
+    expect(peaksTitle(ranking.rows)).toBe(
+      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1966)",
+    );
+  });
+
+  test("peaksTitle uses rows[0].year so a different first year changes the title", () => {
+    expect(peaksTitle([{ year: 1975 }])).toBe(
+      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1975)",
+    );
   });
 });
 
@@ -140,7 +150,7 @@ describe("comparisonRowFor", () => {
     });
   });
 
-  test("a failed request for a real date is Sin dato del INA (Inst. Nacional del Agua), not sin dato", () => {
+  test("a failed request for a real date is Sin dato del INA, not sin dato", () => {
     expect(comparisonRowFor(ANCHOR, 2014, { kind: "failed" })).toEqual({
       label: "09/11/2014",
       value: { kind: "unavailable" },
@@ -199,7 +209,7 @@ describe("loadYearComparison", () => {
     });
   });
 
-  test("when one year fails, that row says Sin dato del INA (Inst. Nacional del Agua) and the others stay", async () => {
+  test("when one year fails, that row says Sin dato del INA and the others stay", async () => {
     const result = await loadYearComparison({
       city: PASO,
       fetch: async (url) => {

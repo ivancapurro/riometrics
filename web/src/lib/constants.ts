@@ -47,13 +47,10 @@ export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
 export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;
 
 export const HISTORY_TITLE = "Altura y tendencia";
-export const HISTORY_LOADING_TEXT = "Cargando el historial del INA (Inst. Nacional del Agua).";
-export const HISTORY_EMPTY_PERIOD_TEXT =
-  "Sin lecturas del INA (Inst. Nacional del Agua) en este período.";
-export const HISTORY_ERROR_TEXT =
-  "No se pudo cargar el historial del INA (Inst. Nacional del Agua).";
-export const HISTORY_GAP_TEXT =
-  "Los cortes de la línea son días sin lectura del INA (Inst. Nacional del Agua).";
+export const HISTORY_LOADING_TEXT = "Cargando el historial del INA.";
+export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.";
+export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
+export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";
 export const RIVER_REFRESH_INTERVAL_MS = 30 * MS_PER_MINUTE;
 
 export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_diario";
@@ -62,17 +59,13 @@ export const FORECAST_STALE_AFTER_DAYS = 8;
 
 export const FORECAST_TITLE = "Tendencia del INA (Inst. Nacional del Agua)";
 export const FORECAST_HORIZON_LEAD = "Tendencia a";
-export const FORECAST_EMITTED_LEAD = "Emitido por el INA (Inst. Nacional del Agua) el";
-export const FORECAST_STALE_LEAD =
-  "Tendencia vieja: el INA (Inst. Nacional del Agua) no publicó una nueva desde el";
-export const FORECAST_EXPIRED_TEXT =
-  "No hay una tendencia vigente del INA (Inst. Nacional del Agua) para esta ciudad";
-export const FORECAST_NOT_PUBLISHED_TEXT =
-  "El INA (Inst. Nacional del Agua) no publica una tendencia para esta ciudad";
-export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA (Inst. Nacional del Agua).";
-export const FORECAST_ERROR_TEXT =
-  "No se pudo leer la tendencia del INA (Inst. Nacional del Agua).";
-export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA (Inst. Nacional del Agua)";
+export const FORECAST_EMITTED_LEAD = "Emitido por el INA el";
+export const FORECAST_STALE_LEAD = "Tendencia vieja: el INA no publicó una nueva desde el";
+export const FORECAST_EXPIRED_TEXT = "No hay una tendencia vigente del INA para esta ciudad";
+export const FORECAST_NOT_PUBLISHED_TEXT = "El INA no publica una tendencia para esta ciudad";
+export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
+export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
+export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
 export const TREND_NOTE_LEAD = "Tendencia: INA (Inst. Nacional del Agua), estación";
 export const TREND_SHOW_TEXT = "Mostrar tendencia";
 export const TREND_HIDE_TEXT = "Ocultar tendencia";
@@ -100,21 +93,19 @@ export const STATUS_ALERT_TEXT = "Sobre nivel de alerta";
 export const STATUS_EVACUATION_TEXT = "Sobre nivel de evacuación";
 
 export const RECENT_AGE_LABEL = "recién";
-export const EMPTY_READINGS_TEXT = "El INA (Inst. Nacional del Agua) no tiene lecturas recientes";
+export const EMPTY_READINGS_TEXT = "El INA no tiene lecturas recientes";
 export const VERIFICATION_LABEL = "Última verificación";
-export const LOADING_TEXT = "Cargando la lectura del INA (Inst. Nacional del Agua)…";
-export const INA_UNAVAILABLE_TEXT =
-  "INA (Inst. Nacional del Agua) no responde. No se pudo leer la altura del río.";
+export const LOADING_TEXT = "Cargando la lectura del INA…";
+export const INA_UNAVAILABLE_TEXT = "INA no responde. No se pudo leer la altura del río.";
 export const LAST_KNOWN_NOTICE_TEXT =
-  "El INA (Inst. Nacional del Agua) no responde. Mostramos la última altura que vimos en este dispositivo.";
+  "El INA no responde. Mostramos la última altura que vimos en este dispositivo.";
 export const RETRY_LABEL = "Reintentar";
 export const STALE_WARNING_LEAD = "Dato viejo";
 export const STALE_WARNING_TAIL =
-  "el INA (Inst. Nacional del Agua) no publicó la lectura de hoy, la altura real puede ser otra.";
+  "el INA no publicó la lectura de hoy, la altura real puede ser otra.";
 export const TREND_SPAN_UNIT = "días";
 export const MORNING_READING_LEAD = "Medido el";
-export const INA_READING_NOTE_TAIL =
-  "(dato del INA (Inst. Nacional del Agua), se publica cerca del mediodía)";
+export const INA_READING_NOTE_TAIL = "(dato del INA, se publica cerca del mediodía)";
 export const PAST_DAY_DATE_LABEL = "Altura de un día";
 export const PAST_DAY_DATE_PLACEHOLDER = "Elegir fecha";
 export const PAST_DAY_RANGE_HINT = "Solo se puede elegir hasta una semana atrás";
@@ -128,7 +119,7 @@ export const PAST_DAY_MORNING_NOTE = "lectura de la mañana";
 export const PAST_DAY_RELATIVE_LEAD = "respecto del";
 export const PAST_DAY_EQUAL_LEAD = "igual que el";
 export const PAST_DAY_MISSING_TEXT = "Sin dato para ese día";
-export const PAST_DAY_ERROR_TEXT = "No se pudo leer la altura del INA (Inst. Nacional del Agua).";
+export const PAST_DAY_ERROR_TEXT = "No se pudo leer la altura del INA.";
 export const MORNING_READING_PHRASE = "por la mañana";
 export const CLOCK_READING_LEAD = "a las";
 export const SOURCES_TITLE = "Fuentes y siglas";
@@ -140,7 +131,7 @@ export const UPSTREAM_TITLE_LEAD = "Río arriba:";
 export const UPSTREAM_NOTE_TEXT =
   "Lo que pasa río arriba llega acá después. Cuánto tarda depende del caudal; no hay un dato oficial.";
 export const UPSTREAM_NO_LEVELS_TEXT = "sin niveles de referencia";
-export const UPSTREAM_UNAVAILABLE_LEAD = "Sin dato del INA (Inst. Nacional del Agua) para";
+export const UPSTREAM_UNAVAILABLE_LEAD = "Sin dato del INA para";
 export const UPSTREAM_SOURCE_LEAD = `Fuente: ${siglaLabel("INA")}, escala`;
 export const UPSTREAM_LINE_SEPARATOR = " · ";
 
