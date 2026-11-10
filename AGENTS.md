@@ -37,3 +37,12 @@ Every PR body includes this checklist, ticked against the diff:
 - [ ] 8. Errors. Specific errors. No swallowed catches. Pass `AbortSignal` through where the work can be cancelled.
 - [ ] 9. Tests. Arrange / Act / Assert. Names describe the behavior. Build data with builders or factories. No `any` without a written justification.
 - [ ] 10. Scope. No behavior change without Ivan's OK. The suite stays green with the same count.
+
+## Context and tokens
+
+- Before reading a whole file, grep and read only what is needed.
+- To understand the whole project, a subagent looks and brings back only a summary.
+- Show the diff, not the whole file.
+- Do not repeat what was already decided in the session.
+- When switching tasks, suggest `/compact` or a new session.
+- Short answers by default.
