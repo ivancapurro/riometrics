@@ -31,13 +31,19 @@ type DayControlProps = {
   onDay: (day: string | null) => void;
 };
 
+type PastDayAnswer = {
+  day: string | null;
+  view: PastDayLoadResult;
+};
+
 type PastDayBindings = {
   city: City;
+  day: string | null;
   attempt: number;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
-  setPanel: (panel: PastDayPanel) => void;
+  setAnswer: (answer: PastDayAnswer | null) => void;
 };
 
 const STEP_LABEL: Record<PastDayStep, string> = {
@@ -63,6 +69,7 @@ export function PastDayHeight(props: PastDayHeightProps) {
   const [day, setDay] = useState<string | null>(null);
   const { panel, retry } = usePastDayLoad({
     city: props.city,
+    day,
     fetch,
     now,
     timeoutMs: props.timeoutMs,
@@ -183,21 +190,28 @@ function PastDayError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function usePastDayLoad(bindings: Omit<PastDayBindings, "attempt" | "setPanel">): {
+function usePastDayLoad(bindings: Omit<PastDayBindings, "attempt" | "setAnswer">): {
   panel: PastDayPanel;
   retry: () => void;
 } {
   const [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<PastDayPanel>({ kind: "loading" });
-  usePastDayEffect({ ...bindings, attempt, setPanel });
-  return { panel, retry: () => startRetry(setPanel, setAttempt) };
+  const [answer, setAnswer] = useState<PastDayAnswer | null>(null);
+  usePastDayEffect({ ...bindings, attempt, setAnswer });
+  return { panel: panelFor(bindings.day, answer), retry: () => startRetry(setAnswer, setAttempt) };
+}
+
+function panelFor(day: string | null, answer: PastDayAnswer | null): PastDayPanel {
+  if (answer === null || answer.day !== day) {
+    return { kind: "loading" };
+  }
+  return answer.view;
 }
 
 function usePastDayEffect(bindings: PastDayBindings): void {
-  const { attempt, city, fetch, now, timeoutMs, setPanel } = bindings;
+  const { attempt, city, day, fetch, now, timeoutMs, setAnswer } = bindings;
   useEffect(() => {
     const controller = new AbortController();
-    setPanel({ kind: "loading" });
+    setAnswer(null);
     // React effects cannot be async. runPastDay settles every rejection itself.
     void runPastDay({
       city,
@@ -205,18 +219,18 @@ function usePastDayEffect(bindings: PastDayBindings): void {
       now,
       timeoutMs,
       signal: controller.signal,
-      onView: setPanel,
+      onView: (view) => setAnswer({ day, view }),
     });
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, city, fetch, now, timeoutMs, setPanel]);
+  }, [attempt, city, day, fetch, now, timeoutMs, setAnswer]);
 }
 
 function startRetry(
-  setPanel: (panel: PastDayPanel) => void,
+  setAnswer: (answer: PastDayAnswer | null) => void,
   setAttempt: (update: (current: number) => number) => void,
 ): void {
-  setPanel({ kind: "loading" });
+  setAnswer(null);
   setAttempt((current) => current + 1);
 }
