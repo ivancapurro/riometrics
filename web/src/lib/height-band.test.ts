@@ -31,7 +31,7 @@ describe("formatHeightBandView", () => {
       level: "alert",
       label: "Alerta",
       detailLine: "Medido el 22/10",
-      sourceLine: "Umbrales: Prefectura e INA",
+      sourceLine: "Umbrales: Prefectura e INA (Inst. Nacional del Agua)",
     });
   });
 
@@ -40,7 +40,9 @@ describe("formatHeightBandView", () => {
   });
 
   test("the user-facing copy keeps the source line and avoids forbidden words", () => {
-    expect(HEIGHT_BAND_COPY_STRINGS).toContain("Umbrales: Prefectura e INA");
+    expect(HEIGHT_BAND_COPY_STRINGS).toContain(
+      "Umbrales: Prefectura e INA (Inst. Nacional del Agua)",
+    );
     for (const text of HEIGHT_BAND_COPY_STRINGS) {
       const lower = text.toLowerCase();
       expect(lower).not.toContain("alerta oficial");

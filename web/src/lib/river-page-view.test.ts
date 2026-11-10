@@ -143,7 +143,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.staleWarning).toBe(
-      "Dato viejo: el INA no publicó la lectura de hoy, la altura real puede ser otra.",
+      "Dato viejo: el INA (Inst. Nacional del Agua) no publicó la lectura de hoy, la altura real puede ser otra.",
     );
     expect(view.morningReadingLine).toBe(
       `Medido el 01/09 por la mañana, hace ${formatNumberUnit(FIFTY_ONE_DAYS, "días")} ${INA_READING_NOTE_TAIL}`,
@@ -198,7 +198,7 @@ describe("buildRiverPageView", () => {
     );
 
     expect(view.verificationLine).toBe(
-      `${VERIFICATION_LABEL}: sin datos nuevos del INA (22/10 15:17 ART)`,
+      `${VERIFICATION_LABEL}: sin datos nuevos del INA (Inst. Nacional del Agua) (22/10 15:17 ART)`,
     );
     expect(view.staleWarning).toBeNull();
   });

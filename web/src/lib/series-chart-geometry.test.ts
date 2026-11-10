@@ -385,7 +385,7 @@ function plotInput(overrides: Partial<SeriesPlotInput> = {}): SeriesPlotInput {
   };
 }
 
-const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
+const TREND_LABEL = "Tendencia del INA (Inst. Nacional del Agua) (Corrientes), emitida el 22/10";
 
 function trendDay(date: string): ChartBandPoint {
   return { date, lowerCm: 400, meanCm: 450, upperCm: 500 };

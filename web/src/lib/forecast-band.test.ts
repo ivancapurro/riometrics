@@ -7,7 +7,8 @@ const TODAY = "2026-11-03";
 const TWO_DAYS_BEFORE_TODAY = "2026-11-01";
 const DAY_BEFORE_TODAY = "2026-11-02";
 const LAST_POINT_DATE = "2026-11-10";
-const TREND_LABEL = "Tendencia: INA, estación Corrientes, publicada el 30/10";
+const TREND_LABEL =
+  "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 30/10";
 const STATION = "Corrientes";
 const OUTLOOK_POINT = { lowerCm: 400, meanCm: 450, upperCm: 500 };
 
@@ -56,7 +57,7 @@ describe("buildChartTrend", () => {
 });
 
 describe("trendChartLabel", () => {
-  test("reads Tendencia: INA, estación <estación>, publicada el dd/mm", () => {
+  test("reads Tendencia: INA (Inst. Nacional del Agua), estación <estación>, publicada el dd/mm", () => {
     expect(trendChartLabel(STATION, "2026-10-30")).toBe(TREND_LABEL);
   });
 });

@@ -7,7 +7,7 @@ import type { EnsoCardView } from "./enso-copy";
 import { pageSourceLines } from "./page-sources";
 
 const INA_LINE =
-  "INA (Instituto Nacional del Agua): el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.";
+  "INA (Inst. Nacional del Agua): el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.";
 const NOAA_LINE =
   "NOAA: la agencia de clima de Estados Unidos (de ahí sale el dato de El Niño y La Niña)";
 const ENSO_CARD: EnsoCardView = {

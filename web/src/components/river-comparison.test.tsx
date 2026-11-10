@@ -21,7 +21,8 @@ const NOW = new Date("2026-11-09T15:00:00.000Z");
 const now = () => NOW;
 const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
 const PENDING_TIMEOUT_MS = 5_000;
-const LAST_READING_NOTICE = "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA.";
+const LAST_READING_NOTICE =
+  "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA (Inst. Nacional del Agua).";
 
 afterEach(() => {
   cleanup();
@@ -73,7 +74,7 @@ test("the scale note and the ranking are already visible while the comparison lo
   expect(screen.getByTestId("peak-ranking").textContent).toContain("2026 (en curso)");
 });
 
-test("when INA fails the ranking stays and today says Sin dato del INA", async () => {
+test("when INA fails the ranking stays and today says Sin dato del INA (Inst. Nacional del Agua)", async () => {
   const fetch: FetchLike = async () => {
     throw new TypeError("offline");
   };

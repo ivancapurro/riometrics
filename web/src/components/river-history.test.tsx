@@ -77,7 +77,7 @@ test("a forecast from today on draws the trend band, its label, and today's line
   await screen.findByTestId("history-summary");
 
   expect(screen.getByTestId("series-trend-label").textContent).toBe(
-    "Tendencia: INA, estación Corrientes, publicada el 30/10",
+    "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 30/10",
   );
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
@@ -353,7 +353,7 @@ test("a rejected reading is not drawn", async () => {
   expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("0");
 });
 
-test("a period with no readings says Sin lecturas del INA en este período", async () => {
+test("a period with no readings says Sin lecturas del INA (Inst. Nacional del Agua) en este período", async () => {
   const body = seriesBody([{ date: "2026-07-01", meters: "1.50" }]);
   render(<RiverHistory city={cityFactory()} fetch={okFetch(body)} now={now} />);
 

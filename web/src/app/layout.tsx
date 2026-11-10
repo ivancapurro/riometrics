@@ -16,7 +16,7 @@ const displayFont = localFont({
 
 export const metadata: Metadata = {
   description:
-    "Altura de los ríos del Litoral, estado frente a los niveles del INA y antigüedad de la lectura.",
+    "Altura de los ríos del Litoral, estado frente a los niveles del INA (Inst. Nacional del Agua) y antigüedad de la lectura.",
 };
 
 export const viewport: Viewport = {

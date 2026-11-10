@@ -25,7 +25,7 @@ const MENU_CLOSE_LABEL = "Cerrar menú de secciones";
 const MENU_BUTTON_TEXT = "Secciones";
 const LECTURA_ACTUAL_LABEL = "Lectura actual";
 const EL_NINO_NAV_LABEL = "El Niño";
-const PEAKS_NAV_LABEL = "Picos anuales del INA";
+const PEAKS_NAV_LABEL = "Picos anuales del INA (Inst. Nacional del Agua)";
 
 type MenuState = "open" | "closed";
 

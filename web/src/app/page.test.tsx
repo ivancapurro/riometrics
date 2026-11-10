@@ -77,7 +77,7 @@ const CITY_HEADLINE = cityHeadline(requireCity("paso-de-la-patria"));
 const CITY_RIVER_LINE = "Río Paraná, Corrientes";
 const SEVEN_77_METERS = "7,77\u00A0m";
 const REFERENCE_LINE =
-  "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Instituto Nacional del Agua).";
+  "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Inst. Nacional del Agua).";
 const FONT_FILES = [
   "../fonts/barlow-condensed-latin-400-normal.woff2",
   "../fonts/barlow-condensed-latin-600-normal.woff2",

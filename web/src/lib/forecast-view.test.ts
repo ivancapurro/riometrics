@@ -8,8 +8,9 @@ const ART_NOON_NOV_7 = new Date("2026-11-07T15:00:00.000Z");
 const ART_NOON_NOV_8 = new Date("2026-11-08T15:00:00.000Z");
 const ART_NOON_NOV_10 = new Date("2026-11-10T15:00:00.000Z");
 const ART_NOON_NOV_11 = new Date("2026-11-11T15:00:00.000Z");
-const STALE_WARNING = "Tendencia vieja: el INA no publicó una nueva desde el 30/10.";
-const EMITTED_LINE = "Emitido por el INA el 30/10.";
+const STALE_WARNING =
+  "Tendencia vieja: el INA (Inst. Nacional del Agua) no publicó una nueva desde el 30/10.";
+const EMITTED_LINE = "Emitido por el INA (Inst. Nacional del Agua) el 30/10.";
 const FIRST_POINT_LINE = "03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m)";
 
 test("an emission 8 days old has no stale warning", () => {

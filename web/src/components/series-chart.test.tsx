@@ -15,7 +15,8 @@ import { SeriesChart, type SeriesChartProps } from "./series-chart";
 
 const EVACUATION_HEIGHT_CM = 700;
 
-const TREND_LABEL = "Tendencia: INA, estación Corrientes, publicada el 22/10";
+const TREND_LABEL =
+  "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 22/10";
 const SCALE_NOTE = "Ojo: la tendencia es de la escala de Corrientes, no de Paso de la Patria.";
 const TREND: ChartTrend = {
   todayDate: "2026-10-22",

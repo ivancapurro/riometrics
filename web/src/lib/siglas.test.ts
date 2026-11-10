@@ -3,17 +3,17 @@ import { describe, expect, test } from "vitest";
 import { glossaryLinesFor, siglaLabel } from "./siglas";
 
 const INA_LINE =
-  "INA (Instituto Nacional del Agua): el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.";
+  "INA (Inst. Nacional del Agua): el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.";
 
 describe("sigla labels", () => {
   test("INA is written with its full name in parentheses", () => {
-    expect(siglaLabel("INA")).toBe("INA (Instituto Nacional del Agua)");
+    expect(siglaLabel("INA")).toBe("INA (Inst. Nacional del Agua)");
   });
 });
 
 describe("glossary lines", () => {
   test("a source line names the sigla and gets its glossary line", () => {
-    expect(glossaryLinesFor(["Fuente: INA (Instituto Nacional del Agua), escala Goya."])).toEqual([
+    expect(glossaryLinesFor(["Fuente: INA (Inst. Nacional del Agua), escala Goya."])).toEqual([
       INA_LINE,
     ]);
   });
@@ -24,7 +24,7 @@ describe("glossary lines", () => {
 
   test("a NOAA source line gets the plain glossary line for NOAA, after INA", () => {
     expect(
-      glossaryLinesFor(["Datos de NOAA (EE. UU.)", "Fuente: INA (Instituto Nacional del Agua)"]),
+      glossaryLinesFor(["Datos de NOAA (EE. UU.)", "Fuente: INA (Inst. Nacional del Agua)"]),
     ).toEqual([
       INA_LINE,
       "NOAA: la agencia de clima de Estados Unidos (de ahí sale el dato de El Niño y La Niña)",

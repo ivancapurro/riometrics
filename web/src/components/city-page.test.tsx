@@ -252,7 +252,7 @@ test("the first HTML shows the default city heading and the loading text, with n
   );
 
   expect(html).toContain('<h1 class="city-title">Altura del río en Paso de la Patria</h1>');
-  expect(html).toContain("Cargando la lectura del INA");
+  expect(html).toContain("Cargando la lectura del INA (Inst. Nacional del Agua)");
   expect(html).not.toContain('data-testid="river-history"');
 });
 
