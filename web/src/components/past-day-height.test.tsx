@@ -194,6 +194,36 @@ test("a day picked while INA is still answering does not say the day is missing"
   expect(screen.queryByTestId("past-day-height")).toBeNull();
 });
 
+test("picking another day replaces the previous height and comparison", async () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  pickCalendarDay(WINDOW_MIN);
+  await screen.findByTestId("past-day-comparison");
+
+  pickCalendarDay("2026-11-07");
+
+  expect(screen.getByTestId("past-day-height").textContent).toBe(
+    `Altura del 07/11 (lectura de la mañana): 3,53${NBSP}m`,
+  );
+  expect(screen.getByTestId("past-day-comparison").textContent).toBe(
+    `\u22120,12${NBSP}m respecto del 06/11`,
+  );
+  expect(screen.getByTestId("past-day").textContent).not.toContain("4,00");
+  expect(screen.getByTestId("past-day").textContent).not.toContain("02/11");
+});
+
+test("a day without a reading does not keep the height of the day picked before", async () => {
+  render(<PastDayHeight city={cityFactory()} fetch={readingFetch(WEEK)} now={now} />);
+  pickCalendarDay(WINDOW_MIN);
+  await screen.findByTestId("past-day-height");
+
+  pickCalendarDay("2026-11-03");
+
+  expect(screen.getByTestId("past-day-missing").textContent).toBe(PAST_DAY_MISSING_TEXT);
+  expect(screen.queryByTestId("past-day-height")).toBeNull();
+  expect(screen.queryByTestId("past-day-comparison")).toBeNull();
+  expect(screen.getByTestId("past-day").textContent).not.toContain("4,00");
+});
+
 test("a failed INA read does not call the day empty, and Reintentar reads it again", async () => {
   let calls = 0;
   const fetch: FetchLike = async () => {
