@@ -87,7 +87,7 @@ test("when INA fails the ranking stays and today says Sin dato del INA", async (
   expect(screen.queryByTestId("comparison-row")).toBeNull();
 });
 
-test("a height above a ranked peak shows 2026 in that position and never says the banned words", async () => {
+test("a height above a ranked peak shows 2026 ordered by year descending and never says the banned words", async () => {
   render(
     <RiverComparison
       city={cityFactory()}
@@ -98,8 +98,8 @@ test("a height above a ranked peak shows 2026 in that position and never says th
   await screen.findByTestId("comparison-today");
 
   const ranking = screen.getByTestId("peak-ranking").textContent ?? "";
-  expect(ranking.indexOf("1983")).toBeLessThan(ranking.indexOf("2026"));
   expect(ranking.indexOf("2026")).toBeLessThan(ranking.indexOf("1992"));
+  expect(ranking.indexOf("1992")).toBeLessThan(ranking.indexOf("1983"));
   expect(ranking).toContain(`9,00${NBSP}m hasta el 09/11`);
   expect(screen.getByTestId("river-comparison").textContent).not.toMatch(BANNED_FLOOD_WORDS);
 });

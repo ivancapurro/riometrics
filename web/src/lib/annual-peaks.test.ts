@@ -13,7 +13,7 @@ import { formatIncompleteNote, formatPeakRow, INCOMPLETE_YEAR_NOTE } from "./yea
 
 const NBSP = "\u00A0";
 const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
-const RANKED_YEARS = [1983, 1992, 1998, 1966, 1982, 1990, 1997, 2016, 2026, 2015];
+const RANKED_YEARS = [2026, 2016, 2015, 1998, 1997, 1992, 1990, 1983, 1982, 1966];
 const IN_PROGRESS_ROW = `2026 (en curso): 7,77${NBSP}m hasta el 09/11`;
 const RAISED_ROW = `2026 (en curso): 9,00${NBSP}m hasta el 09/11`;
 const LATER_ROW = `2026 (en curso): 7,77${NBSP}m hasta el 10/11`;
@@ -67,7 +67,7 @@ describe("the Paso de la Patria peak catalog", () => {
 });
 
 describe("peakRanking", () => {
-  test("lists the ten highest peaks and marks 2026 as in progress", () => {
+  test("lists the ten highest peaks ordered by year descending and marks 2026 as in progress", () => {
     const ranking = peakRanking(PASO_ANNUAL_PEAKS.peaks, null);
 
     expect(ranking.rows.map((peak) => peak.year)).toEqual(RANKED_YEARS);
@@ -77,11 +77,11 @@ describe("peakRanking", () => {
     expect(ranking.rows.map(formatPeakRow).join("\n")).not.toMatch(BANNED_FLOOD_WORDS);
   });
 
-  test("a live height above a ranked peak puts 2026 in that position", () => {
+  test("a live height above a ranked peak keeps 2026 with the raised height and orders rows by year descending", () => {
     const ranking = peakRanking(PASO_ANNUAL_PEAKS.peaks, reading("2026-11-09", 900));
 
-    expect(ranking.rows[0]?.year).toBe(1983);
-    expect(ranking.rows[1]?.year).toBe(2026);
+    expect(ranking.rows.map((peak) => peak.year)).toEqual(RANKED_YEARS);
+    expect(ranking.rows[0]?.year).toBe(2026);
     expect(formatPeakRow(peakIn(ranking.rows, 2026))).toBe(RAISED_ROW);
     expect(formatPeakRow(peakIn(ranking.rows, 2026))).not.toMatch(BANNED_FLOOD_WORDS);
   });
