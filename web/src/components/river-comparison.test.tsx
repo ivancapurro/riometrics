@@ -44,6 +44,8 @@ test("Paso shows today's height against the same date, and sin dato when that ye
   );
   expect(rowText("09/11/1983")).toBe(`09/11/1983: 5,10${NBSP}m`);
   expect(rowText("09/11/1992")).toBe("09/11/1992: sin dato");
+  expect(rowElement("09/11/1983").classList.contains("comparison-item-measured")).toBe(true);
+  expect(rowElement("09/11/1992").classList.contains("comparison-item-missing")).toBe(true);
   expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
     COMPARISON_TITLE,
   );
@@ -129,13 +131,17 @@ test("another city does not show the Paso comparison and does not ask INA for it
 });
 
 function rowText(label: string): string {
+  return rowElement(label).textContent ?? "";
+}
+
+function rowElement(label: string): HTMLElement {
   const row = screen
     .getAllByTestId("comparison-row")
     .find((item) => item.textContent?.startsWith(label));
   if (row === undefined) {
     throw new Error(`Missing comparison row ${label}`);
   }
-  return row.textContent ?? "";
+  return row;
 }
 
 function dayBody(date: string, meters: string): string {
