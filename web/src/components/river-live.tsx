@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-defaults";
 import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
@@ -16,6 +16,7 @@ type RiverLiveProps = {
   now?: () => Date;
   warn?: (message: string) => void;
   lastReadings?: LastReadingStore;
+  children?: ReactNode;
 };
 
 type RiverBindings = {
@@ -39,7 +40,11 @@ export function RiverLive(props: RiverLiveProps) {
     lastReadings: props.lastReadings ?? defaultLastReadings,
   };
   const { view, retry } = useRiverAttempt(bindings);
-  return <RiverStatusPage view={view} onRetry={retry} />;
+  return (
+    <RiverStatusPage view={view} onRetry={retry}>
+      {props.children}
+    </RiverStatusPage>
+  );
 }
 
 function useRiverAttempt(

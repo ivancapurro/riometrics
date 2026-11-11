@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-import { INA_ORIGIN, OPEN_METEO_ORIGIN } from "./constants";
+import { INA_ORIGIN, OPEN_METEO_ORIGIN, PREFECTURA_API_ORIGIN } from "./constants";
 
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  `connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN}`,
+  `connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN}`,
   "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -22,7 +22,7 @@ test("vercel.json pins the CSP and Referrer-Policy", () => {
     { key: "Referrer-Policy", value: "no-referrer" },
     { key: "X-Content-Type-Options", value: "nosniff" },
   ]);
-  expect(CSP).toContain(`connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN}`);
+  expect(CSP).toContain(`connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN}`);
   expect(CSP).not.toContain("*");
   expect(CSP).not.toContain("http://");
 });

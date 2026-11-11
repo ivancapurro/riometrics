@@ -13,12 +13,14 @@ import type {
 export type RiverStatusPageProps = {
   view: RiverPageView;
   onRetry: () => void;
+  children?: ReactNode;
 };
 
 export function RiverStatusPage(props: RiverStatusPageProps) {
   return (
     <section id="lectura-actual" className="river">
       {renderView(props)}
+      {props.children}
     </section>
   );
 }
