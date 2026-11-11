@@ -57,7 +57,7 @@ export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_
 /** A forecast issued more than this many days before today gets the stale warning. */
 export const FORECAST_STALE_AFTER_DAYS = 8;
 
-export const FORECAST_TITLE = "Tendencia del INA";
+export const FORECAST_TITLE = "Tendencia del INA (Inst. Nacional del Agua)";
 export const FORECAST_HORIZON_LEAD = "Tendencia a";
 export const FORECAST_EMITTED_LEAD = "Emitido por el INA el";
 export const FORECAST_STALE_LEAD = "Tendencia vieja: el INA no publicó una nueva desde el";
@@ -66,7 +66,7 @@ export const FORECAST_NOT_PUBLISHED_TEXT = "El INA no publica una tendencia para
 export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
 export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
-export const TREND_NOTE_LEAD = "Tendencia: INA, estación";
+export const TREND_NOTE_LEAD = "Tendencia: INA (Inst. Nacional del Agua), estación";
 export const TREND_SHOW_TEXT = "Mostrar tendencia";
 export const TREND_HIDE_TEXT = "Ocultar tendencia";
 
@@ -177,10 +177,10 @@ export const SATELLITE_LABEL_SEPARATOR = " · ";
 export const SATELLITE_RIVER_LABEL = "río Paraná";
 export const SATELLITE_IMAGE_ALT_LEAD = "Imagen de satélite del río Paraná en";
 export const SATELLITE_ALL_ERROR_TEXT = "No hay imagen";
-export const SATELLITE_SOURCE_LEAD = "alturas INA, serie";
+export const SATELLITE_SOURCE_LEAD = "alturas INA (Inst. Nacional del Agua), serie";
 export const SATELLITE_CLOUD_TEXT = "con nubes";
 export const SATELLITE_SOURCES_LINE =
-  "Imágenes satelitales: NASA Worldview, capa MODIS Terra Corrected Reflectance (True Color). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Alturas: INA.";
+  "Imágenes satelitales: NASA Worldview, capa MODIS Terra Corrected Reflectance (True Color). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Alturas: INA (Inst. Nacional del Agua).";
 export const SATELLITE_IMAGE_WIDTH = 712;
 export const SATELLITE_IMAGE_HEIGHT = 488;
 export const SATELLITE_IMAGE_MAX_BYTES = 250_000;

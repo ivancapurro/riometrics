@@ -77,7 +77,7 @@ test("a forecast from today on draws the trend band, its label, and today's line
   await screen.findByTestId("history-summary");
 
   expect(screen.getByTestId("series-trend-label").textContent).toBe(
-    "Tendencia: INA, estación Corrientes, publicada el 30/10",
+    "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 30/10",
   );
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();

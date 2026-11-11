@@ -41,7 +41,7 @@ test("renders the height band under the current height for Corrientes", () => {
     "Río en nivel de alerta. Atención en la costa baja.",
   );
   expect(within(band).getByTestId("river-band-source").textContent).toBe(
-    "Umbrales: Prefectura e INA",
+    "Umbrales: Prefectura e INA (Inst. Nacional del Agua)",
   );
   expect(screen.getByTestId("river-status").textContent).toBe("Sobre nivel de alerta");
 });
@@ -67,7 +67,7 @@ test("stale band output shows the measured date and hides the note", () => {
   expect(within(band).getByTestId("river-band-date").textContent).toBe("Medido el 22/10");
   expect(within(band).queryByTestId("river-band-note")).toBeNull();
   expect(within(band).getByTestId("river-band-source").textContent).toBe(
-    "Umbrales: Prefectura e INA",
+    "Umbrales: Prefectura e INA (Inst. Nacional del Agua)",
   );
   expect(screen.getByTestId("river-status").textContent).toBe("Sobre nivel de alerta");
 });

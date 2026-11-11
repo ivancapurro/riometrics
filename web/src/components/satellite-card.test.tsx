@@ -144,7 +144,7 @@ describe("the comparator markup", () => {
 
     expect(document.querySelector(".satellite-card-lead")?.textContent).toBe(SATELLITE_SUBTITLE);
     expect(document.querySelector(".satellite-attribution")?.textContent).toBe(
-      `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${view?.normalMonthLabel} (${view?.normalMedianText}, 1996–2025). NASA Worldview · alturas INA, serie ${view?.seriesId}.`,
+      `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${view?.normalMonthLabel} (${view?.normalMedianText}, 1996–2025). NASA Worldview · alturas INA (Inst. Nacional del Agua), serie ${view?.seriesId}.`,
     );
     expect(html).not.toMatch(FORBIDDEN_WORDS);
   });

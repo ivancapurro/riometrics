@@ -97,7 +97,7 @@ describe("the view of a city", () => {
     expect(view.normalMonthLabel).toBe("noviembre");
     expect(view.normalMedianText).toBe(formatHeightMeters(normal.medianCm));
     expect(view.seriesId).toBe(18);
-    expect(view.sourceLine).toBe("alturas INA, serie 18");
+    expect(view.sourceLine).toBe("alturas INA (Inst. Nacional del Agua), serie 18");
   });
 
   test("the alt text names the place, the date, and the city height", () => {

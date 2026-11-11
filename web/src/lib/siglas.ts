@@ -9,7 +9,7 @@ type SiglaEntry = {
 
 const SIGLAS: Record<SiglaCode, SiglaEntry> = {
   INA: {
-    label: "INA (Instituto Nacional del Agua)",
+    label: "INA (Inst. Nacional del Agua)",
     explanation:
       "el organismo del Estado argentino que mide la altura de los ríos. De ahí salen las alturas, los niveles de alerta y la tendencia.",
   },

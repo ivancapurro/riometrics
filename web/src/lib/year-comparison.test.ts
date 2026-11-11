@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { rawObservation, rawSeries, requireCity } from "../test/builders";
+import { PASO_ANNUAL_PEAKS, peakRanking } from "./annual-peaks";
 import { seriesDayUrl, seriesObservationsUrl } from "./ina-urls";
 import { loadYearComparison, runYearComparison } from "./load-year-comparison";
 import type { FetchLike, SeriesReading } from "./types";
@@ -20,7 +21,7 @@ import {
   formatLastReadingNotice,
   INCOMPLETE_YEAR_NOTE,
   MISSING_DAY_TEXT,
-  PEAKS_TITLE,
+  peaksTitle,
   SCALE_ZERO_NOTE,
 } from "./year-comparison-copy";
 
@@ -44,7 +45,6 @@ const COMPARISON_SOURCES = [
 describe("comparison copy", () => {
   test("the approved texts stay exact", () => {
     expect(COMPARISON_TITLE).toBe("Hoy contra otros años");
-    expect(PEAKS_TITLE).toBe("Picos anuales del INA en Paso de la Patria (desde 1956)");
     expect(SCALE_ZERO_NOTE).toBe(
       "No está confirmado que el cero de la escala de Paso de la Patria sea el mismo desde 1956. Las alturas de años viejos pueden no ser comparables con las de hoy.",
     );
@@ -56,6 +56,19 @@ describe("comparison copy", () => {
     );
     expect(formatComparisonLine("28/10/2014", { kind: "missing" })).toBe(MISSING_LINE);
     expect(formatLastReadingNotice("2026-11-07")).toBe(LAST_READING_NOTICE);
+  });
+
+  test("title year equals the first shown year with current catalog", () => {
+    const ranking = peakRanking(PASO_ANNUAL_PEAKS.peaks, null);
+    expect(peaksTitle(ranking.rows)).toBe(
+      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1966)",
+    );
+  });
+
+  test("peaksTitle uses rows[0].year so a different first year changes the title", () => {
+    expect(peaksTitle([{ year: 1975 }])).toBe(
+      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1975)",
+    );
   });
 });
 

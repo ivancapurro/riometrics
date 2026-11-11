@@ -28,7 +28,7 @@ import { formatTrendSpan } from "./trend";
 
 const STALE_EXAMPLE_DATE = "2026-09-01";
 const REFERENCE_LINE =
-  "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Instituto Nacional del Agua).";
+  "Alerta 6,50\u00A0m; Evacuación 7,00\u00A0m. Fuente: INA (Inst. Nacional del Agua).";
 const STALE_WARNING_ON_1_SEPTEMBER =
   "Dato viejo: el INA no publicó la lectura de hoy, la altura real puede ser otra.";
 const THREE_DAY_SPAN = 3;
@@ -79,10 +79,10 @@ test("a stale warning for 1 September names that ART date", () => {
 });
 
 test("the trend section copy is the approved text and never says Pronóstico del INA", () => {
-  expect(FORECAST_TITLE).toBe("Tendencia del INA");
+  expect(FORECAST_TITLE).toBe("Tendencia del INA (Inst. Nacional del Agua)");
   expect(forecastScopeText(requireCity("paso-de-la-patria"))).toBe(PASO_SCOPE_TEXT);
   expect(forecastSourceText(requireCity("paso-de-la-patria"))).toBe(
-    "Fuente: INA (Instituto Nacional del Agua), tendencia para Corrientes.",
+    "Fuente: INA (Inst. Nacional del Agua), tendencia para Corrientes.",
   );
   expect(FORECAST_EMITTED_LEAD).toBe("Emitido por el INA el");
   expect(FORECAST_STALE_LEAD).toBe("Tendencia vieja: el INA no publicó una nueva desde el");
@@ -108,7 +108,9 @@ test("an older trend base says en N días", () => {
 });
 
 test("the height band copy keeps the source line and avoids forbidden words", () => {
-  expect(HEIGHT_BAND_COPY_STRINGS).toContain("Umbrales: Prefectura e INA");
+  expect(HEIGHT_BAND_COPY_STRINGS).toContain(
+    "Umbrales: Prefectura e INA (Inst. Nacional del Agua)",
+  );
   for (const text of HEIGHT_BAND_COPY_STRINGS) {
     expect(text).not.toContain("alerta oficial");
     expect(text).not.toContain("récord");

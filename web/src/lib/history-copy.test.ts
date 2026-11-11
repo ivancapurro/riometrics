@@ -79,10 +79,10 @@ describe("history copy", () => {
 
   test("the source names the city and its series", () => {
     expect(formatHistorySource(requireCity("paso-de-la-patria"))).toBe(
-      "Fuente: INA (Instituto Nacional del Agua), escala Paso de la Patria (serie 18).",
+      "Fuente: INA (Inst. Nacional del Agua), escala Paso de la Patria (serie 18).",
     );
     expect(formatHistorySource(requireCity("goya"))).toBe(
-      "Fuente: INA (Instituto Nacional del Agua), escala Goya (serie 23).",
+      "Fuente: INA (Inst. Nacional del Agua), escala Goya (serie 23).",
     );
   });
 
