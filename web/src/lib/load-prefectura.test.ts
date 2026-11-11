@@ -81,6 +81,28 @@ describe("loadPrefectura", () => {
     expect(capturedInit?.headers).toEqual({ accept: "application/json" });
   });
 
+  test("makes exactly one request to /api/prefectura/stations and none to the single-station path", async () => {
+    // Arrange
+    const requestedUrls: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      requestedUrls.push(String(url));
+      return new Response(validJsonBody(), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    // Act
+    await loadPrefectura({
+      city: pasoDeLaPatria(),
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
+    expect(requestedUrls).toEqual(["https://riometrics-server.vercel.app/api/prefectura/stations"]);
+  });
+
   test("returns unavailable on HTTP 502 Bad Gateway", async () => {
     // Arrange
     const fetch: FetchLike = async () =>

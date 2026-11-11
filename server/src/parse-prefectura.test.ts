@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { SOURCE_ATTRIBUTION } from "./constants.js";
+import { PREFECTURA_STATION_ALLOWLIST, SOURCE_ATTRIBUTION } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
 import { parsePrefecturaHtml, parsePrefecturaStationsHtml } from "./parse-prefectura.js";
 import {
@@ -224,6 +224,21 @@ describe("parsePrefecturaStationsHtml", () => {
       prefectura_id: "740",
     });
     expect(Object.values(result.stations).some((s) => s.prefectura_id === "750")).toBe(false);
+  });
+
+  test("response keys come only from the allowlist and never leak extra upstream stations", () => {
+    // Arrange
+    const fixtureHtml = loadPrefecturaAlturasFixture();
+
+    // Act
+    const result = parsePrefecturaStationsHtml(fixtureHtml);
+
+    // Assert
+    const allowlistedSlugs = Object.keys(PREFECTURA_STATION_ALLOWLIST);
+    for (const slug of Object.keys(result.stations)) {
+      expect(allowlistedSlugs).toContain(slug);
+    }
+    expect(Object.keys(result.stations).length).toBeLessThanOrEqual(allowlistedSlugs.length);
   });
 
   test("omits station when an allowlist entry matches more than one row", () => {

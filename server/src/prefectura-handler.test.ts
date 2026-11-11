@@ -9,10 +9,15 @@ import {
   ERROR_MESSAGE_BAD_GATEWAY,
   ERROR_MESSAGE_BAD_REQUEST,
   ERROR_MESSAGE_METHOD_NOT_ALLOWED,
+  PREFECTURA_STATION_ALLOWLIST,
   PREFECTURA_USER_AGENT,
   SOURCE_ATTRIBUTION,
 } from "./constants.js";
-import { loadPrefecturaAlturasFixture } from "./test/builders.js";
+import {
+  buildHtmlDocument,
+  buildStationRowHtml,
+  loadPrefecturaAlturasFixture,
+} from "./test/builders.js";
 import type {
   ErrorPayload,
   FetchLike,
@@ -515,5 +520,128 @@ describe("GET /api/prefectura/stations handler", () => {
       accept: "text/html",
       "user-agent": PREFECTURA_USER_AGENT,
     });
+  });
+
+  test("returns 502 with no-store when upstream times out", async () => {
+    // Arrange
+    const mockFetch: FetchLike = async (_input, init) =>
+      await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new Error("aborted by timeout"));
+        });
+      });
+    const handler = createPrefecturaStationsHandler({ fetch: mockFetch, timeoutMs: 15 });
+    const request = buildPrefecturaStationsRequest();
+
+    // Act
+    const response = await handler(request);
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 with no-store when Content-Length exceeds the 2 MiB cap", async () => {
+    // Arrange
+    let bodyCancelled = false;
+    const oversizedBytes = 3 * 1024 * 1024;
+    const stream = new ReadableStream<Uint8Array>({
+      cancel() {
+        bodyCancelled = true;
+      },
+    });
+    const mockFetch: FetchLike = async () =>
+      new Response(stream, {
+        status: 200,
+        headers: {
+          "content-length": String(oversizedBytes),
+          "content-type": "text/html",
+        },
+      });
+    const handler = createPrefecturaStationsHandler({ fetch: mockFetch });
+    const request = buildPrefecturaStationsRequest();
+
+    // Act
+    const response = await handler(request);
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(bodyCancelled).toBe(true);
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 with no-store when zero valid allowlisted stations are present", async () => {
+    // Arrange
+    const emptyHtml = buildHtmlDocument(
+      buildStationRowHtml({ port: "OTRO PUERTO", river: "OTRO", stationId: "999" }),
+    );
+    const mockFetch: FetchLike = async () => buildHtmlResponse(emptyHtml);
+    const handler = createPrefecturaStationsHandler({ fetch: mockFetch });
+    const request = buildPrefecturaStationsRequest();
+
+    // Act
+    const response = await handler(request);
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("when VERCEL_REGION is unset or empty, fetches and returns 200", async () => {
+    // Arrange
+    const previousRegion = process.env.VERCEL_REGION;
+    delete process.env.VERCEL_REGION;
+    const fixtureHtml = loadPrefecturaAlturasFixture();
+    const mockFetch = vi.fn(async () => buildHtmlResponse(fixtureHtml));
+
+    try {
+      const unsetHandler = createPrefecturaStationsHandler({ fetch: mockFetch });
+      const emptyHandler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "" });
+
+      // Act
+      const unsetResponse = await unsetHandler(buildPrefecturaStationsRequest());
+      const emptyResponse = await emptyHandler(buildPrefecturaStationsRequest());
+
+      // Assert
+      expect(unsetResponse.status).toBe(200);
+      expect(emptyResponse.status).toBe(200);
+      expect(
+        Object.keys(((await unsetResponse.json()) as PrefecturaStationsResponse).stations),
+      ).toHaveLength(Object.keys(PREFECTURA_STATION_ALLOWLIST).length);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      if (previousRegion === undefined) {
+        delete process.env.VERCEL_REGION;
+      } else {
+        process.env.VERCEL_REGION = previousRegion;
+      }
+    }
+  });
+
+  test("omits Access-Control-Allow-Origin for disallowed origins and never sends *", async () => {
+    // Arrange
+    const fixtureHtml = loadPrefecturaAlturasFixture();
+    const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
+    const disallowed = [undefined, "https://evil.com", "http://riometrics.vercel.app", "null"];
+
+    for (const origin of disallowed) {
+      const handler = createPrefecturaStationsHandler({ fetch: mockFetch });
+      const request = buildPrefecturaStationsRequest({ origin });
+
+      // Act
+      const response = await handler(request);
+
+      // Assert
+      expect(response.status).toBe(200);
+      expect(response.headers.get("access-control-allow-origin")).toBeNull();
+      expect(response.headers.get("access-control-allow-origin")).not.toBe("*");
+    }
   });
 });

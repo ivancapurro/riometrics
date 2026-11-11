@@ -4,7 +4,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { findCity } from "../lib/cities";
-import { INA_UNAVAILABLE_TEXT, PREFECTURA_UNAVAILABLE_TEXT } from "../lib/constants";
+import {
+  INA_UNAVAILABLE_TEXT,
+  PREFECTURA_UNAVAILABLE_TEXT,
+  STATUS_BELOW_TEXT,
+  STATUS_EVACUATION_TEXT,
+} from "../lib/constants";
 import type { City, FetchLike } from "../lib/types";
 import { cityFactory, rawObservation, rawSeries } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
@@ -203,6 +208,54 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       "Prefectura: 6,98\u00A0m · 22/10 15:00 (ART) · Fuente: Prefectura Naval Argentina",
     );
     expect(comesBefore(inaUnavailable, prefecturaLine)).toBe(true);
+  });
+
+  test("alert colour comes only from INA: a high Prefectura height does not change a below-alert INA status", async () => {
+    // Arrange
+    const belowAlertInaBody = rawSeries([
+      rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "6.00" }),
+    ]);
+    const highPrefecturaJson = JSON.stringify({
+      stations: {
+        "paso-de-la-patria": {
+          height_m: 14,
+          observed_at_art: "2026-10-22T15:00:00-03:00",
+          prefectura_id: "120",
+        },
+      },
+      source: "Prefectura Naval Argentina",
+    });
+    const fetch: FetchLike = async (url) => {
+      if (typeof url === "string" && url.includes("/api/prefectura/stations")) {
+        return new Response(highPrefecturaJson, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(belowAlertInaBody, { status: 200 });
+    };
+
+    // Act
+    render(
+      <RiverBoard
+        city={pasoDeLaPatria()}
+        fetch={fetch}
+        now={now}
+        warn={warn}
+        timeoutMs={SHORT_TIMEOUT_MS}
+      />,
+    );
+
+    // Assert
+    const height = await screen.findByTestId("river-height");
+    expect(height.textContent).toContain("6,00");
+    const status = screen.getByTestId("river-status");
+    expect(status.textContent).toBe(STATUS_BELOW_TEXT);
+    expect(status.textContent).not.toBe(STATUS_EVACUATION_TEXT);
+    const prefecturaLine = await screen.findByTestId("prefectura-line");
+    expect(prefecturaLine.textContent).toContain("14,00");
+    expect(prefecturaLine.className).toBe("river-prefectura");
+    expect(prefecturaLine.className).not.toMatch(/alerta|evacuac/i);
   });
 
   test("for an allowlisted city like Corrientes, both INA and Prefectura lines render in order", async () => {
