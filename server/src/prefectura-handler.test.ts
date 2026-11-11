@@ -1,0 +1,324 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test, vi } from "vitest";
+import { createPrefecturaHandler } from "../api/prefectura.js";
+import {
+  CACHE_MAX_AGE_SECONDS,
+  ERROR_MESSAGE_BAD_GATEWAY,
+  ERROR_MESSAGE_METHOD_NOT_ALLOWED,
+  PREFECTURA_USER_AGENT,
+  SOURCE_ATTRIBUTION,
+} from "./constants.js";
+import type { ErrorPayload, FetchLike, PrefecturaReading } from "./types.js";
+
+const FIXTURE_DIR = fileURLToPath(new URL("./fixtures", import.meta.url));
+const OK_HTML = readFileSync(join(FIXTURE_DIR, "paso-ok.html"), "utf-8");
+
+type RequestOptions = {
+  method?: string;
+  origin?: string;
+  signal?: AbortSignal;
+};
+
+function buildPrefecturaRequest(options: RequestOptions = {}): Request {
+  const headers = new Headers();
+  if (options.origin) {
+    headers.set("origin", options.origin);
+  }
+  return new Request("https://server.local/api/prefectura", {
+    method: options.method ?? "GET",
+    headers,
+    signal: options.signal,
+  });
+}
+
+function buildHtmlResponse(
+  html: string,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      ...extraHeaders,
+    },
+  });
+}
+
+describe("GET /api/prefectura handler", () => {
+  test("returns 200 with validated JSON, s-maxage=600, nosniff, and echoes allowed Origin", async () => {
+    // Arrange
+    const allowedOrigins = ["https://riometrics.vercel.app", "https://riometrics.ar"];
+
+    for (const origin of allowedOrigins) {
+      const mockFetch: FetchLike = async () => buildHtmlResponse(OK_HTML);
+      const handler = createPrefecturaHandler({ fetch: mockFetch });
+      const request = buildPrefecturaRequest({ origin });
+
+      // Act
+      const response = await handler(request);
+      const body = (await response.json()) as PrefecturaReading;
+
+      // Assert
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
+      expect(response.headers.get("cache-control")).toBe(
+        `public, s-maxage=${CACHE_MAX_AGE_SECONDS}`,
+      );
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(response.headers.get("access-control-allow-methods")).toBe("GET");
+      expect(response.headers.get("vary")).toBe("Origin");
+      expect(body).toEqual({
+        height_m: 7.09,
+        observed_at_art: "2026-11-09T14:00:00-03:00",
+        source: SOURCE_ATTRIBUTION,
+      });
+    }
+  });
+
+  test("omits Access-Control-Allow-Origin when Origin is missing or disallowed", async () => {
+    // Arrange
+    const originsToTest = [undefined, "https://evil.com", "http://localhost:3000"];
+
+    for (const origin of originsToTest) {
+      const mockFetch: FetchLike = async () => buildHtmlResponse(OK_HTML);
+      const handler = createPrefecturaHandler({ fetch: mockFetch });
+      const request = buildPrefecturaRequest({ origin });
+
+      // Act
+      const response = await handler(request);
+
+      // Assert
+      expect(response.status).toBe(200);
+      expect(response.headers.get("access-control-allow-origin")).toBeNull();
+      expect(response.headers.get("access-control-allow-methods")).toBeNull();
+    }
+  });
+
+  test("passes request headers and AbortSignal to fetch", async () => {
+    // Arrange
+    let capturedInit: RequestInit | undefined;
+    const mockFetch: FetchLike = async (_input, init) => {
+      capturedInit = init;
+      return buildHtmlResponse(OK_HTML);
+    };
+
+    const handler = createPrefecturaHandler({ fetch: mockFetch });
+    const callerController = new AbortController();
+    const request = buildPrefecturaRequest({ signal: callerController.signal });
+
+    // Act
+    const response = await handler(request);
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(capturedInit).toBeDefined();
+    expect(capturedInit?.method).toBe("GET");
+    expect(capturedInit?.credentials).toBe("omit");
+    expect(capturedInit?.cache).toBe("no-store");
+    expect(capturedInit?.referrerPolicy).toBe("no-referrer");
+    expect(capturedInit?.headers).toEqual({
+      accept: "text/html",
+      "user-agent": PREFECTURA_USER_AGENT,
+    });
+    expect(capturedInit?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  test("returns 502 with Cache-Control: no-store and calls fetch once when upstream times out", async () => {
+    // Arrange
+    let fetchCount = 0;
+    const mockFetch: FetchLike = async (_input, init) => {
+      fetchCount += 1;
+      return await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new Error("aborted by timeout"));
+        });
+      });
+    };
+
+    const handler = createPrefecturaHandler({
+      fetch: mockFetch,
+      timeoutMs: 15,
+    });
+    const request = buildPrefecturaRequest();
+
+    // Act
+    const response = await handler(request);
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(fetchCount).toBe(1);
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 with Cache-Control: no-store when upstream returns non-200 status", async () => {
+    // Arrange
+    for (const errorStatus of [404, 500, 503]) {
+      const mockFetch: FetchLike = async () => buildHtmlResponse("upstream error", errorStatus);
+      const handler = createPrefecturaHandler({ fetch: mockFetch });
+      const request = buildPrefecturaRequest();
+
+      // Act
+      const response = await handler(request);
+      const body = (await response.json()) as ErrorPayload;
+
+      // Assert
+      expect(response.status).toBe(502);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+    }
+  });
+
+  test("returns 502 with Cache-Control: no-store when Content-Length exceeds 2 MiB and cancels body", async () => {
+    // Arrange
+    let bodyCancelled = false;
+    const oversizedBytes = 3 * 1024 * 1024;
+    const stream = new ReadableStream<Uint8Array>({
+      cancel() {
+        bodyCancelled = true;
+      },
+    });
+
+    const mockFetch: FetchLike = async () =>
+      new Response(stream, {
+        status: 200,
+        headers: {
+          "content-length": String(oversizedBytes),
+          "content-type": "text/html",
+        },
+      });
+
+    const handler = createPrefecturaHandler({ fetch: mockFetch });
+    const request = buildPrefecturaRequest();
+
+    // Act
+    const response = await handler(request);
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(bodyCancelled).toBe(true);
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 when streamed body exceeds 2 MiB and cancels reader before buffering remaining chunks", async () => {
+    // Arrange
+    let streamCancelled = false;
+    let chunksSent = 0;
+    const oneMegabyte = new Uint8Array(1024 * 1024);
+
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunksSent += 1;
+        controller.enqueue(oneMegabyte);
+      },
+      cancel() {
+        streamCancelled = true;
+      },
+    });
+
+    const mockFetch: FetchLike = async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+
+    const handler = createPrefecturaHandler({ fetch: mockFetch });
+    const request = buildPrefecturaRequest();
+
+    // Act
+    const response = await handler(request);
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(streamCancelled).toBe(true);
+    // Over cap (2 MiB) reached after 3rd chunk, cancelling without streaming forever
+    expect(chunksSent).toBeLessThanOrEqual(4);
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 without leaking upstream HTML when HTML is missing or invalid", async () => {
+    // Arrange
+    const malformedHtml = "<html><body><h1>Internal Server Info</h1></body></html>";
+    const mockFetch: FetchLike = async () => buildHtmlResponse(malformedHtml);
+    const handler = createPrefecturaHandler({ fetch: mockFetch });
+    const request = buildPrefecturaRequest();
+
+    // Act
+    const response = await handler(request);
+    const bodyText = await response.text();
+
+    // Assert
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(bodyText).toBe(JSON.stringify({ error: ERROR_MESSAGE_BAD_GATEWAY }));
+    expect(bodyText).not.toContain("Internal Server Info");
+  });
+
+  test("returns 405 with nosniff and CORS header for non-GET methods", async () => {
+    // Arrange
+    const allowedOrigin = "https://riometrics.vercel.app";
+    const methods = ["POST", "PUT", "DELETE", "OPTIONS", "PATCH"];
+
+    for (const method of methods) {
+      const mockFetch = vi.fn();
+      const handler = createPrefecturaHandler({ fetch: mockFetch });
+      const request = buildPrefecturaRequest({
+        method,
+        origin: allowedOrigin,
+      });
+
+      // Act
+      const response = await handler(request);
+      const body = (await response.json()) as ErrorPayload;
+
+      // Assert
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("access-control-allow-origin")).toBe(allowedOrigin);
+      expect(response.headers.get("access-control-allow-methods")).toBe("GET");
+      expect(body).toEqual({ error: ERROR_MESSAGE_METHOD_NOT_ALLOWED });
+      expect(mockFetch).not.toHaveBeenCalled();
+    }
+  });
+
+  test("succeeds when VERCEL_REGION is unset or gru1, and returns 502 when region is iad1", async () => {
+    // Arrange
+    const mockFetch: FetchLike = async () => buildHtmlResponse(OK_HTML);
+
+    const unsetHandler = createPrefecturaHandler({
+      fetch: mockFetch,
+      region: undefined,
+    });
+    const gru1Handler = createPrefecturaHandler({
+      fetch: mockFetch,
+      region: "gru1",
+    });
+    const iad1Handler = createPrefecturaHandler({
+      fetch: mockFetch,
+      region: "iad1",
+    });
+
+    // Act & Assert
+    const unsetResponse = await unsetHandler(buildPrefecturaRequest());
+    expect(unsetResponse.status).toBe(200);
+
+    const gru1Response = await gru1Handler(buildPrefecturaRequest());
+    expect(gru1Response.status).toBe(200);
+
+    const iad1Response = await iad1Handler(buildPrefecturaRequest());
+    expect(iad1Response.status).toBe(502);
+    expect(iad1Response.headers.get("cache-control")).toBe("no-store");
+  });
+});
