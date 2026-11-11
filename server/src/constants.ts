@@ -1,3 +1,5 @@
+import type { PrefecturaStationSpec } from "./types.js";
+
 export const PREFECTURA_URL = "https://contenidosweb.prefecturanaval.gob.ar/alturas/";
 export const PREFECTURA_USER_AGENT = "Riometrics/1.0 (+https://riometrics.vercel.app)";
 export const PREFECTURA_TIMEOUT_MS = 8_000;
@@ -14,10 +16,92 @@ export const HEIGHT_MAX_METERS = 15;
 export const SOURCE_ATTRIBUTION = "Prefectura Naval Argentina";
 export const ERROR_MESSAGE_BAD_GATEWAY = "Prefectura no responde.";
 export const ERROR_MESSAGE_METHOD_NOT_ALLOWED = "Method not allowed.";
+export const ERROR_MESSAGE_BAD_REQUEST = "Query parameters are not allowed.";
 
 export const PORT_NAME = "PASO DE LA PATRIA";
 export const RIVER_NAME = "PARANA";
 export const HISTORIC_STATION_ID = "120";
+
+export const PREFECTURA_STATION_ALLOWLIST: Readonly<Record<string, PrefecturaStationSpec>> = {
+  "paso-de-la-patria": {
+    slug: "paso-de-la-patria",
+    port: "PASO DE LA PATRIA",
+    river: "PARANA",
+    prefecturaId: "120",
+  },
+  corrientes: {
+    slug: "corrientes",
+    port: "CORRIENTES",
+    river: "PARANA",
+    prefecturaId: "130",
+  },
+  barranqueras: {
+    slug: "barranqueras",
+    port: "BARRANQUERAS",
+    river: "PARANA",
+    prefecturaId: "140",
+  },
+  goya: {
+    slug: "goya",
+    port: "GOYA",
+    river: "PARANA",
+    prefecturaId: "170",
+  },
+  parana: {
+    slug: "parana",
+    port: "PARANA",
+    river: "PARANA",
+    prefecturaId: "230",
+  },
+  "santa-fe": {
+    slug: "santa-fe",
+    port: "SANTA FE",
+    river: "PARANA",
+    prefecturaId: "240",
+  },
+  rosario: {
+    slug: "rosario",
+    port: "ROSARIO",
+    river: "PARANA",
+    prefecturaId: "280",
+  },
+  formosa: {
+    slug: "formosa",
+    port: "FORMOSA",
+    river: "PARAGUAY",
+    prefecturaId: "510",
+  },
+  "santo-tome": {
+    slug: "santo-tome",
+    port: "SANTO TOME",
+    river: "URUGUAY",
+    prefecturaId: "570",
+  },
+  "paso-de-los-libres": {
+    slug: "paso-de-los-libres",
+    port: "PASO DE LOS LIBRES",
+    river: "URUGUAY",
+    prefecturaId: "610",
+  },
+  concordia: {
+    slug: "concordia",
+    port: "CONCORDIA",
+    river: "URUGUAY",
+    prefecturaId: "700",
+  },
+  "concepcion-del-uruguay": {
+    slug: "concepcion-del-uruguay",
+    port: "CONCEPCION DEL URUGUAY",
+    river: "URUGUAY",
+    prefecturaId: "720",
+  },
+  gualeguaychu: {
+    slug: "gualeguaychu",
+    port: "GUALEGUAYCHU",
+    river: "GUALEGUAYCHU",
+    prefecturaId: "740",
+  },
+};
 
 export const SPANISH_MONTH_MAP: Readonly<Record<string, string>> = {
   ENE: "01",

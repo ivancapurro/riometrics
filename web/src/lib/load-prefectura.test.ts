@@ -1,13 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 
+import { cityFactory } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { findCity } from "./cities";
-import {
-  CITIES,
-  DEFAULT_CITY_SLUG,
-  PREFECTURA_TIMEOUT_MS,
-  PREFECTURA_UNAVAILABLE_TEXT,
-} from "./constants";
+import { PREFECTURA_TIMEOUT_MS, PREFECTURA_UNAVAILABLE_TEXT } from "./constants";
 import { loadPrefectura, runPrefecturaLoad } from "./load-prefectura";
 import type { City, FetchLike } from "./types";
 
@@ -32,8 +28,23 @@ function corrientes(): City {
 
 function validJsonBody(): string {
   return JSON.stringify({
-    height_m: 6.98,
-    observed_at_art: "2026-11-11T18:00:00-03:00",
+    stations: {
+      "paso-de-la-patria": {
+        height_m: 6.98,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+        prefectura_id: "120",
+      },
+      corrientes: {
+        height_m: 6.82,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+        prefectura_id: "130",
+      },
+      gualeguaychu: {
+        height_m: 1.92,
+        observed_at_art: "2026-11-11T00:00:00-03:00",
+        prefectura_id: "740",
+      },
+    },
     source: "Prefectura Naval Argentina",
   });
 }
@@ -64,7 +75,7 @@ describe("loadPrefectura", () => {
       kind: "ready",
       line: "Prefectura: 6,98\u00A0m · 11/11 18:00 (ART) · Fuente: Prefectura Naval Argentina",
     });
-    expect(capturedUrl).toBe("https://riometrics-server.vercel.app/api/prefectura");
+    expect(capturedUrl).toBe("https://riometrics-server.vercel.app/api/prefectura/stations");
     expect(capturedInit?.credentials).toBe("omit");
     expect(capturedInit?.method).toBe("GET");
     expect(capturedInit?.headers).toEqual({ accept: "application/json" });
@@ -251,9 +262,13 @@ describe("loadPrefectura", () => {
     });
   });
 
-  test("returns none for cities other than Paso de la Patria without calling fetch", async () => {
+  test("returns ready for non-Paso allowlisted cities like Corrientes", async () => {
     // Arrange
-    const fetch = vi.fn();
+    const fetch: FetchLike = async () =>
+      new Response(validJsonBody(), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
 
     // Act
     const result = await loadPrefectura({
@@ -263,26 +278,90 @@ describe("loadPrefectura", () => {
     });
 
     // Assert
+    expect(result).toEqual({
+      kind: "ready",
+      line: "Prefectura: 6,82\u00A0m · 11/11 18:00 (ART) · Fuente: Prefectura Naval Argentina",
+    });
+  });
+
+  test("returns unavailable when allowlisted city is missing from stations object", async () => {
+    // Arrange
+    const fetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          stations: {
+            "paso-de-la-patria": {
+              height_m: 6.98,
+              observed_at_art: "2026-11-11T18:00:00-03:00",
+              prefectura_id: "120",
+            },
+          },
+          source: "Prefectura Naval Argentina",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    // Act
+    const result = await loadPrefectura({
+      city: corrientes(),
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
+    expect(result).toEqual({
+      kind: "unavailable",
+      line: PREFECTURA_UNAVAILABLE_TEXT,
+    });
+  });
+
+  test("returns none for cities outside the allowlist without calling fetch", async () => {
+    // Arrange
+    const fetch = vi.fn();
+    const cityOutsideAllowlist = cityFactory({ slug: "ciudad-sin-prefectura" });
+
+    // Act
+    const result = await loadPrefectura({
+      city: cityOutsideAllowlist,
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
     expect(result).toEqual({ kind: "none" });
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test("returns none for every catalog city other than Paso de la Patria without calling fetch", async () => {
+  test("returns dato viejo when reading is older than 34 hours", async () => {
     // Arrange
-    const otherCities = CITIES.filter((city) => city.slug !== DEFAULT_CITY_SLUG);
-    expect(otherCities.length).toBeGreaterThan(0);
-
-    // Act & Assert
-    for (const city of otherCities) {
-      const fetch = vi.fn();
-      const result = await loadPrefectura({
-        city,
-        fetch,
-        now: FIXED_NOW,
+    const staleBody = JSON.stringify({
+      stations: {
+        corrientes: {
+          height_m: 6.82,
+          observed_at_art: "2026-11-09T18:00:00-03:00",
+          prefectura_id: "130",
+        },
+      },
+      source: "Prefectura Naval Argentina",
+    });
+    const fetch: FetchLike = async () =>
+      new Response(staleBody, {
+        status: 200,
+        headers: { "content-type": "application/json" },
       });
-      expect(result).toEqual({ kind: "none" });
-      expect(fetch).not.toHaveBeenCalled();
-    }
+
+    // Act
+    const result = await loadPrefectura({
+      city: corrientes(),
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
+    expect(result).toEqual({
+      kind: "ready",
+      line: "Prefectura: dato viejo (09/11)",
+    });
   });
 });
 

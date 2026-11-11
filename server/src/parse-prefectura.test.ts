@@ -4,37 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SOURCE_ATTRIBUTION } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
-import { parsePrefecturaHtml } from "./parse-prefectura.js";
-
-type RowOverrides = {
-  port?: string;
-  river?: string;
-  height?: string;
-  dateTime?: string;
-  stationId?: string;
-};
-
-function buildPasoRowHtml(overrides: RowOverrides = {}): string {
-  const port = overrides.port ?? "PASO DE LA PATRIA";
-  const river = overrides.river ?? "PARANA";
-  const height = overrides.height ?? "7.09";
-  const dateTime = overrides.dateTime ?? "<b>09/NOV/26 - 1400</b>";
-  const stationId = overrides.stationId ?? "120";
-
-  return `
-    <tr>
-      <th data-label="Puerto:">${port}</th>
-      <td data-label="Río:">${river}</td>
-      <td data-label="Ultimo Registro:">${height}</td>
-      <td data-label="Fecha Hora:">${dateTime}</td>
-      <td><a href="/alturas/?page=historico&tiempo=7&id=${stationId}">Histórico</a></td>
-    </tr>
-  `;
-}
-
-function buildHtmlDocument(tableContent: string): string {
-  return `<!DOCTYPE html><html><body><table>${tableContent}</table></body></html>`;
-}
+import { parsePrefecturaHtml, parsePrefecturaStationsHtml } from "./parse-prefectura.js";
+import {
+  buildHtmlDocument,
+  buildPasoRowHtml,
+  buildStationRowHtml,
+  loadPrefecturaAlturasFixture,
+} from "./test/builders.js";
 
 describe("parsePrefecturaHtml", () => {
   test("parses the real Paso de la Patria HTML fixture into height_m, observed_at_art, and source", () => {
@@ -139,5 +115,199 @@ describe("parsePrefecturaHtml", () => {
       // Act & Assert
       expect(() => parsePrefecturaHtml(html)).toThrow(PrefecturaParseError);
     }
+  });
+});
+
+describe("parsePrefecturaStationsHtml", () => {
+  test("parses the real 91-row HTML fixture and returns all 13 allowlisted cities with exact values", () => {
+    // Arrange
+    const fixtureHtml = loadPrefecturaAlturasFixture();
+
+    // Act
+    const result = parsePrefecturaStationsHtml(fixtureHtml);
+
+    // Assert
+    expect(result.source).toBe(SOURCE_ATTRIBUTION);
+    expect(Object.keys(result.stations).sort()).toEqual([
+      "barranqueras",
+      "concepcion-del-uruguay",
+      "concordia",
+      "corrientes",
+      "formosa",
+      "goya",
+      "gualeguaychu",
+      "parana",
+      "paso-de-la-patria",
+      "paso-de-los-libres",
+      "rosario",
+      "santa-fe",
+      "santo-tome",
+    ]);
+    expect(result.stations["paso-de-la-patria"]).toEqual({
+      height_m: 6.98,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "120",
+    });
+    expect(result.stations.corrientes).toEqual({
+      height_m: 6.82,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "130",
+    });
+    expect(result.stations.barranqueras).toEqual({
+      height_m: 6.68,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "140",
+    });
+    expect(result.stations.goya).toEqual({
+      height_m: 5.92,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "170",
+    });
+    expect(result.stations.parana).toEqual({
+      height_m: 5.43,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "230",
+    });
+    expect(result.stations["santa-fe"]).toEqual({
+      height_m: 5.33,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "240",
+    });
+    expect(result.stations.rosario).toEqual({
+      height_m: 4.47,
+      observed_at_art: "2026-11-11T12:00:00-03:00",
+      prefectura_id: "280",
+    });
+    expect(result.stations.formosa).toEqual({
+      height_m: 5.13,
+      observed_at_art: "2026-11-11T12:00:00-03:00",
+      prefectura_id: "510",
+    });
+    expect(result.stations["santo-tome"]).toEqual({
+      height_m: 10.88,
+      observed_at_art: "2026-11-11T12:00:00-03:00",
+      prefectura_id: "570",
+    });
+    expect(result.stations["paso-de-los-libres"]).toEqual({
+      height_m: 7.74,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+      prefectura_id: "610",
+    });
+    expect(result.stations.concordia).toEqual({
+      height_m: 8.6,
+      observed_at_art: "2026-11-11T12:00:00-03:00",
+      prefectura_id: "700",
+    });
+    expect(result.stations["concepcion-del-uruguay"]).toEqual({
+      height_m: 3.7,
+      observed_at_art: "2026-11-11T12:00:00-03:00",
+      prefectura_id: "720",
+    });
+    expect(result.stations.gualeguaychu).toEqual({
+      height_m: 1.92,
+      observed_at_art: "2026-11-11T00:00:00-03:00",
+      prefectura_id: "740",
+    });
+  });
+
+  test("disambiguates 740 vs 750: selects GUALEGUAYCHU 740 and ignores BOCA GUALEGUAYCHU 750", () => {
+    // Arrange
+    const fixtureHtml = loadPrefecturaAlturasFixture();
+
+    // Act
+    const result = parsePrefecturaStationsHtml(fixtureHtml);
+
+    // Assert
+    expect(result.stations.gualeguaychu).toEqual({
+      height_m: 1.92,
+      observed_at_art: "2026-11-11T00:00:00-03:00",
+      prefectura_id: "740",
+    });
+    expect(Object.values(result.stations).some((s) => s.prefectura_id === "750")).toBe(false);
+  });
+
+  test("omits station when an allowlist entry matches more than one row", () => {
+    // Arrange
+    const pasoRow = buildStationRowHtml({
+      port: "PASO DE LA PATRIA",
+      river: "PARANA",
+      stationId: "120",
+      height: "7.09",
+    });
+    const corrientesRow1 = buildStationRowHtml({
+      port: "CORRIENTES",
+      river: "PARANA",
+      stationId: "130",
+      height: "6.80",
+    });
+    const corrientesRow2 = buildStationRowHtml({
+      port: "CORRIENTES",
+      river: "PARANA",
+      stationId: "130",
+      height: "6.85",
+    });
+    const html = buildHtmlDocument(pasoRow + corrientesRow1 + corrientesRow2);
+
+    // Act
+    const result = parsePrefecturaStationsHtml(html);
+
+    // Assert
+    expect(result.stations["paso-de-la-patria"]).toBeDefined();
+    expect(result.stations.corrientes).toBeUndefined();
+  });
+
+  test("omits station when matched row has invalid height or S/E while parsing remaining valid stations", () => {
+    // Arrange
+    const validRow = buildStationRowHtml({
+      port: "PASO DE LA PATRIA",
+      river: "PARANA",
+      stationId: "120",
+      height: "7.09",
+    });
+    const seRow = buildStationRowHtml({
+      port: "CORRIENTES",
+      river: "PARANA",
+      stationId: "130",
+      height: "S/E",
+    });
+    const outOfRangeRow = buildStationRowHtml({
+      port: "ROSARIO",
+      river: "PARANA",
+      stationId: "280",
+      height: "19.00",
+    });
+    const badDateRow = buildStationRowHtml({
+      port: "PARANA",
+      river: "PARANA",
+      stationId: "230",
+      dateTime: "31/NOV/26 - 1200",
+    });
+    const html = buildHtmlDocument(validRow + seRow + outOfRangeRow + badDateRow);
+
+    // Act
+    const result = parsePrefecturaStationsHtml(html);
+
+    // Assert
+    expect(result.stations["paso-de-la-patria"]).toBeDefined();
+    expect(result.stations.corrientes).toBeUndefined();
+    expect(result.stations.rosario).toBeUndefined();
+    expect(result.stations.parana).toBeUndefined();
+  });
+
+  test("throws PrefecturaParseError when zero valid allowlisted stations exist", () => {
+    // Arrange
+    const emptyHtml = buildHtmlDocument("");
+    const invalidHtml = buildHtmlDocument(
+      buildStationRowHtml({
+        port: "CORRIENTES",
+        river: "PARANA",
+        stationId: "130",
+        height: "S/E",
+      }),
+    );
+
+    // Act & Assert
+    expect(() => parsePrefecturaStationsHtml(emptyHtml)).toThrow(PrefecturaParseError);
+    expect(() => parsePrefecturaStationsHtml(invalidHtml)).toThrow(PrefecturaParseError);
   });
 });
