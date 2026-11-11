@@ -49,6 +49,12 @@ La tarjeta «Lluvia prevista (7 días)» corre en el navegador, para un solo pun
 
 Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la página no cambia. Al lado de los días está la atribución a Open-Meteo (CC BY 4.0).
 
+## Prefectura
+
+La línea de Prefectura corre en el navegador, por ahora solo para Paso de la Patria. Hace un GET a `https://riometrics-server.vercel.app/api/prefectura` de forma independiente del INA, con un timeout de 8 s.
+
+Cualquier fallo (red, timeout, CORS o HTTP) degrada a `Prefectura: sin dato de Prefectura` sin romper la lectura del INA ni el resto de la página. Si el dato tiene más de 34 h de antigüedad, la línea muestra `Prefectura: dato viejo (DD/MM)`.
+
 ## Headers
 
 `web/vercel.json` manda estos headers a `/(.*)`:

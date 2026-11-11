@@ -27,8 +27,7 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export const INA_ORIGIN = "https://alerta.ina.gob.ar";
 export const OPEN_METEO_ORIGIN = "https://api.open-meteo.com";
-export const PREFECTURA_API_BASE_URL = "https://riometrics-server.vercel.app";
-export const PREFECTURA_API_ORIGIN = PREFECTURA_API_BASE_URL;
+export const PREFECTURA_API_ORIGIN = "https://riometrics-server.vercel.app";
 export const PREFECTURA_API_PATH = "/api/prefectura";
 export const PREFECTURA_TIMEOUT_SECONDS = 8;
 export const PREFECTURA_TIMEOUT_MS = PREFECTURA_TIMEOUT_SECONDS * MS_PER_SECOND;

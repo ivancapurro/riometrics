@@ -31,6 +31,10 @@ export function RiverPrefectura(props: RiverPrefecturaProps) {
     timeoutMs: props.timeoutMs,
   });
 
+  if (props.city.slug !== DEFAULT_CITY_SLUG) {
+    return null;
+  }
+
   if (panel.kind !== "ready" && panel.kind !== "unavailable") {
     return null;
   }

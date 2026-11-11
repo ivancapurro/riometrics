@@ -238,4 +238,24 @@ describe("RiverPrefectura standalone component", () => {
     expect(container.firstChild).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  test("when city switches from Paso de la Patria to Corrientes, line disappears immediately on first render", async () => {
+    // Arrange
+    const fetch: FetchLike = async () =>
+      new Response(PREFECTURA_VALID_JSON, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const { rerender } = render(
+      <RiverPrefectura city={pasoDeLaPatria()} fetch={fetch} now={now} />,
+    );
+    const line = await screen.findByTestId("prefectura-line");
+    expect(line.textContent).toContain("6,98");
+
+    // Act
+    rerender(<RiverPrefectura city={corrientes()} fetch={fetch} now={now} />);
+
+    // Assert
+    expect(screen.queryByTestId("prefectura-line")).toBeNull();
+  });
 });

@@ -3,15 +3,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-import { PREFECTURA_API_BASE_URL } from "./constants";
+import { PREFECTURA_API_ORIGIN } from "./constants";
 
 const PREFECTURA_API_HOST = "riometrics-server.vercel.app";
 const sourceRoot = fileURLToPath(new URL("..", import.meta.url));
 const constantsPath = fileURLToPath(new URL("./constants.ts", import.meta.url));
 
-test("PREFECTURA_API_BASE_URL is the only production source of the Prefectura API hostname", () => {
+test("PREFECTURA_API_ORIGIN is the only production source of the Prefectura API hostname", () => {
   // Arrange
-  expect(PREFECTURA_API_BASE_URL).toBe(`https://${PREFECTURA_API_HOST}`);
+  expect(PREFECTURA_API_ORIGIN).toBe(`https://${PREFECTURA_API_HOST}`);
   const files = listProductionSources(sourceRoot);
 
   // Act

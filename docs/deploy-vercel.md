@@ -103,7 +103,7 @@ En producción, la consola no tiene que mostrar violaciones de CSP. En un previe
 
 El texto exacto es `INA no responde. No se pudo leer la altura del río.` Hay un botón **Reintentar**. Eso es un fallo de la lectura en el navegador (red, timeout, HTTP, cuerpo o payload). No hay un servidor que reiniciar ni una env var que completar.
 
-Apretá **Reintentar**. Si sigue igual, mirá la consola. Una violación de CSP sobre `connect-src` corta la lectura: el header tiene que permitir `https://alerta.ina.gob.ar`, `https://api.open-meteo.com` y `https://riometrics-server.vercel.app`, y nada más. Comparalo con el `curl -sI` de producción.
+Apretá **Reintentar**. Si sigue igual, mirá la consola. Una violación de CSP sobre `connect-src` corta la lectura si bloquea `https://alerta.ina.gob.ar`: el header tiene que permitir `https://alerta.ina.gob.ar`, `https://api.open-meteo.com` y `https://riometrics-server.vercel.app`, y nada más (el origen de Prefectura solo afecta la línea de Prefectura, nunca al INA). Comparalo con el `curl -sI` de producción.
 
 `El INA no tiene lecturas recientes` es otra pantalla: la respuesta llegó y no hay lecturas usables. No es «INA no responde».
 
