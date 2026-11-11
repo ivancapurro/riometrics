@@ -42,8 +42,10 @@ export function createPrefecturaHandler(
       });
     }
 
-    const currentRegion = deps.region !== undefined ? deps.region : process.env.VERCEL_REGION;
-    if (currentRegion && currentRegion !== EXPECTED_REGION) {
+    const resolvedRegion = deps.region !== undefined ? deps.region : process.env.VERCEL_REGION;
+    const currentRegion = resolvedRegion || undefined;
+    // unset/empty = local dev; on Vercel any region other than gru1 returns 502 without fetching
+    if (currentRegion !== undefined && currentRegion !== EXPECTED_REGION) {
       return buildJsonErrorResponse({
         status: 502,
         message: ERROR_MESSAGE_BAD_GATEWAY,
