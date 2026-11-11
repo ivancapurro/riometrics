@@ -2,7 +2,12 @@ import { describe, expect, test, vi } from "vitest";
 
 import { hang } from "../test/fetch-stubs";
 import { findCity } from "./cities";
-import { PREFECTURA_UNAVAILABLE_TEXT } from "./constants";
+import {
+  CITIES,
+  DEFAULT_CITY_SLUG,
+  PREFECTURA_TIMEOUT_MS,
+  PREFECTURA_UNAVAILABLE_TEXT,
+} from "./constants";
 import { loadPrefectura, runPrefecturaLoad } from "./load-prefectura";
 import type { City, FetchLike } from "./types";
 
@@ -126,6 +131,41 @@ describe("loadPrefectura", () => {
     });
   });
 
+  test("times out at 8 seconds and not 1 millisecond earlier, using fake timers", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    const fetch: FetchLike = async (_url, init) => await hang(init?.signal);
+    let settled: unknown;
+    const pending = loadPrefectura({
+      city: pasoDeLaPatria(),
+      fetch,
+      now: FIXED_NOW,
+    }).then((value) => {
+      settled = value;
+      return value;
+    });
+
+    try {
+      // Act
+      await vi.advanceTimersByTimeAsync(PREFECTURA_TIMEOUT_MS - 1);
+
+      // Assert
+      expect(settled).toBeUndefined();
+
+      // Act
+      await vi.advanceTimersByTimeAsync(1);
+      const result = await pending;
+
+      // Assert
+      expect(result).toEqual({
+        kind: "unavailable",
+        line: PREFECTURA_UNAVAILABLE_TEXT,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("propagates abort when caller AbortSignal is already aborted", async () => {
     // Arrange
     const controller = new AbortController();
@@ -225,6 +265,24 @@ describe("loadPrefectura", () => {
     // Assert
     expect(result).toEqual({ kind: "none" });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("returns none for every catalog city other than Paso de la Patria without calling fetch", async () => {
+    // Arrange
+    const otherCities = CITIES.filter((city) => city.slug !== DEFAULT_CITY_SLUG);
+    expect(otherCities.length).toBeGreaterThan(0);
+
+    // Act & Assert
+    for (const city of otherCities) {
+      const fetch = vi.fn();
+      const result = await loadPrefectura({
+        city,
+        fetch,
+        now: FIXED_NOW,
+      });
+      expect(result).toEqual({ kind: "none" });
+      expect(fetch).not.toHaveBeenCalled();
+    }
   });
 });
 

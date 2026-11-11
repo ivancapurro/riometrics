@@ -163,6 +163,24 @@ describe("isPrefecturaStale & formatPrefecturaLine", () => {
     );
   });
 
+  test("formats fresh reading at 34 hours minus 1 millisecond", () => {
+    // Arrange
+    const readingJustBelow = parsePrefecturaReading(buildValidPayload());
+    const justBelow34hNow = new Date(
+      readingJustBelow.observedAt.getTime() + PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR - 1,
+    );
+
+    // Act
+    const isStaleJustBelow = isPrefecturaStale(readingJustBelow.observedAt, justBelow34hNow);
+    const lineJustBelow = formatPrefecturaLine(readingJustBelow, justBelow34hNow);
+
+    // Assert
+    expect(isStaleJustBelow).toBe(false);
+    expect(lineJustBelow).toBe(
+      "Prefectura: 6,98\u00A0m · 11/11 18:00 (ART) · Fuente: Prefectura Naval Argentina",
+    );
+  });
+
   test("formats stale reading at 34 hours plus 1 millisecond as dato viejo (DD/MM)", () => {
     // Arrange
     const reading = parsePrefecturaReading(buildValidPayload());

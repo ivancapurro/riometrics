@@ -104,6 +104,14 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
           headers: { "content-type": "application/json" },
         }),
     ],
+    [
+      "Prefectura sends invalid JSON",
+      () =>
+        new Response("<script>alert(1)</script>", {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    ],
   ])(
     "when %s, INA renders 7,77 m, status stays, and prefectura shows sin dato underneath",
     async (_description, prefecturaFetch) => {
@@ -130,9 +138,29 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
 
       const prefecturaLine = await screen.findByTestId("prefectura-line");
       expect(prefecturaLine.textContent).toBe(PREFECTURA_UNAVAILABLE_TEXT);
+      expect(prefecturaLine.querySelector("script")).toBeNull();
       expect(comesBefore(height, prefecturaLine)).toBe(true);
     },
   );
+
+  test("when Prefectura is still pending, INA height and status already render and prefectura-line is absent", async () => {
+    // Arrange
+    const fetch: FetchLike = async (url, init) => {
+      if (typeof url === "string" && url.includes("/api/prefectura")) {
+        return await hang(init?.signal);
+      }
+      return new Response(MAIN_INA_BODY, { status: 200 });
+    };
+
+    // Act
+    render(<RiverBoard city={pasoDeLaPatria()} fetch={fetch} now={now} warn={warn} />);
+
+    // Assert
+    const height = await screen.findByTestId("river-height");
+    expect(height.textContent).toContain("7,77");
+    expect(screen.getByTestId("river-status")).toBeTruthy();
+    expect(screen.queryByTestId("prefectura-line")).toBeNull();
+  });
 
   test("when INA fails, INA unavailable is shown and prefectura reading is displayed separately (P-8.1 (a))", async () => {
     const fetch: FetchLike = async (url) => {
