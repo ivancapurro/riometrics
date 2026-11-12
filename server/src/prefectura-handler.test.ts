@@ -12,6 +12,7 @@ import {
   ERROR_MESSAGE_METHOD_NOT_ALLOWED,
   PREFECTURA_MAX_BYTES,
   PREFECTURA_STATION_ALLOWLIST,
+  PREFECTURA_STATIONS_MAX_ROWS,
   PREFECTURA_USER_AGENT,
   SOURCE_ATTRIBUTION,
 } from "./constants.js";
@@ -696,6 +697,50 @@ describe("GET /api/prefectura/stations handler", () => {
     const body = (await response.json()) as ErrorPayload;
 
     expect(lyingContentLengthBytes).toBeLessThan(PREFECTURA_MAX_BYTES);
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(wasCancelled()).toBe(true);
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 with no-store when the stations table has more rows than the cap", async () => {
+    // Arrange
+    const overCapRowCount = PREFECTURA_STATIONS_MAX_ROWS + 1;
+    const fillerRow = "<tr><td>x</td></tr>";
+    const overCapHtml = buildHtmlDocument(fillerRow.repeat(overCapRowCount));
+    const mockFetch: FetchLike = async () => buildHtmlResponse(overCapHtml);
+    const handler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "gru1" });
+
+    // Act
+    const response = await handler(buildPrefecturaStationsRequest());
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(overCapRowCount).toBeGreaterThan(PREFECTURA_STATIONS_MAX_ROWS);
+    expect(response.status).toBe(502);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
+  });
+
+  test("returns 502 with no-store when a streamed body over the cap has no Content-Length", async () => {
+    // Arrange
+    const chunkBytes = 1024 * 1024;
+    const { stream, wasCancelled } = buildOversizedStream(chunkBytes);
+    const upstreamHeaders = { "content-type": "text/html" };
+    const mockFetch: FetchLike = async () =>
+      new Response(stream, {
+        status: 200,
+        headers: upstreamHeaders,
+      });
+    const handler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "gru1" });
+
+    // Act
+    const response = await handler(buildPrefecturaStationsRequest());
+    const body = (await response.json()) as ErrorPayload;
+
+    // Assert
+    expect(new Headers(upstreamHeaders).get("content-length")).toBeNull();
+    expect(chunkBytes).toBeLessThan(PREFECTURA_MAX_BYTES);
     expect(response.status).toBe(502);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(wasCancelled()).toBe(true);
