@@ -261,9 +261,16 @@ describe("decideAlerts", () => {
       today: TODAY,
     });
 
+    const second = decideAlerts({
+      previous: result.next,
+      readings: [reading(YESTERDAY, "6,30"), reading(TODAY, "6,50")],
+      today: TODAY,
+    });
+
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain("Entró en ALERTA (6,50 m)");
     expect(result.next?.lastNotice?.kind).toBe("entry-alert");
+    expect(second.messages).toEqual([]);
   });
 
   test("does not repeat an entry when a same-day revision stays in alert", () => {
@@ -430,6 +437,24 @@ describe("decideAlerts", () => {
 
     expect(today).toBe(TODAY);
     expect(result.messages).toHaveLength(1);
+  });
+
+  test("announces a same-day revision that crosses into evacuation exactly once", () => {
+    const first = decideAlerts({
+      previous: stateOn(TODAY, "6,80"),
+      readings: [reading(YESTERDAY, "6,70"), reading(TODAY, "7,00")],
+      today: TODAY,
+    });
+    const second = decideAlerts({
+      previous: first.next,
+      readings: [reading(YESTERDAY, "6,70"), reading(TODAY, "7,00")],
+      today: TODAY,
+    });
+
+    expect(first.messages).toHaveLength(1);
+    expect(first.messages[0]).toContain("Entró en EVACUACIÓN (7,00 m)");
+    expect(first.next?.lastNotice?.kind).toBe("entry-evacuation");
+    expect(second.messages).toEqual([]);
   });
 
   test("pins the approved channel description", () => {
