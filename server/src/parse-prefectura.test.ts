@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { PREFECTURA_STATION_ALLOWLIST, SOURCE_ATTRIBUTION } from "./constants.js";
+import {
+  PREFECTURA_STATION_ALLOWLIST,
+  PREFECTURA_STATIONS_MAX_ROWS,
+  SOURCE_ATTRIBUTION,
+} from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
 import { parsePrefecturaHtml, parsePrefecturaStationsHtml } from "./parse-prefectura.js";
 import {
@@ -324,5 +328,17 @@ describe("parsePrefecturaStationsHtml", () => {
     // Act & Assert
     expect(() => parsePrefecturaStationsHtml(emptyHtml)).toThrow(PrefecturaParseError);
     expect(() => parsePrefecturaStationsHtml(invalidHtml)).toThrow(PrefecturaParseError);
+  });
+
+  test("throws PrefecturaParseError when the table has more rows than the cap", () => {
+    // Arrange
+    const row = "<tr><td>x</td></tr>";
+    const overCap = buildHtmlDocument(row.repeat(PREFECTURA_STATIONS_MAX_ROWS + 1));
+
+    // Act & Assert
+    expect(() => parsePrefecturaStationsHtml(overCap)).toThrow(PrefecturaParseError);
+    expect(() => parsePrefecturaStationsHtml(overCap)).toThrow(
+      `Prefectura table exceeds ${PREFECTURA_STATIONS_MAX_ROWS} rows`,
+    );
   });
 });

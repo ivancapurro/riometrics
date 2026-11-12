@@ -42,10 +42,3 @@ export class PrefecturaParseError extends PrefecturaError {
     this.name = "PrefecturaParseError";
   }
 }
-
-export class PrefecturaRegionError extends PrefecturaError {
-  constructor(message: string) {
-    super(message);
-    this.name = "PrefecturaRegionError";
-  }
-}
