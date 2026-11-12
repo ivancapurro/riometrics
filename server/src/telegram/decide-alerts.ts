@@ -150,7 +150,7 @@ function pushCrossing(messages: string[], facts: NewDayFacts): void {
 }
 
 function pushTrend(messages: string[], facts: NewDayFacts): void {
-  if (facts.trendNotify === null) {
+  if (facts.kind !== null || facts.trendNotify === null) {
     return;
   }
   const sentence = trendSentence(facts.context.latest, facts.trendNotify);

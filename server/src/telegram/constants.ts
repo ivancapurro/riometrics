@@ -12,7 +12,6 @@ export const EVACUATION_CENTIMETERS = 700;
 /** One Telegram line at about 8px per glyph on a 360px-wide screen. */
 export const TELEGRAM_VIEWPORT_PX = 360;
 export const TELEGRAM_GLYPH_WIDTH_PX = 8;
-export const TELEGRAM_FIRST_LINE_MAX_CHARS = TELEGRAM_VIEWPORT_PX / TELEGRAM_GLYPH_WIDTH_PX;
 
 export const STATE_LABEL_EVACUATION = "Evacuación";
 export const STATE_LABEL_ALERT = "Alerta";

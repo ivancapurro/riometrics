@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { artCalendarDate } from "../ina/art-time.js";
 import type { DailyReading } from "../ina/types.js";
-import { CHANNEL_DESCRIPTION, TREND_SUSTAINED_READINGS } from "./constants.js";
+import {
+  CHANNEL_DESCRIPTION,
+  TELEGRAM_GLYPH_WIDTH_PX,
+  TELEGRAM_VIEWPORT_PX,
+  TREND_SUSTAINED_READINGS,
+} from "./constants.js";
 import { decideAlerts } from "./decide-alerts.js";
 import type { TelegramAlertState } from "./types.js";
 
@@ -10,8 +15,6 @@ const TODAY = "2026-10-28";
 const DAY_BEFORE = "2026-10-26";
 const FOOTER =
   "Fuente: INA. No es una alerta oficial: seguí a Defensa Civil y al Municipio. https://riometrics.vercel.app";
-const VIEWPORT_PX = 360;
-const GLYPH_WIDTH_PX = 8;
 
 function centimeters(meters: string): number {
   const [whole, fraction = "00"] = meters.split(",");
@@ -46,7 +49,7 @@ function expectPhoneLine(message: string, height: string, state: string): void {
   const first = message.split("\n")[0] ?? "";
   expect(first).toContain(height);
   expect(first).toContain(state);
-  expect(first.length * GLYPH_WIDTH_PX).toBeLessThanOrEqual(VIEWPORT_PX);
+  expect(first.length * TELEGRAM_GLYPH_WIDTH_PX).toBeLessThanOrEqual(TELEGRAM_VIEWPORT_PX);
   expect(message.endsWith(FOOTER)).toBe(true);
 }
 
@@ -248,6 +251,22 @@ describe("decideAlerts", () => {
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain("El aviso anterior ya no vale.");
     expect(result.messages[0]).not.toContain("Salió de alerta");
+  });
+
+  test("sends one message when a reading crosses a level and confirms the trend", () => {
+    const result = decideAlerts({
+      previous: stateOn(YESTERDAY, "6,50", {
+        establishedTrend: "rise",
+        pendingTrend: { direction: "fall", count: 1 },
+      }),
+      readings: [reading(YESTERDAY, "6,50"), reading(TODAY, "6,40")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain("Salió de alerta, nivel normal.");
+    expect(result.messages[0]).toContain("baja 10 cm desde el 27/10.");
+    expect(result.messages[0]).not.toContain("Cambió la tendencia");
   });
 
   test("does not announce a trend change when the base is older than 7 days", () => {

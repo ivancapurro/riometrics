@@ -1,9 +1,9 @@
-import { calendarDaysBetween, formatDayMonth } from "../ina/calendar-date.js";
 import {
   TREND_MAX_BASE_AGE_DAYS,
   TREND_MIN_BASE_AGE_DAYS,
   TREND_SUSTAINED_READINGS,
 } from "./constants.js";
+import { calendarDaysBetween, formatDayMonth } from "./format.js";
 import type { DailyReading, TrendDirection, TrendStreak } from "./types.js";
 
 export type TrendObservation = {

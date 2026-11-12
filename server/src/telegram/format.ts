@@ -1,4 +1,6 @@
-const CENTIMETERS_PER_METER = 100;
+import { CENTIMETERS_PER_METER } from "../ina/constants.js";
+
+export { calendarDaysBetween, formatDayMonth } from "../ina/calendar-date.js";
 
 export function formatMeters(centimeters: number): string {
   const absolute = Math.abs(centimeters);

@@ -14,13 +14,13 @@ describe("authorizeCron", () => {
     );
   });
 
-  test("rejects a different length instead of throwing", () => {
-    expect(() =>
-      authorizeCron({ authorization: "Bearer short", secret: "much-longer-secret" }),
-    ).not.toThrow();
+  test("rejects a wrong secret of a different length", () => {
     expect(authorizeCron({ authorization: "Bearer short", secret: "much-longer-secret" })).toBe(
       false,
     );
+  });
+
+  test("fails closed when the header or the secret is missing", () => {
     expect(authorizeCron({ authorization: null, secret: "cron-secret" })).toBe(false);
     expect(authorizeCron({ authorization: "Bearer cron-secret", secret: undefined })).toBe(false);
     expect(authorizeCron({ authorization: "Bearer cron-secret", secret: "" })).toBe(false);
