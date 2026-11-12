@@ -34,6 +34,7 @@ const HEIGHT_LINE = `28/10/1998: 5,00${NBSP}m`;
 const MISSING_LINE = "28/10/2014: sin dato";
 const LAST_READING_NOTICE = "Sin lectura de hoy: comparamos el 07/11, la última lectura del INA.";
 const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
+const PEAKS_TITLE_LEAD = "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria";
 const COMPARISON_SOURCES = [
   "../components/river-comparison.tsx",
   "./year-comparison-copy.ts",
@@ -60,15 +61,19 @@ describe("comparison copy", () => {
 
   test("title year equals the first shown year with current catalog", () => {
     const ranking = peakRanking(PASO_ANNUAL_PEAKS.peaks, null);
-    expect(peaksTitle(ranking.rows)).toBe(
-      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1966)",
-    );
+    const firstShownYear = ranking.rows[0]?.year;
+
+    expect(firstShownYear).toEqual(expect.any(Number));
+    expect(PASO_ANNUAL_PEAKS.peaks.some((peak) => peak.year === firstShownYear)).toBe(true);
+    expect(peaksTitle(ranking.rows)).toBe(`${PEAKS_TITLE_LEAD} (desde ${firstShownYear})`);
   });
 
   test("peaksTitle uses rows[0].year so a different first year changes the title", () => {
-    expect(peaksTitle([{ year: 1975 }])).toBe(
-      "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde 1975)",
-    );
+    expect(peaksTitle([{ year: 1975 }])).toBe(`${PEAKS_TITLE_LEAD} (desde 1975)`);
+  });
+
+  test("peaksTitle omits desde when the peak list is empty", () => {
+    expect(peaksTitle([])).toBe(PEAKS_TITLE_LEAD);
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createPrefecturaStationsHandler } from "../api/prefectura/stations.js";
-import { createPrefecturaHandler } from "../api/prefectura.js";
+import { createPrefecturaHandler, OPTIONS } from "../api/prefectura.js";
 import {
   ERROR_MESSAGE_BAD_GATEWAY,
   ERROR_MESSAGE_BAD_REQUEST,
@@ -8,7 +8,7 @@ import {
   PREFECTURA_MAX_BYTES,
   SOURCE_ATTRIBUTION,
 } from "./constants.js";
-import { buildHtmlDocument, buildPasoRowHtml } from "./test/builders.js";
+import { buildHtmlDocument, buildOversizedStream, buildPasoRowHtml } from "./test/builders.js";
 import type { ErrorPayload, FetchLike, PrefecturaReading } from "./types.js";
 
 const ALLOWED_ORIGIN = "https://riometrics.vercel.app";
@@ -48,23 +48,6 @@ function buildHtmlResponse(
 
 function buildOkHtml(): string {
   return buildHtmlDocument(buildPasoRowHtml());
-}
-
-function buildOversizedStream(chunkBytes: number): {
-  stream: ReadableStream<Uint8Array>;
-  wasCancelled: () => boolean;
-} {
-  let cancelled = false;
-  const chunk = new Uint8Array(chunkBytes);
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      controller.enqueue(chunk);
-    },
-    cancel() {
-      cancelled = true;
-    },
-  });
-  return { stream, wasCancelled: () => cancelled };
 }
 
 afterEach(() => {
@@ -207,6 +190,28 @@ describe("GET /api/prefectura Architect conditions", () => {
     expect(badGatewayResponse.headers.get("x-content-type-options")).toBe("nosniff");
     expect(methodResponse.headers.get("x-content-type-options")).toBe("nosniff");
     expect(unusedFetch).not.toHaveBeenCalled();
+  });
+
+  test("OPTIONS /api/prefectura stays 405 because the web sends a simple GET", async () => {
+    // Arrange
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no network"));
+    const request = buildPrefecturaRequest({
+      method: "OPTIONS",
+      origin: ALLOWED_ORIGIN,
+      extraHeaders: { "access-control-request-method": "GET" },
+    });
+
+    try {
+      // Act
+      const response = await OPTIONS(request);
+
+      // Assert
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   test("OPTIONS preflight from an allowed origin returns 405 without Access-Control-Allow-Headers and never calls fetch", async () => {
