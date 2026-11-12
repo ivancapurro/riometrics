@@ -1,6 +1,5 @@
 import { CENTIMETERS_PER_METER } from "./constants.js";
 import { InvalidHeightError } from "./errors.js";
-import { formatNumberUnit } from "./number-unit.js";
 import { parseDigits } from "./parse-digits.js";
 
 const HEIGHT_TEXT = /^-?(?:0|[1-9]\d{0,2})(?:[.,]\d{1,2})?$/;
@@ -17,16 +16,6 @@ export function heightCentimeters(value: number): number {
     throw new InvalidHeightError(String(value));
   }
   return value;
-}
-
-export function formatHeightMeters(centimeters: number): string {
-  const cm = heightCentimeters(centimeters);
-  const sign = cm < 0 ? "-" : "";
-  const absolute = Math.abs(cm);
-  const whole = Math.trunc(absolute / CENTIMETERS_PER_METER);
-  const fraction = absolute % CENTIMETERS_PER_METER;
-  const meters = `${sign}${whole},${String(fraction).padStart(2, "0")}`;
-  return formatNumberUnit(meters, "m");
 }
 
 function signedCentimeters(text: string): number {

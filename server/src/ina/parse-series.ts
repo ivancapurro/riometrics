@@ -1,4 +1,3 @@
-// Copy of web/src/lib/parse-series.ts. The server does not import web/.
 import { artCalendarDate } from "./art-time.js";
 import { LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants.js";
 import { InaPayloadError, InvalidClockError, InvalidHeightError } from "./errors.js";

@@ -1,5 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import * as telegramRoute from "../../api/cron/telegram.js";
 import type { DailyReading } from "../ina/types.js";
+import type { FetchLike } from "../types.js";
 import { createTelegramCronHandler } from "./cron-handler.js";
 import { TelegramSendError } from "./errors.js";
 import { createMemoryStateStore } from "./memory-state-store.js";
@@ -7,6 +9,11 @@ import type { AlertStateStore, TelegramAlertState } from "./types.js";
 
 const SECRET = "cron-secret";
 const FIXED_NOW = new Date("2026-10-28T17:00:00.000Z");
+const HANG_TIMEOUT_MS = 20_000;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function cronRequest(method: string, authorization?: string): Request {
   const headers = new Headers();
@@ -130,12 +137,13 @@ describe("GET /api/cron/telegram", () => {
   });
 
   test("returns 502 and writes nothing when INA fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const store = recordingStore(null);
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
       store,
       fetchIna: async () => {
-        throw new Error("INA down");
+        throw new Error("https://api.telegram.org/bot999:telegram-bot-token/sendMessage");
       },
     });
 
@@ -143,5 +151,68 @@ describe("GET /api/cron/telegram", () => {
 
     expect(response.status).toBe(502);
     expect(store.events).toEqual([]);
+    expect(spy).toHaveBeenCalledWith("Error");
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).not.toContain("api.telegram.org");
+    expect(logged).not.toContain("telegram-bot-token");
+  });
+
+  test("returns 500 when the blob token is not configured", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const handler = createTelegramCronHandler({ cronSecret: SECRET, blobToken: "" });
+
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    expect(response.status).toBe(500);
+    expect(spy).toHaveBeenCalledWith("AlertConfigError");
+  });
+
+  test(
+    "aborts a hanging Telegram fetch, returns 5xx, and writes no state",
+    async () => {
+      const store = recordingStore(null);
+      let aborted = false;
+      const hangingFetch: FetchLike = (_input, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal === undefined || signal === null) {
+            reject(new Error("missing signal"));
+            return;
+          }
+          signal.addEventListener(
+            "abort",
+            () => {
+              aborted = true;
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        });
+      const handler = createTelegramCronHandler({
+        cronSecret: SECRET,
+        now: () => FIXED_NOW,
+        store,
+        botToken: "999:telegram-bot-token",
+        chatId: "-100123",
+        fetchIna: async () => [reading("2026-10-28", 774)],
+        fetch: hangingFetch,
+      });
+
+      const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+      expect(aborted).toBe(true);
+      expect(response.status).toBe(502);
+      expect(store.events).toEqual([]);
+    },
+    HANG_TIMEOUT_MS,
+  );
+
+  test("exports only GET", () => {
+    expect(typeof telegramRoute.GET).toBe("function");
+    expect("POST" in telegramRoute).toBe(false);
+    expect("PUT" in telegramRoute).toBe(false);
+    expect("DELETE" in telegramRoute).toBe(false);
+    expect("OPTIONS" in telegramRoute).toBe(false);
+    expect("default" in telegramRoute).toBe(false);
   });
 });

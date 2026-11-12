@@ -1,14 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { artCalendarDate } from "../ina/art-time.js";
 import type { DailyReading } from "../ina/types.js";
-import {
-  CHANNEL_DESCRIPTION,
-  CORRECTION_MESSAGE_ENABLED,
-  EXIT_MESSAGES_ENABLED,
-  NOTIFY_EVERY_BOUNDARY_CROSSING,
-  QUIET_HOURS_ENABLED,
-  TREND_SUSTAINED_READINGS,
-} from "./constants.js";
+import { CHANNEL_DESCRIPTION, TREND_SUSTAINED_READINGS } from "./constants.js";
 import { decideAlerts } from "./decide-alerts.js";
 import type { TelegramAlertState } from "./types.js";
 
@@ -99,7 +92,6 @@ describe("decideAlerts", () => {
   });
 
   test("announces the exit from evacuation into alert and from alert into normal", () => {
-    expect(EXIT_MESSAGES_ENABLED).toBe(true);
     const leftEvacuation = decideAlerts({
       previous: stateOn(YESTERDAY, "7,00"),
       readings: [reading(YESTERDAY, "7,00"), reading(TODAY, "6,99")],
@@ -204,7 +196,6 @@ describe("decideAlerts", () => {
   });
 
   test("sends the approved correction when a notified crossing no longer holds", () => {
-    expect(CORRECTION_MESSAGE_ENABLED).toBe(true);
     const notified = stateOn(TODAY, "6,50", {
       lastNotice: { kind: "entry-alert", calendarDate: TODAY, centimeters: centimeters("6,50") },
     });
@@ -264,7 +255,6 @@ describe("decideAlerts", () => {
   });
 
   test("notifies every later crossing of the same threshold", () => {
-    expect(NOTIFY_EVERY_BOUNDARY_CROSSING).toBe(true);
     const entered = decideAlerts({
       previous: stateOn(DAY_BEFORE, "6,40"),
       readings: [reading(DAY_BEFORE, "6,40"), reading(YESTERDAY, "6,50")],
@@ -286,8 +276,7 @@ describe("decideAlerts", () => {
     expect(enteredAgain.messages[0]).toContain("Entró en ALERTA (6,50 m)");
   });
 
-  test("still notifies at 02:00 ART because quiet hours are off", () => {
-    expect(QUIET_HOURS_ENABLED).toBe(false);
+  test("still notifies at 02:00 ART", () => {
     const today = artCalendarDate(new Date("2026-10-28T05:00:00.000Z"));
     const result = decideAlerts({
       previous: stateOn(YESTERDAY, "6,49"),

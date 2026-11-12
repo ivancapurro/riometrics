@@ -98,10 +98,20 @@ function secretOf(deps: CronHandlerDeps): string | undefined {
 }
 
 function failureResponse(error: unknown): Response {
+  logFailureName(error);
+  if (error instanceof AlertConfigError) {
+    return jsonResponse(500, { error: ERROR_ALERT_RUN_FAILED });
+  }
   if (error instanceof TelegramSendError) {
     return jsonResponse(502, { error: ERROR_TELEGRAM_FAILED });
   }
   return jsonResponse(502, { error: ERROR_ALERT_RUN_FAILED });
+}
+
+function logFailureName(error: unknown): void {
+  if (error instanceof Error) {
+    console.error(error.name);
+  }
 }
 
 function methodNotAllowed(): Response {

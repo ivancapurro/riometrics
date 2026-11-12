@@ -1,4 +1,5 @@
 import type { FetchLike } from "../types.js";
+import { TELEGRAM_TIMEOUT_MS } from "./constants.js";
 import { TelegramSendError } from "./errors.js";
 
 const TELEGRAM_API_ORIGIN = "https://api.telegram.org";
@@ -39,7 +40,7 @@ async function postMessage(input: SendTelegramInput): Promise<void> {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ chat_id: input.chatId, text: input.text }),
-    signal: input.signal,
+    signal: AbortSignal.any([input.signal, AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)]),
   });
   if (!response.ok) {
     logStatus(input, response.status);

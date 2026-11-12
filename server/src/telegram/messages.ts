@@ -1,3 +1,4 @@
+import { formatDayMonth } from "../ina/calendar-date.js";
 import {
   ENTRY_ALERT_PHRASE,
   ENTRY_EVACUATION_PHRASE,
@@ -10,7 +11,7 @@ import {
   STATE_LABEL_EVACUATION,
   STATE_LABEL_NORMAL,
 } from "./constants.js";
-import { formatDayMonth, formatMeters } from "./format.js";
+import { formatMeters } from "./format.js";
 import { levelOf } from "./levels.js";
 import { type TrendObservation, trendClause, trendWord } from "./trend.js";
 import type { CrossingKind, DailyReading, RiverLevelName } from "./types.js";

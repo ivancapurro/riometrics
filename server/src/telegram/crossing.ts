@@ -1,11 +1,7 @@
-import { EXIT_MESSAGES_ENABLED, NOTIFY_EVERY_BOUNDARY_CROSSING } from "./constants.js";
 import { levelOf } from "./levels.js";
 import type { CrossingKind, RiverLevelName } from "./types.js";
 
 export function crossingKind(fromCm: number, toCm: number): CrossingKind | null {
-  if (!NOTIFY_EVERY_BOUNDARY_CROSSING) {
-    return null;
-  }
   return kindBetween(levelOf(fromCm), levelOf(toCm));
 }
 
@@ -23,9 +19,6 @@ function kindBetween(from: RiverLevelName, to: RiverLevelName): CrossingKind | n
 }
 
 function exitKind(from: RiverLevelName, to: RiverLevelName): CrossingKind | null {
-  if (!EXIT_MESSAGES_ENABLED) {
-    return null;
-  }
   if (to === "alert" && from === "evacuation") {
     return "exit-to-alert";
   }

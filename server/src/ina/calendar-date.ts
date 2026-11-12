@@ -38,31 +38,6 @@ export function formatDayMonth(value: string): string {
   return `${pad2(date.day)}/${pad2(date.month)}`;
 }
 
-export function formatDayMonthYear(value: string): string {
-  const date = parseCalendarDate(value);
-  return `${pad2(date.day)}/${pad2(date.month)}/${pad4(date.year)}`;
-}
-
-const MONTH_ABBREVIATIONS_ES = [
-  "ene",
-  "feb",
-  "mar",
-  "abr",
-  "may",
-  "jun",
-  "jul",
-  "ago",
-  "sep",
-  "oct",
-  "nov",
-  "dic",
-] as const;
-
-export function formatMonthAbbreviation(value: string): string {
-  const date = parseCalendarDate(value);
-  return MONTH_ABBREVIATIONS_ES[date.month - 1] ?? "";
-}
-
 export function shiftCalendarDate(value: string, deltaDays: number): string {
   const date = parseCalendarDate(value);
   const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + deltaDays));
@@ -71,12 +46,6 @@ export function shiftCalendarDate(value: string, deltaDays: number): string {
 
 export function calendarDaysBetween(later: string, earlier: string): number {
   return Math.round(elapsedMs(later, earlier) / MS_PER_DAY);
-}
-
-const NEXT_CALENDAR_DAY = 1;
-
-export function isMissingDayBetween(previous: string, current: string): boolean {
-  return calendarDaysBetween(current, previous) > NEXT_CALENDAR_DAY;
 }
 
 export function formatUtcDate(instant: Date): string {

@@ -1,17 +1,7 @@
 /** P-9.1. A new direction is announced only after this many readings. */
 export const TREND_SUSTAINED_READINGS = 2;
 
-/** P-9.2. Quiet hours stay off: the daily run always notifies. */
-export const QUIET_HOURS_ENABLED = false;
-
-/** P-9.3. Every boundary crossing is notified, including a return to the same side. */
-export const NOTIFY_EVERY_BOUNDARY_CROSSING = true;
-
-/** P-9.4. A correction is sent when a notified crossing no longer holds. */
-export const CORRECTION_MESSAGE_ENABLED = true;
-
-/** P-9.5. Leaving alert or evacuation sends an exit message. */
-export const EXIT_MESSAGES_ENABLED = true;
+export const TELEGRAM_TIMEOUT_MS = 10_000;
 
 export const TREND_MIN_BASE_AGE_DAYS = 1;
 export const TREND_MAX_BASE_AGE_DAYS = 7;

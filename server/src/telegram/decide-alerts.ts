@@ -1,4 +1,4 @@
-import { CORRECTION_MESSAGE_ENABLED, QUIET_HOURS_ENABLED, STATE_VERSION } from "./constants.js";
+import { STATE_VERSION } from "./constants.js";
 import { crossingKind } from "./crossing.js";
 import { levelOf } from "./levels.js";
 import {
@@ -190,11 +190,10 @@ function correctionOnly(context: RunContext): Draft {
 }
 
 function publish(previous: TelegramAlertState | null, draft: Draft): DecideAlertsResult {
-  const published = QUIET_HOURS_ENABLED ? { messages: [], next: previous } : draft;
   return {
-    messages: published.messages,
-    next: published.next,
-    changed: fingerprint(previous) !== fingerprint(published.next),
+    messages: draft.messages,
+    next: draft.next,
+    changed: fingerprint(previous) !== fingerprint(draft.next),
   };
 }
 
@@ -207,7 +206,7 @@ function correctionReading(
   readings: readonly DailyReading[],
 ): DailyReading | null {
   const notice = previous.lastNotice;
-  if (!CORRECTION_MESSAGE_ENABLED || notice === null || !isCrossingKind(notice.kind)) {
+  if (notice === null || !isCrossingKind(notice.kind)) {
     return null;
   }
   const current = findDate(readings, notice.calendarDate);
