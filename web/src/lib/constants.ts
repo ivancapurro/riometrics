@@ -27,6 +27,15 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export const INA_ORIGIN = "https://alerta.ina.gob.ar";
 export const OPEN_METEO_ORIGIN = "https://api.open-meteo.com";
+export const PREFECTURA_API_ORIGIN = "https://riometrics-server.vercel.app";
+export const PREFECTURA_API_PATH = "/api/prefectura";
+export const PREFECTURA_TIMEOUT_SECONDS = 8;
+export const PREFECTURA_TIMEOUT_MS = PREFECTURA_TIMEOUT_SECONDS * MS_PER_SECOND;
+export const PREFECTURA_STALE_AFTER_HOURS = 34;
+export const PREFECTURA_SOURCE = "Prefectura Naval Argentina";
+export const PREFECTURA_LEAD = "Prefectura:";
+export const PREFECTURA_STALE_LEAD = "Prefectura: dato viejo";
+export const PREFECTURA_UNAVAILABLE_TEXT = "Prefectura: sin dato de Prefectura";
 export const OPEN_METEO_FORECAST_PATH = "/v1/forecast";
 export const OPEN_METEO_HOME_URL = "https://open-meteo.com/";
 export const OPEN_METEO_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";

@@ -101,3 +101,10 @@ export class CityCatalogError extends Error {
     this.name = "CityCatalogError";
   }
 }
+
+export class PrefecturaError extends Error {
+  constructor(message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "PrefecturaError";
+  }
+}

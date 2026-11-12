@@ -49,11 +49,17 @@ La tarjeta «Lluvia prevista (7 días)» corre en el navegador, para un solo pun
 
 Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la página no cambia. Al lado de los días está la atribución a Open-Meteo (CC BY 4.0).
 
+## Prefectura
+
+La línea de Prefectura corre en el navegador, por ahora solo para Paso de la Patria. Hace un GET a `https://riometrics-server.vercel.app/api/prefectura` de forma independiente del INA, con un timeout de 8 s.
+
+Cualquier fallo (red, timeout, CORS o HTTP) degrada a `Prefectura: sin dato de Prefectura` sin romper la lectura del INA ni el resto de la página. Si el dato tiene más de 34 h de antigüedad, la línea muestra `Prefectura: dato viejo (DD/MM)`.
+
 ## Headers
 
 `web/vercel.json` manda estos headers a `/(.*)`:
 
-- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com https://riometrics-server.vercel.app; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
 - `Referrer-Policy`: `no-referrer`
 - `X-Content-Type-Options`: `nosniff`
 
@@ -68,7 +74,7 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 - el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
 - el contenido es el export estático
-- `connect-src` tiene dos orígenes: `https://alerta.ina.gob.ar` y `https://api.open-meteo.com`
+- `connect-src` tiene tres orígenes: `https://alerta.ina.gob.ar`, `https://api.open-meteo.com` y `https://riometrics-server.vercel.app`
 - `form-action 'none'` y `object-src 'none'`
 
 El backlog es una meta CSP con hashes por página, generados en un paso de postbuild. Este deploy no lo hace. La CSP no se abre para el Toolbar.
