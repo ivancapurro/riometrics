@@ -1,0 +1,365 @@
+import { CORRECTION_MESSAGE_ENABLED, QUIET_HOURS_ENABLED, STATE_VERSION } from "./constants.js";
+import { crossingKind } from "./crossing.js";
+import { levelOf } from "./levels.js";
+import {
+  assembleMessage,
+  correctionSentence,
+  crossingSentence,
+  lateReadingDate,
+  stateSentence,
+  trendSentence,
+} from "./messages.js";
+import { decideTrend, observeTrend, type TrendObservation } from "./trend.js";
+import type {
+  CrossingKind,
+  DailyReading,
+  DecideAlertsInput,
+  DecideAlertsResult,
+  NoticeKind,
+  StoredNotice,
+  TelegramAlertState,
+} from "./types.js";
+
+type Draft = {
+  messages: string[];
+  next: TelegramAlertState | null;
+};
+
+type RunContext = {
+  previous: TelegramAlertState;
+  readings: readonly DailyReading[];
+  latest: DailyReading;
+  today: string;
+  correction: DailyReading | null;
+};
+
+export function decideAlerts(input: DecideAlertsInput): DecideAlertsResult {
+  const readings = onePerDay(input.readings);
+  const latest = readings.at(-1) ?? null;
+  if (latest === null) {
+    return publish(input.previous, { messages: [], next: input.previous });
+  }
+  if (input.previous === null) {
+    return publish(null, firstRun(readings, latest, input.today));
+  }
+  return publish(
+    input.previous,
+    nextRun(runContext({ previous: input.previous, readings, latest, today: input.today })),
+  );
+}
+
+function firstRun(readings: readonly DailyReading[], latest: DailyReading, today: string): Draft {
+  const trend = decideTrend({
+    established: null,
+    pending: null,
+    observed: observeTrend(readings, latest),
+    mode: "first-run",
+  });
+  return {
+    messages: [aboutLatest(latest, today, [stateSentence(latest)])],
+    next: {
+      version: STATE_VERSION,
+      latestReading: latest,
+      establishedTrend: trend.established,
+      pendingTrend: null,
+      lastNotice: noticeOf("state", latest),
+    },
+  };
+}
+
+function nextRun(context: RunContext): Draft {
+  if (context.latest.calendarDate < context.previous.latestReading.calendarDate) {
+    return correctionOnly(context);
+  }
+  if (context.latest.calendarDate === context.previous.latestReading.calendarDate) {
+    return sameDay(context);
+  }
+  return newDay(context);
+}
+
+function sameDay(context: RunContext): Draft {
+  const recomputed = recomputedKind(context);
+  if (unchangedDay(context, recomputed)) {
+    return { messages: [], next: context.previous };
+  }
+  return {
+    messages: sameDayMessages(context, recomputed),
+    next: {
+      ...context.previous,
+      latestReading: context.latest,
+      lastNotice: sameDayNotice(context, recomputed),
+    },
+  };
+}
+
+function newDay(context: RunContext): Draft {
+  const observed = observeTrend(context.readings, context.latest);
+  const trend = decideTrend({
+    established: context.previous.establishedTrend,
+    pending: context.previous.pendingTrend,
+    observed,
+    mode: "later",
+  });
+  const kind = crossingKind(baselineCentimeters(context), context.latest.centimeters);
+  return {
+    messages: newDayMessages({ context, kind, observed, trendNotify: trend.notify }),
+    next: {
+      version: STATE_VERSION,
+      latestReading: context.latest,
+      establishedTrend: trend.established,
+      pendingTrend: trend.pending,
+      lastNotice: newDayNotice(context, kind, trend.notify),
+    },
+  };
+}
+
+function sameDayMessages(context: RunContext, recomputed: CrossingKind | null): string[] {
+  const messages: string[] = [];
+  pushCorrection(messages, context.correction);
+  if (
+    recomputed !== null &&
+    noticeReplaced(context.previous.lastNotice, context.latest, recomputed)
+  ) {
+    const sentence = crossingSentence(recomputed, context.latest, null);
+    messages.push(aboutLatest(context.latest, context.today, [sentence]));
+  }
+  return messages;
+}
+
+type NewDayFacts = {
+  context: RunContext;
+  kind: CrossingKind | null;
+  observed: TrendObservation | null;
+  trendNotify: TrendObservation | null;
+};
+
+function newDayMessages(facts: NewDayFacts): string[] {
+  const messages: string[] = [];
+  pushCorrection(messages, facts.context.correction);
+  pushCrossing(messages, facts);
+  pushTrend(messages, facts);
+  return messages;
+}
+
+function pushCrossing(messages: string[], facts: NewDayFacts): void {
+  if (facts.kind === null) {
+    return;
+  }
+  const sentence = crossingSentence(facts.kind, facts.context.latest, facts.observed);
+  messages.push(aboutLatest(facts.context.latest, facts.context.today, [sentence]));
+}
+
+function pushTrend(messages: string[], facts: NewDayFacts): void {
+  if (facts.trendNotify === null) {
+    return;
+  }
+  const sentence = trendSentence(facts.context.latest, facts.trendNotify);
+  messages.push(aboutLatest(facts.context.latest, facts.context.today, [sentence]));
+}
+
+function pushCorrection(messages: string[], correction: DailyReading | null): void {
+  if (correction === null) {
+    return;
+  }
+  messages.push(
+    assembleMessage({
+      centimeters: correction.centimeters,
+      level: levelOf(correction.centimeters),
+      body: [correctionSentence(correction)],
+      lateDate: null,
+    }),
+  );
+}
+
+function aboutLatest(latest: DailyReading, today: string, body: readonly string[]): string {
+  return assembleMessage({
+    centimeters: latest.centimeters,
+    level: levelOf(latest.centimeters),
+    body,
+    lateDate: lateReadingDate(latest.calendarDate, today),
+  });
+}
+
+function correctionOnly(context: RunContext): Draft {
+  if (context.correction === null) {
+    return { messages: [], next: context.previous };
+  }
+  const messages: string[] = [];
+  pushCorrection(messages, context.correction);
+  return { messages, next: { ...context.previous, lastNotice: null } };
+}
+
+function publish(previous: TelegramAlertState | null, draft: Draft): DecideAlertsResult {
+  const published = QUIET_HOURS_ENABLED ? { messages: [], next: previous } : draft;
+  return {
+    messages: published.messages,
+    next: published.next,
+    changed: fingerprint(previous) !== fingerprint(published.next),
+  };
+}
+
+function runContext(input: Omit<RunContext, "correction">): RunContext {
+  return { ...input, correction: correctionReading(input.previous, input.readings) };
+}
+
+function correctionReading(
+  previous: TelegramAlertState,
+  readings: readonly DailyReading[],
+): DailyReading | null {
+  const notice = previous.lastNotice;
+  if (!CORRECTION_MESSAGE_ENABLED || notice === null || !isCrossingKind(notice.kind)) {
+    return null;
+  }
+  const current = findDate(readings, notice.calendarDate);
+  if (current === null || current.centimeters === notice.centimeters) {
+    return null;
+  }
+  const prior = readingBefore(readings, current.calendarDate);
+  if (prior === null || crossingKind(prior.centimeters, current.centimeters) === notice.kind) {
+    return null;
+  }
+  return current;
+}
+
+function recomputedKind(context: RunContext): CrossingKind | null {
+  const prior = readingBefore(context.readings, context.latest.calendarDate);
+  if (prior === null) {
+    return null;
+  }
+  return crossingKind(prior.centimeters, context.latest.centimeters);
+}
+
+function noticeReplaced(
+  notice: StoredNotice | null,
+  latest: DailyReading,
+  recomputed: CrossingKind | null,
+): boolean {
+  if (
+    notice === null ||
+    notice.calendarDate !== latest.calendarDate ||
+    !isCrossingKind(notice.kind)
+  ) {
+    return false;
+  }
+  return recomputed !== notice.kind;
+}
+
+function unchangedDay(context: RunContext, recomputed: CrossingKind | null): boolean {
+  const replaced = noticeReplaced(context.previous.lastNotice, context.latest, recomputed);
+  return (
+    !replaced &&
+    context.correction === null &&
+    sameReading(context.previous.latestReading, context.latest)
+  );
+}
+
+function sameDayNotice(context: RunContext, recomputed: CrossingKind | null): StoredNotice | null {
+  if (noticeReplaced(context.previous.lastNotice, context.latest, recomputed)) {
+    return recomputed === null ? null : noticeOf(recomputed, context.latest);
+  }
+  if (context.correction !== null) {
+    return null;
+  }
+  return retarget(context.previous.lastNotice, context.latest);
+}
+
+function newDayNotice(
+  context: RunContext,
+  kind: CrossingKind | null,
+  trendNotify: TrendObservation | null,
+): StoredNotice | null {
+  if (kind !== null) {
+    return noticeOf(kind, context.latest);
+  }
+  if (trendNotify !== null) {
+    return noticeOf("trend", context.latest);
+  }
+  if (context.correction !== null) {
+    return null;
+  }
+  return context.previous.lastNotice;
+}
+
+function retarget(notice: StoredNotice | null, latest: DailyReading): StoredNotice | null {
+  if (notice === null || notice.calendarDate !== latest.calendarDate) {
+    return notice;
+  }
+  return { ...notice, centimeters: latest.centimeters };
+}
+
+function noticeOf(kind: NoticeKind, reading: DailyReading): StoredNotice {
+  return { kind, calendarDate: reading.calendarDate, centimeters: reading.centimeters };
+}
+
+function baselineCentimeters(context: RunContext): number {
+  const stored = context.previous.latestReading;
+  return findDate(context.readings, stored.calendarDate)?.centimeters ?? stored.centimeters;
+}
+
+function findDate(readings: readonly DailyReading[], date: string): DailyReading | null {
+  return readings.find((reading) => reading.calendarDate === date) ?? null;
+}
+
+function readingBefore(readings: readonly DailyReading[], date: string): DailyReading | null {
+  let prior: DailyReading | null = null;
+  for (const reading of readings) {
+    if (
+      reading.calendarDate < date &&
+      (prior === null || reading.calendarDate > prior.calendarDate)
+    ) {
+      prior = reading;
+    }
+  }
+  return prior;
+}
+
+function sameReading(left: DailyReading, right: DailyReading): boolean {
+  return left.calendarDate === right.calendarDate && left.centimeters === right.centimeters;
+}
+
+function onePerDay(readings: readonly DailyReading[]): DailyReading[] {
+  const byDate = new Map<string, DailyReading>();
+  for (const reading of readings) {
+    byDate.set(reading.calendarDate, reading);
+  }
+  return [...byDate.values()].sort(byDateAscending);
+}
+
+function byDateAscending(left: DailyReading, right: DailyReading): number {
+  return left.calendarDate.localeCompare(right.calendarDate);
+}
+
+function isCrossingKind(kind: NoticeKind): kind is CrossingKind {
+  switch (kind) {
+    case "entry-alert":
+    case "entry-evacuation":
+    case "exit-to-alert":
+    case "exit-to-normal":
+    case "exit-evacuation-to-normal":
+      return true;
+    case "state":
+    case "trend":
+      return false;
+    default: {
+      const unexpected: never = kind;
+      throw new Error(`Unexpected notice: ${String(unexpected)}`);
+    }
+  }
+}
+
+function fingerprint(state: TelegramAlertState | null): string {
+  if (state === null) {
+    return "null";
+  }
+  return JSON.stringify([
+    state.version,
+    state.latestReading.calendarDate,
+    state.latestReading.centimeters,
+    state.establishedTrend,
+    state.pendingTrend?.direction ?? null,
+    state.pendingTrend?.count ?? null,
+    state.lastNotice?.kind ?? null,
+    state.lastNotice?.calendarDate ?? null,
+    state.lastNotice?.centimeters ?? null,
+  ]);
+}
