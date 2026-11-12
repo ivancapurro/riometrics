@@ -29,20 +29,34 @@ export function RiverStatusPage(props: RiverStatusPageProps) {
 }
 
 function renderView(props: RiverStatusPageProps): ReactNode {
+  const past = props.past ?? null;
+  if (past !== null) {
+    return (
+      <PastReading
+        reading={readingOf(props.view)}
+        past={past}
+        onReturnToday={props.onReturnToday ?? noop}
+      />
+    );
+  }
+  return liveView(props);
+}
+
+function readingOf(view: RiverPageView): ReadingPageView | null {
+  if (view.kind === "reading") {
+    return view;
+  }
+  return null;
+}
+
+function liveView(props: RiverStatusPageProps): ReactNode {
   switch (props.view.kind) {
     case "loading":
       return <Loading message={props.view.message} />;
     case "empty":
       return <EmptyReading view={props.view} />;
     case "reading":
-      return (
-        <ChosenReading
-          view={props.view}
-          onRetry={props.onRetry}
-          past={props.past ?? null}
-          onReturnToday={props.onReturnToday}
-        />
-      );
+      return <Reading view={props.view} onRetry={props.onRetry} />;
     case "unavailable":
       return <Unavailable view={props.view} onRetry={props.onRetry} />;
     default: {
@@ -72,33 +86,29 @@ function EmptyReading({ view }: { view: EmptyPageView }) {
   );
 }
 
-function ChosenReading(props: {
-  view: ReadingPageView;
-  onRetry: () => void;
-  past: PastDayPresentation | null;
-  onReturnToday?: () => void;
-}) {
-  if (props.past === null) {
-    return <Reading view={props.view} onRetry={props.onRetry} />;
-  }
-  return (
-    <PastReading view={props.view} past={props.past} onReturnToday={props.onReturnToday ?? noop} />
-  );
-}
-
 function noop(): void {}
 
 function PastReading(props: {
-  view: ReadingPageView;
+  reading: ReadingPageView | null;
   past: PastDayPresentation;
   onReturnToday: () => void;
 }) {
   return (
     <>
-      <StaleWarning text={props.view.staleWarning} />
       <PastHeadline past={props.past} onReturnToday={props.onReturnToday} />
-      <ReferenceLine text={props.view.referenceLevelsLine} />
-      <VerificationLine text={props.view.verificationLine} />
+      <ReadingNotes reading={props.reading} />
+    </>
+  );
+}
+
+function ReadingNotes({ reading }: { reading: ReadingPageView | null }) {
+  if (reading === null) {
+    return null;
+  }
+  return (
+    <>
+      <ReferenceLine text={reading.referenceLevelsLine} />
+      <VerificationLine text={reading.verificationLine} />
     </>
   );
 }
