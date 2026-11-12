@@ -69,16 +69,6 @@ function parsePrefecturaStationEntry(entry: unknown, expectedStationId: string):
   return { centimeters, observedAt, source: PREFECTURA_SOURCE };
 }
 
-export function parsePrefecturaReading(payload: unknown): PrefecturaReading {
-  if (!isRecord(payload)) {
-    throw new PrefecturaError("Prefectura payload must be an object");
-  }
-  const centimeters = parseHeightMeters(payload.height_m);
-  const observedAt = parseObservedAtArt(payload.observed_at_art);
-  const source = parseSource(payload.source);
-  return { centimeters, observedAt, source };
-}
-
 export function isPrefecturaStale(observedAt: Date, now: Date): boolean {
   return now.getTime() - observedAt.getTime() > PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR;
 }

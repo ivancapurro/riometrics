@@ -13,29 +13,40 @@ import {
   formatPrefecturaLine,
   isPrefecturaAllowlistedCity,
   isPrefecturaStale,
-  parsePrefecturaReading,
   parsePrefecturaStationsPayload,
   prefecturaApiUrl,
 } from "./prefectura";
-
-type PrefecturaPayload = {
-  height_m: unknown;
-  observed_at_art: unknown;
-  source: unknown;
-};
 
 type PrefecturaStationsPayload = {
   stations: unknown;
   source: unknown;
 };
 
-function buildValidPayload(overrides: Partial<PrefecturaPayload> = {}): PrefecturaPayload {
+const PASO_SLUG = "paso-de-la-patria";
+
+function pasoPayload(
+  entry: Record<string, unknown> = {},
+  source: unknown = PREFECTURA_SOURCE,
+): PrefecturaStationsPayload {
   return {
-    height_m: 6.98,
-    observed_at_art: "2026-11-11T18:00:00-03:00",
-    source: PREFECTURA_SOURCE,
-    ...overrides,
+    stations: {
+      [PASO_SLUG]: {
+        height_m: 6.98,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+        prefectura_id: PREFECTURA_STATION_IDS[PASO_SLUG],
+        ...entry,
+      },
+    },
+    source,
   };
+}
+
+function requirePasoReading(entry: Record<string, unknown> = {}) {
+  const reading = parsePrefecturaStationsPayload(pasoPayload(entry), PASO_SLUG);
+  if (reading === null) {
+    throw new Error("Paso de la Patria reading missing");
+  }
+  return reading;
 }
 
 function buildValidStationsPayload(
@@ -229,114 +240,75 @@ describe("parsePrefecturaStationsPayload", () => {
       PrefecturaError,
     );
   });
-});
 
-describe("parsePrefecturaReading", () => {
-  test("accepts a valid payload and returns centimeters, date, and source", () => {
-    // Arrange
-    const payload = buildValidPayload();
-
-    // Act
-    const reading = parsePrefecturaReading(payload);
-
-    // Assert
-    expect(reading.centimeters).toBe(698);
-    expect(reading.observedAt.toISOString()).toBe("2026-11-11T21:00:00.000Z");
-    expect(reading.source).toBe("Prefectura Naval Argentina");
+  test("accepts heights at the negative and positive boundaries", () => {
+    expect(requirePasoReading({ height_m: -0.2 }).centimeters).toBe(-20);
+    expect(requirePasoReading({ height_m: -2 }).centimeters).toBe(-200);
+    expect(requirePasoReading({ height_m: 15 }).centimeters).toBe(1500);
   });
 
-  test("accepts negative height within boundary and zero", () => {
-    // Arrange
-    const payloadMinusZeroTwenty = buildValidPayload({ height_m: -0.2 });
-    const payloadBoundaryMin = buildValidPayload({ height_m: -2 });
-    const payloadBoundaryMax = buildValidPayload({ height_m: 15 });
-
-    // Act & Assert
-    expect(parsePrefecturaReading(payloadMinusZeroTwenty).centimeters).toBe(-20);
-    expect(parsePrefecturaReading(payloadBoundaryMin).centimeters).toBe(-200);
-    expect(parsePrefecturaReading(payloadBoundaryMax).centimeters).toBe(1500);
-  });
-
-  test("rejects null, non-objects, and arrays", () => {
-    // Arrange, Act & Assert
-    expect(() => parsePrefecturaReading(null)).toThrow(PrefecturaError);
-    expect(() => parsePrefecturaReading(undefined)).toThrow(PrefecturaError);
-    expect(() => parsePrefecturaReading("raw string")).toThrow(PrefecturaError);
-    expect(() => parsePrefecturaReading([buildValidPayload()])).toThrow(PrefecturaError);
-  });
-
-  test("rejects string, NaN, and non-finite heights", () => {
-    // Arrange, Act & Assert
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: "6.98" }))).toThrow(
-      PrefecturaError,
-    );
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: Number.NaN }))).toThrow(
+  test("rejects arrays, undefined, and non-finite heights on the live stations path", () => {
+    expect(() => parsePrefecturaStationsPayload(undefined, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload([pasoPayload()], PASO_SLUG)).toThrow(
       PrefecturaError,
     );
     expect(() =>
-      parsePrefecturaReading(buildValidPayload({ height_m: Number.POSITIVE_INFINITY })),
-    ).toThrow(PrefecturaError);
-  });
-
-  test("rejects heights out of [-2, 15] range", () => {
-    // Arrange, Act & Assert
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: -2.01 }))).toThrow(
-      PrefecturaError,
-    );
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: 15.01 }))).toThrow(
-      PrefecturaError,
-    );
-  });
-
-  test("rejects heights with more than 2 decimal places", () => {
-    // Arrange, Act & Assert
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: 6.981 }))).toThrow(
-      PrefecturaError,
-    );
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: 6.985 }))).toThrow(
-      PrefecturaError,
-    );
-    expect(() => parsePrefecturaReading(buildValidPayload({ height_m: 0.001 }))).toThrow(
-      PrefecturaError,
-    );
-  });
-
-  test("rejects observed_at_art missing -03:00 suffix or invalid calendar dates", () => {
-    // Arrange, Act & Assert
-    expect(() =>
-      parsePrefecturaReading(buildValidPayload({ observed_at_art: "2026-11-11T18:00:00Z" })),
+      parsePrefecturaStationsPayload(pasoPayload({ height_m: Number.NaN }), PASO_SLUG),
     ).toThrow(PrefecturaError);
     expect(() =>
-      parsePrefecturaReading(buildValidPayload({ observed_at_art: "2026-11-11T18:00:00-04:00" })),
-    ).toThrow(PrefecturaError);
-    expect(() =>
-      parsePrefecturaReading(buildValidPayload({ observed_at_art: "2026-02-30T10:00:00-03:00" })),
-    ).toThrow(PrefecturaError);
-    expect(() => parsePrefecturaReading(buildValidPayload({ observed_at_art: 12345 }))).toThrow(
-      PrefecturaError,
-    );
-  });
-
-  test("rejects incorrect source or HTML injection attempts", () => {
-    // Arrange, Act & Assert
-    expect(() => parsePrefecturaReading(buildValidPayload({ source: "INA" }))).toThrow(
-      PrefecturaError,
-    );
-    expect(() =>
-      parsePrefecturaReading(
-        buildValidPayload({ source: "Prefectura Naval Argentina<script>alert(1)</script>" }),
+      parsePrefecturaStationsPayload(
+        pasoPayload({ height_m: Number.POSITIVE_INFINITY }),
+        PASO_SLUG,
       ),
     ).toThrow(PrefecturaError);
-    expect(() => parsePrefecturaReading(buildValidPayload({ source: "" }))).toThrow(
+  });
+
+  test("rejects heights outside [-2, 15] or with more than 2 decimals", () => {
+    expect(() =>
+      parsePrefecturaStationsPayload(pasoPayload({ height_m: -2.01 }), PASO_SLUG),
+    ).toThrow(PrefecturaError);
+    expect(() =>
+      parsePrefecturaStationsPayload(pasoPayload({ height_m: 15.01 }), PASO_SLUG),
+    ).toThrow(PrefecturaError);
+    expect(() =>
+      parsePrefecturaStationsPayload(pasoPayload({ height_m: 6.981 }), PASO_SLUG),
+    ).toThrow(PrefecturaError);
+    expect(() =>
+      parsePrefecturaStationsPayload(pasoPayload({ height_m: 0.001 }), PASO_SLUG),
+    ).toThrow(PrefecturaError);
+  });
+
+  test("rejects observed_at_art without -03:00 or an impossible calendar date", () => {
+    const invalidTimes = [
+      "2026-11-11T18:00:00Z",
+      "2026-11-11T18:00:00-04:00",
+      "2026-02-30T10:00:00-03:00",
+      12345,
+    ];
+    for (const observed_at_art of invalidTimes) {
+      expect(() =>
+        parsePrefecturaStationsPayload(pasoPayload({ observed_at_art }), PASO_SLUG),
+      ).toThrow(PrefecturaError);
+    }
+  });
+
+  test("rejects a source that is empty or contains markup", () => {
+    expect(() => parsePrefecturaStationsPayload(pasoPayload({}, ""), PASO_SLUG)).toThrow(
       PrefecturaError,
     );
+    expect(() =>
+      parsePrefecturaStationsPayload(
+        pasoPayload({}, "Prefectura Naval Argentina<script>alert(1)</script>"),
+        PASO_SLUG,
+      ),
+    ).toThrow(PrefecturaError);
   });
 });
 
 describe("isPrefecturaStale & formatPrefecturaLine", () => {
   test("formats fresh reading up to exactly 34 hours", () => {
     // Arrange
-    const reading = parsePrefecturaReading(buildValidPayload());
+    const reading = requirePasoReading();
     const observedMs = reading.observedAt.getTime();
     const exact34hNow = new Date(observedMs + PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR);
 
@@ -353,7 +325,7 @@ describe("isPrefecturaStale & formatPrefecturaLine", () => {
 
   test("formats fresh reading at 34 hours minus 1 millisecond", () => {
     // Arrange
-    const readingJustBelow = parsePrefecturaReading(buildValidPayload());
+    const readingJustBelow = requirePasoReading();
     const justBelow34hNow = new Date(
       readingJustBelow.observedAt.getTime() + PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR - 1,
     );
@@ -371,7 +343,7 @@ describe("isPrefecturaStale & formatPrefecturaLine", () => {
 
   test("formats stale reading at 34 hours plus 1 millisecond as dato viejo (DD/MM)", () => {
     // Arrange
-    const reading = parsePrefecturaReading(buildValidPayload());
+    const reading = requirePasoReading();
     const observedMs = reading.observedAt.getTime();
     const staleNow = new Date(observedMs + PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR + 1);
 
@@ -386,8 +358,7 @@ describe("isPrefecturaStale & formatPrefecturaLine", () => {
 
   test("formats old reading on previous days as dato viejo (DD/MM)", () => {
     // Arrange
-    const payload = buildValidPayload({ observed_at_art: "2026-11-10T09:00:00-03:00" });
-    const reading = parsePrefecturaReading(payload);
+    const reading = requirePasoReading({ observed_at_art: "2026-11-10T09:00:00-03:00" });
     const now = new Date("2026-11-12T12:00:00-03:00");
 
     // Act

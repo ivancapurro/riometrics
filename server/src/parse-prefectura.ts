@@ -5,6 +5,7 @@ import {
   HISTORIC_STATION_ID,
   PORT_NAME,
   PREFECTURA_STATION_ALLOWLIST,
+  PREFECTURA_STATIONS_MAX_ROWS,
   RIVER_NAME,
   SOURCE_ATTRIBUTION,
   SPANISH_MONTH_MAP,
@@ -67,6 +68,13 @@ function findPasoRow(html: string): string {
   }
 
   return matches[0] as string;
+}
+
+function assertStationsRowCount(rowCount: number): void {
+  if (rowCount <= PREFECTURA_STATIONS_MAX_ROWS) {
+    return;
+  }
+  throw new PrefecturaParseError(`Prefectura table exceeds ${PREFECTURA_STATIONS_MAX_ROWS} rows`);
 }
 
 function extractAllRows(html: string): string[] {
@@ -197,6 +205,7 @@ export function parsePrefecturaHtml(html: string): PrefecturaReading {
 
 export function parsePrefecturaStationsHtml(html: string): PrefecturaStationsResponse {
   const rows = extractAllRows(html);
+  assertStationsRowCount(rows.length);
   const stations: Record<string, PrefecturaStationReading> = {};
 
   for (const spec of Object.values(PREFECTURA_STATION_ALLOWLIST)) {
