@@ -253,6 +253,39 @@ describe("decideAlerts", () => {
     expect(result.messages[0]).not.toContain("Salió de alerta");
   });
 
+  test("announces a same-day revision that crosses into alert", () => {
+    const result = decideAlerts({
+      previous: stateOn(TODAY, "6,40"),
+      readings: [reading(YESTERDAY, "6,30"), reading(TODAY, "6,50")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain("Entró en ALERTA (6,50 m)");
+    expect(result.next?.lastNotice?.kind).toBe("entry-alert");
+  });
+
+  test("does not repeat an entry when a same-day revision stays in alert", () => {
+    const result = decideAlerts({
+      previous: stateOn(TODAY, "6,50", {
+        lastNotice: {
+          kind: "entry-alert",
+          calendarDate: TODAY,
+          centimeters: centimeters("6,50"),
+        },
+      }),
+      readings: [reading(YESTERDAY, "6,40"), reading(TODAY, "6,60")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toEqual([]);
+    expect(result.next?.lastNotice).toEqual({
+      kind: "entry-alert",
+      calendarDate: TODAY,
+      centimeters: centimeters("6,60"),
+    });
+  });
+
   test("sends one message when a reading crosses a level and confirms the trend", () => {
     const result = decideAlerts({
       previous: stateOn(YESTERDAY, "6,50", {

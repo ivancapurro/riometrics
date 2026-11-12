@@ -116,10 +116,7 @@ function newDay(context: RunContext): Draft {
 function sameDayMessages(context: RunContext, recomputed: CrossingKind | null): string[] {
   const messages: string[] = [];
   pushCorrection(messages, context.correction);
-  if (
-    recomputed !== null &&
-    noticeReplaced(context.previous.lastNotice, context.latest, recomputed)
-  ) {
+  if (shouldAnnounceSameDay(context, recomputed)) {
     const sentence = crossingSentence(recomputed, context.latest, null);
     messages.push(aboutLatest(context.latest, context.today, [sentence]));
   }
@@ -244,15 +241,17 @@ function noticeReplaced(
 }
 
 function unchangedDay(context: RunContext, recomputed: CrossingKind | null): boolean {
-  const replaced = noticeReplaced(context.previous.lastNotice, context.latest, recomputed);
   return (
-    !replaced &&
+    !shouldAnnounceSameDay(context, recomputed) &&
     context.correction === null &&
     sameReading(context.previous.latestReading, context.latest)
   );
 }
 
 function sameDayNotice(context: RunContext, recomputed: CrossingKind | null): StoredNotice | null {
+  if (shouldAnnounceSameDay(context, recomputed)) {
+    return noticeOf(recomputed, context.latest);
+  }
   if (noticeReplaced(context.previous.lastNotice, context.latest, recomputed)) {
     return recomputed === null ? null : noticeOf(recomputed, context.latest);
   }
@@ -260,6 +259,29 @@ function sameDayNotice(context: RunContext, recomputed: CrossingKind | null): St
     return null;
   }
   return retarget(context.previous.lastNotice, context.latest);
+}
+
+function shouldAnnounceSameDay(
+  context: RunContext,
+  recomputed: CrossingKind | null,
+): recomputed is CrossingKind {
+  if (recomputed === null || !levelsChanged(context)) {
+    return false;
+  }
+  return announcedKind(context) !== recomputed;
+}
+
+function levelsChanged(context: RunContext): boolean {
+  const stored = levelOf(context.previous.latestReading.centimeters);
+  return stored !== levelOf(context.latest.centimeters);
+}
+
+function announcedKind(context: RunContext): NoticeKind | null {
+  const notice = context.previous.lastNotice;
+  if (notice === null || notice.calendarDate !== context.latest.calendarDate) {
+    return null;
+  }
+  return notice.kind;
 }
 
 function newDayNotice(
