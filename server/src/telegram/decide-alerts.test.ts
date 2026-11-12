@@ -219,6 +219,37 @@ describe("decideAlerts", () => {
     expect(again.messages).toEqual([]);
   });
 
+  test("announces an entry when a revised prior day crosses and today stays on that side", () => {
+    const result = decideAlerts({
+      previous: stateOn(YESTERDAY, "6,40"),
+      readings: [reading(DAY_BEFORE, "6,30"), reading(YESTERDAY, "6,60"), reading(TODAY, "6,70")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain("Entró en ALERTA (6,50 m)");
+  });
+
+  test("does not add an exit when a correction already voids the prior alert", () => {
+    const notified = stateOn(YESTERDAY, "6,50", {
+      lastNotice: {
+        kind: "entry-alert",
+        calendarDate: YESTERDAY,
+        centimeters: centimeters("6,50"),
+      },
+    });
+
+    const result = decideAlerts({
+      previous: notified,
+      readings: [reading(DAY_BEFORE, "6,40"), reading(YESTERDAY, "6,40"), reading(TODAY, "6,40")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain("El aviso anterior ya no vale.");
+    expect(result.messages[0]).not.toContain("Salió de alerta");
+  });
+
   test("does not announce a trend change when the base is older than 7 days", () => {
     const result = decideAlerts({
       previous: stateOn("2026-10-20", "6,00", {

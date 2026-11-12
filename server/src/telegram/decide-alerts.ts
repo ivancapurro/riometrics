@@ -292,7 +292,18 @@ function noticeOf(kind: NoticeKind, reading: DailyReading): StoredNotice {
 
 function baselineCentimeters(context: RunContext): number {
   const stored = context.previous.latestReading;
-  return findDate(context.readings, stored.calendarDate)?.centimeters ?? stored.centimeters;
+  const corrected = correctedStoredReading(context.correction, stored);
+  return corrected?.centimeters ?? stored.centimeters;
+}
+
+function correctedStoredReading(
+  correction: DailyReading | null,
+  stored: DailyReading,
+): DailyReading | null {
+  if (correction !== null && correction.calendarDate === stored.calendarDate) {
+    return correction;
+  }
+  return null;
 }
 
 function findDate(readings: readonly DailyReading[], date: string): DailyReading | null {
