@@ -2,6 +2,7 @@ import type { DailyReading } from "../ina/types.js";
 import { STATE_VERSION } from "./constants.js";
 import { AlertStateError } from "./errors.js";
 import type {
+  DeliveredMarkers,
   NoticeKind,
   StoredNotice,
   TelegramAlertState,
@@ -14,7 +15,7 @@ export function parseAlertState(text: string): TelegramAlertState {
   if (!isAlertState(value)) {
     throw new AlertStateError("Stored alert state is invalid");
   }
-  return value;
+  return { ...value, delivered: value.delivered ?? null };
 }
 
 function parseJson(text: string): unknown {
@@ -33,8 +34,20 @@ function isAlertState(value: unknown): value is TelegramAlertState {
     isReading(value.latestReading) &&
     isTrend(value.establishedTrend) &&
     isPending(value.pendingTrend) &&
-    isNotice(value.lastNotice)
+    isNotice(value.lastNotice) &&
+    isDelivered(value.delivered)
   );
+}
+
+function isDelivered(value: unknown): value is DeliveredMarkers | null | undefined {
+  if (value === undefined || value === null) {
+    return true;
+  }
+  return isRecord(value) && typeof value.readingAt === "string" && isKeyList(value.keys);
+}
+
+function isKeyList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((key) => typeof key === "string");
 }
 
 function isReading(value: unknown): value is DailyReading {

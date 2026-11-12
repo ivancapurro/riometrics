@@ -50,12 +50,12 @@ export function decideTrend(input: TrendInput): TrendDecision {
 export function trendClause(observation: TrendObservation): string {
   const when = formatDayMonth(observation.baseDate);
   if (observation.deltaCm > 0) {
-    return `sube ${observation.deltaCm} cm desde el ${when}`;
+    return `Sube ${observation.deltaCm} cm desde el ${when}`;
   }
   if (observation.deltaCm < 0) {
-    return `baja ${Math.abs(observation.deltaCm)} cm desde el ${when}`;
+    return `Baja ${Math.abs(observation.deltaCm)} cm desde el ${when}`;
   }
-  return `igual desde el ${when}`;
+  return `sin cambios desde el ${when}`;
 }
 
 export function trendWord(direction: TrendDirection): string {
@@ -65,7 +65,7 @@ export function trendWord(direction: TrendDirection): string {
     case "fall":
       return "baja";
     case "level":
-      return "igual";
+      return "estable";
     default: {
       const unexpected: never = direction;
       throw new Error(`Unexpected trend direction: ${String(unexpected)}`);

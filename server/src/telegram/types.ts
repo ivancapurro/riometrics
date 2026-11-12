@@ -26,12 +26,18 @@ export type TrendStreak = {
   count: number;
 };
 
+export type DeliveredMarkers = {
+  readingAt: string;
+  keys: readonly string[];
+};
+
 export type TelegramAlertState = {
   version: 1;
   latestReading: DailyReading;
   establishedTrend: TrendDirection | null;
   pendingTrend: TrendStreak | null;
   lastNotice: StoredNotice | null;
+  delivered: DeliveredMarkers | null;
 };
 
 export type DecideAlertsInput = {
@@ -42,6 +48,7 @@ export type DecideAlertsInput = {
 
 export type DecideAlertsResult = {
   messages: readonly string[];
+  messageKeys: readonly string[];
   next: TelegramAlertState | null;
   changed: boolean;
 };

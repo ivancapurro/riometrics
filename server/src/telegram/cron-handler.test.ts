@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import * as telegramRoute from "../../api/cron/telegram.js";
 import type { DailyReading } from "../ina/types.js";
 import type { FetchLike } from "../types.js";
+import { TELEGRAM_TIMEOUT_MS } from "./constants.js";
 import { createTelegramCronHandler } from "./cron-handler.js";
 import { TelegramSendError } from "./errors.js";
 import { createMemoryStateStore } from "./memory-state-store.js";
@@ -9,9 +10,8 @@ import type { AlertStateStore, TelegramAlertState } from "./types.js";
 
 const SECRET = "cron-secret";
 const FIXED_NOW = new Date("2026-10-28T17:00:00.000Z");
-const HANG_TIMEOUT_MS = 20_000;
-
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -167,45 +167,51 @@ describe("GET /api/cron/telegram", () => {
     expect(spy).toHaveBeenCalledWith("AlertConfigError");
   });
 
-  test(
-    "aborts a hanging Telegram fetch, returns 5xx, and writes no state",
-    async () => {
-      const store = recordingStore(null);
-      let aborted = false;
-      const hangingFetch: FetchLike = (_input, init) =>
-        new Promise((_resolve, reject) => {
-          const signal = init?.signal;
-          if (signal === undefined || signal === null) {
-            reject(new Error("missing signal"));
-            return;
-          }
-          signal.addEventListener(
-            "abort",
-            () => {
-              aborted = true;
-              reject(new Error("aborted"));
-            },
-            { once: true },
-          );
-        });
-      const handler = createTelegramCronHandler({
-        cronSecret: SECRET,
-        now: () => FIXED_NOW,
-        store,
-        botToken: "999:telegram-bot-token",
-        chatId: "-100123",
-        fetchIna: async () => [reading("2026-10-28", 774)],
-        fetch: hangingFetch,
+  test("aborts a hanging Telegram fetch, returns 5xx, and writes no state", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort();
+      }, ms);
+      return controller.signal;
+    });
+    vi.useFakeTimers();
+    const store = recordingStore(null);
+    let aborted = false;
+    const hangingFetch: FetchLike = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        if (signal === undefined || signal === null) {
+          reject(new Error("missing signal"));
+          return;
+        }
+        signal.addEventListener(
+          "abort",
+          () => {
+            aborted = true;
+            reject(new Error("aborted"));
+          },
+          { once: true },
+        );
       });
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store,
+      botToken: "999:telegram-bot-token",
+      chatId: "-100123",
+      fetchIna: async () => [reading("2026-10-28", 774)],
+      fetch: hangingFetch,
+    });
 
-      const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    const pending = handler(cronRequest("GET", `Bearer ${SECRET}`));
+    await vi.advanceTimersByTimeAsync(TELEGRAM_TIMEOUT_MS);
+    const response = await pending;
 
-      expect(aborted).toBe(true);
-      expect(response.status).toBe(502);
-      expect(store.events).toEqual([]);
-    },
-    HANG_TIMEOUT_MS,
-  );
+    expect(aborted).toBe(true);
+    expect(response.status).toBe(502);
+    expect(store.events).toEqual([]);
+  });
 
   test("exports only GET", () => {
     expect(typeof telegramRoute.GET).toBe("function");

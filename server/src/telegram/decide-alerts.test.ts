@@ -41,6 +41,7 @@ function stateOn(
       calendarDate,
       centimeters: latestReading.centimeters,
     },
+    delivered: null,
     ...extra,
   };
 }
@@ -63,7 +64,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain(
-      "Río Paraná en Paso de la Patria: 6,50 m el 28/10. Entró en ALERTA (6,50 m). sube 1 cm desde el 27/10.",
+      "Río Paraná en Paso de la Patria: 6,50 m el 28/10. Entró en ALERTA (6,50 m). Sube 1 cm desde el 27/10.",
     );
     expectPhoneLine(result.messages[0] ?? "", "6,50 m", "Alerta");
   });
@@ -76,7 +77,7 @@ describe("decideAlerts", () => {
     });
 
     expect(result.messages[0]).toContain(
-      "Río Paraná en Paso de la Patria: 6,50 m el 28/10. Entró en ALERTA (6,50 m). sube 4 cm desde el 27/10.",
+      "Río Paraná en Paso de la Patria: 6,50 m el 28/10. Entró en ALERTA (6,50 m). Sube 4 cm desde el 27/10.",
     );
   });
 
@@ -89,7 +90,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain(
-      "Río Paraná en Paso de la Patria: 7,00 m el 28/10. Entró en EVACUACIÓN (7,00 m). sube 1 cm desde el 27/10.",
+      "Río Paraná en Paso de la Patria: 7,00 m el 28/10. Entró en EVACUACIÓN (7,00 m). Sube 1 cm desde el 27/10.",
     );
     expectPhoneLine(result.messages[0] ?? "", "7,00 m", "Evacuación");
   });
@@ -286,6 +287,66 @@ describe("decideAlerts", () => {
     });
   });
 
+  test("pins a flat trend as estable", () => {
+    const result = decideAlerts({
+      previous: stateOn(YESTERDAY, "6,40", {
+        establishedTrend: "rise",
+        pendingTrend: { direction: "level", count: 1 },
+      }),
+      readings: [reading(YESTERDAY, "6,40"), reading(TODAY, "6,40")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain(
+      "Cambió la tendencia: ahora estable (sin cambios desde el 27/10).",
+    );
+  });
+
+  test("raises alert to evacuation without a correction", () => {
+    const result = decideAlerts({
+      previous: stateOn(TODAY, "6,55", {
+        lastNotice: {
+          kind: "entry-alert",
+          calendarDate: TODAY,
+          centimeters: centimeters("6,55"),
+        },
+      }),
+      readings: [reading(YESTERDAY, "6,40"), reading(TODAY, "7,05")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain("Entró en EVACUACIÓN (7,00 m)");
+    expect(result.messages[0]).not.toContain("Corrección");
+    expect(result.messages[0]).not.toContain("ya no vale");
+  });
+
+  test("corrects a same-day crossing and announces the next one", () => {
+    const crossed = decideAlerts({
+      previous: stateOn(TODAY, "6,40"),
+      readings: [reading(YESTERDAY, "6,30"), reading(TODAY, "6,50")],
+      today: TODAY,
+    });
+    const corrected = decideAlerts({
+      previous: crossed.next,
+      readings: [reading(YESTERDAY, "6,30"), reading(TODAY, "6,40")],
+      today: TODAY,
+    });
+    const crossedAgain = decideAlerts({
+      previous: corrected.next,
+      readings: [reading(YESTERDAY, "6,30"), reading(TODAY, "6,55")],
+      today: TODAY,
+    });
+
+    expect(crossed.messages[0]).toContain("Entró en ALERTA (6,50 m)");
+    expect(corrected.messages).toHaveLength(1);
+    expect(corrected.messages[0]).toContain("El aviso anterior ya no vale.");
+    expect(corrected.messages[0]).not.toContain("Entró en ALERTA");
+    expect(crossedAgain.messages).toHaveLength(1);
+    expect(crossedAgain.messages[0]).toContain("Entró en ALERTA (6,50 m)");
+  });
+
   test("sends one message when a reading crosses a level and confirms the trend", () => {
     const result = decideAlerts({
       previous: stateOn(YESTERDAY, "6,50", {
@@ -298,7 +359,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain("Salió de alerta, nivel normal.");
-    expect(result.messages[0]).toContain("baja 10 cm desde el 27/10.");
+    expect(result.messages[0]).toContain("Baja 10 cm desde el 27/10.");
     expect(result.messages[0]).not.toContain("Cambió la tendencia");
   });
 
@@ -333,7 +394,7 @@ describe("decideAlerts", () => {
     expect(firstFall.next?.pendingTrend).toEqual({ direction: "fall", count: 1 });
     expect(secondFall.messages).toHaveLength(1);
     expect(secondFall.messages[0]).toContain(
-      "Río Paraná en Paso de la Patria: 6,40 m el 28/10. Cambió la tendencia: ahora baja (baja 3 cm desde el 27/10).",
+      "Río Paraná en Paso de la Patria: 6,40 m el 28/10. Cambió la tendencia: ahora baja (Baja 3 cm desde el 27/10).",
     );
   });
 

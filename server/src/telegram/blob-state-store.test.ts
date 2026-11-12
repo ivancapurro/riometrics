@@ -16,6 +16,7 @@ const STATE: TelegramAlertState = {
   establishedTrend: null,
   pendingTrend: null,
   lastNotice: { kind: "state", calendarDate: "2026-10-28", centimeters: 774 },
+  delivered: null,
 };
 
 beforeEach(() => {

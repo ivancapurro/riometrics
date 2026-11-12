@@ -1,5 +1,5 @@
 import { STATE_VERSION } from "./constants.js";
-import { crossingKind } from "./crossing.js";
+import { crossingKind, crossingStillHolds } from "./crossing.js";
 import { levelOf } from "./levels.js";
 import {
   assembleMessage,
@@ -20,8 +20,13 @@ import type {
   TelegramAlertState,
 } from "./types.js";
 
+type AlertMessage = {
+  key: string;
+  text: string;
+};
+
 type Draft = {
-  messages: string[];
+  messages: AlertMessage[];
   next: TelegramAlertState | null;
 };
 
@@ -56,13 +61,14 @@ function firstRun(readings: readonly DailyReading[], latest: DailyReading, today
     mode: "first-run",
   });
   return {
-    messages: [aboutLatest(latest, today, [stateSentence(latest)])],
+    messages: [{ key: "state", text: aboutLatest(latest, today, [stateSentence(latest)]) }],
     next: {
       version: STATE_VERSION,
       latestReading: latest,
       establishedTrend: trend.established,
       pendingTrend: null,
       lastNotice: noticeOf("state", latest),
+      delivered: null,
     },
   };
 }
@@ -109,16 +115,20 @@ function newDay(context: RunContext): Draft {
       establishedTrend: trend.established,
       pendingTrend: trend.pending,
       lastNotice: newDayNotice(context, kind, trend.notify),
+      delivered: null,
     },
   };
 }
 
-function sameDayMessages(context: RunContext, recomputed: CrossingKind | null): string[] {
-  const messages: string[] = [];
+function sameDayMessages(context: RunContext, recomputed: CrossingKind | null): AlertMessage[] {
+  const messages: AlertMessage[] = [];
   pushCorrection(messages, context.correction);
   if (shouldAnnounceSameDay(context, recomputed)) {
     const sentence = crossingSentence(recomputed, context.latest, null);
-    messages.push(aboutLatest(context.latest, context.today, [sentence]));
+    messages.push({
+      key: recomputed,
+      text: aboutLatest(context.latest, context.today, [sentence]),
+    });
   }
   return messages;
 }
@@ -130,42 +140,49 @@ type NewDayFacts = {
   trendNotify: TrendObservation | null;
 };
 
-function newDayMessages(facts: NewDayFacts): string[] {
-  const messages: string[] = [];
+function newDayMessages(facts: NewDayFacts): AlertMessage[] {
+  const messages: AlertMessage[] = [];
   pushCorrection(messages, facts.context.correction);
   pushCrossing(messages, facts);
   pushTrend(messages, facts);
   return messages;
 }
 
-function pushCrossing(messages: string[], facts: NewDayFacts): void {
+function pushCrossing(messages: AlertMessage[], facts: NewDayFacts): void {
   if (facts.kind === null) {
     return;
   }
   const sentence = crossingSentence(facts.kind, facts.context.latest, facts.observed);
-  messages.push(aboutLatest(facts.context.latest, facts.context.today, [sentence]));
+  messages.push({
+    key: facts.kind,
+    text: aboutLatest(facts.context.latest, facts.context.today, [sentence]),
+  });
 }
 
-function pushTrend(messages: string[], facts: NewDayFacts): void {
+function pushTrend(messages: AlertMessage[], facts: NewDayFacts): void {
   if (facts.kind !== null || facts.trendNotify === null) {
     return;
   }
   const sentence = trendSentence(facts.context.latest, facts.trendNotify);
-  messages.push(aboutLatest(facts.context.latest, facts.context.today, [sentence]));
+  messages.push({
+    key: "trend",
+    text: aboutLatest(facts.context.latest, facts.context.today, [sentence]),
+  });
 }
 
-function pushCorrection(messages: string[], correction: DailyReading | null): void {
+function pushCorrection(messages: AlertMessage[], correction: DailyReading | null): void {
   if (correction === null) {
     return;
   }
-  messages.push(
-    assembleMessage({
+  messages.push({
+    key: "correction",
+    text: assembleMessage({
       centimeters: correction.centimeters,
       level: levelOf(correction.centimeters),
       body: [correctionSentence(correction)],
       lateDate: null,
     }),
-  );
+  });
 }
 
 function aboutLatest(latest: DailyReading, today: string, body: readonly string[]): string {
@@ -181,14 +198,15 @@ function correctionOnly(context: RunContext): Draft {
   if (context.correction === null) {
     return { messages: [], next: context.previous };
   }
-  const messages: string[] = [];
+  const messages: AlertMessage[] = [];
   pushCorrection(messages, context.correction);
   return { messages, next: { ...context.previous, lastNotice: null } };
 }
 
 function publish(previous: TelegramAlertState | null, draft: Draft): DecideAlertsResult {
   return {
-    messages: draft.messages,
+    messages: draft.messages.map((message) => message.text),
+    messageKeys: draft.messages.map((message) => message.key),
     next: draft.next,
     changed: fingerprint(previous) !== fingerprint(draft.next),
   };
@@ -210,8 +228,7 @@ function correctionReading(
   if (current === null || current.centimeters === notice.centimeters) {
     return null;
   }
-  const prior = readingBefore(readings, current.calendarDate);
-  if (prior === null || crossingKind(prior.centimeters, current.centimeters) === notice.kind) {
+  if (crossingStillHolds(notice.kind, current.centimeters)) {
     return null;
   }
   return current;
