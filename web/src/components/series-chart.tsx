@@ -65,9 +65,11 @@ function MeasuredChart({ chart }: { chart: SeriesChartProps }) {
   const plot = buildSeriesPlot({ ...chart, width });
   return (
     <>
-      <div className="series-chart-plot" ref={ref}>
-        <ChartSvg plot={plot} chart={chart} />
-        <ChartKeyboard plot={plot} chart={chart} />
+      <div className="series-chart-plot">
+        <div className="series-chart-canvas" ref={ref}>
+          <ChartSvg plot={plot} chart={chart} />
+          <ChartKeyboard plot={plot} chart={chart} />
+        </div>
       </div>
       <TrendNote trend={plot.trend} scaleNote={chart.trendScaleNote} />
     </>

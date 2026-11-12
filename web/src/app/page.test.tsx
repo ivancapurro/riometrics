@@ -158,6 +158,20 @@ test("from 64 rem the reading and the forecast sit beside the chart, and text is
   expect(css).toContain("--measure: 55ch");
 });
 
+test("from 64 rem the forecast stays beside the chart and the reading column cannot collapse", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  const forecast = cssDeclarations(css, ".river-forecast");
+
+  expect(css).toContain("--reading-column-min: 28rem");
+  expect(cssDeclarations(css, ".river-page")).toContain(
+    "minmax(var(--reading-column-min), 1fr) minmax(0, var(--chart-column))",
+  );
+  expect(cssDeclarations(css, ".river-stack")).toContain("grid-column: 1");
+  expect(cssDeclarations(css, ".river-side")).toContain("grid-column: 2");
+  expect(forecast).not.toContain("grid-column");
+  expect(forecast).not.toContain("grid-row");
+});
+
 test("keyboard focus is visible and motion is opt-in", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
@@ -178,6 +192,8 @@ test("the live page starts in Spanish without sample data or a height", async ()
   expect(html).not.toContain(VERIFICATION_LABEL);
   expect(html).not.toContain(STALE_WARNING_LEAD);
   expect(html).not.toContain("dangerouslySetInnerHTML");
+  expect(html).not.toContain(" style=");
+  expect(html).not.toContain("<style");
 });
 
 test("the brand sits on top, the city selector under it, and the city title under that", async () => {
