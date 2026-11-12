@@ -28,6 +28,47 @@ afterEach(() => {
   cleanup();
 });
 
+test("a past day compares that day, and no selection still compares today", async () => {
+  const later = new Date("2026-11-12T15:00:00.000Z");
+  const recent = rawSeries([
+    rawObservation({
+      timestart: "2026-11-02T03:00:00.000Z",
+      valorText: "6.40",
+      seriesId: 18,
+    }),
+    rawObservation({
+      timestart: "2026-11-12T03:00:00.000Z",
+      valorText: "7.00",
+      seriesId: 18,
+    }),
+  ]);
+  const fetch = comparisonFetch({ "1983-11-02": dayBody("1983-11-02", "5.10") }, recent);
+  const pastTitle = "El 02/11 contra otros años";
+  const peakThroughToday = "hasta el 12/11";
+
+  render(<RiverComparison city={cityFactory()} fetch={fetch} now={() => later} />);
+
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `12/11/2026: 7,00${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
+    COMPARISON_TITLE,
+  );
+  expect(rowText("12/11/1983")).toBe("12/11/1983: sin dato");
+  expect(screen.getByTestId("peak-ranking").textContent).toContain(peakThroughToday);
+  cleanup();
+
+  render(<RiverComparison city={cityFactory()} fetch={fetch} now={() => later} day="2026-11-02" />);
+
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `02/11/2026: 6,40${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: pastTitle }).textContent).toBe(pastTitle);
+  expect(screen.queryByRole("heading", { name: COMPARISON_TITLE })).toBeNull();
+  expect(rowText("02/11/1983")).toBe(`02/11/1983: 5,10${NBSP}m`);
+  expect(screen.getByTestId("peak-ranking").textContent).toContain(peakThroughToday);
+});
+
 test("Paso shows today's height against the same date, and sin dato when that year has none", async () => {
   render(
     <RiverComparison

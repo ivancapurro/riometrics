@@ -19,8 +19,8 @@ import type { City, FetchLike, SeriesReading } from "../lib/types";
 import type { ComparisonAnchor, ComparisonRow } from "../lib/year-comparison";
 import {
   COMPARISON_LOADING_TEXT,
-  COMPARISON_TITLE,
   COMPARISON_UNAVAILABLE_TEXT,
+  comparisonHeading,
   formatComparisonLine,
   formatDayMonthYear,
   formatIncompleteNote,
@@ -39,6 +39,7 @@ type ComparisonView = YearComparisonResult | { kind: "loading" };
 
 type ComparisonBindings = {
   city: City;
+  day: string | null;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
@@ -49,6 +50,7 @@ type DatedAnchor = Exclude<ComparisonAnchor, { kind: "none" }>;
 
 export type RiverComparisonProps = {
   city: City;
+  day?: string | null;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -57,8 +59,10 @@ export type RiverComparisonProps = {
 export function RiverComparison(props: RiverComparisonProps) {
   const fetch = props.fetch ?? browserFetch;
   const now = props.now ?? defaultNow;
+  const day = props.day ?? null;
   const view = useYearComparison({
     city: props.city,
+    day,
     fetch,
     now,
     timeoutMs: props.timeoutMs,
@@ -74,7 +78,7 @@ export function RiverComparison(props: RiverComparisonProps) {
     >
       <div className="river-comparison-today-block">
         <h2 id="river-comparison-title" className="river-comparison-title">
-          {COMPARISON_TITLE}
+          {comparisonHeading(day, artCalendarDate(now()))}
         </h2>
         <ComparisonBody view={view} now={now} />
       </div>
@@ -92,7 +96,7 @@ export function RiverComparison(props: RiverComparisonProps) {
 }
 
 function useYearComparison(bindings: ComparisonBindings): ComparisonView {
-  const { city, fetch, now, timeoutMs } = bindings;
+  const { city, day, fetch, now, timeoutMs } = bindings;
   const [view, setView] = useState<ComparisonView>({ kind: "loading" });
   useEffect(() => {
     if (city.slug !== DEFAULT_CITY_SLUG) {
@@ -103,6 +107,7 @@ function useYearComparison(bindings: ComparisonBindings): ComparisonView {
     // React effects cannot be async. runYearComparison settles every rejection itself.
     void runYearComparison({
       city,
+      day,
       fetch,
       now,
       timeoutMs,
@@ -112,7 +117,7 @@ function useYearComparison(bindings: ComparisonBindings): ComparisonView {
     return () => {
       controller.abort();
     };
-  }, [city, fetch, now, timeoutMs]);
+  }, [city, day, fetch, now, timeoutMs]);
   return view;
 }
 
@@ -120,7 +125,7 @@ function liveReading(view: ComparisonView): SeriesReading | null {
   if (view.kind !== "ready") {
     return null;
   }
-  return view.anchor.reading;
+  return view.live;
 }
 
 function ComparisonBody(props: { view: ComparisonView; now: () => Date }) {

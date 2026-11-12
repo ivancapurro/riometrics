@@ -1,8 +1,9 @@
+import { artCalendarDate } from "./art-time";
 import { isInaReadFailure } from "./ina-failure";
 import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
 import { seriesDayUrl, seriesObservationsUrl } from "./ina-urls";
 import { parseSeriesText } from "./parse-series";
-import type { City } from "./types";
+import type { City, SeriesReading } from "./types";
 import {
   COMPARISON_YEARS,
   type ComparisonAnchor,
@@ -10,12 +11,14 @@ import {
   comparisonAnchor,
   comparisonDay,
   comparisonRowFor,
+  readingOnDate,
 } from "./year-comparison";
 
 export type ComparisonReady = {
   kind: "ready";
   anchor: Exclude<ComparisonAnchor, { kind: "none" }>;
   rows: readonly ComparisonRow[];
+  live: SeriesReading | null;
 };
 
 export type ComparisonUnavailable = {
@@ -30,6 +33,7 @@ export type YearComparisonResult = ComparisonReady | ComparisonUnavailable | Com
 
 export type YearComparisonDeps = InaFetchDeps & {
   city: City;
+  day?: string | null;
 };
 
 export type YearComparisonRun = YearComparisonDeps & {
@@ -61,12 +65,14 @@ async function comparisonFromRecent(
 ): Promise<YearComparisonResult> {
   const now = deps.now();
   const readings = parseSeriesText(text, deps.city.seriesId, now);
-  const anchor = comparisonAnchor(readings, now);
+  const today = artCalendarDate(now);
+  const live = comparisonAnchor(readings, now);
+  const anchor = anchorForDay({ readings, day: deps.day ?? null, today, live });
   if (anchor.kind === "none") {
     return { kind: "empty" };
   }
   const rows = await loadComparisonRows(deps, anchor.reading.calendarDate);
-  return { kind: "ready", anchor, rows };
+  return { kind: "ready", anchor, rows, live: readingOf(live) };
 }
 
 async function loadComparisonRows(
@@ -127,6 +133,33 @@ function failedComparison(error: unknown, signal: AbortSignal | undefined): Year
     return { kind: "unavailable" };
   }
   throw error;
+}
+
+function anchorForDay(input: {
+  readings: readonly SeriesReading[];
+  day: string | null;
+  today: string;
+  live: ComparisonAnchor;
+}): ComparisonAnchor {
+  if (input.day === null || input.day === input.today) {
+    return input.live;
+  }
+  return anchorOnSelectedDay(input.readings, input.day);
+}
+
+function readingOf(anchor: ComparisonAnchor): SeriesReading | null {
+  if (anchor.kind === "none") {
+    return null;
+  }
+  return anchor.reading;
+}
+
+function anchorOnSelectedDay(readings: readonly SeriesReading[], day: string): ComparisonAnchor {
+  const reading = readingOnDate(readings, day);
+  if (reading === null) {
+    return { kind: "none" };
+  }
+  return { kind: "today", reading };
 }
 
 function recentRequest(deps: YearComparisonDeps): InaRequest {
