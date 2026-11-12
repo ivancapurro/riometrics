@@ -45,3 +45,20 @@ export function loadPrefecturaAlturasFixture(): string {
   const fixturePath = resolve(import.meta.dirname, "../fixtures/prefectura-alturas.html");
   return readFileSync(fixturePath, "utf-8");
 }
+
+export function buildOversizedStream(chunkBytes: number): {
+  stream: ReadableStream<Uint8Array>;
+  wasCancelled: () => boolean;
+} {
+  let cancelled = false;
+  const chunk = new Uint8Array(chunkBytes);
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(chunk);
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  return { stream, wasCancelled: () => cancelled };
+}

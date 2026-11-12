@@ -4,10 +4,17 @@ import { formatHeightMeters } from "./height-centimeters";
 import type { ComparisonValue } from "./year-comparison";
 
 export const COMPARISON_TITLE = "Hoy contra otros años";
+
+const PEAKS_TITLE_LEAD = "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria";
+
 export function peaksTitle(rows: readonly { year: number }[]): string {
-  const year = rows[0]?.year;
-  return `Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria (desde ${year})`;
+  const first = rows[0];
+  if (first === undefined) {
+    return PEAKS_TITLE_LEAD;
+  }
+  return `${PEAKS_TITLE_LEAD} (desde ${first.year})`;
 }
+
 export const SCALE_ZERO_NOTE =
   "No está confirmado que el cero de la escala de Paso de la Patria sea el mismo desde 1956. Las alturas de años viejos pueden no ser comparables con las de hoy.";
 export const MISSING_DAY_TEXT = "sin dato";
