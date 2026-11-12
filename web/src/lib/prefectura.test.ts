@@ -242,49 +242,56 @@ describe("parsePrefecturaStationsPayload", () => {
   });
 
   test("accepts heights at the negative and positive boundaries", () => {
-    expect(requirePasoReading({ height_m: -0.2 }).centimeters).toBe(-20);
-    expect(requirePasoReading({ height_m: -2 }).centimeters).toBe(-200);
-    expect(requirePasoReading({ height_m: 15 }).centimeters).toBe(1500);
+    // Arrange
+    const slightlyNegative = requirePasoReading({ height_m: -0.2 });
+    const atMinimum = requirePasoReading({ height_m: -2 });
+    const atMaximum = requirePasoReading({ height_m: 15 });
+
+    // Act & Assert
+    expect(slightlyNegative.centimeters).toBe(-20);
+    expect(atMinimum.centimeters).toBe(-200);
+    expect(atMaximum.centimeters).toBe(1500);
   });
 
   test("rejects arrays, undefined, and non-finite heights on the live stations path", () => {
+    // Arrange
+    const arrayPayload = [pasoPayload()];
+    const nanPayload = pasoPayload({ height_m: Number.NaN });
+    const infinitePayload = pasoPayload({ height_m: Number.POSITIVE_INFINITY });
+
+    // Act & Assert
     expect(() => parsePrefecturaStationsPayload(undefined, PASO_SLUG)).toThrow(PrefecturaError);
-    expect(() => parsePrefecturaStationsPayload([pasoPayload()], PASO_SLUG)).toThrow(
+    expect(() => parsePrefecturaStationsPayload(arrayPayload, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload(nanPayload, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload(infinitePayload, PASO_SLUG)).toThrow(
       PrefecturaError,
     );
-    expect(() =>
-      parsePrefecturaStationsPayload(pasoPayload({ height_m: Number.NaN }), PASO_SLUG),
-    ).toThrow(PrefecturaError);
-    expect(() =>
-      parsePrefecturaStationsPayload(
-        pasoPayload({ height_m: Number.POSITIVE_INFINITY }),
-        PASO_SLUG,
-      ),
-    ).toThrow(PrefecturaError);
   });
 
   test("rejects heights outside [-2, 15] or with more than 2 decimals", () => {
-    expect(() =>
-      parsePrefecturaStationsPayload(pasoPayload({ height_m: -2.01 }), PASO_SLUG),
-    ).toThrow(PrefecturaError);
-    expect(() =>
-      parsePrefecturaStationsPayload(pasoPayload({ height_m: 15.01 }), PASO_SLUG),
-    ).toThrow(PrefecturaError);
-    expect(() =>
-      parsePrefecturaStationsPayload(pasoPayload({ height_m: 6.981 }), PASO_SLUG),
-    ).toThrow(PrefecturaError);
-    expect(() =>
-      parsePrefecturaStationsPayload(pasoPayload({ height_m: 0.001 }), PASO_SLUG),
-    ).toThrow(PrefecturaError);
+    // Arrange
+    const belowRange = pasoPayload({ height_m: -2.01 });
+    const aboveRange = pasoPayload({ height_m: 15.01 });
+    const extraDecimals = pasoPayload({ height_m: 6.981 });
+    const thousandth = pasoPayload({ height_m: 0.001 });
+
+    // Act & Assert
+    expect(() => parsePrefecturaStationsPayload(belowRange, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload(aboveRange, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload(extraDecimals, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload(thousandth, PASO_SLUG)).toThrow(PrefecturaError);
   });
 
   test("rejects observed_at_art without -03:00 or an impossible calendar date", () => {
+    // Arrange
     const invalidTimes = [
       "2026-11-11T18:00:00Z",
       "2026-11-11T18:00:00-04:00",
       "2026-02-30T10:00:00-03:00",
       12345,
     ];
+
+    // Act & Assert
     for (const observed_at_art of invalidTimes) {
       expect(() =>
         parsePrefecturaStationsPayload(pasoPayload({ observed_at_art }), PASO_SLUG),
@@ -293,15 +300,13 @@ describe("parsePrefecturaStationsPayload", () => {
   });
 
   test("rejects a source that is empty or contains markup", () => {
-    expect(() => parsePrefecturaStationsPayload(pasoPayload({}, ""), PASO_SLUG)).toThrow(
-      PrefecturaError,
-    );
-    expect(() =>
-      parsePrefecturaStationsPayload(
-        pasoPayload({}, "Prefectura Naval Argentina<script>alert(1)</script>"),
-        PASO_SLUG,
-      ),
-    ).toThrow(PrefecturaError);
+    // Arrange
+    const emptySource = pasoPayload({}, "");
+    const markupSource = pasoPayload({}, "Prefectura Naval Argentina<script>alert(1)</script>");
+
+    // Act & Assert
+    expect(() => parsePrefecturaStationsPayload(emptySource, PASO_SLUG)).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload(markupSource, PASO_SLUG)).toThrow(PrefecturaError);
   });
 });
 

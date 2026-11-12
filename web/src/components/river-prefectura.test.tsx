@@ -29,7 +29,6 @@ const NOW = new Date("2026-10-22T18:00:00.000Z");
 const now = () => NOW;
 const warn = () => undefined;
 const SHORT_TIMEOUT_MS = 25;
-const PREFECTURA_TIMEOUT_CASE = "Prefectura times out";
 const STALE_OVERSHOOT_MS = MS_PER_MINUTE;
 const ART_OFFSET_SUFFIX = "-03:00";
 const ISO_SECOND_LENGTH = 19;
@@ -86,22 +85,6 @@ function pasoBoard(fetch: FetchLike) {
   );
 }
 
-async function renderPasoBoard(fetch: FetchLike, description: string): Promise<void> {
-  if (description !== PREFECTURA_TIMEOUT_CASE) {
-    render(pasoBoard(fetch));
-    return;
-  }
-  vi.useFakeTimers();
-  try {
-    render(pasoBoard(fetch));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(SHORT_TIMEOUT_MS);
-    });
-  } finally {
-    vi.useRealTimers();
-  }
-}
-
 function readingOlderThanStaleLimit(clock: Date): Date {
   const ageMs = PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR + STALE_OVERSHOOT_MS;
   return new Date(clock.getTime() - ageMs);
@@ -154,7 +137,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     expect(comesBefore(height, prefecturaLine)).toBe(true);
   });
 
-  test.each([
+  test.each<[string, (url: string, init?: RequestInit) => Response | Promise<Response>]>([
     ["Prefectura returns 502 Bad Gateway", () => new Response("502", { status: 502 })],
     [
       "Prefectura fails network/CORS (TypeError)",
@@ -162,7 +145,6 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
         throw new TypeError("Failed to fetch");
       },
     ],
-    [PREFECTURA_TIMEOUT_CASE, (_url: string, init?: RequestInit) => hang(init?.signal)],
     [
       "Prefectura sends invalid shape",
       () =>
@@ -181,7 +163,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     ],
   ])(
     "when %s, INA renders 7,77 m, status stays, and prefectura shows sin dato underneath",
-    async (description, prefecturaFetch) => {
+    async (_description, prefecturaFetch) => {
       const fetch: FetchLike = async (url, init) => {
         if (typeof url === "string" && url.includes("/api/prefectura")) {
           return await prefecturaFetch(url, init);
@@ -189,7 +171,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
         return new Response(MAIN_INA_BODY, { status: 200 });
       };
 
-      await renderPasoBoard(fetch, description);
+      render(pasoBoard(fetch));
 
       const height = await screen.findByTestId("river-height");
       expect(height.textContent).toContain("7,77");
@@ -201,6 +183,36 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       expect(comesBefore(height, prefecturaLine)).toBe(true);
     },
   );
+
+  test("when Prefectura times out, INA renders 7,77 m, status stays, and prefectura shows sin dato underneath", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    const fetch: FetchLike = async (url, init) => {
+      if (typeof url === "string" && url.includes("/api/prefectura")) {
+        return await hang(init?.signal);
+      }
+      return new Response(MAIN_INA_BODY, { status: 200 });
+    };
+
+    try {
+      // Act
+      render(pasoBoard(fetch));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SHORT_TIMEOUT_MS);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Assert
+    const height = await screen.findByTestId("river-height");
+    expect(height.textContent).toContain("7,77");
+    expect(screen.getByTestId("river-status")).toBeTruthy();
+    const prefecturaLine = await screen.findByTestId("prefectura-line");
+    expect(prefecturaLine.textContent).toBe(PREFECTURA_UNAVAILABLE_TEXT);
+    expect(prefecturaLine.querySelector("script")).toBeNull();
+    expect(comesBefore(height, prefecturaLine)).toBe(true);
+  });
 
   test("when Prefectura is still pending, INA height and status already render and prefectura-line is absent", async () => {
     // Arrange
@@ -389,6 +401,7 @@ describe("RiverPrefectura standalone component", () => {
   });
 
   test("a reading older than 34 hours renders the stale Prefectura copy", async () => {
+    // Arrange
     const observedAt = readingOlderThanStaleLimit(NOW);
     const payload = JSON.stringify({
       stations: {
@@ -406,8 +419,10 @@ describe("RiverPrefectura standalone component", () => {
         headers: { "content-type": "application/json" },
       });
 
+    // Act
     render(<RiverPrefectura city={pasoDeLaPatria()} fetch={fetch} now={now} />);
 
+    // Assert
     const line = await screen.findByTestId("prefectura-line");
     const dayMonth = formatDayMonth(artCalendarDate(observedAt));
     expect(line.textContent).toBe(`${PREFECTURA_STALE_LEAD} (${dayMonth})`);

@@ -18,6 +18,7 @@ import {
 } from "./constants.js";
 import {
   buildHtmlDocument,
+  buildOversizedStream,
   buildStationRowHtml,
   loadPrefecturaAlturasFixture,
 } from "./test/builders.js";
@@ -649,6 +650,7 @@ describe("GET /api/prefectura/stations handler", () => {
   });
 
   test("OPTIONS returns 405 with Allow GET and never calls fetch", async () => {
+    // Arrange
     const mockFetch = vi.fn();
     const handler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "gru1" });
     const request = buildPrefecturaStationsRequest({
@@ -656,23 +658,26 @@ describe("GET /api/prefectura/stations handler", () => {
       origin: ALLOWED_ORIGINS[0],
     });
 
+    // Act
     const response = await handler(request);
 
+    // Assert
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe("GET");
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
   test("echoes Access-Control-Allow-Origin for both production origins", async () => {
+    // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
     const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
     const handler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "gru1" });
 
+    // Act & Assert
     expect([...ALLOWED_ORIGINS]).toEqual([
       "https://riometrics.vercel.app",
       "https://riometrics.ar",
     ]);
-
     for (const origin of ALLOWED_ORIGINS) {
       const response = await handler(buildPrefecturaStationsRequest({ origin }));
       expect(response.status).toBe(200);
@@ -681,6 +686,7 @@ describe("GET /api/prefectura/stations handler", () => {
   });
 
   test("rejects a streamed body over the size cap without parsing it", async () => {
+    // Arrange
     const lyingContentLengthBytes = 100;
     const { stream, wasCancelled } = buildOversizedStream(1024 * 1024);
     const mockFetch: FetchLike = async () =>
@@ -693,9 +699,11 @@ describe("GET /api/prefectura/stations handler", () => {
       });
     const handler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "gru1" });
 
+    // Act
     const response = await handler(buildPrefecturaStationsRequest());
     const body = (await response.json()) as ErrorPayload;
 
+    // Assert
     expect(lyingContentLengthBytes).toBeLessThan(PREFECTURA_MAX_BYTES);
     expect(response.status).toBe(502);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -747,20 +755,3 @@ describe("GET /api/prefectura/stations handler", () => {
     expect(body).toEqual({ error: ERROR_MESSAGE_BAD_GATEWAY });
   });
 });
-
-function buildOversizedStream(chunkBytes: number): {
-  stream: ReadableStream<Uint8Array>;
-  wasCancelled: () => boolean;
-} {
-  let cancelled = false;
-  const chunk = new Uint8Array(chunkBytes);
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      controller.enqueue(chunk);
-    },
-    cancel() {
-      cancelled = true;
-    },
-  });
-  return { stream, wasCancelled: () => cancelled };
-}

@@ -331,9 +331,11 @@ describe("parsePrefecturaStationsHtml", () => {
   });
 
   test("throws PrefecturaParseError when the table has more rows than the cap", () => {
+    // Arrange
     const row = "<tr><td>x</td></tr>";
     const overCap = buildHtmlDocument(row.repeat(PREFECTURA_STATIONS_MAX_ROWS + 1));
 
+    // Act & Assert
     expect(() => parsePrefecturaStationsHtml(overCap)).toThrow(PrefecturaParseError);
     expect(() => parsePrefecturaStationsHtml(overCap)).toThrow(
       `Prefectura table exceeds ${PREFECTURA_STATIONS_MAX_ROWS} rows`,

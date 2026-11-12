@@ -8,7 +8,7 @@ import {
   PREFECTURA_MAX_BYTES,
   SOURCE_ATTRIBUTION,
 } from "./constants.js";
-import { buildHtmlDocument, buildPasoRowHtml } from "./test/builders.js";
+import { buildHtmlDocument, buildOversizedStream, buildPasoRowHtml } from "./test/builders.js";
 import type { ErrorPayload, FetchLike, PrefecturaReading } from "./types.js";
 
 const ALLOWED_ORIGIN = "https://riometrics.vercel.app";
@@ -48,23 +48,6 @@ function buildHtmlResponse(
 
 function buildOkHtml(): string {
   return buildHtmlDocument(buildPasoRowHtml());
-}
-
-function buildOversizedStream(chunkBytes: number): {
-  stream: ReadableStream<Uint8Array>;
-  wasCancelled: () => boolean;
-} {
-  let cancelled = false;
-  const chunk = new Uint8Array(chunkBytes);
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      controller.enqueue(chunk);
-    },
-    cancel() {
-      cancelled = true;
-    },
-  });
-  return { stream, wasCancelled: () => cancelled };
 }
 
 afterEach(() => {
