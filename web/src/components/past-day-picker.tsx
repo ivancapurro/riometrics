@@ -34,7 +34,6 @@ type PastDayPickerProps = {
 };
 
 type CalendarProps = {
-  day: string | null;
   pending: string | null;
   window: PastDayWindow;
   onPick: (day: string) => void;
@@ -56,14 +55,13 @@ type DayCellProps = {
 
 export function PastDayPicker({ day, window, onDay }: PastDayPickerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const calendar = useCalendarSession();
+  const calendar = useCalendarSession(day);
   useDismissWhenOpen(calendar.open, rootRef, calendar.close);
   return (
     <div className="river-past-day-picker" ref={rootRef}>
       <DateButton day={day} open={calendar.open} onToggle={calendar.toggle} />
       {calendar.open ? (
         <DayCalendar
-          day={calendar.pending ?? day}
           pending={calendar.pending}
           window={window}
           onPick={(value) => calendar.hold(choosePastDay(value, calendar.pending, window))}
@@ -74,7 +72,7 @@ export function PastDayPicker({ day, window, onDay }: PastDayPickerProps) {
   );
 }
 
-function useCalendarSession(): {
+function useCalendarSession(appliedDay: string | null): {
   open: boolean;
   pending: string | null;
   toggle: () => void;
@@ -88,9 +86,14 @@ function useCalendarSession(): {
     setPending(null);
   }, []);
   const toggle = useCallback(() => {
-    setOpen((current) => !current);
-    setPending(null);
-  }, []);
+    if (open) {
+      setOpen(false);
+      setPending(null);
+      return;
+    }
+    setPending(appliedDay);
+    setOpen(true);
+  }, [appliedDay, open]);
   return { open, pending, toggle, close, hold: setPending };
 }
 
@@ -172,7 +175,7 @@ function dateButtonLabel(day: string | null): string {
 
 function DayCalendar(props: CalendarProps) {
   const popupRef = useRef<HTMLDivElement>(null);
-  const [month, setMonth] = useState(props.day ?? props.window.max);
+  const [month, setMonth] = useState(props.pending ?? props.window.max);
   useScrollPopupIntoView(popupRef);
   return (
     <div

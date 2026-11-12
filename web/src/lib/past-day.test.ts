@@ -13,10 +13,10 @@ import type { SeriesReading } from "./types";
 
 const NBSP = NUMBER_UNIT_SEPARATOR;
 const MINUS = "\u2212";
-const WEEK: PastDayWindow = { min: "2026-11-02", max: "2026-11-09" };
+const WINDOW: PastDayWindow = { min: "2026-11-02", max: "2026-11-09" };
 
 describe("past day window in ART", () => {
-  test("spans today and the seven days before it", () => {
+  test("spans today and the thirty days before it", () => {
     expect(pastDayWindow(new Date("2026-11-09T18:00:00.000Z"))).toEqual({
       min: "2026-10-10",
       max: "2026-11-09",
@@ -70,10 +70,10 @@ describe("past day window in ART", () => {
 
 describe("steps of one day", () => {
   test("moves one day and stops at the ends of the window", () => {
-    expect(adjacentPastDay("2026-11-02", "previous", WEEK)).toBeNull();
-    expect(adjacentPastDay("2026-11-02", "next", WEEK)).toBe("2026-11-03");
-    expect(adjacentPastDay("2026-11-09", "next", WEEK)).toBeNull();
-    expect(adjacentPastDay("2026-11-09", "previous", WEEK)).toBe("2026-11-08");
+    expect(adjacentPastDay("2026-11-02", "previous", WINDOW)).toBeNull();
+    expect(adjacentPastDay("2026-11-02", "next", WINDOW)).toBe("2026-11-03");
+    expect(adjacentPastDay("2026-11-09", "next", WINDOW)).toBeNull();
+    expect(adjacentPastDay("2026-11-09", "previous", WINDOW)).toBe("2026-11-08");
   });
 
   test("crosses a month without skipping a day", () => {
@@ -86,14 +86,14 @@ describe("steps of one day", () => {
 
 describe("choosing a day", () => {
   test("accepts a day inside the window and ignores one outside it", () => {
-    expect(choosePastDay("2026-11-02", null, WEEK)).toBe("2026-11-02");
-    expect(choosePastDay("2026-11-01", "2026-11-04", WEEK)).toBe("2026-11-04");
-    expect(choosePastDay("2026-11-10", "2026-11-04", WEEK)).toBe("2026-11-04");
-    expect(choosePastDay("2026-11-31", "2026-11-04", WEEK)).toBe("2026-11-04");
+    expect(choosePastDay("2026-11-02", null, WINDOW)).toBe("2026-11-02");
+    expect(choosePastDay("2026-11-01", "2026-11-04", WINDOW)).toBe("2026-11-04");
+    expect(choosePastDay("2026-11-10", "2026-11-04", WINDOW)).toBe("2026-11-04");
+    expect(choosePastDay("2026-11-31", "2026-11-04", WINDOW)).toBe("2026-11-04");
   });
 
   test("an empty value clears the day", () => {
-    expect(choosePastDay("", "2026-11-04", WEEK)).toBeNull();
+    expect(choosePastDay("", "2026-11-04", WINDOW)).toBeNull();
   });
 });
 

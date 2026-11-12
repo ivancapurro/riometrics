@@ -39,7 +39,7 @@ const NBSP = NUMBER_UNIT_SEPARATOR;
 const now = () => NOW;
 const CITY = cityFactory();
 
-const WEEK_VALUES = [
+const RANGE_VALUES = [
   { timestart: "2026-10-09T03:00:00.000Z", valorText: "3.00" },
   { timestart: "2026-10-10T03:00:00.000Z", valorText: "3.10" },
   { timestart: "2026-11-01T03:00:00.000Z", valorText: "3.78" },
@@ -48,22 +48,22 @@ const WEEK_VALUES = [
   { timestart: "2026-11-07T03:00:00.000Z", valorText: "3.53" },
   { timestart: "2026-11-09T03:00:00.000Z", valorText: "3.65" },
 ] as const;
-const WEEK_POINTS = WEEK_VALUES.map((point) => rawObservation(point));
+const RANGE_POINTS = RANGE_VALUES.map((point) => rawObservation(point));
 const NOV_8_POINT = rawObservation({ timestart: "2026-11-08T03:00:00.000Z", valorText: "3.70" });
-const WEEK = rawSeries(WEEK_POINTS);
-const WEEK_WITH_NOV_8 = rawSeries([...WEEK_POINTS, NOV_8_POINT]);
+const RANGE = rawSeries(RANGE_POINTS);
+const RANGE_WITH_NOV_8 = rawSeries([...RANGE_POINTS, NOV_8_POINT]);
 
-function weekSeries(seriesId: number): string {
-  return rawSeries(WEEK_VALUES.map((point) => rawObservation({ ...point, seriesId })));
+function rangeSeries(seriesId: number): string {
+  return rawSeries(RANGE_VALUES.map((point) => rawObservation({ ...point, seriesId })));
 }
 
 afterEach(() => {
   cleanup();
 });
 
-test("the day starts empty, inside the last seven ART days, with the arrows disabled", async () => {
+test("the day starts empty, inside the last thirty ART days, with the arrows disabled", async () => {
   const requested: string[] = [];
-  renderDay(recordFetch(requested, WEEK));
+  renderDay(recordFetch(requested, RANGE));
 
   const field = dateField();
   await waitFor(() => {
@@ -84,7 +84,7 @@ test("the day starts empty, inside the last seven ART days, with the arrows disa
 });
 
 test("the date control says Elegir fecha, is named by its label, and opens the calendar", () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
 
   const field = dateField();
   expect(field.textContent).toBe("Elegir fecha");
@@ -98,10 +98,9 @@ test("the date control says Elegir fecha, is named by its label, and opens the c
 });
 
 test("the picker shows dd/mm/yyyy and compares against the previous day", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   pickCalendarDay(DAY_WITH_HEIGHT);
 
-  const card = screen.getByTestId("past-day");
   expect(dateField().textContent).toBe("02/11/2026");
   expect((await screen.findByTestId("past-day-date-line")).textContent).toBe(
     "lunes 02/11/2026 · lectura de la mañana",
@@ -110,14 +109,15 @@ test("the picker shows dd/mm/yyyy and compares against the previous day", async 
   expect(screen.getByTestId("past-day-comparison").textContent).toBe(
     `+0,22${NBSP}m respecto del 01/11`,
   );
-  expect(document.body.textContent).not.toContain("Altura del");
-  expect(card.textContent).not.toContain("Medido el");
-  expect(card.textContent).not.toContain("Alerta");
-  expect(card.querySelector("[data-testid='river-status']")).toBeNull();
+  const section = heightSection();
+  expect(section.textContent).not.toContain("Altura del");
+  expect(section.textContent).not.toContain("Medido el");
+  expect(section.querySelector("[data-testid='river-status']")).toBeNull();
+  expect(section.querySelector("[data-testid='river-band']")).toBeNull();
 });
 
 test("the oldest selectable day shows its comparison against the day before", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   pickCalendarDay(WINDOW_MIN);
 
   expect(dateField().textContent).toBe("10/10/2026");
@@ -134,7 +134,7 @@ test("opening the calendar scrolls it into view", () => {
     .spyOn(HTMLElement.prototype, "scrollIntoView")
     .mockImplementation(() => undefined);
   try {
-    renderDay(readingFetch(WEEK));
+    renderDay(readingFetch(RANGE));
     fireEvent.click(dateField());
     const popup = screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL });
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
@@ -145,7 +145,7 @@ test("opening the calendar scrolls it into view", () => {
 });
 
 test("Escape closes the calendar", () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   fireEvent.click(dateField());
 
   expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
@@ -154,7 +154,7 @@ test("Escape closes the calendar", () => {
 });
 
 test("a pointer outside the picker closes the calendar", () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   fireEvent.click(dateField());
 
   expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
@@ -162,8 +162,8 @@ test("a pointer outside the picker closes the calendar", () => {
   expect(screen.queryByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).toBeNull();
 });
 
-test("days outside the week window cannot be chosen", () => {
-  renderDay(readingFetch(WEEK));
+test("days outside the thirty-day window cannot be chosen", () => {
+  renderDay(readingFetch(RANGE));
   fireEvent.click(dateField());
 
   expect(calendarDay("2026-11-10").disabled).toBe(true);
@@ -176,7 +176,7 @@ test("days outside the week window cannot be chosen", () => {
 });
 
 test("the arrows move one day and a day without a reading says so", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   pickCalendarDay(DAY_WITH_HEIGHT);
   await shownHeight(`4,00${NBSP}m`);
 
@@ -209,7 +209,7 @@ test("a day picked while INA is still answering does not say the day is missing"
   expect(screen.queryByTestId("past-day-date-line")).toBeNull();
 
   await act(async () => {
-    pending.resolve(new Response(WEEK, { status: 200 }));
+    pending.resolve(new Response(RANGE, { status: 200 }));
     await flushPendingWork();
   });
 
@@ -218,7 +218,7 @@ test("a day picked while INA is still answering does not say the day is missing"
 });
 
 test("picking another day replaces the previous height and comparison", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   pickCalendarDay(DAY_WITH_HEIGHT);
   await screen.findByTestId("past-day-comparison");
 
@@ -236,7 +236,7 @@ test("picking another day replaces the previous height and comparison", async ()
 });
 
 test("a day without a reading does not keep the height of the day picked before", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   pickCalendarDay(DAY_WITH_HEIGHT);
   await shownHeight(`4,00${NBSP}m`);
 
@@ -255,7 +255,7 @@ test("a failed INA read does not call the day empty, and Reintentar reads it aga
     if (calls === 2) {
       return new Response("no", { status: 500 });
     }
-    return new Response(WEEK, { status: 200 });
+    return new Response(RANGE, { status: 200 });
   };
   renderDay(fetch);
   pickCalendarDay("2026-11-07");
@@ -273,7 +273,7 @@ test("a failed INA read does not call the day empty, and Reintentar reads it aga
 
 test("each picked day asks INA again", async () => {
   const requested: string[] = [];
-  renderDay(recordFetch(requested, WEEK));
+  renderDay(recordFetch(requested, RANGE));
   await waitFor(() => {
     expect(requested).toHaveLength(1);
   });
@@ -289,7 +289,7 @@ test("each picked day asks INA again", async () => {
 test("a day published after the first load shows its reading when picked again", async () => {
   let published = false;
   const fetch: FetchLike = async () =>
-    new Response(published ? WEEK_WITH_NOV_8 : WEEK, { status: 200 });
+    new Response(published ? RANGE_WITH_NOV_8 : RANGE, { status: 200 });
   renderDay(fetch);
   pickCalendarDay("2026-11-08");
   expect((await shownHeight(PAST_DAY_MISSING_TEXT)).textContent).toBe(PAST_DAY_MISSING_TEXT);
@@ -310,7 +310,7 @@ test("a slow answer for an earlier pick does not replace the newer pick", async 
   let calls = 0;
   const fetch: FetchLike = async () => {
     calls += 1;
-    return calls === 2 ? slow.promise : new Response(WEEK_WITH_NOV_8, { status: 200 });
+    return calls === 2 ? slow.promise : new Response(RANGE_WITH_NOV_8, { status: 200 });
   };
   renderDay(fetch);
   pickCalendarDay("2026-11-08");
@@ -318,7 +318,7 @@ test("a slow answer for an earlier pick does not replace the newer pick", async 
   expect((await shownHeight(`3,53${NBSP}m`)).textContent).toBe(`3,53${NBSP}m`);
 
   await act(async () => {
-    slow.resolve(new Response(WEEK_WITH_NOV_8, { status: 200 }));
+    slow.resolve(new Response(RANGE_WITH_NOV_8, { status: 200 }));
     await flushPendingWork();
   });
 
@@ -328,7 +328,7 @@ test("a slow answer for an earlier pick does not replace the newer pick", async 
 });
 
 test("Elegir applies the picked day to the headline and leaves it unchanged until then", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   const before = screen.getByTestId("river-height").textContent;
 
   fireEvent.click(dateField());
@@ -353,7 +353,7 @@ test("Elegir applies the picked day to the headline and leaves it unchanged unti
 });
 
 test("a day without a reading puts Sin dato in the headline and never a zero or a neighbour", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   pickCalendarDay("2026-11-03");
 
   const height = await shownHeight(PAST_DAY_MISSING_TEXT);
@@ -369,7 +369,7 @@ test("a day without a reading puts Sin dato in the headline and never a zero or 
 });
 
 test("a past day hides the range and the alerts", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   const section = heightSection();
   expect(section.querySelector("[data-testid='river-band']")).not.toBeNull();
   expect(section.querySelector("[data-testid='river-status']")).not.toBeNull();
@@ -384,7 +384,7 @@ test("a past day hides the range and the alerts", async () => {
 });
 
 test("a past day hides the morning reading and the trend", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   const section = heightSection();
   expect(section.querySelector(".river-morning")).not.toBeNull();
   expect(screen.getByTestId("river-trend")).not.toBeNull();
@@ -398,7 +398,7 @@ test("a past day hides the morning reading and the trend", async () => {
 
 test("at 23:59 ART the calendar includes today and the day 30 days back, not tomorrow", () => {
   const clock = () => new Date("2026-11-10T02:59:00.000Z");
-  renderDay(readingFetch(WEEK), { now: clock });
+  renderDay(readingFetch(RANGE), { now: clock });
   fireEvent.click(dateField());
 
   expect(calendarDay(WINDOW_MAX).disabled).toBe(false);
@@ -410,7 +410,7 @@ test("at 23:59 ART the calendar includes today and the day 30 days back, not tom
 
 test("at 00:00 ART the calendar rolls to the new ART day", () => {
   const clock = () => new Date("2026-11-10T03:00:00.000Z");
-  renderDay(readingFetch(WEEK), { now: clock });
+  renderDay(readingFetch(RANGE), { now: clock });
   fireEvent.click(dateField());
 
   expect(calendarDay("2026-11-10").disabled).toBe(false);
@@ -422,7 +422,7 @@ test("at 00:00 ART the calendar rolls to the new ART day", () => {
 
 test("at 21:00 ART, when UTC is already the next day, the calendar still uses the ART date", () => {
   const clock = () => new Date("2026-11-10T00:00:00.000Z");
-  renderDay(readingFetch(WEEK), { now: clock });
+  renderDay(readingFetch(RANGE), { now: clock });
   fireEvent.click(dateField());
 
   expect(calendarDay(WINDOW_MAX).disabled).toBe(false);
@@ -434,7 +434,7 @@ test("at 21:00 ART, when UTC is already the next day, the calendar still uses th
 
 test.each(CITIES)("applying a past day shows that day's height for $name", async (city) => {
   const requested: string[] = [];
-  renderDay(recordFetch(requested, weekSeries(city.seriesId)), { city });
+  renderDay(recordFetch(requested, rangeSeries(city.seriesId)), { city });
   pickCalendarDay(DAY_WITH_HEIGHT);
 
   expect((await shownHeight(`4,00${NBSP}m`)).textContent).toBe(`4,00${NBSP}m`);
@@ -444,8 +444,19 @@ test.each(CITIES)("applying a past day shows that day's height for $name", async
   expect(requested.some((url) => url.includes(`/series/${city.seriesId}/`))).toBe(true);
 });
 
+test("reopening the calendar highlights the applied day", async () => {
+  renderDay(readingFetch(RANGE));
+  pickCalendarDay(DAY_WITH_HEIGHT);
+  await shownHeight(`4,00${NBSP}m`);
+
+  fireEvent.click(dateField());
+
+  expect(calendarDay(DAY_WITH_HEIGHT).getAttribute("aria-pressed")).toBe("true");
+  expect(calendarDay(DAY_WITH_HEIGHT).getAttribute("data-selected")).toBe("true");
+});
+
 test("Volver a hoy restores the headline, the range and the alerts", async () => {
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   const section = heightSection();
   const before = section.innerHTML;
 
@@ -473,7 +484,7 @@ test("the day calendar and the date line stay within a 360 px width", () => {
   expect(ruleBody(css, ".retry-button")).toContain("min-height: var(--touch-target)");
   expect(ruleBody(css, ".river-past-day-apply,\n.river-past-return")).toContain("max-width: 100%");
 
-  renderDay(readingFetch(WEEK));
+  renderDay(readingFetch(RANGE));
   fireEvent.click(dateField());
   const dialog = screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL });
   expect(dialog.contains(applyButton())).toBe(true);

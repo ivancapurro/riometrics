@@ -3,7 +3,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import type { PastDayPresentation } from "../lib/past-day";
-import { buildRiverPageView, loadingPageView } from "../lib/river-page-view";
+import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
 import type { ReadingPageView, RiverPageView } from "../lib/types";
 import { msAfterMorning, pageInput, reading, requireCity } from "../test/builders";
@@ -130,6 +130,25 @@ test("a past day hides today's stale warning and Volver a hoy restores it", () =
 
   expect(screen.getByTestId("stale-warning").textContent).toBe(warning);
   expect(screen.getByTestId("river-height").textContent).toContain("6,50");
+});
+
+test("an empty or unavailable live view still shows the selected past day", () => {
+  const empty = buildRiverPageView(
+    pageInput({
+      reading: null,
+      levels: requireCity("barranqueras").levels,
+    }),
+  );
+  const { rerender } = render(statusPage(empty, PAST_DAY));
+
+  expect(screen.getByTestId("river-height").textContent).toBe(PAST_DAY.headline);
+  expect(screen.getByTestId("past-day-date-line").textContent).toBe(PAST_DAY.dateLine);
+  expect(screen.queryByTestId("empty-readings")).toBeNull();
+
+  rerender(statusPage(unavailablePageView(), PAST_DAY));
+
+  expect(screen.getByTestId("river-height").textContent).toBe(PAST_DAY.headline);
+  expect(screen.queryByTestId("ina-unavailable")).toBeNull();
 });
 
 test("a live reload keeps the past-day headline instead of the loading message", () => {
