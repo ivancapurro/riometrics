@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
+import { shiftCalendarDate } from "../lib/calendar-date";
 import {
   PAST_DAY_DATE_LABEL,
   PAST_DAY_ERROR_TEXT,
@@ -126,14 +127,32 @@ function StepButton({ step, ...controls }: DayControlProps & { step: PastDayStep
 }
 
 function stepDisabled(day: string | null, step: PastDayStep, window: PastDayWindow): boolean {
-  return day === null || adjacentPastDay(day, step, window) === null;
+  if (day === null) {
+    return step === "next" || yesterday(window) === null;
+  }
+  return adjacentPastDay(day, step, window) === null;
 }
 
 function moveDay(day: string | null, step: PastDayStep, window: PastDayWindow): string | null {
   if (day === null) {
+    return step === "previous" ? yesterday(window) : null;
+  }
+  const next = adjacentPastDay(day, step, window);
+  if (next === null) {
+    return day;
+  }
+  if (next === window.max) {
     return null;
   }
-  return adjacentPastDay(day, step, window) ?? day;
+  return next;
+}
+
+function yesterday(window: PastDayWindow): string | null {
+  const day = shiftCalendarDate(window.max, -1);
+  if (day < window.min) {
+    return null;
+  }
+  return day;
 }
 
 function PastDayBody(props: { day: string | null; panel: PastDayPanel; onRetry: () => void }) {

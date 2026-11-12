@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { cleanup, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test } from "vitest";
 import type { PastDayPresentation } from "../lib/past-day";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
@@ -132,6 +133,21 @@ test("a past day hides today's stale warning and Volver a hoy restores it", () =
   expect(screen.getByTestId("river-height").textContent).toContain("6,50");
 });
 
+test("a past day hides the Prefectura line and Volver a hoy brings it back", () => {
+  const view = freshReading();
+  const { rerender } = render(statusPage(view, null, prefecturaLine()));
+
+  expect(screen.getByTestId("prefectura-line").textContent).toBe("Prefectura: sin dato");
+
+  rerender(statusPage(view, PAST_DAY, prefecturaLine()));
+
+  expect(screen.queryByTestId("prefectura-line")).toBeNull();
+
+  rerender(statusPage(view, null, prefecturaLine()));
+
+  expect(screen.getByTestId("prefectura-line").textContent).toBe("Prefectura: sin dato");
+});
+
 test("an empty or unavailable live view still shows the selected past day", () => {
   const empty = buildRiverPageView(
     pageInput({
@@ -169,15 +185,21 @@ test("a live reload keeps the past-day headline instead of the loading message",
   expect(screen.queryByTestId("past-day-date-line")).toBeNull();
 });
 
-function statusPage(view: RiverPageView, past: PastDayPresentation | null) {
+function statusPage(view: RiverPageView, past: PastDayPresentation | null, children?: ReactNode) {
   return (
     <RiverStatusPage
       view={view}
       onRetry={() => undefined}
       past={past}
       onReturnToday={() => undefined}
-    />
+    >
+      {children}
+    </RiverStatusPage>
   );
+}
+
+function prefecturaLine() {
+  return <p data-testid="prefectura-line">Prefectura: sin dato</p>;
 }
 
 function freshReading(): ReadingPageView {

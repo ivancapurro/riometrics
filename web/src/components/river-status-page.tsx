@@ -23,7 +23,7 @@ export function RiverStatusPage(props: RiverStatusPageProps) {
   return (
     <section id="lectura-actual" className="river">
       {renderView(props)}
-      {props.children}
+      {props.past == null ? props.children : null}
     </section>
   );
 }

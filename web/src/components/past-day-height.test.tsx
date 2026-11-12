@@ -61,7 +61,7 @@ afterEach(() => {
   cleanup();
 });
 
-test("the day starts empty, inside the last thirty ART days, with the arrows disabled", async () => {
+test("the day starts empty, inside the last thirty ART days, with the next arrow disabled", async () => {
   const requested: string[] = [];
   renderDay(recordFetch(requested, RANGE));
 
@@ -76,7 +76,7 @@ test("the day starts empty, inside the last thirty ART days, with the arrows dis
   expect(url.pathname).toBe(SERIES_PATH);
   expect(url.searchParams.get("timestart")).toBe(FETCH_START);
   expect(url.searchParams.get("timeend")).toBe(WINDOW_MAX);
-  expect(previousButton().disabled).toBe(true);
+  expect(previousButton().disabled).toBe(false);
   expect(nextButton().disabled).toBe(true);
   expect(screen.queryByTestId("past-day-height")).toBeNull();
   expect(screen.queryByTestId("past-day-missing")).toBeNull();
@@ -442,6 +442,26 @@ test.each(CITIES)("applying a past day shows that day's height for $name", async
     "lunes 02/11/2026 · lectura de la mañana",
   );
   expect(requested.some((url) => url.includes(`/series/${city.seriesId}/`))).toBe(true);
+});
+
+test("from today the previous arrow goes to yesterday and the next arrow stays disabled", async () => {
+  renderDay(readingFetch(RANGE));
+  const today = screen.getByTestId("river-height").textContent ?? "";
+  expect(previousButton().disabled).toBe(false);
+  expect(nextButton().disabled).toBe(true);
+
+  fireEvent.click(previousButton());
+
+  expect(dateField().textContent).toBe("08/11/2026");
+  expect((await shownHeight(PAST_DAY_MISSING_TEXT)).textContent).toBe(PAST_DAY_MISSING_TEXT);
+  expect(nextButton().disabled).toBe(false);
+
+  fireEvent.click(nextButton());
+
+  expect(dateField().textContent).toBe(PAST_DAY_DATE_PLACEHOLDER);
+  expect((await shownHeight(today)).textContent).toBe(today);
+  expect(nextButton().disabled).toBe(true);
+  expect(previousButton().disabled).toBe(false);
 });
 
 test("reopening the calendar highlights the applied day", async () => {
