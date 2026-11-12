@@ -28,7 +28,22 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 export const INA_ORIGIN = "https://alerta.ina.gob.ar";
 export const OPEN_METEO_ORIGIN = "https://api.open-meteo.com";
 export const PREFECTURA_API_ORIGIN = "https://riometrics-server.vercel.app";
-export const PREFECTURA_API_PATH = "/api/prefectura";
+export const PREFECTURA_API_PATH = "/api/prefectura/stations";
+export const PREFECTURA_STATION_IDS: Readonly<Record<string, string>> = {
+  "paso-de-la-patria": "120",
+  corrientes: "130",
+  barranqueras: "140",
+  goya: "170",
+  parana: "230",
+  "santa-fe": "240",
+  rosario: "280",
+  formosa: "510",
+  "santo-tome": "570",
+  "paso-de-los-libres": "610",
+  concordia: "700",
+  "concepcion-del-uruguay": "720",
+  gualeguaychu: "740",
+};
 export const PREFECTURA_TIMEOUT_SECONDS = 8;
 export const PREFECTURA_TIMEOUT_MS = PREFECTURA_TIMEOUT_SECONDS * MS_PER_SECOND;
 export const PREFECTURA_STALE_AFTER_HOURS = 34;

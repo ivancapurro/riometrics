@@ -3,11 +3,16 @@
 import { useEffect, useState } from "react";
 
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
-import { DEFAULT_CITY_SLUG } from "../lib/constants";
 import { type PrefecturaLoadResult, runPrefecturaLoad } from "../lib/load-prefectura";
+import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City, FetchLike } from "../lib/types";
 
 type PrefecturaPanel = PrefecturaLoadResult | { kind: "loading" };
+
+type PrefecturaState = {
+  citySlug: string;
+  panel: PrefecturaPanel;
+};
 
 type PrefecturaBindings = {
   city: City;
@@ -24,17 +29,22 @@ export type RiverPrefecturaProps = {
 };
 
 export function RiverPrefectura(props: RiverPrefecturaProps) {
-  const panel = usePrefecturaLoad({
+  const state = usePrefecturaLoad({
     city: props.city,
     fetch: props.fetch ?? browserFetch,
     now: props.now ?? defaultNow,
     timeoutMs: props.timeoutMs,
   });
 
-  if (props.city.slug !== DEFAULT_CITY_SLUG) {
+  if (!isPrefecturaAllowlistedCity(props.city.slug)) {
     return null;
   }
 
+  if (state.citySlug !== props.city.slug) {
+    return null;
+  }
+
+  const { panel } = state;
   if (panel.kind !== "ready" && panel.kind !== "unavailable") {
     return null;
   }
@@ -46,20 +56,21 @@ export function RiverPrefectura(props: RiverPrefecturaProps) {
   );
 }
 
-function usePrefecturaLoad(bindings: PrefecturaBindings): PrefecturaPanel {
+function usePrefecturaLoad(bindings: PrefecturaBindings): PrefecturaState {
   const { city, fetch, now, timeoutMs } = bindings;
-  const isTargetCity = city.slug === DEFAULT_CITY_SLUG;
-  const [panel, setPanel] = useState<PrefecturaPanel>(() =>
-    isTargetCity ? { kind: "loading" } : { kind: "none" },
-  );
+  const isAllowlisted = isPrefecturaAllowlistedCity(city.slug);
+  const [state, setState] = useState<PrefecturaState>(() => ({
+    citySlug: city.slug,
+    panel: isAllowlisted ? { kind: "loading" } : { kind: "none" },
+  }));
 
   useEffect(() => {
-    if (!isTargetCity) {
-      setPanel({ kind: "none" });
+    if (!isPrefecturaAllowlistedCity(city.slug)) {
+      setState({ citySlug: city.slug, panel: { kind: "none" } });
       return;
     }
     const controller = new AbortController();
-    setPanel({ kind: "loading" });
+    setState({ citySlug: city.slug, panel: { kind: "loading" } });
     // React effects cannot be async. runPrefecturaLoad settles every rejection itself.
     void runPrefecturaLoad({
       city,
@@ -67,12 +78,14 @@ function usePrefecturaLoad(bindings: PrefecturaBindings): PrefecturaPanel {
       now,
       timeoutMs,
       signal: controller.signal,
-      onView: setPanel,
+      onView: (panel) => {
+        setState({ citySlug: city.slug, panel });
+      },
     });
     return () => {
       controller.abort();
     };
-  }, [city, fetch, isTargetCity, now, timeoutMs]);
+  }, [city, fetch, now, timeoutMs]);
 
-  return panel;
+  return state;
 }

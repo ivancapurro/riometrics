@@ -4,12 +4,18 @@ import {
   HEIGHT_MIN_METERS,
   HISTORIC_STATION_ID,
   PORT_NAME,
+  PREFECTURA_STATION_ALLOWLIST,
   RIVER_NAME,
   SOURCE_ATTRIBUTION,
   SPANISH_MONTH_MAP,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
-import type { PrefecturaReading } from "./types.js";
+import type {
+  PrefecturaReading,
+  PrefecturaStationReading,
+  PrefecturaStationSpec,
+  PrefecturaStationsResponse,
+} from "./types.js";
 
 type DateTimeComponents = {
   year: number;
@@ -19,7 +25,14 @@ type DateTimeComponents = {
   minute: number;
 };
 
-function isPasoRow(rowHtml: string): boolean {
+const PASO_SPEC: PrefecturaStationSpec = {
+  slug: "paso-de-la-patria",
+  port: PORT_NAME,
+  river: RIVER_NAME,
+  prefecturaId: HISTORIC_STATION_ID,
+};
+
+function matchesStationRow(rowHtml: string, spec: PrefecturaStationSpec): boolean {
   const portMatch = rowHtml.match(/<th[^>]*data-label="Puerto:"[^>]*>([\s\S]*?)<\/th>/i);
   const riverMatch = rowHtml.match(/<td[^>]*data-label="Río:"[^>]*>([\s\S]*?)<\/td>/i);
   const historicMatch = rowHtml.match(/<a\b[^>]*href="([^"]*)"/i);
@@ -31,9 +44,9 @@ function isPasoRow(rowHtml: string): boolean {
   const portText = portMatch[1].trim();
   const riverText = riverMatch[1].trim();
   const href = historicMatch[1];
-  const hasStationId = new RegExp(`[?&]id=${HISTORIC_STATION_ID}(?:\\D|$)`).test(href);
+  const hasStationId = new RegExp(`[?&]id=${spec.prefecturaId}(?:\\D|$)`).test(href);
 
-  return portText === PORT_NAME && riverText === RIVER_NAME && hasStationId;
+  return portText === spec.port && riverText === spec.river && hasStationId;
 }
 
 function findPasoRow(html: string): string {
@@ -42,7 +55,7 @@ function findPasoRow(html: string): string {
 
   for (const match of html.matchAll(rowRegex)) {
     const rowContent = match[1];
-    if (rowContent && isPasoRow(rowContent)) {
+    if (rowContent && matchesStationRow(rowContent, PASO_SPEC)) {
       matches.push(rowContent);
     }
   }
@@ -54,6 +67,45 @@ function findPasoRow(html: string): string {
   }
 
   return matches[0] as string;
+}
+
+function extractAllRows(html: string): string[] {
+  const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+  const rows: string[] = [];
+  for (const match of html.matchAll(rowRegex)) {
+    if (match[1]) {
+      rows.push(match[1]);
+    }
+  }
+  return rows;
+}
+
+function parseStationRow(
+  rows: readonly string[],
+  spec: PrefecturaStationSpec,
+): PrefecturaStationReading | null {
+  const matching = rows.filter((row) => matchesStationRow(row, spec));
+  if (matching.length !== 1) {
+    return null;
+  }
+  const rowHtml = matching[0];
+  if (!rowHtml) {
+    return null;
+  }
+  try {
+    const height_m = extractRowHeight(rowHtml);
+    const observed_at_art = extractRowObservedAt(rowHtml);
+    return {
+      height_m,
+      observed_at_art,
+      prefectura_id: spec.prefecturaId,
+    };
+  } catch (error) {
+    if (error instanceof PrefecturaParseError) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 function extractRowHeight(rowHtml: string): number {
@@ -139,6 +191,27 @@ export function parsePrefecturaHtml(html: string): PrefecturaReading {
   return {
     height_m,
     observed_at_art,
+    source: SOURCE_ATTRIBUTION,
+  };
+}
+
+export function parsePrefecturaStationsHtml(html: string): PrefecturaStationsResponse {
+  const rows = extractAllRows(html);
+  const stations: Record<string, PrefecturaStationReading> = {};
+
+  for (const spec of Object.values(PREFECTURA_STATION_ALLOWLIST)) {
+    const reading = parseStationRow(rows, spec);
+    if (reading) {
+      stations[spec.slug] = reading;
+    }
+  }
+
+  if (Object.keys(stations).length === 0) {
+    throw new PrefecturaParseError("No valid allowlisted stations found");
+  }
+
+  return {
+    stations,
     source: SOURCE_ATTRIBUTION,
   };
 }

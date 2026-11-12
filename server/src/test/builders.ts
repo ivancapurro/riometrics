@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 export type RowOverrides = {
   port?: string;
   river?: string;
@@ -12,7 +15,7 @@ const DEFAULT_HEIGHT = "7.09";
 const DEFAULT_DATE_TIME = "<b>09/NOV/26 - 1400</b>";
 const DEFAULT_STATION_ID = "120";
 
-export function buildPasoRowHtml(overrides: RowOverrides = {}): string {
+export function buildStationRowHtml(overrides: RowOverrides = {}): string {
   const port = overrides.port ?? DEFAULT_PORT;
   const river = overrides.river ?? DEFAULT_RIVER;
   const height = overrides.height ?? DEFAULT_HEIGHT;
@@ -30,6 +33,15 @@ export function buildPasoRowHtml(overrides: RowOverrides = {}): string {
   `;
 }
 
+export function buildPasoRowHtml(overrides: RowOverrides = {}): string {
+  return buildStationRowHtml(overrides);
+}
+
 export function buildHtmlDocument(tableContent: string): string {
   return `<!DOCTYPE html><html><body><table>${tableContent}</table></body></html>`;
+}
+
+export function loadPrefecturaAlturasFixture(): string {
+  const fixturePath = resolve(import.meta.dirname, "../fixtures/prefectura-alturas.html");
+  return readFileSync(fixturePath, "utf-8");
 }
