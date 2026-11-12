@@ -22,6 +22,7 @@ export type ComparisonFound =
 
 export type ComparisonAnchor =
   | { kind: "none" }
+  | { kind: "missing"; calendarDate: string }
   | { kind: "today"; reading: SeriesReading }
   | { kind: "last-reading"; reading: SeriesReading };
 

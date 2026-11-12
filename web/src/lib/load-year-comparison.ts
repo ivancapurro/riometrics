@@ -71,7 +71,7 @@ async function comparisonFromRecent(
   if (anchor.kind === "none") {
     return { kind: "empty" };
   }
-  const rows = await loadComparisonRows(deps, anchor.reading.calendarDate);
+  const rows = await loadComparisonRows(deps, calendarDateOf(anchor));
   return { kind: "ready", anchor, rows, live: readingOf(live) };
 }
 
@@ -148,18 +148,40 @@ function anchorForDay(input: {
 }
 
 function readingOf(anchor: ComparisonAnchor): SeriesReading | null {
-  if (anchor.kind === "none") {
-    return null;
+  switch (anchor.kind) {
+    case "none":
+    case "missing":
+      return null;
+    case "today":
+    case "last-reading":
+      return anchor.reading;
+    default: {
+      const exhaustive: never = anchor;
+      return exhaustive;
+    }
   }
-  return anchor.reading;
 }
 
 function anchorOnSelectedDay(readings: readonly SeriesReading[], day: string): ComparisonAnchor {
   const reading = readingOnDate(readings, day);
   if (reading === null) {
-    return { kind: "none" };
+    return { kind: "missing", calendarDate: day };
   }
   return { kind: "today", reading };
+}
+
+function calendarDateOf(anchor: Exclude<ComparisonAnchor, { kind: "none" }>): string {
+  switch (anchor.kind) {
+    case "today":
+    case "last-reading":
+      return anchor.reading.calendarDate;
+    case "missing":
+      return anchor.calendarDate;
+    default: {
+      const exhaustive: never = anchor;
+      return exhaustive;
+    }
+  }
 }
 
 function recentRequest(deps: YearComparisonDeps): InaRequest {

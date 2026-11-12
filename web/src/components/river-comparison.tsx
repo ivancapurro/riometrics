@@ -46,7 +46,7 @@ type ComparisonBindings = {
 };
 
 type ReadyComparison = Extract<YearComparisonResult, { kind: "ready" }>;
-type DatedAnchor = Exclude<ComparisonAnchor, { kind: "none" }>;
+type DatedAnchor = Exclude<ComparisonAnchor, { kind: "none" | "missing" }>;
 
 export type RiverComparisonProps = {
   city: City;
@@ -80,7 +80,7 @@ export function RiverComparison(props: RiverComparisonProps) {
         <h2 id="river-comparison-title" className="river-comparison-title">
           {comparisonHeading(day, artCalendarDate(now()))}
         </h2>
-        <ComparisonBody view={view} now={now} />
+        <ComparisonBody view={view} now={now} day={day} />
       </div>
       <div className="river-comparison-peaks-block">
         <PeakList ranking={peakRanking(PASO_ANNUAL_PEAKS.peaks, liveReading(view))} />
@@ -128,12 +128,12 @@ function liveReading(view: ComparisonView): SeriesReading | null {
   return view.live;
 }
 
-function ComparisonBody(props: { view: ComparisonView; now: () => Date }) {
+function ComparisonBody(props: { view: ComparisonView; now: () => Date; day: string | null }) {
   switch (props.view.kind) {
     case "loading":
       return <ComparisonLoading />;
     case "unavailable":
-      return <UnavailableToday now={props.now} />;
+      return <UnavailableToday now={props.now} day={props.day} />;
     case "empty":
       return <p data-testid="comparison-empty">{EMPTY_READINGS_TEXT}</p>;
     case "ready":
@@ -153,20 +153,48 @@ function ComparisonLoading() {
   );
 }
 
-function UnavailableToday({ now }: { now: () => Date }) {
-  const line = formatComparisonLine(formatDayMonthYear(artCalendarDate(now())), {
+function UnavailableToday({ now, day }: { now: () => Date; day: string | null }) {
+  const line = formatComparisonLine(formatDayMonthYear(day ?? artCalendarDate(now())), {
     kind: "unavailable",
   });
   return <p data-testid="comparison-today">{line}</p>;
 }
 
 function ReadyRows({ view }: { view: ReadyComparison }) {
+  switch (view.anchor.kind) {
+    case "missing":
+      return <MissingDayList calendarDate={view.anchor.calendarDate} rows={view.rows} />;
+    case "today":
+    case "last-reading":
+      return <DatedDayList anchor={view.anchor} rows={view.rows} />;
+    default: {
+      const exhaustive: never = view.anchor;
+      return exhaustive;
+    }
+  }
+}
+
+function MissingDayList(props: { calendarDate: string; rows: readonly ComparisonRow[] }) {
+  return (
+    <ul className="river-comparison-list">
+      <MissingComparisonItem
+        label={formatDayMonthYear(props.calendarDate)}
+        testId="comparison-today"
+      />
+      {props.rows.map((row) => (
+        <ComparisonItem key={row.label} row={row} />
+      ))}
+    </ul>
+  );
+}
+
+function DatedDayList(props: { anchor: DatedAnchor; rows: readonly ComparisonRow[] }) {
   return (
     <>
-      <LastReadingNotice anchor={view.anchor} />
+      <LastReadingNotice anchor={props.anchor} />
       <ul className="river-comparison-list">
-        <TodayItem anchor={view.anchor} />
-        {view.rows.map((row) => (
+        <TodayItem anchor={props.anchor} />
+        {props.rows.map((row) => (
           <ComparisonItem key={row.label} row={row} />
         ))}
       </ul>
@@ -228,9 +256,15 @@ function MeasuredComparisonItem(props: { label: string; centimeters: number }) {
   );
 }
 
-function MissingComparisonItem({ label }: { label: string }) {
+function MissingComparisonItem({
+  label,
+  testId = "comparison-row",
+}: {
+  label: string;
+  testId?: string;
+}) {
   return (
-    <li className="comparison-item comparison-item-missing" data-testid="comparison-row">
+    <li className="comparison-item comparison-item-missing" data-testid={testId}>
       <span className="comparison-date">{label}</span>
       <span className="comparison-sep" aria-hidden="true">
         {": "}
