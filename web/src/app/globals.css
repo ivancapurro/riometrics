@@ -354,6 +354,21 @@ a:focus-visible,
   font-weight: 700;
   line-height: 0.9;
   letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.river-past-date-line {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.river-past-day-apply,
+.river-past-return {
+  max-width: 100%;
 }
 
 .river-band {

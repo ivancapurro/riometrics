@@ -17,28 +17,42 @@ const WEEK: PastDayWindow = { min: "2026-11-02", max: "2026-11-09" };
 
 describe("past day window in ART", () => {
   test("spans today and the seven days before it", () => {
-    expect(pastDayWindow(new Date("2026-11-09T18:00:00.000Z"))).toEqual(WEEK);
+    expect(pastDayWindow(new Date("2026-11-09T18:00:00.000Z"))).toEqual({
+      min: "2026-10-10",
+      max: "2026-11-09",
+    });
   });
 
   test("the window rolls at midnight ART, which is 03:00 UTC", () => {
     expect(pastDayWindow(new Date("2026-11-10T02:59:00.000Z"))).toEqual({
-      min: "2026-11-02",
+      min: "2026-10-10",
       max: "2026-11-09",
     });
     expect(pastDayWindow(new Date("2026-11-10T03:00:00.000Z"))).toEqual({
-      min: "2026-11-03",
+      min: "2026-10-11",
       max: "2026-11-10",
     });
   });
 
   test("a month boundary stays on the ART calendar", () => {
     expect(pastDayWindow(new Date("2026-03-01T02:59:00.000Z"))).toEqual({
-      min: "2026-02-21",
+      min: "2026-01-29",
       max: "2026-02-28",
     });
     expect(pastDayWindow(new Date("2026-03-01T03:00:00.000Z"))).toEqual({
-      min: "2026-02-22",
+      min: "2026-01-30",
       max: "2026-03-01",
+    });
+  });
+
+  test("the selectable range is today and the thirty days before it, on the ART clock", () => {
+    expect(pastDayWindow(new Date("2026-11-12T02:59:00.000Z"))).toEqual({
+      min: "2026-10-12",
+      max: "2026-11-11",
+    });
+    expect(pastDayWindow(new Date("2026-11-12T03:00:00.000Z"))).toEqual({
+      min: "2026-10-13",
+      max: "2026-11-12",
     });
   });
 });
@@ -85,10 +99,12 @@ describe("the height of a past day", () => {
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 02/11 (lectura de la mañana): 4,00${NBSP}m`,
+      headline: `4,00${NBSP}m`,
+      dateLine: "lunes 02/11/2026 · lectura de la mañana",
       comparisonLine: `+0,22${NBSP}m respecto del 01/11`,
     });
-    expect(report.kind === "reading" && report.heightLine).not.toMatch(/\d{2}:\d{2}/);
+    expect(report.kind === "reading" && report.headline).not.toMatch(/\d{2}:\d{2}/);
+    expect(report.kind === "reading" && report.dateLine).not.toMatch(/\d{2}:\d{2}/);
   });
 
   test("formats a lower morning reading with a minus sign against the previous day", () => {
@@ -99,7 +115,8 @@ describe("the height of a past day", () => {
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 08/11 (lectura de la mañana): 3,53${NBSP}m`,
+      headline: `3,53${NBSP}m`,
+      dateLine: "domingo 08/11/2026 · lectura de la mañana",
       comparisonLine: `${MINUS}0,12${NBSP}m respecto del 07/11`,
     });
   });
@@ -112,7 +129,8 @@ describe("the height of a past day", () => {
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 08/11 (lectura de la mañana): 3,65${NBSP}m`,
+      headline: `3,65${NBSP}m`,
+      dateLine: "domingo 08/11/2026 · lectura de la mañana",
       comparisonLine: "igual que el 07/11",
     });
   });
@@ -125,7 +143,8 @@ describe("the height of a past day", () => {
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 09/11 (lectura de la mañana): 3,65${NBSP}m`,
+      headline: `3,65${NBSP}m`,
+      dateLine: "lunes 09/11/2026 · lectura de la mañana",
       comparisonLine: null,
     });
   });
@@ -138,7 +157,8 @@ describe("the height of a past day", () => {
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 07/11 (lectura de la mañana): 4,00${NBSP}m`,
+      headline: `4,00${NBSP}m`,
+      dateLine: "sábado 07/11/2026 · lectura de la mañana",
       comparisonLine: null,
     });
   });
@@ -150,7 +170,7 @@ describe("the height of a past day", () => {
     );
 
     expect(PAST_DAY_MISSING_TEXT).toBe("Sin dato para ese día");
-    expect(PAST_DAY_RANGE_HINT).toBe("Solo se puede elegir hasta una semana atrás");
+    expect(PAST_DAY_RANGE_HINT).toBe("Solo se puede elegir hasta 30 días atrás");
     expect(report).toEqual({ kind: "missing" });
   });
 
@@ -167,7 +187,8 @@ describe("the height of a past day", () => {
 
     expect(report).toEqual({
       kind: "reading",
-      heightLine: `Altura del 08/11 (lectura de la mañana): 2,00${NBSP}m`,
+      headline: `2,00${NBSP}m`,
+      dateLine: "domingo 08/11/2026 · lectura de la mañana",
       comparisonLine: "igual que el 07/11",
     });
   });

@@ -44,7 +44,7 @@ export const INA_CALIBRADOS_PATH = "/a5/sim/calibrados";
 export const INA_CALIBRADOS_VARIABLE_ID = 2;
 export const OBSERVATIONS_LOOKBACK_DAYS = 90;
 /** Today and the previous days, inclusive, in the ART calendar. */
-export const PAST_DAY_LOOKBACK_DAYS = 7;
+export const PAST_DAY_LOOKBACK_DAYS = 30;
 /** Extra ART day fetched so the oldest selectable day can compare with the day before. */
 export const PAST_DAY_FETCH_EXTRA_DAYS = 1;
 
@@ -117,13 +117,15 @@ export const MORNING_READING_LEAD = "Medido el";
 export const INA_READING_NOTE_TAIL = "(dato del INA, se publica cerca del mediodía)";
 export const PAST_DAY_DATE_LABEL = "Altura de un día";
 export const PAST_DAY_DATE_PLACEHOLDER = "Elegir fecha";
-export const PAST_DAY_RANGE_HINT = "Solo se puede elegir hasta una semana atrás";
+export const PAST_DAY_RANGE_HINT = "Solo se puede elegir hasta 30 días atrás";
 export const PAST_DAY_CALENDAR_LABEL = "Elegir fecha";
 export const PAST_DAY_PREVIOUS_MONTH_LABEL = "Mes anterior";
 export const PAST_DAY_NEXT_MONTH_LABEL = "Mes siguiente";
 export const PAST_DAY_PREVIOUS_LABEL = "Día anterior";
 export const PAST_DAY_NEXT_LABEL = "Día siguiente";
-export const PAST_DAY_HEIGHT_LEAD = "Altura del";
+export const PAST_DAY_APPLY_LABEL = "Elegir";
+export const PAST_DAY_RETURN_LABEL = "Volver a hoy";
+export const PAST_DAY_DATE_JOIN = " · ";
 export const PAST_DAY_MORNING_NOTE = "lectura de la mañana";
 export const PAST_DAY_RELATIVE_LEAD = "respecto del";
 export const PAST_DAY_EQUAL_LEAD = "igual que el";

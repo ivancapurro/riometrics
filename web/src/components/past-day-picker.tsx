@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatDayMonthYear, parseCalendarDate } from "../lib/calendar-date";
 import {
+  PAST_DAY_APPLY_LABEL,
   PAST_DAY_CALENDAR_LABEL,
   PAST_DAY_DATE_PLACEHOLDER,
   PAST_DAY_NEXT_MONTH_LABEL,
@@ -34,8 +35,10 @@ type PastDayPickerProps = {
 
 type CalendarProps = {
   day: string | null;
+  pending: string | null;
   window: PastDayWindow;
   onPick: (day: string) => void;
+  onApply: () => void;
 };
 
 type MonthNavProps = {
@@ -52,24 +55,55 @@ type DayCellProps = {
 };
 
 export function PastDayPicker({ day, window, onDay }: PastDayPickerProps) {
-  const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  useDismissWhenOpen(open, rootRef, setOpen);
+  const calendar = useCalendarSession();
+  useDismissWhenOpen(calendar.open, rootRef, calendar.close);
   return (
     <div className="river-past-day-picker" ref={rootRef}>
-      <DateButton day={day} open={open} onToggle={() => setOpen((current) => !current)} />
-      {open ? (
+      <DateButton day={day} open={calendar.open} onToggle={calendar.toggle} />
+      {calendar.open ? (
         <DayCalendar
-          day={day}
+          day={calendar.pending ?? day}
+          pending={calendar.pending}
           window={window}
-          onPick={(value) => {
-            onDay(choosePastDay(value, day, window));
-            setOpen(false);
-          }}
+          onPick={(value) => calendar.hold(choosePastDay(value, calendar.pending, window))}
+          onApply={() => commitPending(calendar.pending, onDay, calendar.close)}
         />
       ) : null}
     </div>
   );
+}
+
+function useCalendarSession(): {
+  open: boolean;
+  pending: string | null;
+  toggle: () => void;
+  close: () => void;
+  hold: (day: string | null) => void;
+} {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setPending(null);
+  }, []);
+  const toggle = useCallback(() => {
+    setOpen((current) => !current);
+    setPending(null);
+  }, []);
+  return { open, pending, toggle, close, hold: setPending };
+}
+
+function commitPending(
+  pending: string | null,
+  onDay: (day: string | null) => void,
+  close: () => void,
+): void {
+  if (pending === null) {
+    return;
+  }
+  onDay(pending);
+  close();
 }
 
 function useDismissWhenOpen(
@@ -149,25 +183,46 @@ function DayCalendar(props: CalendarProps) {
       aria-label={PAST_DAY_CALENDAR_LABEL}
     >
       <MonthHeader month={month} window={props.window} onMonth={setMonth} />
-      <div className="river-past-day-weekdays">
-        {PAST_DAY_WEEKDAYS_ES.map((label) => (
-          <span key={label} className="river-past-day-weekday">
-            {label}
-          </span>
-        ))}
-      </div>
+      <WeekdayRow />
       <div className="river-past-day-grid">
         {pastDayMonthGrid(month).map((cell) => (
           <DayCell
             key={cell.date}
             cell={cell}
-            selected={props.day}
+            selected={props.pending}
             window={props.window}
             onPick={props.onPick}
           />
         ))}
       </div>
+      <ApplyDayButton pending={props.pending} onApply={props.onApply} />
     </div>
+  );
+}
+
+function WeekdayRow() {
+  return (
+    <div className="river-past-day-weekdays">
+      {PAST_DAY_WEEKDAYS_ES.map((label) => (
+        <span key={label} className="river-past-day-weekday">
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ApplyDayButton(props: { pending: string | null; onApply: () => void }) {
+  return (
+    <button
+      type="button"
+      className="retry-button river-past-day-apply"
+      disabled={props.pending === null}
+      data-testid="past-day-apply"
+      onClick={props.onApply}
+    >
+      {PAST_DAY_APPLY_LABEL}
+    </button>
   );
 }
 
