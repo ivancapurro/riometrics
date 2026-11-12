@@ -6,6 +6,24 @@ export type PrefecturaReading = {
   source: typeof SOURCE_ATTRIBUTION;
 };
 
+export type PrefecturaStationSpec = {
+  readonly slug: string;
+  readonly port: string;
+  readonly river: string;
+  readonly prefecturaId: string;
+};
+
+export type PrefecturaStationReading = {
+  height_m: number;
+  observed_at_art: string;
+  prefectura_id: string;
+};
+
+export type PrefecturaStationsResponse = {
+  stations: Record<string, PrefecturaStationReading>;
+  source: typeof SOURCE_ATTRIBUTION;
+};
+
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export type PrefecturaHandlerDeps = {

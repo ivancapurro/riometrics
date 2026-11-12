@@ -1,11 +1,20 @@
 import { describe, expect, test } from "vitest";
 
-import { MS_PER_HOUR, PREFECTURA_API_ORIGIN, PREFECTURA_STALE_AFTER_HOURS } from "./constants";
+import {
+  MS_PER_HOUR,
+  PREFECTURA_API_ORIGIN,
+  PREFECTURA_API_PATH,
+  PREFECTURA_SOURCE,
+  PREFECTURA_STALE_AFTER_HOURS,
+  PREFECTURA_STATION_IDS,
+} from "./constants";
 import { PrefecturaError } from "./errors";
 import {
   formatPrefecturaLine,
+  isPrefecturaAllowlistedCity,
   isPrefecturaStale,
   parsePrefecturaReading,
+  parsePrefecturaStationsPayload,
   prefecturaApiUrl,
 } from "./prefectura";
 
@@ -15,23 +24,54 @@ type PrefecturaPayload = {
   source: unknown;
 };
 
+type PrefecturaStationsPayload = {
+  stations: unknown;
+  source: unknown;
+};
+
 function buildValidPayload(overrides: Partial<PrefecturaPayload> = {}): PrefecturaPayload {
   return {
     height_m: 6.98,
     observed_at_art: "2026-11-11T18:00:00-03:00",
-    source: "Prefectura Naval Argentina",
+    source: PREFECTURA_SOURCE,
+    ...overrides,
+  };
+}
+
+function buildValidStationsPayload(
+  overrides: Partial<PrefecturaStationsPayload> = {},
+): PrefecturaStationsPayload {
+  return {
+    stations: {
+      "paso-de-la-patria": {
+        height_m: 6.98,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+        prefectura_id: "120",
+      },
+      corrientes: {
+        height_m: 6.82,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+        prefectura_id: "130",
+      },
+      gualeguaychu: {
+        height_m: 1.92,
+        observed_at_art: "2026-11-11T00:00:00-03:00",
+        prefectura_id: "740",
+      },
+    },
+    source: PREFECTURA_SOURCE,
     ...overrides,
   };
 }
 
 describe("prefecturaApiUrl", () => {
-  test("builds the default endpoint from PREFECTURA_API_ORIGIN", () => {
+  test("builds the default endpoint from PREFECTURA_API_ORIGIN and PREFECTURA_API_PATH", () => {
     // Arrange & Act
     const url = prefecturaApiUrl();
 
     // Assert
-    expect(url).toBe("https://riometrics-server.vercel.app/api/prefectura");
-    expect(url).toBe(`${PREFECTURA_API_ORIGIN}/api/prefectura`);
+    expect(url).toBe("https://riometrics-server.vercel.app/api/prefectura/stations");
+    expect(url).toBe(`${PREFECTURA_API_ORIGIN}${PREFECTURA_API_PATH}`);
   });
 
   test("respects an overridden origin", () => {
@@ -39,7 +79,155 @@ describe("prefecturaApiUrl", () => {
     const url = prefecturaApiUrl("http://localhost:3000");
 
     // Assert
-    expect(url).toBe("http://localhost:3000/api/prefectura");
+    expect(url).toBe("http://localhost:3000/api/prefectura/stations");
+  });
+});
+
+describe("isPrefecturaAllowlistedCity", () => {
+  test("returns true for all 13 allowlisted cities", () => {
+    // Arrange
+    const slugs = Object.keys(PREFECTURA_STATION_IDS);
+    expect(slugs).toHaveLength(13);
+
+    // Act & Assert
+    for (const slug of slugs) {
+      expect(isPrefecturaAllowlistedCity(slug)).toBe(true);
+    }
+  });
+
+  test("returns false for unknown or non-allowlisted cities", () => {
+    // Arrange
+    const unknownSlugs = ["ciudad-sin-prefectura", "buenos-aires", "itati", ""];
+
+    // Act & Assert
+    for (const slug of unknownSlugs) {
+      expect(isPrefecturaAllowlistedCity(slug)).toBe(false);
+    }
+  });
+});
+
+describe("parsePrefecturaStationsPayload", () => {
+  test("returns parsed reading for an allowlisted city", () => {
+    // Arrange
+    const payload = buildValidStationsPayload();
+
+    // Act
+    const reading = parsePrefecturaStationsPayload(payload, "corrientes");
+
+    // Assert
+    expect(reading).toEqual({
+      centimeters: 682,
+      observedAt: new Date("2026-11-11T21:00:00.000Z"),
+      source: PREFECTURA_SOURCE,
+    });
+  });
+
+  test("returns parsed reading for gualeguaychu with 740", () => {
+    // Arrange
+    const payload = buildValidStationsPayload();
+
+    // Act
+    const reading = parsePrefecturaStationsPayload(payload, "gualeguaychu");
+
+    // Assert
+    expect(reading).toEqual({
+      centimeters: 192,
+      observedAt: new Date("2026-11-11T03:00:00.000Z"),
+      source: PREFECTURA_SOURCE,
+    });
+  });
+
+  test("returns null when allowlisted city is missing from stations object", () => {
+    // Arrange
+    const payload = buildValidStationsPayload({
+      stations: {
+        "paso-de-la-patria": {
+          height_m: 6.98,
+          observed_at_art: "2026-11-11T18:00:00-03:00",
+          prefectura_id: "120",
+        },
+      },
+    });
+
+    // Act
+    const reading = parsePrefecturaStationsPayload(payload, "corrientes");
+
+    // Assert
+    expect(reading).toBeNull();
+  });
+
+  test("returns null when city is not allowlisted", () => {
+    // Arrange
+    const payload = buildValidStationsPayload();
+
+    // Act
+    const reading = parsePrefecturaStationsPayload(payload, "ciudad-sin-prefectura");
+
+    // Assert
+    expect(reading).toBeNull();
+  });
+
+  test("rejects non-object payload or wrong source", () => {
+    // Arrange, Act & Assert
+    expect(() => parsePrefecturaStationsPayload(null, "corrientes")).toThrow(PrefecturaError);
+    expect(() => parsePrefecturaStationsPayload("raw string", "corrientes")).toThrow(
+      PrefecturaError,
+    );
+    expect(() =>
+      parsePrefecturaStationsPayload(buildValidStationsPayload({ source: "INA" }), "corrientes"),
+    ).toThrow(PrefecturaError);
+    expect(() =>
+      parsePrefecturaStationsPayload(
+        buildValidStationsPayload({ stations: "not-an-object" }),
+        "corrientes",
+      ),
+    ).toThrow(PrefecturaError);
+  });
+
+  test("rejects station entry with station id mismatch", () => {
+    // Arrange
+    const payload = buildValidStationsPayload({
+      stations: {
+        gualeguaychu: {
+          height_m: 1.82,
+          observed_at_art: "2026-11-11T00:00:00-03:00",
+          prefectura_id: "750", // Mismatched (Boca Gualeguaychu instead of 740)
+        },
+      },
+    });
+
+    // Act & Assert
+    expect(() => parsePrefecturaStationsPayload(payload, "gualeguaychu")).toThrow(PrefecturaError);
+  });
+
+  test("rejects station entry with invalid height or date", () => {
+    // Arrange
+    const invalidHeightPayload = buildValidStationsPayload({
+      stations: {
+        corrientes: {
+          height_m: "not-a-number",
+          observed_at_art: "2026-11-11T18:00:00-03:00",
+          prefectura_id: "130",
+        },
+      },
+    });
+    const invalidDatePayload = buildValidStationsPayload({
+      stations: {
+        corrientes: {
+          height_m: 6.82,
+          observed_at_art: "2026-11-11T18:00:00Z", // Missing -03:00
+          prefectura_id: "130",
+        },
+      },
+    });
+
+    // Act & Assert
+    expect(() => parsePrefecturaStationsPayload(invalidHeightPayload, "corrientes")).toThrow(
+      PrefecturaError,
+    );
+    expect(() => parsePrefecturaStationsPayload(invalidDatePayload, "corrientes")).toThrow(
+      PrefecturaError,
+    );
   });
 });
 

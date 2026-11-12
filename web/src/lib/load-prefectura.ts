@@ -1,11 +1,11 @@
-import {
-  DEFAULT_CITY_SLUG,
-  INA_MAX_BYTES,
-  PREFECTURA_TIMEOUT_MS,
-  PREFECTURA_UNAVAILABLE_TEXT,
-} from "./constants";
+import { INA_MAX_BYTES, PREFECTURA_TIMEOUT_MS, PREFECTURA_UNAVAILABLE_TEXT } from "./constants";
 import { PrefecturaError } from "./errors";
-import { formatPrefecturaLine, parsePrefecturaReading, prefecturaApiUrl } from "./prefectura";
+import {
+  formatPrefecturaLine,
+  isPrefecturaAllowlistedCity,
+  parsePrefecturaStationsPayload,
+  prefecturaApiUrl,
+} from "./prefectura";
 import { decodeUtf8, readCappedBytes } from "./read-capped-body";
 import type { City, FetchLike } from "./types";
 
@@ -40,7 +40,7 @@ export type PrefecturaLoadRun = PrefecturaLoadDeps & {
 };
 
 export async function loadPrefectura(deps: PrefecturaLoadDeps): Promise<PrefecturaLoadResult> {
-  if (deps.city.slug !== DEFAULT_CITY_SLUG) {
+  if (!isPrefecturaAllowlistedCity(deps.city.slug)) {
     return { kind: "none" };
   }
   if (deps.signal?.aborted === true) {
@@ -74,7 +74,7 @@ async function fetchPrefectura(deps: PrefecturaLoadDeps): Promise<PrefecturaLoad
   const linked = linkAbortSignals(deps.signal, timeout.signal);
   try {
     const text = await executeRequest(deps, linked.signal);
-    return parsePayload(text, deps.now());
+    return parsePayload(text, deps.city.slug, deps.now());
   } finally {
     linked.stop();
     timeout.clear();
@@ -91,9 +91,16 @@ async function executeRequest(deps: PrefecturaLoadDeps, signal: AbortSignal): Pr
   return decodeUtf8(bytes);
 }
 
-function parsePayload(text: string, now: Date): PrefecturaReady {
+function parsePayload(
+  text: string,
+  citySlug: string,
+  now: Date,
+): PrefecturaReady | PrefecturaUnavailable {
   const parsed: unknown = parseJson(text);
-  const reading = parsePrefecturaReading(parsed);
+  const reading = parsePrefecturaStationsPayload(parsed, citySlug);
+  if (reading === null) {
+    return { kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT };
+  }
   return { kind: "ready", line: formatPrefecturaLine(reading, now) };
 }
 

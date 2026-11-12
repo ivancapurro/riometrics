@@ -51,9 +51,9 @@ Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la
 
 ## Prefectura
 
-La línea de Prefectura corre en el navegador, por ahora solo para Paso de la Patria. Hace un GET a `https://riometrics-server.vercel.app/api/prefectura` de forma independiente del INA, con un timeout de 8 s.
+La línea de Prefectura corre en el navegador para las ciudades de la lista permitida con estación de Prefectura. Hace un único GET a `https://riometrics-server.vercel.app/api/prefectura/stations` de forma independiente del INA, con un timeout de 8 s, y elige la estación de la ciudad actual.
 
-Cualquier fallo (red, timeout, CORS o HTTP) degrada a `Prefectura: sin dato de Prefectura` sin romper la lectura del INA ni el resto de la página. Si el dato tiene más de 34 h de antigüedad, la línea muestra `Prefectura: dato viejo (DD/MM)`.
+Si la ciudad está en la lista permitida pero no viene en `stations`, o si ocurre cualquier fallo (red, timeout, CORS, HTTP o formato inválido), la línea degrada a `Prefectura: sin dato de Prefectura` sin romper la lectura del INA ni el resto de la página. Si la ciudad no está en la lista permitida, no se muestra la línea ni se hace el pedido. Si el dato tiene más de 34 h de antigüedad, la línea muestra `Prefectura: dato viejo (DD/MM)`. La altura de Prefectura es solo informativa: el color y el estado de alerta dependen únicamente del INA.
 
 ## Headers
 

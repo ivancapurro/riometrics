@@ -11,6 +11,7 @@ import {
   PREFECTURA_SOURCE,
   PREFECTURA_STALE_AFTER_HOURS,
   PREFECTURA_STALE_LEAD,
+  PREFECTURA_STATION_IDS,
 } from "./constants";
 import { PrefecturaError } from "./errors";
 import { formatHeightMeters } from "./height-centimeters";
@@ -27,6 +28,45 @@ export type PrefecturaReading = {
 
 export function prefecturaApiUrl(origin: string = PREFECTURA_API_ORIGIN): string {
   return `${origin}${PREFECTURA_API_PATH}`;
+}
+
+export function isPrefecturaAllowlistedCity(citySlug: string): boolean {
+  return Object.hasOwn(PREFECTURA_STATION_IDS, citySlug);
+}
+
+export function parsePrefecturaStationsPayload(
+  payload: unknown,
+  citySlug: string,
+): PrefecturaReading | null {
+  if (!isRecord(payload)) {
+    throw new PrefecturaError("Prefectura payload must be an object");
+  }
+  parseSource(payload.source);
+  if (!isRecord(payload.stations)) {
+    throw new PrefecturaError("Prefectura payload stations must be an object");
+  }
+  if (!Object.hasOwn(payload.stations, citySlug) || payload.stations[citySlug] === undefined) {
+    return null;
+  }
+  const expectedStationId = PREFECTURA_STATION_IDS[citySlug];
+  if (!expectedStationId) {
+    return null;
+  }
+  return parsePrefecturaStationEntry(payload.stations[citySlug], expectedStationId);
+}
+
+function parsePrefecturaStationEntry(entry: unknown, expectedStationId: string): PrefecturaReading {
+  if (!isRecord(entry)) {
+    throw new PrefecturaError("Prefectura station entry must be an object");
+  }
+  if (entry.prefectura_id !== expectedStationId) {
+    throw new PrefecturaError(
+      `Prefectura station id mismatch: expected "${expectedStationId}", got "${String(entry.prefectura_id)}"`,
+    );
+  }
+  const centimeters = parseHeightMeters(entry.height_m);
+  const observedAt = parseObservedAtArt(entry.observed_at_art);
+  return { centimeters, observedAt, source: PREFECTURA_SOURCE };
 }
 
 export function parsePrefecturaReading(payload: unknown): PrefecturaReading {
