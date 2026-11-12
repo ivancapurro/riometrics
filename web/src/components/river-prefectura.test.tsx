@@ -178,6 +178,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       expect(screen.getByTestId("river-status")).toBeTruthy();
 
       const prefecturaLine = await screen.findByTestId("prefectura-line");
+      expect(PREFECTURA_UNAVAILABLE_TEXT).toBe("Prefectura: sin dato");
       expect(prefecturaLine.textContent).toBe(PREFECTURA_UNAVAILABLE_TEXT);
       expect(prefecturaLine.querySelector("script")).toBeNull();
       expect(comesBefore(height, prefecturaLine)).toBe(true);

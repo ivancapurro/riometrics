@@ -6,6 +6,7 @@ import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-de
 import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
+import type { PastDayPresentation } from "../lib/past-day";
 import { loadingPageView } from "../lib/river-page-view";
 import type { City, FetchLike, RiverPageView } from "../lib/types";
 import { RiverStatusPage } from "./river-status-page";
@@ -16,6 +17,8 @@ type RiverLiveProps = {
   now?: () => Date;
   warn?: (message: string) => void;
   lastReadings?: LastReadingStore;
+  past?: PastDayPresentation | null;
+  onReturnToday?: () => void;
   children?: ReactNode;
 };
 
@@ -41,7 +44,12 @@ export function RiverLive(props: RiverLiveProps) {
   };
   const { view, retry } = useRiverAttempt(bindings);
   return (
-    <RiverStatusPage view={view} onRetry={retry}>
+    <RiverStatusPage
+      view={view}
+      onRetry={retry}
+      past={props.past}
+      onReturnToday={props.onReturnToday}
+    >
       {props.children}
     </RiverStatusPage>
   );

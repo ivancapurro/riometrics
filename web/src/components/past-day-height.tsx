@@ -3,10 +3,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
+import { shiftCalendarDate } from "../lib/calendar-date";
 import {
   PAST_DAY_DATE_LABEL,
   PAST_DAY_ERROR_TEXT,
-  PAST_DAY_MISSING_TEXT,
   PAST_DAY_NEXT_LABEL,
   PAST_DAY_PREVIOUS_LABEL,
   RETRY_LABEL,
@@ -14,14 +14,16 @@ import {
 import { type PastDayLoadResult, runPastDay } from "../lib/load-past-day";
 import {
   adjacentPastDay,
-  type PastDayReport,
+  type PastDayPresentation,
   type PastDayStep,
   type PastDayWindow,
   pastDayWindow,
+  presentPastDay,
   reportPastDay,
 } from "../lib/past-day";
 import type { City, FetchLike } from "../lib/types";
 import { PastDayPicker } from "./past-day-picker";
+import type { DaySelection } from "./use-applied-past-day";
 
 type PastDayPanel = PastDayLoadResult | { kind: "loading" };
 
@@ -61,28 +63,43 @@ export type PastDayHeightProps = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
+  selection?: DaySelection;
+  onPresentation?: (past: PastDayPresentation | null) => void;
 };
 
 export function PastDayHeight(props: PastDayHeightProps) {
   const fetch = props.fetch ?? browserFetch;
   const now = props.now ?? defaultNow;
-  const [day, setDay] = useState<string | null>(null);
-  const { panel, retry } = usePastDayLoad({
+  const selection = useDaySelection(props.selection);
+  const loaded = usePastDayLoad({
     city: props.city,
-    day,
+    day: selection.day,
     fetch,
     now,
     timeoutMs: props.timeoutMs,
+  });
+  usePublishPastDay({
+    day: selection.day,
+    answer: loaded.answer,
+    onPresentation: props.onPresentation,
   });
   return (
     <section className="river-past-day" data-testid="past-day" aria-labelledby="past-day-label">
       <label id="past-day-label" className="river-past-day-label" htmlFor="past-day-date">
         {PAST_DAY_DATE_LABEL}
       </label>
-      <DayControls day={day} window={pastDayWindow(now())} onDay={setDay} />
-      <PastDayBody day={day} panel={panel} onRetry={retry} />
+      <DayControls day={selection.day} window={pastDayWindow(now())} onDay={selection.onDay} />
+      <PastDayBody day={selection.day} panel={loaded.panel} onRetry={loaded.retry} />
     </section>
   );
+}
+
+function useDaySelection(selection: DaySelection | undefined): DaySelection {
+  const [day, setDay] = useState<string | null>(null);
+  if (selection !== undefined) {
+    return selection;
+  }
+  return { day, onDay: setDay };
 }
 
 function DayControls({ day, window, onDay }: DayControlProps) {
@@ -110,29 +127,46 @@ function StepButton({ step, ...controls }: DayControlProps & { step: PastDayStep
 }
 
 function stepDisabled(day: string | null, step: PastDayStep, window: PastDayWindow): boolean {
-  return day === null || adjacentPastDay(day, step, window) === null;
+  if (day === null) {
+    return step === "next" || yesterday(window) === null;
+  }
+  return adjacentPastDay(day, step, window) === null;
 }
 
 function moveDay(day: string | null, step: PastDayStep, window: PastDayWindow): string | null {
   if (day === null) {
+    return step === "previous" ? yesterday(window) : null;
+  }
+  const next = adjacentPastDay(day, step, window);
+  if (next === null) {
+    return day;
+  }
+  if (next === window.max) {
     return null;
   }
-  return adjacentPastDay(day, step, window) ?? day;
+  return next;
+}
+
+function yesterday(window: PastDayWindow): string | null {
+  const day = shiftCalendarDate(window.max, -1);
+  if (day < window.min) {
+    return null;
+  }
+  return day;
 }
 
 function PastDayBody(props: { day: string | null; panel: PastDayPanel; onRetry: () => void }) {
   if (props.day === null) {
     return null;
   }
-  return renderPanel(props.day, props.panel, props.onRetry);
+  return panelBody(props.panel, props.onRetry);
 }
 
-function renderPanel(day: string, panel: PastDayPanel, onRetry: () => void): ReactNode {
+function panelBody(panel: PastDayPanel, onRetry: () => void): ReactNode {
   switch (panel.kind) {
     case "loading":
-      return null;
     case "ready":
-      return <PastDayLines report={reportPastDay(panel.readings, day)} />;
+      return null;
     case "unavailable":
       return <PastDayError onRetry={onRetry} />;
     default: {
@@ -140,41 +174,6 @@ function renderPanel(day: string, panel: PastDayPanel, onRetry: () => void): Rea
       return exhaustive;
     }
   }
-}
-
-function PastDayLines({ report }: { report: PastDayReport }) {
-  switch (report.kind) {
-    case "missing":
-      return (
-        <p className="river-past-day-line" data-testid="past-day-missing">
-          {PAST_DAY_MISSING_TEXT}
-        </p>
-      );
-    case "reading":
-      return (
-        <>
-          <p className="river-past-day-line" data-testid="past-day-height">
-            {report.heightLine}
-          </p>
-          <ComparisonLine text={report.comparisonLine} />
-        </>
-      );
-    default: {
-      const exhaustive: never = report;
-      return exhaustive;
-    }
-  }
-}
-
-function ComparisonLine({ text }: { text: string | null }) {
-  if (text === null) {
-    return null;
-  }
-  return (
-    <p className="river-past-day-line" data-testid="past-day-comparison">
-      {text}
-    </p>
-  );
 }
 
 function PastDayError({ onRetry }: { onRetry: () => void }) {
@@ -192,12 +191,41 @@ function PastDayError({ onRetry }: { onRetry: () => void }) {
 
 function usePastDayLoad(bindings: Omit<PastDayBindings, "attempt" | "setAnswer">): {
   panel: PastDayPanel;
+  answer: PastDayAnswer | null;
   retry: () => void;
 } {
   const [attempt, setAttempt] = useState(0);
   const [answer, setAnswer] = useState<PastDayAnswer | null>(null);
   usePastDayEffect({ ...bindings, attempt, setAnswer });
-  return { panel: panelFor(bindings.day, answer), retry: () => startRetry(setAnswer, setAttempt) };
+  return {
+    panel: panelFor(bindings.day, answer),
+    answer,
+    retry: () => startRetry(setAnswer, setAttempt),
+  };
+}
+
+function usePublishPastDay(input: {
+  day: string | null;
+  answer: PastDayAnswer | null;
+  onPresentation?: (past: PastDayPresentation | null) => void;
+}): void {
+  const { day, answer, onPresentation } = input;
+  useEffect(() => {
+    if (onPresentation === undefined) {
+      return;
+    }
+    onPresentation(presentationFor(day, answer));
+  }, [day, answer, onPresentation]);
+}
+
+function presentationFor(
+  day: string | null,
+  answer: PastDayAnswer | null,
+): PastDayPresentation | null {
+  if (day === null || answer === null || answer.day !== day || answer.view.kind !== "ready") {
+    return null;
+  }
+  return presentPastDay(reportPastDay(answer.view.readings, day), day);
 }
 
 function panelFor(day: string | null, answer: PastDayAnswer | null): PastDayPanel {
