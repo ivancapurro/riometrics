@@ -43,6 +43,8 @@
   --measure: 55ch;
   --page-max: 42rem;
   --page-max-wide: 72rem;
+  --reading-column-min: 28rem;
+  --chart-column: 1.25fr;
   --touch-target: 2.75rem;
   --radius: 0.25rem;
   --focus-ring: 3px solid var(--color-ink);
@@ -1060,7 +1062,6 @@ a:focus-visible,
 }
 
 .series-chart-plot {
-  position: relative;
   width: 100%;
   max-width: 44rem;
   padding: var(--space-xs);
@@ -1068,6 +1069,11 @@ a:focus-visible,
   border-radius: var(--radius);
   background: #fbfdfe;
   overflow: clip;
+}
+
+.series-chart-canvas {
+  position: relative;
+  width: 100%;
 }
 
 .series-chart-keyboard {
@@ -1605,7 +1611,7 @@ a:focus-visible,
     max-width: var(--page-max-wide);
     padding-inline: var(--space-2xl);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    grid-template-columns: minmax(var(--reading-column-min), 1fr) minmax(0, var(--chart-column));
     column-gap: var(--space-2xl);
     align-items: start;
   }
