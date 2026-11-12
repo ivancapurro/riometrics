@@ -1,10 +1,21 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { artCalendarDate } from "../lib/art-time";
+import { formatDayMonth } from "../lib/calendar-date";
 import { findCity } from "../lib/cities";
-import { INA_UNAVAILABLE_TEXT, PREFECTURA_UNAVAILABLE_TEXT } from "../lib/constants";
+import {
+  ART_OFFSET_MINUTES,
+  INA_UNAVAILABLE_TEXT,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  PREFECTURA_SOURCE,
+  PREFECTURA_STALE_AFTER_HOURS,
+  PREFECTURA_STALE_LEAD,
+  PREFECTURA_UNAVAILABLE_TEXT,
+} from "../lib/constants";
 import type { City, FetchLike } from "../lib/types";
 import { rawObservation, rawSeries } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
@@ -15,6 +26,10 @@ const NOW = new Date("2026-10-22T18:00:00.000Z");
 const now = () => NOW;
 const warn = () => undefined;
 const SHORT_TIMEOUT_MS = 25;
+const PREFECTURA_TIMEOUT_CASE = "Prefectura times out";
+const STALE_OVERSHOOT_MS = MS_PER_MINUTE;
+const ART_OFFSET_SUFFIX = "-03:00";
+const ISO_SECOND_LENGTH = 19;
 
 const MAIN_INA_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
@@ -46,12 +61,51 @@ function comesBefore(first: Element, second: Element): boolean {
   return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
+function pasoBoard(fetch: FetchLike) {
+  return (
+    <RiverBoard
+      city={pasoDeLaPatria()}
+      fetch={fetch}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />
+  );
+}
+
+async function renderPasoBoard(fetch: FetchLike, description: string): Promise<void> {
+  if (description !== PREFECTURA_TIMEOUT_CASE) {
+    render(pasoBoard(fetch));
+    return;
+  }
+  vi.useFakeTimers();
+  try {
+    render(pasoBoard(fetch));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SHORT_TIMEOUT_MS);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+function readingOlderThanStaleLimit(clock: Date): Date {
+  const ageMs = PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR + STALE_OVERSHOOT_MS;
+  return new Date(clock.getTime() - ageMs);
+}
+
+function observedAtArt(instant: Date): string {
+  const shifted = new Date(instant.getTime() - ART_OFFSET_MINUTES * MS_PER_MINUTE);
+  return `${shifted.toISOString().slice(0, ISO_SECOND_LENGTH)}${ART_OFFSET_SUFFIX}`;
+}
+
 beforeEach(() => {
   window.localStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe("RiverPrefectura isolation with RiverBoard", () => {
@@ -95,7 +149,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
         throw new TypeError("Failed to fetch");
       },
     ],
-    ["Prefectura times out", (_url: string, init?: RequestInit) => hang(init?.signal)],
+    [PREFECTURA_TIMEOUT_CASE, (_url: string, init?: RequestInit) => hang(init?.signal)],
     [
       "Prefectura sends invalid shape",
       () =>
@@ -114,7 +168,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     ],
   ])(
     "when %s, INA renders 7,77 m, status stays, and prefectura shows sin dato underneath",
-    async (_description, prefecturaFetch) => {
+    async (description, prefecturaFetch) => {
       const fetch: FetchLike = async (url, init) => {
         if (typeof url === "string" && url.includes("/api/prefectura")) {
           return await prefecturaFetch(url, init);
@@ -122,15 +176,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
         return new Response(MAIN_INA_BODY, { status: 200 });
       };
 
-      render(
-        <RiverBoard
-          city={pasoDeLaPatria()}
-          fetch={fetch}
-          now={now}
-          warn={warn}
-          timeoutMs={SHORT_TIMEOUT_MS}
-        />,
-      );
+      await renderPasoBoard(fetch, description);
 
       const height = await screen.findByTestId("river-height");
       expect(height.textContent).toContain("7,77");
@@ -237,6 +283,26 @@ describe("RiverPrefectura standalone component", () => {
 
     expect(container.firstChild).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("a reading older than 34 hours renders the stale Prefectura copy", async () => {
+    const observedAt = readingOlderThanStaleLimit(NOW);
+    const payload = JSON.stringify({
+      height_m: 6.98,
+      observed_at_art: observedAtArt(observedAt),
+      source: PREFECTURA_SOURCE,
+    });
+    const fetch: FetchLike = async () =>
+      new Response(payload, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    render(<RiverPrefectura city={pasoDeLaPatria()} fetch={fetch} now={now} />);
+
+    const line = await screen.findByTestId("prefectura-line");
+    const dayMonth = formatDayMonth(artCalendarDate(observedAt));
+    expect(line.textContent).toBe(`${PREFECTURA_STALE_LEAD} (${dayMonth})`);
   });
 
   test("when city switches from Paso de la Patria to Corrientes, line disappears immediately on first render", async () => {
