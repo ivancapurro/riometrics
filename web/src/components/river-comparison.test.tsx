@@ -88,7 +88,10 @@ test("a past day with no reading says sin dato and keeps today's peak", async ()
     />,
   );
 
-  expect((await screen.findByTestId("comparison-today")).textContent).toBe("02/11/2026: sin dato");
+  const current = await screen.findByTestId("comparison-today");
+  expect(current.textContent).toBe("02/11/2026: sin dato");
+  expect(current.classList.contains("comparison-item-today")).toBe(true);
+  expect(current.classList.contains("comparison-item-missing")).toBe(false);
   expect(screen.queryByTestId("comparison-empty")).toBeNull();
   expect(rowText("02/11/1983")).toBe(`02/11/1983: 5,10${NBSP}m`);
   expect(screen.getByTestId("peak-ranking").textContent).toContain("hasta el 12/11");

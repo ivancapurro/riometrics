@@ -177,10 +177,7 @@ function ReadyRows({ view }: { view: ReadyComparison }) {
 function MissingDayList(props: { calendarDate: string; rows: readonly ComparisonRow[] }) {
   return (
     <ul className="river-comparison-list">
-      <MissingComparisonItem
-        label={formatDayMonthYear(props.calendarDate)}
-        testId="comparison-today"
-      />
+      <MissingSelectedItem label={formatDayMonthYear(props.calendarDate)} />
       {props.rows.map((row) => (
         <ComparisonItem key={row.label} row={row} />
       ))}
@@ -256,15 +253,23 @@ function MeasuredComparisonItem(props: { label: string; centimeters: number }) {
   );
 }
 
-function MissingComparisonItem({
-  label,
-  testId = "comparison-row",
-}: {
-  label: string;
-  testId?: string;
-}) {
+function MissingSelectedItem({ label }: { label: string }) {
   return (
-    <li className="comparison-item comparison-item-missing" data-testid={testId}>
+    <li className="comparison-item comparison-item-today" data-testid="comparison-today">
+      <div className="comparison-item-head">
+        <span className="comparison-date">{label}</span>
+        <span className="comparison-sep" aria-hidden="true">
+          {": "}
+        </span>
+        <span className="comparison-missing-tag">{MISSING_DAY_TEXT}</span>
+      </div>
+    </li>
+  );
+}
+
+function MissingComparisonItem({ label }: { label: string }) {
+  return (
+    <li className="comparison-item comparison-item-missing" data-testid="comparison-row">
       <span className="comparison-date">{label}</span>
       <span className="comparison-sep" aria-hidden="true">
         {": "}
