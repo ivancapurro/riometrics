@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { formatDayMonthYear } from "../lib/calendar-date";
 import {
+  CITIES,
   PAST_DAY_APPLY_LABEL,
   PAST_DAY_CALENDAR_LABEL,
   PAST_DAY_DATE_LABEL,
@@ -21,7 +22,7 @@ import {
 } from "../lib/constants";
 import { NUMBER_UNIT_SEPARATOR } from "../lib/number-unit";
 import { buildRiverPageView } from "../lib/river-page-view";
-import type { FetchLike, ReadingPageView } from "../lib/types";
+import type { City, FetchLike, ReadingPageView } from "../lib/types";
 import { cityFactory, pageInput, rawObservation, rawSeries, reading } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { PastDayHeight } from "./past-day-height";
@@ -38,18 +39,23 @@ const NBSP = NUMBER_UNIT_SEPARATOR;
 const now = () => NOW;
 const CITY = cityFactory();
 
-const WEEK_POINTS = [
-  rawObservation({ timestart: "2026-10-09T03:00:00.000Z", valorText: "3.00" }),
-  rawObservation({ timestart: "2026-10-10T03:00:00.000Z", valorText: "3.10" }),
-  rawObservation({ timestart: "2026-11-01T03:00:00.000Z", valorText: "3.78" }),
-  rawObservation({ timestart: "2026-11-02T03:00:00.000Z", valorText: "4.00" }),
-  rawObservation({ timestart: "2026-11-06T03:00:00.000Z", valorText: "3.65" }),
-  rawObservation({ timestart: "2026-11-07T03:00:00.000Z", valorText: "3.53" }),
-  rawObservation({ timestart: "2026-11-09T03:00:00.000Z", valorText: "3.65" }),
-];
+const WEEK_VALUES = [
+  { timestart: "2026-10-09T03:00:00.000Z", valorText: "3.00" },
+  { timestart: "2026-10-10T03:00:00.000Z", valorText: "3.10" },
+  { timestart: "2026-11-01T03:00:00.000Z", valorText: "3.78" },
+  { timestart: "2026-11-02T03:00:00.000Z", valorText: "4.00" },
+  { timestart: "2026-11-06T03:00:00.000Z", valorText: "3.65" },
+  { timestart: "2026-11-07T03:00:00.000Z", valorText: "3.53" },
+  { timestart: "2026-11-09T03:00:00.000Z", valorText: "3.65" },
+] as const;
+const WEEK_POINTS = WEEK_VALUES.map((point) => rawObservation(point));
 const NOV_8_POINT = rawObservation({ timestart: "2026-11-08T03:00:00.000Z", valorText: "3.70" });
 const WEEK = rawSeries(WEEK_POINTS);
 const WEEK_WITH_NOV_8 = rawSeries([...WEEK_POINTS, NOV_8_POINT]);
+
+function weekSeries(seriesId: number): string {
+  return rawSeries(WEEK_VALUES.map((point) => rawObservation({ ...point, seriesId })));
+}
 
 afterEach(() => {
   cleanup();
@@ -377,6 +383,67 @@ test("a past day hides the range and the alerts", async () => {
   expect(screen.getByRole("button", { name: PAST_DAY_RETURN_LABEL })).not.toBeNull();
 });
 
+test("a past day hides the morning reading and the trend", async () => {
+  renderDay(readingFetch(WEEK));
+  const section = heightSection();
+  expect(section.querySelector(".river-morning")).not.toBeNull();
+  expect(screen.getByTestId("river-trend")).not.toBeNull();
+
+  pickCalendarDay(DAY_WITH_HEIGHT);
+  await screen.findByTestId("past-day-date-line");
+
+  expect(section.querySelector(".river-morning")).toBeNull();
+  expect(screen.queryByTestId("river-trend")).toBeNull();
+});
+
+test("at 23:59 ART the calendar includes today and the day 30 days back, not tomorrow", () => {
+  const clock = () => new Date("2026-11-10T02:59:00.000Z");
+  renderDay(readingFetch(WEEK), { now: clock });
+  fireEvent.click(dateField());
+
+  expect(calendarDay(WINDOW_MAX).disabled).toBe(false);
+  expect(calendarDay("2026-11-10").disabled).toBe(true);
+  fireEvent.click(buttonNamed(PAST_DAY_PREVIOUS_MONTH_LABEL));
+  expect(calendarDay(WINDOW_MIN).disabled).toBe(false);
+  expect(calendarDay(FETCH_START).disabled).toBe(true);
+});
+
+test("at 00:00 ART the calendar rolls to the new ART day", () => {
+  const clock = () => new Date("2026-11-10T03:00:00.000Z");
+  renderDay(readingFetch(WEEK), { now: clock });
+  fireEvent.click(dateField());
+
+  expect(calendarDay("2026-11-10").disabled).toBe(false);
+  expect(calendarDay("2026-11-11").disabled).toBe(true);
+  fireEvent.click(buttonNamed(PAST_DAY_PREVIOUS_MONTH_LABEL));
+  expect(calendarDay("2026-10-11").disabled).toBe(false);
+  expect(calendarDay(WINDOW_MIN).disabled).toBe(true);
+});
+
+test("at 21:00 ART, when UTC is already the next day, the calendar still uses the ART date", () => {
+  const clock = () => new Date("2026-11-10T00:00:00.000Z");
+  renderDay(readingFetch(WEEK), { now: clock });
+  fireEvent.click(dateField());
+
+  expect(calendarDay(WINDOW_MAX).disabled).toBe(false);
+  expect(calendarDay("2026-11-10").disabled).toBe(true);
+  fireEvent.click(buttonNamed(PAST_DAY_PREVIOUS_MONTH_LABEL));
+  expect(calendarDay(WINDOW_MIN).disabled).toBe(false);
+  expect(calendarDay(FETCH_START).disabled).toBe(true);
+});
+
+test.each(CITIES)("applying a past day shows that day's height for $name", async (city) => {
+  const requested: string[] = [];
+  renderDay(recordFetch(requested, weekSeries(city.seriesId)), { city });
+  pickCalendarDay(DAY_WITH_HEIGHT);
+
+  expect((await shownHeight(`4,00${NBSP}m`)).textContent).toBe(`4,00${NBSP}m`);
+  expect(screen.getByTestId("past-day-date-line").textContent).toBe(
+    "lunes 02/11/2026 · lectura de la mañana",
+  );
+  expect(requested.some((url) => url.includes(`/series/${city.seriesId}/`))).toBe(true);
+});
+
 test("Volver a hoy restores the headline, the range and the alerts", async () => {
   renderDay(readingFetch(WEEK));
   const section = heightSection();
@@ -441,24 +508,24 @@ function applyButton(): HTMLButtonElement {
   return buttonNamed(PAST_DAY_APPLY_LABEL);
 }
 
-function renderDay(fetch: FetchLike): void {
-  render(<PastDayHarness fetch={fetch} />);
+function renderDay(fetch: FetchLike, options: { city?: City; now?: () => Date } = {}): void {
+  render(<PastDayHarness fetch={fetch} city={options.city ?? CITY} now={options.now ?? now} />);
 }
 
-function PastDayHarness(props: { fetch: FetchLike }) {
+function PastDayHarness(props: { fetch: FetchLike; city: City; now: () => Date }) {
   const applied = useAppliedPastDay();
   return (
     <>
       <RiverStatusPage
-        view={todayView()}
+        view={todayView(props.city)}
         onRetry={() => undefined}
         past={applied.shown}
         onReturnToday={applied.onReturnToday}
       />
       <PastDayHeight
-        city={CITY}
+        city={props.city}
         fetch={props.fetch}
-        now={now}
+        now={props.now}
         selection={applied.selection}
         onPresentation={applied.onPresentation}
       />
@@ -466,12 +533,13 @@ function PastDayHarness(props: { fetch: FetchLike }) {
   );
 }
 
-function todayView(): ReadingPageView {
+function todayView(city: City = CITY): ReadingPageView {
   const view = buildRiverPageView(
     pageInput({
       reading: reading({ height: "6,50", calendarDate: "2026-11-09" }),
+      trendBase: reading({ height: "6,40", calendarDate: "2026-11-08" }),
       now: NOW,
-      levels: CITY.levels,
+      levels: city.levels,
       stationSlug: "paso-de-la-patria",
     }),
   );

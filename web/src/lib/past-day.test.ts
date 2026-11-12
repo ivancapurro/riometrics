@@ -55,6 +55,17 @@ describe("past day window in ART", () => {
       max: "2026-11-12",
     });
   });
+
+  test("between 21:00 and 23:59 ART the window stays on the ART date even though UTC is already the next day", () => {
+    const windowOnNinth = { min: "2026-10-10", max: "2026-11-09" };
+    const twentyOneArt = new Date("2026-11-10T00:00:00.000Z");
+    const twentyTwoThirtyArt = new Date("2026-11-10T01:30:00.000Z");
+    const twentyThreeFiftyNineArt = new Date("2026-11-10T02:59:00.000Z");
+
+    expect(pastDayWindow(twentyOneArt)).toEqual(windowOnNinth);
+    expect(pastDayWindow(twentyTwoThirtyArt)).toEqual(windowOnNinth);
+    expect(pastDayWindow(twentyThreeFiftyNineArt)).toEqual(windowOnNinth);
+  });
 });
 
 describe("steps of one day", () => {
