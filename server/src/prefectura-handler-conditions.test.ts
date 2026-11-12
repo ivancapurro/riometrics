@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { createPrefecturaStationsHandler } from "../api/prefectura/stations.js";
 import { createPrefecturaHandler } from "../api/prefectura.js";
 import {
   ERROR_MESSAGE_BAD_GATEWAY,
+  ERROR_MESSAGE_BAD_REQUEST,
   ERROR_MESSAGE_METHOD_NOT_ALLOWED,
   PREFECTURA_MAX_BYTES,
   SOURCE_ATTRIBUTION,
@@ -297,5 +299,61 @@ describe("GET /api/prefectura Architect conditions", () => {
       source: SOURCE_ATTRIBUTION,
     });
     expect(mockFetch).toHaveBeenCalled();
+  });
+
+  test("Architect condition 1: query strings on /api/prefectura return 400 no-store and NO upstream fetch", async () => {
+    // Arrange
+    const mockFetch = vi.fn();
+    const handler = createPrefecturaHandler({ fetch: mockFetch, region: "gru1" });
+    const requests = [
+      new Request("https://server.local/api/prefectura?x=bypass-cache", {
+        headers: { origin: ALLOWED_ORIGIN },
+      }),
+      new Request("https://server.local/api/prefectura?", {
+        headers: { origin: ALLOWED_ORIGIN },
+      }),
+    ];
+
+    for (const req of requests) {
+      // Act
+      const response = await handler(req);
+      const body = (await response.json()) as ErrorPayload;
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGIN);
+      expect(body).toEqual({ error: ERROR_MESSAGE_BAD_REQUEST });
+      expect(mockFetch).not.toHaveBeenCalled();
+    }
+  });
+
+  test("Architect condition 1: query strings on /api/prefectura/stations return 400 no-store and NO upstream fetch", async () => {
+    // Arrange
+    const mockFetch = vi.fn();
+    const handler = createPrefecturaStationsHandler({ fetch: mockFetch, region: "gru1" });
+    const requests = [
+      new Request("https://server.local/api/prefectura/stations?city=rosario", {
+        headers: { origin: ALLOWED_ORIGIN },
+      }),
+      new Request("https://server.local/api/prefectura/stations?", {
+        headers: { origin: ALLOWED_ORIGIN },
+      }),
+    ];
+
+    for (const req of requests) {
+      // Act
+      const response = await handler(req);
+      const body = (await response.json()) as ErrorPayload;
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGIN);
+      expect(body).toEqual({ error: ERROR_MESSAGE_BAD_REQUEST });
+      expect(mockFetch).not.toHaveBeenCalled();
+    }
   });
 });
