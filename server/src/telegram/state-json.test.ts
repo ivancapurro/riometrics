@@ -21,4 +21,12 @@ describe("parseAlertState", () => {
       AlertStateError,
     );
   });
+
+  test("rejects impossible calendar dates", () => {
+    const invalid = {
+      ...VALID_STATE,
+      latestReading: { calendarDate: "2026-02-30", centimeters: 650 },
+    };
+    expect(() => parseAlertState(JSON.stringify(invalid))).toThrow(AlertStateError);
+  });
 });

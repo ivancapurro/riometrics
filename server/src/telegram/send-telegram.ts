@@ -42,6 +42,7 @@ async function postMessage(input: SendTelegramInput): Promise<void> {
     body: JSON.stringify({ chat_id: input.chatId, text: input.text }),
     signal: AbortSignal.any([input.signal, AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)]),
   });
+  await response.body?.cancel().catch(() => undefined);
   if (!response.ok) {
     logStatus(input, response.status);
     throw new TelegramSendError(response.status);

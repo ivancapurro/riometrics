@@ -57,7 +57,7 @@ function runDeps(deps: CronHandlerDeps, signal: AbortSignal): RunTelegramDeps {
     store: deps.store ?? storeFromEnv(deps),
     fetchIna:
       deps.fetchIna ?? ((nextSignal) => fetchPasoReadings(nextSignal, { fetch: deps.fetch })),
-    send: deps.send ?? ((text, nextSignal) => sendFromEnv(text, nextSignal, deps)),
+    send: deps.send ?? senderFromEnv(deps),
     now: deps.now ?? defaultNow,
     signal,
   };
@@ -71,23 +71,23 @@ function storeFromEnv(deps: CronHandlerDeps): AlertStateStore {
   return createVercelBlobStateStore(token);
 }
 
-async function sendFromEnv(
-  text: string,
-  signal: AbortSignal,
+function senderFromEnv(
   deps: CronHandlerDeps,
-): Promise<void> {
+): (text: string, signal: AbortSignal) => Promise<void> {
   const token = deps.botToken ?? process.env.TELEGRAM_BOT_TOKEN;
   const chatId = deps.chatId ?? process.env.TELEGRAM_CHANNEL_ID;
   if (token === undefined || token.length === 0 || chatId === undefined || chatId.length === 0) {
     throw new AlertConfigError("Telegram is not configured");
   }
-  await sendTelegramMessage({
-    fetch: deps.fetch ?? globalThis.fetch,
-    token,
-    chatId,
-    text,
-    signal,
-  });
+  return async (text, signal) => {
+    await sendTelegramMessage({
+      fetch: deps.fetch ?? globalThis.fetch,
+      token,
+      chatId,
+      text,
+      signal,
+    });
+  };
 }
 
 function secretOf(deps: CronHandlerDeps): string | undefined {

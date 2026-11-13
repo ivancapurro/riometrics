@@ -156,6 +156,7 @@ describe("GET /api/cron/telegram", () => {
       fetchIna: async () => {
         throw new Error("https://api.telegram.org/bot999:telegram-bot-token/sendMessage");
       },
+      send: async () => undefined,
     });
 
     const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
@@ -176,6 +177,52 @@ describe("GET /api/cron/telegram", () => {
 
     expect(response.status).toBe(500);
     expect(spy).toHaveBeenCalledWith("AlertConfigError");
+  });
+
+  test("returns 500 when Telegram config is missing even on a quiet day and does not touch the store", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store: AlertStateStore = {
+      load: vi.fn(async () => null),
+      save: vi.fn(async () => undefined),
+    };
+    const fetchIna = vi.fn(async () => []);
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      botToken: "",
+      chatId: CHAT_ID,
+      store,
+      fetchIna,
+    });
+
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "No se pudo completar el aviso." });
+    expect(store.load).not.toHaveBeenCalled();
+    expect(store.save).not.toHaveBeenCalled();
+    expect(fetchIna).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith("AlertConfigError");
+  });
+
+  test("returns 502 without leaking tokens when Blob get fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const blobToken = "vercel_blob_rw_secret_token";
+    vi.mocked(get).mockRejectedValueOnce(new Error(`blob error ${blobToken} ${BOT_TOKEN}`));
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      blobToken,
+      botToken: BOT_TOKEN,
+      chatId: CHAT_ID,
+    });
+
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    const text = await response.text();
+
+    expect(response.status).toBe(502);
+    expect(text).not.toContain(blobToken);
+    expect(text).not.toContain(BOT_TOKEN);
+    expect(spy).toHaveBeenCalledWith("Error");
   });
 
   test("returns 401 for a wrong secret of a different length and does not throw", async () => {

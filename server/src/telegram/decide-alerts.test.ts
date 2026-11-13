@@ -457,6 +457,20 @@ describe("decideAlerts", () => {
     expect(second.messages).toEqual([]);
   });
 
+  test("returns no messages and no state change when readings are empty", () => {
+    const previous = stateOn(YESTERDAY, "6,49");
+
+    const fromNull = decideAlerts({ previous: null, readings: [], today: TODAY });
+    const fromPrevious = decideAlerts({ previous, readings: [], today: TODAY });
+
+    expect(fromNull.messages).toEqual([]);
+    expect(fromNull.next).toBeNull();
+    expect(fromNull.changed).toBe(false);
+    expect(fromPrevious.messages).toEqual([]);
+    expect(fromPrevious.next).toBe(previous);
+    expect(fromPrevious.changed).toBe(false);
+  });
+
   test("pins the approved channel description", () => {
     expect(CHANNEL_DESCRIPTION).toBe(
       "Avisos automáticos de la altura del río Paraná en Paso de la Patria con datos del INA. No es una alerta oficial.",
