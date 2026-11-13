@@ -276,7 +276,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(message).toContain(
-      "Corrección: el INA corrigió la lectura del 26/10 a 6,40 m. Hoy sigue en ALERTA (6,70 m).",
+      "Corrección: el INA corrigió la lectura del 26/10 a 6,40 m. Sigue en ALERTA (6,70 m).",
     );
     expect(message).not.toContain("ya no vale");
     expectPhoneLine(message, "6,70 m", "Alerta");
@@ -311,7 +311,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(message).toContain(
-      "Corrección: el INA corrigió la lectura del 26/10 a 6,90 m. Hoy sigue en EVACUACIÓN (7,30 m).",
+      "Corrección: el INA corrigió la lectura del 26/10 a 6,90 m. Sigue en EVACUACIÓN (7,30 m).",
     );
     expect(message).not.toContain("ya no vale");
     expectPhoneLine(message, "7,30 m", "Evacuación");
@@ -340,7 +340,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(message).toContain(
-      "Corrección: el INA corrigió la lectura del 26/10 a 6,40 m. Hoy sigue en ALERTA (6,60 m).",
+      "Corrección: el INA corrigió la lectura del 26/10 a 6,40 m. Sigue en ALERTA (6,60 m).",
     );
     expect(message).not.toContain("ya no vale");
     expectPhoneLine(message, "6,60 m", "Alerta");
@@ -386,7 +386,7 @@ describe("decideAlerts", () => {
 
     expect(result.messages).toHaveLength(1);
     expect(msg).toContain(
-      "Corrección: el INA corrigió la lectura del 27/10 a 6,40 m. Hoy sigue en ALERTA (6,70 m).",
+      "Corrección: el INA corrigió la lectura del 27/10 a 6,40 m. Sigue en ALERTA (6,70 m).",
     );
     expect(msg).not.toContain("Entró");
     expect(msg).not.toContain("ya no vale");
@@ -400,7 +400,7 @@ describe("decideAlerts", () => {
     expect(again.messages).toEqual([]);
   });
 
-  test("keeps Entró en EVACUACIÓN without a contradictory Hoy sigue en when today crosses higher", () => {
+  test("keeps Entró en EVACUACIÓN without a contradictory Sigue en when today crosses higher", () => {
     const previous = stateOn(YESTERDAY, "6,50", {
       lastNotice: {
         kind: "entry-alert",
@@ -422,10 +422,10 @@ describe("decideAlerts", () => {
     expect(correctionMessage).toContain(
       "Corrección: el INA corrigió la lectura del 27/10 a 6,40 m.\n",
     );
-    expect(correctionMessage).not.toContain("Hoy sigue en");
+    expect(correctionMessage).not.toContain("Sigue en");
     expect(correctionMessage).not.toContain("ya no vale");
     expect(crossingMessage).toContain("Entró en EVACUACIÓN (7,00 m)");
-    expect(crossingMessage).not.toContain("Hoy sigue en");
+    expect(crossingMessage).not.toContain("Sigue en");
     expect(result.messageKeys).toEqual(["correction", "entry-evacuation"]);
     expectPhoneLine(correctionMessage, "7,30 m", "Evacuación");
     expectPhoneLine(crossingMessage, "7,30 m", "Evacuación");

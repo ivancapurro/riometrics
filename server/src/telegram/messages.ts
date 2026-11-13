@@ -132,11 +132,11 @@ function correctionFollowUp(latest: DailyReading, withCrossing: boolean): string
     case "alert":
       return withCrossing
         ? ""
-        : `Hoy sigue en ${STILL_IN_ALERT_LABEL} (${formatMeters(latest.centimeters)} m).`;
+        : `Sigue en ${STILL_IN_ALERT_LABEL} (${formatMeters(latest.centimeters)} m).`;
     case "evacuation":
       return withCrossing
         ? ""
-        : `Hoy sigue en ${STILL_IN_EVACUATION_LABEL} (${formatMeters(latest.centimeters)} m).`;
+        : `Sigue en ${STILL_IN_EVACUATION_LABEL} (${formatMeters(latest.centimeters)} m).`;
     case "normal":
       return CORRECTION_VOID_PHRASE;
     default: {
