@@ -31,7 +31,7 @@
   - Los deploys a producción de ambos proyectos NO son automáticos.
   - Solo los hace el Tech Lead, con el OK explícito de Ivan en cada deploy, desde la Vercel CLI del box (sesión de la cuenta de Ivan, `--prod --scope ivancapurro`, deploy desde un `git archive` del commit) o la API de Vercel.
   - No se despliega desde WSL (no tiene auth de Vercel).
-  - **Rollback:** re-promover un deployment anterior desde el dashboard de Vercel.
+  - **Rollback:** re-promover un deployment anterior desde el dashboard de Vercel (a confirmar).
 
 ## Secretos y variables
 
@@ -41,12 +41,12 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 |---|---|---|---|
 | `VERCEL_TOKEN` (token «riometrics-redeploy», scope: proyecto `riometrics`) | GitHub Actions secret del repo `ivancapurro/riometrics` | n/a | Creado 09/11/2026; vence 09/11/2027 (recordatorio en el calendario de Ivan el 19/10/2027) |
 | `VERCEL_TEAM_ID` | GitHub Actions variable del repo `ivancapurro/riometrics` (no secreta, opcional) | n/a | No vence |
-| `CRON_SECRET` | Vercel, proyecto `riometrics-server` (solo Production) | desconocido, completar | desconocido, completar |
+| `CRON_SECRET` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar |
 | `TELEGRAM_BOT_TOKEN` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar (Telegram no lo vence; se rota a mano en `@BotFather`) |
 | `TELEGRAM_CHANNEL_ID` | Vercel, proyecto `riometrics-server` (solo Production) | `encrypted` | No vence |
-| `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | desconocido, completar | desconocido, completar |
+| `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | `sensitive` | desconocido, completar |
 | `BLOB_STORE_ID` | Vercel, proyecto `riometrics-server` | `plain` | No vence |
-| `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | desconocido, completar | desconocido, completar |
+| `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | `plain` | desconocido, completar |
 
 ## Cron y automatizaciones
 
@@ -90,8 +90,8 @@ Todas las fuentes operan sin API key:
 
 ## Pendientes por completar
 
-- `CRON_SECRET`: tipo en Vercel y vencimiento / rotación (`desconocido, completar`).
+- `CRON_SECRET`: vencimiento / rotación (`desconocido, completar`).
 - `TELEGRAM_BOT_TOKEN`: vencimiento / política de rotación (`desconocido, completar`).
-- `BLOB_READ_WRITE_TOKEN`: tipo en Vercel y vencimiento / rotación (`desconocido, completar`).
-- `BLOB_WEBHOOK_PUBLIC_KEY`: tipo en Vercel y vencimiento / rotación (`desconocido, completar`).
+- `BLOB_READ_WRITE_TOKEN`: vencimiento / rotación (`desconocido, completar`).
+- `BLOB_WEBHOOK_PUBLIC_KEY`: vencimiento / rotación (`desconocido, completar`).
 - `docs/deploy-vercel.md` describe solo el proyecto web («no hay backend»); falta documentar ahí el alta de `riometrics-server` (por ahora la fuente es este archivo).
