@@ -127,6 +127,17 @@ Para promover un preview: **Deployments**, menú del deployment, **Promote to Pr
 
 Para cortar la conexión con Git: **Settings → Git → Connected Git Repository → Disconnect** ([Git settings](https://vercel.com/docs/project-configuration/git-settings)). Esa página no dice que desconectar baje el sitio. Para borrar el proyecto y sus deployments: **Settings → General → Delete Project** ([Managing projects](https://vercel.com/docs/projects/managing-projects)).
 
+## Avisos de Telegram en riometrics-server
+
+La página (`web/`) sigue sin variables de entorno. El cron de Telegram corre en el proyecto `riometrics-server` (Root Directory `server/`). Ivan carga estos nombres solo en **Production**. No van en Preview, ni en Development, ni en el repo:
+
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHANNEL_ID`
+- `CRON_SECRET`
+- `BLOB_READ_WRITE_TOKEN`
+
+`BLOB_READ_WRITE_TOKEN` no se pega a mano: se crea un Blob store **privado** y se vincula solo a `riometrics-server`. No se comparte con el proyecto de la página. El cron es `0 17 * * *` (14:00–14:59 ART) en `server/vercel.json`, hacia `/api/cron/telegram`. `git.deploymentEnabled` queda en `false`.
+
 ## Redeploy diario
 
 `.github/workflows/redeploy-diario.yml` corre a las 13:00 UTC (`0 13 * * *`) y también con `workflow_dispatch`. Pide el deployment que sirve `riometrics.vercel.app` con [`GET /v13/deployments/{idOrUrl}`](https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url). Si está `READY`, el `target` es `production` y `meta.githubCommitSha` es un SHA de 40 caracteres, lo vuelve a desplegar con `POST /v13/deployments`. Si no hay SHA, no es production READY, o la lectura falla, el job falla y no crea un deployment. No recorre deployments anteriores.
@@ -135,7 +146,7 @@ Para cortar la conexión con Git: **Settings → Git → Connected Git Repositor
 
 - No deployar sin el OK de Ivan. Con #18 y #19 mergeados, un push no deploya. El deploy manual es **Create Deployment** del commit que él elige. Que eso funcione con `deploymentEnabled: false`, y si un commit de `main` va a producción o a preview: **verificar en el primer deploy manual**.
 - No cargar tarjeta, no pasar a Pro, no comprar uso extra, no comprar dominio, no activar Analytics, Speed Insights ni otro add-on.
-- No poner env vars, secrets ni tokens de Vercel en el repo ni en el proyecto. No crear un `VERCEL_TOKEN`. No crear un Deploy Hook ([Git settings](https://vercel.com/docs/project-configuration/git-settings)).
+- No poner env vars, secrets ni tokens de Vercel en el repo ni en el proyecto de la página. Los de Telegram van solo en Production de `riometrics-server` (sección de arriba). No crear un `VERCEL_TOKEN`. No crear un Deploy Hook ([Git settings](https://vercel.com/docs/project-configuration/git-settings)).
 - Ningún agente usa la MCP, la CLI ni la API de Vercel. La GitHub App y el resto de los clicks son de Ivan.
 - No cambiar código, CI ni dependencias para este deploy.
 

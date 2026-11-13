@@ -2,5 +2,11 @@
   "regions": ["gru1"],
   "git": {
     "deploymentEnabled": false
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/telegram",
+      "schedule": "0 17 * * *"
+    }
+  ]
 }

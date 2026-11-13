@@ -1,0 +1,59 @@
+import type { DailyReading } from "../ina/types.js";
+
+export type { DailyReading };
+
+export type RiverLevelName = "normal" | "alert" | "evacuation";
+
+export type TrendDirection = "rise" | "fall" | "level";
+
+export type CrossingKind =
+  | "entry-alert"
+  | "entry-evacuation"
+  | "exit-to-alert"
+  | "exit-to-normal"
+  | "exit-evacuation-to-normal";
+
+export type NoticeKind = "state" | "trend" | CrossingKind;
+
+export type StoredNotice = {
+  kind: NoticeKind;
+  calendarDate: string;
+  centimeters: number;
+};
+
+export type TrendStreak = {
+  direction: TrendDirection;
+  count: number;
+};
+
+export type DeliveredMarkers = {
+  readingAt: string;
+  keys: readonly string[];
+};
+
+export type TelegramAlertState = {
+  version: 1;
+  latestReading: DailyReading;
+  establishedTrend: TrendDirection | null;
+  pendingTrend: TrendStreak | null;
+  lastNotice: StoredNotice | null;
+  delivered: DeliveredMarkers | null;
+};
+
+export type DecideAlertsInput = {
+  previous: TelegramAlertState | null;
+  readings: readonly DailyReading[];
+  today: string;
+};
+
+export type DecideAlertsResult = {
+  messages: readonly string[];
+  messageKeys: readonly string[];
+  next: TelegramAlertState | null;
+  changed: boolean;
+};
+
+export type AlertStateStore = {
+  load(signal: AbortSignal): Promise<TelegramAlertState | null>;
+  save(state: TelegramAlertState, signal: AbortSignal): Promise<void>;
+};

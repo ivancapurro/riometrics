@@ -1,6 +1,6 @@
 # Arquitectura
 
-riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. `next build` escribe el sitio en `web/out`. La única ruta de la app es `/` (`web/src/app/page.tsx`). No hay backend. En `web/` no hay variables de entorno ni secretos.
+riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. `next build` escribe el sitio en `web/out`. La única ruta de la app es `/` (`web/src/app/page.tsx`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
 
 ## Lectura del INA
 
@@ -54,6 +54,25 @@ Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la
 La línea de Prefectura corre en el navegador para las ciudades de la lista permitida con estación de Prefectura. Hace un único GET a `https://riometrics-server.vercel.app/api/prefectura/stations` de forma independiente del INA, con un timeout de 8 s, y elige la estación de la ciudad actual.
 
 Si la ciudad está en la lista permitida pero no viene en `stations`, o si ocurre cualquier fallo (red, timeout, CORS, HTTP o formato inválido), la línea degrada a `Prefectura: sin dato` sin romper la lectura del INA ni el resto de la página. Si la ciudad no está en la lista permitida, no se muestra la línea ni se hace el pedido. Si el dato tiene más de 34 h de antigüedad, la línea muestra `Prefectura: dato viejo (DD/MM)`. La altura de Prefectura es solo informativa: el color y el estado de alerta dependen únicamente del INA.
+
+## Avisos por Telegram
+
+El cron vive en el proyecto de Vercel `riometrics-server` (directorio `server/`), el mismo de Prefectura. No hay un proyecto `riometrics-api`. `server/vercel.json` tiene un solo cron, `0 17 * * *`, hacia `GET /api/cron/telegram`. Esa hora es 14:00–14:59 ART. `git.deploymentEnabled` sigue en `false`.
+
+El endpoint exige `Authorization: Bearer` con `CRON_SECRET`, comparado en tiempo constante. Otro método responde 405. Las respuestas llevan `Cache-Control: no-store`.
+
+Cada corrida lee la serie 18 del INA con una copia del parser de `web/src/lib` en `server/src/ina`. La página no cambia. Si el INA no publicó una lectura nueva, no sale aviso. Si Telegram responde mal, la corrida responde 5xx y no escribe estado: primero se publica, después se guarda.
+
+El estado es un solo JSON en un Vercel Blob privado (`access: private`). El store está vinculado solo a `riometrics-server`, no al proyecto de la página. El adaptador está en `server/src/telegram/blob-state-store.ts`; los tests usan uno en memoria. Se escribe solo cuando el estado cambia.
+
+Los secretos los carga Ivan, solo en el entorno Production de `riometrics-server`, nunca en Preview y nunca en el repo:
+
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHANNEL_ID`
+- `CRON_SECRET`
+- `BLOB_READ_WRITE_TOKEN` (lo inyecta Vercel al vincular el Blob store)
+
+La descripción del canal: «Avisos automáticos de la altura del río Paraná en Paso de la Patria con datos del INA. No es una alerta oficial.»
 
 ## Headers
 
