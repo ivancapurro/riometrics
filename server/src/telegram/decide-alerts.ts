@@ -122,7 +122,7 @@ function newDay(context: RunContext): Draft {
 
 function sameDayMessages(context: RunContext, recomputed: CrossingKind | null): AlertMessage[] {
   const messages: AlertMessage[] = [];
-  pushCorrection(messages, context.correction);
+  pushCorrection(messages, context);
   if (shouldAnnounceSameDay(context, recomputed)) {
     const sentence = crossingSentence(recomputed, context.latest, null);
     messages.push({
@@ -142,7 +142,7 @@ type NewDayFacts = {
 
 function newDayMessages(facts: NewDayFacts): AlertMessage[] {
   const messages: AlertMessage[] = [];
-  pushCorrection(messages, facts.context.correction);
+  pushCorrection(messages, facts.context);
   pushCrossing(messages, facts);
   pushTrend(messages, facts);
   return messages;
@@ -170,18 +170,13 @@ function pushTrend(messages: AlertMessage[], facts: NewDayFacts): void {
   });
 }
 
-function pushCorrection(messages: AlertMessage[], correction: DailyReading | null): void {
-  if (correction === null) {
+function pushCorrection(messages: AlertMessage[], context: RunContext): void {
+  if (context.correction === null) {
     return;
   }
   messages.push({
     key: "correction",
-    text: assembleMessage({
-      centimeters: correction.centimeters,
-      level: levelOf(correction.centimeters),
-      body: [correctionSentence(correction)],
-      lateDate: null,
-    }),
+    text: aboutLatest(context.latest, context.today, [correctionSentence(context.correction)]),
   });
 }
 
@@ -199,8 +194,11 @@ function correctionOnly(context: RunContext): Draft {
     return { messages: [], next: context.previous };
   }
   const messages: AlertMessage[] = [];
-  pushCorrection(messages, context.correction);
-  return { messages, next: { ...context.previous, lastNotice: null } };
+  pushCorrection(messages, context);
+  return {
+    messages,
+    next: { ...context.previous, lastNotice: noticeAfterCorrection(context) },
+  };
 }
 
 function publish(previous: TelegramAlertState | null, draft: Draft): DecideAlertsResult {
@@ -216,6 +214,9 @@ function runContext(input: Omit<RunContext, "correction">): RunContext {
   return { ...input, correction: correctionReading(input.previous, input.readings) };
 }
 
+// Only void a crossing when the revised reading no longer meets its threshold;
+// an old entry-alert revised into evacuation while latest stays in alert is
+// ignored because announcements follow the current level of the latest reading.
 function correctionReading(
   previous: TelegramAlertState,
   readings: readonly DailyReading[],
@@ -273,9 +274,21 @@ function sameDayNotice(context: RunContext, recomputed: CrossingKind | null): St
     return recomputed === null ? null : noticeOf(recomputed, context.latest);
   }
   if (context.correction !== null) {
-    return null;
+    return noticeAfterCorrection(context);
   }
   return retarget(context.previous.lastNotice, context.latest);
+}
+
+function noticeAfterCorrection(context: RunContext): StoredNotice | null {
+  const notice = context.previous.lastNotice;
+  if (
+    context.correction === null ||
+    notice === null ||
+    levelOf(context.latest.centimeters) === "normal"
+  ) {
+    return null;
+  }
+  return { ...notice, centimeters: context.correction.centimeters };
 }
 
 function shouldAnnounceSameDay(
@@ -313,7 +326,7 @@ function newDayNotice(
     return noticeOf("trend", context.latest);
   }
   if (context.correction !== null) {
-    return null;
+    return noticeAfterCorrection(context);
   }
   return context.previous.lastNotice;
 }

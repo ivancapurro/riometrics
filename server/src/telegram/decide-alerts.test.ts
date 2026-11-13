@@ -254,6 +254,109 @@ describe("decideAlerts", () => {
     expect(result.messages[0]).not.toContain("Salió de alerta");
   });
 
+  test("keeps the alert header and notice when an old crossing day is revised below threshold", () => {
+    const readings = [
+      reading(DAY_BEFORE, "6,40"),
+      reading(YESTERDAY, "6,60"),
+      reading(TODAY, "6,70"),
+    ];
+    const result = decideAlerts({
+      previous: stateOn(YESTERDAY, "6,60", {
+        lastNotice: {
+          kind: "entry-alert",
+          calendarDate: DAY_BEFORE,
+          centimeters: centimeters("6,50"),
+        },
+      }),
+      readings,
+      today: TODAY,
+    });
+    const again = decideAlerts({ previous: result.next, readings, today: TODAY });
+    const message = result.messages[0] ?? "";
+
+    expect(result.messages).toHaveLength(1);
+    expect(message).toContain("Corrección: el INA corrigió la lectura del 26/10 a 6,40 m");
+    expectPhoneLine(message, "6,70 m", "Alerta");
+    expect(message.split("\n")[0]).not.toContain("nivel normal");
+    expect(result.next?.lastNotice).toEqual({
+      kind: "entry-alert",
+      calendarDate: DAY_BEFORE,
+      centimeters: centimeters("6,40"),
+    });
+    expect(again.messages).toEqual([]);
+  });
+
+  test("keeps the evacuation header and notice when an old crossing day is revised below threshold", () => {
+    const readings = [
+      reading(DAY_BEFORE, "6,90"),
+      reading(YESTERDAY, "7,20"),
+      reading(TODAY, "7,30"),
+    ];
+    const result = decideAlerts({
+      previous: stateOn(YESTERDAY, "7,20", {
+        lastNotice: {
+          kind: "entry-evacuation",
+          calendarDate: DAY_BEFORE,
+          centimeters: centimeters("7,00"),
+        },
+      }),
+      readings,
+      today: TODAY,
+    });
+    const again = decideAlerts({ previous: result.next, readings, today: TODAY });
+    const message = result.messages[0] ?? "";
+
+    expect(result.messages).toHaveLength(1);
+    expect(message).toContain("Corrección: el INA corrigió la lectura del 26/10 a 6,90 m");
+    expectPhoneLine(message, "7,30 m", "Evacuación");
+    expect(message.split("\n")[0]).not.toContain("nivel normal");
+    expect(result.next?.lastNotice).toEqual({
+      kind: "entry-evacuation",
+      calendarDate: DAY_BEFORE,
+      centimeters: centimeters("6,90"),
+    });
+    expect(again.messages).toEqual([]);
+  });
+
+  test("keeps the alert header and notice on a same-day run when an old crossing day is revised below threshold", () => {
+    const result = decideAlerts({
+      previous: stateOn(TODAY, "6,60", {
+        lastNotice: {
+          kind: "entry-alert",
+          calendarDate: DAY_BEFORE,
+          centimeters: centimeters("6,50"),
+        },
+      }),
+      readings: [reading(DAY_BEFORE, "6,40"), reading(TODAY, "6,60")],
+      today: TODAY,
+    });
+    const message = result.messages[0] ?? "";
+
+    expect(result.messages).toHaveLength(1);
+    expectPhoneLine(message, "6,60 m", "Alerta");
+    expect(result.next?.lastNotice).toEqual({
+      kind: "entry-alert",
+      calendarDate: DAY_BEFORE,
+      centimeters: centimeters("6,40"),
+    });
+  });
+
+  test("stays silent when an old notified alert day is revised into evacuation while the latest stays in alert", () => {
+    const result = decideAlerts({
+      previous: stateOn(YESTERDAY, "6,60", {
+        lastNotice: {
+          kind: "entry-alert",
+          calendarDate: DAY_BEFORE,
+          centimeters: centimeters("6,50"),
+        },
+      }),
+      readings: [reading(DAY_BEFORE, "7,10"), reading(YESTERDAY, "6,60"), reading(TODAY, "6,70")],
+      today: TODAY,
+    });
+
+    expect(result.messages).toEqual([]);
+  });
+
   test("announces a same-day revision that crosses into alert", () => {
     const result = decideAlerts({
       previous: stateOn(TODAY, "6,40"),
