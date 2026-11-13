@@ -46,3 +46,41 @@ Every PR body includes this checklist, ticked against the diff:
 - Do not repeat what was already decided in the session.
 - When switching tasks, suggest `/compact` or a new session.
 - Short answers by default.
+
+## Build and test
+
+Node `^22.18.0`, package manager `npm`, linter Biome.
+
+- `web/` (tests use `TZ=Pacific/Kiritimati`):
+
+```bash
+cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build
+cd web && npm run test:export
+```
+
+- `server/`:
+
+```bash
+cd server && npm ci && npm run lint && npm run typecheck && npm test
+```
+
+- CI: `.github/workflows/ci.yml` runs on every `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`) without secrets.
+
+## Conventions (workflow)
+
+- Use one git worktree per issue.
+- Delete the branch and its worktree after the PR is merged.
+- Nothing is merged or deployed to production without Ivan's explicit OK (deploys are manual from the box via Vercel CLI or Vercel API, never from WSL).
+- Never commit secrets, tokens, or `.env` files to the repository.
+- Keep hosting and services at $0 (free/Hobby plans); never switch to paid plans without Ivan's OK.
+
+## Flujo de trabajo
+
+- Work only from GitHub issues whose Status is `Ready` on the repo's Project: https://github.com/users/ivancapurro/projects/3
+- `Ready` means a complete description (all sections of the issue template filled in) and, for features, an approved PO TL;DR.
+- Every PR body must include `Closes #N` (GitHub closes the issue on merge; the Project workflows then move the item to `Done`).
+- One issue per PR.
+- Never merge: Ivan approves and merges.
+- When the PR opens, move the issue to `In review` (the Project may do it automatically; if not, do it by hand). Project statuses are `Backlog`, `Ready`, `In progress`, `In review`, `Done`, `Paused`; set `In progress` when you start.
+- If the issue is not `Ready`, or is `Paused` or `Backlog`, stop and ask Ivan instead of starting.
+- Context and token rules are already defined in the `Context and tokens` section of this file (do not duplicate them).
