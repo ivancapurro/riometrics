@@ -127,6 +127,10 @@ Para promover un preview: **Deployments**, menú del deployment, **Promote to Pr
 
 Para cortar la conexión con Git: **Settings → Git → Connected Git Repository → Disconnect** ([Git settings](https://vercel.com/docs/project-configuration/git-settings)). Esa página no dice que desconectar baje el sitio. Para borrar el proyecto y sus deployments: **Settings → General → Delete Project** ([Managing projects](https://vercel.com/docs/projects/managing-projects)).
 
+## Redeploy diario
+
+`.github/workflows/redeploy-diario.yml` corre a las 13:00 UTC (`0 13 * * *`) y también con `workflow_dispatch`. Pide el deployment que sirve `riometrics.vercel.app` con [`GET /v13/deployments/{idOrUrl}`](https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url). Si está `READY`, el `target` es `production` y `meta.githubCommitSha` es un SHA de 40 caracteres, lo vuelve a desplegar con `POST /v13/deployments`. Si no hay SHA, no es production READY, o la lectura falla, el job falla y no crea un deployment. No recorre deployments anteriores.
+
 ## Qué no hacer
 
 - No deployar sin el OK de Ivan. Con #18 y #19 mergeados, un push no deploya. El deploy manual es **Create Deployment** del commit que él elige. Que eso funcione con `deploymentEnabled: false`, y si un commit de `main` va a producción o a preview: **verificar en el primer deploy manual**.

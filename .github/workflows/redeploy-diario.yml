@@ -23,8 +23,14 @@ jobs:
       VERCEL_REPO: riometrics
       VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PRODUCTION_ALIAS: riometrics.vercel.app
     steps:
-      - name: Redeploy last production commit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Redeploy the commit serving production
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -63,22 +69,14 @@ jobs:
             fi
           }
 
-          deployments_url="https://api.vercel.com/v6/deployments?projectId=${VERCEL_PROJECT_ID}&target=production&limit=100"
-          deployments_json="$(api_request GET "$deployments_url")"
+          alias_url="https://api.vercel.com/v13/deployments/${PRODUCTION_ALIAS}"
+          if ! alias_json="$(api_request GET "$alias_url")"; then
+            echo "falló la lectura del deployment que sirve ${PRODUCTION_ALIAS}; no se redeploya"
+            exit 1
+          fi
 
-          commit_sha="$(
-            jq -r '
-              [
-                .deployments[]?
-                | select(.readyState == "READY" and .target == "production")
-                | .meta.githubCommitSha // empty
-              ]
-              | first // empty
-            ' <<<"$deployments_json"
-          )"
-
-          if [[ -z "$commit_sha" ]]; then
-            echo "no encontré un deployment READY de producción con meta.githubCommitSha"
+          selector=".github/scripts/select-production-commit.sh"
+          if ! commit_sha="$(bash "$selector" "$PRODUCTION_ALIAS" <<<"$alias_json")"; then
             exit 1
           fi
 
