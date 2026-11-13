@@ -1,0 +1,97 @@
+# Operaciones — riometrics
+
+> Solo nombres y ubicaciones; nunca valores de secretos.  
+> Última actualización: 13/11/2026 (ART)
+
+## Enlaces y cuentas
+
+- **Repositorio:** https://github.com/ivancapurro/riometrics (privado, rama default `main`)
+- **Project (tablero):** https://github.com/users/ivancapurro/projects/3
+- **Issues:** https://github.com/ivancapurro/riometrics/issues
+- **Notion archivado (histórico, solo lectura):** https://app.notion.com/p/413303816f1781bfafe5fad75dc0cb7d
+- **Cuenta dueña (GitHub y Vercel):** `ivancapurro` (cuenta personal de GitHub; Vercel Hobby, scope/team `ivancapurro`, sin tarjeta ni add-ons pagos; costo total $0)
+- **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (futuro F10) no se documenta acá.
+- **Neon:** proyecto `riometrics`, sin uso en producción (el sitio es estático, sin base de datos).
+
+## Hosting y deploys
+
+- **Proyecto Vercel `riometrics` (`web/`):**
+  - URL: https://riometrics.vercel.app
+  - Root Directory: `web` (`output: "export"` estático)
+  - `web/vercel.json` tiene `git.deploymentEnabled: false` (no hay deploys automáticos por git).
+  - Sin variables de entorno ni secretos.
+  - CSP en `web/vercel.json` permite `connect-src` a `alerta.ina.gob.ar`, `api.open-meteo.com` y `riometrics-server.vercel.app`.
+- **Proyecto Vercel `riometrics-server` (`server/`):**
+  - URL: https://riometrics-server.vercel.app
+  - Root Directory: `server` (funciones Vercel: `server/api/cron/telegram.ts`, `server/api/prefectura*`)
+  - Región: `gru1`
+  - `git.deploymentEnabled: false`
+  - Creado por Ivan el 11/11/2026; producción deployada con OK de Ivan el 13/11/2026 (commit `2bed71c`).
+- **Cómo corren los deploys:**
+  - Los deploys a producción de ambos proyectos NO son automáticos.
+  - Solo los hace el Tech Lead, con el OK explícito de Ivan en cada deploy, desde la Vercel CLI del box (sesión de la cuenta de Ivan, `--prod --scope ivancapurro`, deploy desde un `git archive` del commit) o la API de Vercel.
+  - No se despliega desde WSL (no tiene auth de Vercel).
+  - **Rollback:** re-promover un deployment anterior desde el dashboard de Vercel (a confirmar).
+
+## Secretos y variables
+
+Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (`web`) no tiene variables.
+
+| Nombre | Dónde vive | Tipo | Vencimiento / rotación |
+|---|---|---|---|
+| `VERCEL_TOKEN` (token «riometrics-redeploy», scope: proyecto `riometrics`) | GitHub Actions secret del repo `ivancapurro/riometrics` | n/a | Creado 09/11/2026; vence 09/11/2027 (recordatorio en el calendario de Ivan el 19/10/2027) |
+| `VERCEL_TEAM_ID` | GitHub Actions variable del repo `ivancapurro/riometrics` (no secreta, opcional) | n/a | No vence |
+| `CRON_SECRET` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar |
+| `TELEGRAM_BOT_TOKEN` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar (Telegram no lo vence; se rota a mano en `@BotFather`) |
+| `TELEGRAM_CHANNEL_ID` | Vercel, proyecto `riometrics-server` (solo Production) | `encrypted` | No vence |
+| `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | `sensitive` | desconocido, completar |
+| `BLOB_STORE_ID` | Vercel, proyecto `riometrics-server` | `plain` | No vence |
+| `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | `plain` | desconocido, completar |
+
+## Cron y automatizaciones
+
+- **Vercel Cron (`server/vercel.json`, proyecto `riometrics-server`):**
+  - Endpoint: `/api/cron/telegram`, horario `0 17 * * *` UTC (14:00 ART).
+  - Exige `Authorization: Bearer <CRON_SECRET>` (sin eso responde `401`; otro método responde `405`).
+  - Registrado en producción el 13/11/2026. Publica el aviso diario en https://t.me/Riometrics.
+- **GitHub Action `redeploy-diario` (`.github/workflows/redeploy-diario.yml`):**
+  - Corre todos los días a las `13:00` UTC (10:00 ART) y admite ejecución manual (`workflow_dispatch`).
+  - Vuelve a deployar a producción exactamente el commit que sirve hoy el alias `riometrics.vercel.app` (`web/`) para refrescar datos del build (p. ej. aviso El Niño); si no puede leer ese deployment, falla sin deployar.
+  - Usa el secret `VERCEL_TOKEN` y la variable opcional `vars.VERCEL_TEAM_ID`.
+- **GitHub Action `ina-sin-dato.yml`:**
+  - Corre a las `19:00` UTC (16:00 ART) usando `github.token`.
+  - Abre o cierra el issue «INA sin dato hoy» si la serie 18 de Paso de la Patria no publicó lectura.
+- **GitHub Action `ci.yml`:**
+  - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`), sin secrets.
+- **Dependabot:** configurado en `.github/dependabot.yml`.
+
+## Servicios externos / fuentes de datos
+
+Todas las fuentes operan sin API key:
+
+- **INA** (https://alerta.ina.gob.ar): consultado desde el navegador.
+- **Prefectura:** consultado vía `server/api/prefectura`.
+- **NOAA (El Niño / ENSO):** leído en build.
+- **NASA Worldview:** imágenes satelitales.
+- **Open-Meteo:** lluvia a 7 días (uso no comercial + atribución).
+
+## Qué NO hacer
+
+- Nunca guardar valores de secretos, tokens, contraseñas ni IDs de chats privados en el repo o en documentación.
+- Nunca mergear ni deployar a producción sin el OK explícito de Ivan.
+- No desplegar desde WSL (no hay autenticación de Vercel).
+- No pasar de planes gratuitos ($0) a planes pagos sin el OK de Ivan.
+- No documentar el chat privado de avisos internos (futuro F10).
+
+## Tablero (Project): Status y workflows
+
+- Valores de Status, en orden: `Backlog`, `Ready`, `In progress`, `In review`, `Done`, `Paused`. Se trabaja solo desde `Ready` (ver `AGENTS.md`, sección `Flujo de trabajo`).
+- Workflows integrados del Project (Project settings > Workflows; se configuran a mano, GitHub no tiene API para esto): *Item added to project* -> `Backlog`, *Item closed* -> `Done`, *Pull request merged* -> `Done`, *Pull request linked to issue* -> `In review`, *Auto-close issue* activado. Verificarlos después de cualquier cambio en las opciones de Status: al editar las opciones, los workflows se apagan.
+
+## Pendientes por completar
+
+- `CRON_SECRET`: vencimiento / rotación (`desconocido, completar`).
+- `TELEGRAM_BOT_TOKEN`: vencimiento / política de rotación (`desconocido, completar`).
+- `BLOB_READ_WRITE_TOKEN`: vencimiento / rotación (`desconocido, completar`).
+- `BLOB_WEBHOOK_PUBLIC_KEY`: vencimiento / rotación (`desconocido, completar`).
+- `docs/deploy-vercel.md` describe solo el proyecto web («no hay backend»); falta documentar ahí el alta de `riometrics-server` (por ahora la fuente es este archivo).
