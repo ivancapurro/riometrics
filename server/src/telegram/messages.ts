@@ -1,4 +1,5 @@
 import {
+  CORRECTION_VOID_PHRASE,
   ENTRY_ALERT_PHRASE,
   ENTRY_EVACUATION_PHRASE,
   EXIT_EVACUATION_TO_NORMAL_PHRASE,
@@ -9,6 +10,8 @@ import {
   STATE_LABEL_ALERT,
   STATE_LABEL_EVACUATION,
   STATE_LABEL_NORMAL,
+  STILL_IN_ALERT_LABEL,
+  STILL_IN_EVACUATION_LABEL,
 } from "./constants.js";
 import { formatDayMonth, formatMeters } from "./format.js";
 import { levelOf } from "./levels.js";
@@ -53,10 +56,10 @@ export function trendSentence(reading: DailyReading, observed: TrendObservation)
   return `${placeAndHeight(reading)}. Cambió la tendencia: ahora ${word} (${detail}).`;
 }
 
-export function correctionSentence(reading: DailyReading): string {
-  const when = formatDayMonth(reading.calendarDate);
-  const height = formatMeters(reading.centimeters);
-  return `Corrección: el INA corrigió la lectura del ${when} a ${height} m. El aviso anterior ya no vale.`;
+export function correctionSentence(correction: DailyReading, latest: DailyReading): string {
+  const when = formatDayMonth(correction.calendarDate);
+  const height = formatMeters(correction.centimeters);
+  return `Corrección: el INA corrigió la lectura del ${when} a ${height} m. ${correctionFollowUp(latest)}`;
 }
 
 export function lateReadingDate(calendarDate: string, today: string): string | null {
@@ -115,4 +118,20 @@ function withTrend(sentence: string, observed: TrendObservation | null): string 
     return sentence;
   }
   return `${sentence} ${trendClause(observed)}.`;
+}
+
+function correctionFollowUp(latest: DailyReading): string {
+  const level = levelOf(latest.centimeters);
+  switch (level) {
+    case "alert":
+      return `Hoy sigue en ${STILL_IN_ALERT_LABEL} (${formatMeters(latest.centimeters)} m).`;
+    case "evacuation":
+      return `Hoy sigue en ${STILL_IN_EVACUATION_LABEL} (${formatMeters(latest.centimeters)} m).`;
+    case "normal":
+      return CORRECTION_VOID_PHRASE;
+    default: {
+      const unexpected: never = level;
+      throw new Error(`Unexpected river level: ${String(unexpected)}`);
+    }
+  }
 }

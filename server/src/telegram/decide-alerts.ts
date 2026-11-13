@@ -176,7 +176,9 @@ function pushCorrection(messages: AlertMessage[], context: RunContext): void {
   }
   messages.push({
     key: "correction",
-    text: aboutLatest(context.latest, context.today, [correctionSentence(context.correction)]),
+    text: aboutLatest(context.latest, context.today, [
+      correctionSentence(context.correction, context.latest),
+    ]),
   });
 }
 

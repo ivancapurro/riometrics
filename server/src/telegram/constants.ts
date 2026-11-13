@@ -23,6 +23,9 @@ export const ENTRY_EVACUATION_PHRASE = "Entró en EVACUACIÓN (7,00 m)";
 export const EXIT_TO_ALERT_PHRASE = "Salió de evacuación, sigue en alerta.";
 export const EXIT_TO_NORMAL_PHRASE = "Salió de alerta, nivel normal.";
 export const EXIT_EVACUATION_TO_NORMAL_PHRASE = "Salió de evacuación, nivel normal.";
+export const CORRECTION_VOID_PHRASE = "El aviso anterior ya no vale.";
+export const STILL_IN_ALERT_LABEL = "ALERTA";
+export const STILL_IN_EVACUATION_LABEL = "EVACUACIÓN";
 
 export const MESSAGE_FOOTER =
   "Fuente: INA. No es una alerta oficial: seguí a Defensa Civil y al Municipio. https://riometrics.vercel.app";

@@ -275,7 +275,10 @@ describe("decideAlerts", () => {
     const message = result.messages[0] ?? "";
 
     expect(result.messages).toHaveLength(1);
-    expect(message).toContain("Corrección: el INA corrigió la lectura del 26/10 a 6,40 m");
+    expect(message).toContain(
+      "Corrección: el INA corrigió la lectura del 26/10 a 6,40 m. Hoy sigue en ALERTA (6,70 m).",
+    );
+    expect(message).not.toContain("ya no vale");
     expectPhoneLine(message, "6,70 m", "Alerta");
     expect(message.split("\n")[0]).not.toContain("nivel normal");
     expect(result.next?.lastNotice).toEqual({
@@ -307,7 +310,10 @@ describe("decideAlerts", () => {
     const message = result.messages[0] ?? "";
 
     expect(result.messages).toHaveLength(1);
-    expect(message).toContain("Corrección: el INA corrigió la lectura del 26/10 a 6,90 m");
+    expect(message).toContain(
+      "Corrección: el INA corrigió la lectura del 26/10 a 6,90 m. Hoy sigue en EVACUACIÓN (7,30 m).",
+    );
+    expect(message).not.toContain("ya no vale");
     expectPhoneLine(message, "7,30 m", "Evacuación");
     expect(message.split("\n")[0]).not.toContain("nivel normal");
     expect(result.next?.lastNotice).toEqual({
@@ -333,6 +339,10 @@ describe("decideAlerts", () => {
     const message = result.messages[0] ?? "";
 
     expect(result.messages).toHaveLength(1);
+    expect(message).toContain(
+      "Corrección: el INA corrigió la lectura del 26/10 a 6,40 m. Hoy sigue en ALERTA (6,60 m).",
+    );
+    expect(message).not.toContain("ya no vale");
     expectPhoneLine(message, "6,60 m", "Alerta");
     expect(result.next?.lastNotice).toEqual({
       kind: "entry-alert",
