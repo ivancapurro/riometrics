@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 import { DEFAULT_PLOT_WIDTH } from "../lib/series-chart-geometry";
 
@@ -10,7 +10,7 @@ export type ElementWidth = {
 export function useElementWidth(): ElementWidth {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(DEFAULT_PLOT_WIDTH);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) {
       return undefined;
@@ -21,15 +21,20 @@ export function useElementWidth(): ElementWidth {
 }
 
 function observeWidth(element: HTMLElement, onWidth: (width: number) => void): () => void {
+  reportContentWidth(element, onWidth);
   if (typeof ResizeObserver === "undefined") {
     return () => undefined;
   }
   const observer = new ResizeObserver(() => {
-    const measured = element.getBoundingClientRect().width;
-    if (measured > 0) {
-      onWidth(measured);
-    }
+    reportContentWidth(element, onWidth);
   });
   observer.observe(element);
   return () => observer.disconnect();
+}
+
+function reportContentWidth(element: HTMLElement, onWidth: (width: number) => void): void {
+  const measured = element.clientWidth;
+  if (measured > 0) {
+    onWidth(measured);
+  }
 }

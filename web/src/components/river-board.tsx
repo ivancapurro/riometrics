@@ -12,6 +12,7 @@ import { RiverHistory } from "./river-history";
 import { RiverLive } from "./river-live";
 import { RiverPrefectura } from "./river-prefectura";
 import { RiverUpstream } from "./river-upstream";
+import { useAppliedPastDay } from "./use-applied-past-day";
 
 export type RiverBoardProps = {
   city: City;
@@ -24,10 +25,18 @@ export type RiverBoardProps = {
 
 export function RiverBoard(props: RiverBoardProps) {
   const [forecast, setForecast] = useState<ForecastRun | null>(null);
+  const applied = useAppliedPastDay();
   return (
     <>
       <div className="river-stack">
-        <RiverLive city={props.city} fetch={props.fetch} now={props.now} warn={props.warn}>
+        <RiverLive
+          city={props.city}
+          fetch={props.fetch}
+          now={props.now}
+          warn={props.warn}
+          past={applied.shown}
+          onReturnToday={applied.onReturnToday}
+        >
           <RiverPrefectura
             city={props.city}
             fetch={props.fetch}
@@ -40,6 +49,8 @@ export function RiverBoard(props: RiverBoardProps) {
           fetch={props.fetch}
           now={props.now}
           timeoutMs={props.timeoutMs}
+          selection={applied.selection}
+          onPresentation={applied.onPresentation}
         />
         <EnsoCard card={props.enso ?? null} />
         <RiverUpstream
@@ -67,6 +78,7 @@ export function RiverBoard(props: RiverBoardProps) {
       </div>
       <RiverComparison
         city={props.city}
+        day={applied.selection.day}
         fetch={props.fetch}
         now={props.now}
         timeoutMs={props.timeoutMs}

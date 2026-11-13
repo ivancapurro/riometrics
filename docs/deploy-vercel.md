@@ -138,6 +138,10 @@ La página (`web/`) sigue sin variables de entorno. El cron de Telegram corre en
 
 `BLOB_READ_WRITE_TOKEN` no se pega a mano: se crea un Blob store **privado** y se vincula solo a `riometrics-server`. No se comparte con el proyecto de la página. El cron es `0 17 * * *` (14:00–14:59 ART) en `server/vercel.json`, hacia `/api/cron/telegram`. `git.deploymentEnabled` queda en `false`.
 
+## Redeploy diario
+
+`.github/workflows/redeploy-diario.yml` corre a las 13:00 UTC (`0 13 * * *`) y también con `workflow_dispatch`. Pide el deployment que sirve `riometrics.vercel.app` con [`GET /v13/deployments/{idOrUrl}`](https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url). Si está `READY`, el `target` es `production` y `meta.githubCommitSha` es un SHA de 40 caracteres, lo vuelve a desplegar con `POST /v13/deployments`. Si no hay SHA, no es production READY, o la lectura falla, el job falla y no crea un deployment. No recorre deployments anteriores.
+
 ## Qué no hacer
 
 - No deployar sin el OK de Ivan. Con #18 y #19 mergeados, un push no deploya. El deploy manual es **Create Deployment** del commit que él elige. Que eso funcione con `deploymentEnabled: false`, y si un commit de `main` va a producción o a preview: **verificar en el primer deploy manual**.

@@ -5,6 +5,16 @@ import type { ComparisonValue } from "./year-comparison";
 
 export const COMPARISON_TITLE = "Hoy contra otros años";
 
+const SELECTED_DAY_TITLE_LEAD = "El ";
+const SELECTED_DAY_TITLE_TAIL = " contra otros años";
+
+export function comparisonHeading(day: string | null, today: string): string {
+  if (day === null || day === today) {
+    return COMPARISON_TITLE;
+  }
+  return `${SELECTED_DAY_TITLE_LEAD}${formatDayMonth(day)}${SELECTED_DAY_TITLE_TAIL}`;
+}
+
 const PEAKS_TITLE_LEAD = "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria";
 
 export function peaksTitle(rows: readonly { year: number }[]): string {

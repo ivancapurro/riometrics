@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import { RETRY_LABEL } from "../lib/constants";
+import { PAST_DAY_RETURN_LABEL, RETRY_LABEL } from "../lib/constants";
+import type { PastDayPresentation } from "../lib/past-day";
 import type {
   EmptyPageView,
   HeightBandView,
@@ -13,6 +14,8 @@ import type {
 export type RiverStatusPageProps = {
   view: RiverPageView;
   onRetry: () => void;
+  past?: PastDayPresentation | null;
+  onReturnToday?: () => void;
   children?: ReactNode;
 };
 
@@ -20,12 +23,33 @@ export function RiverStatusPage(props: RiverStatusPageProps) {
   return (
     <section id="lectura-actual" className="river">
       {renderView(props)}
-      {props.children}
+      {props.past == null ? props.children : null}
     </section>
   );
 }
 
 function renderView(props: RiverStatusPageProps): ReactNode {
+  const past = props.past ?? null;
+  if (past !== null) {
+    return (
+      <PastReading
+        reading={readingOf(props.view)}
+        past={past}
+        onReturnToday={props.onReturnToday ?? noop}
+      />
+    );
+  }
+  return liveView(props);
+}
+
+function readingOf(view: RiverPageView): ReadingPageView | null {
+  if (view.kind === "reading") {
+    return view;
+  }
+  return null;
+}
+
+function liveView(props: RiverStatusPageProps): ReactNode {
   switch (props.view.kind) {
     case "loading":
       return <Loading message={props.view.message} />;
@@ -59,6 +83,66 @@ function EmptyReading({ view }: { view: EmptyPageView }) {
       <ReferenceLine text={view.referenceLevelsLine} />
       <VerificationLine text={view.verificationLine} />
     </>
+  );
+}
+
+function noop(): void {}
+
+function PastReading(props: {
+  reading: ReadingPageView | null;
+  past: PastDayPresentation;
+  onReturnToday: () => void;
+}) {
+  return (
+    <>
+      <PastHeadline past={props.past} onReturnToday={props.onReturnToday} />
+      <ReadingNotes reading={props.reading} />
+    </>
+  );
+}
+
+function ReadingNotes({ reading }: { reading: ReadingPageView | null }) {
+  if (reading === null) {
+    return null;
+  }
+  return (
+    <>
+      <ReferenceLine text={reading.referenceLevelsLine} />
+      <VerificationLine text={reading.verificationLine} />
+    </>
+  );
+}
+
+function PastHeadline(props: { past: PastDayPresentation; onReturnToday: () => void }) {
+  return (
+    <>
+      <p className="river-height" data-testid="river-height">
+        {props.past.headline}
+      </p>
+      <p className="river-past-date-line" data-testid="past-day-date-line">
+        {props.past.dateLine}
+      </p>
+      <ComparisonLine text={props.past.comparisonLine} />
+      <button
+        type="button"
+        className="retry-button river-past-return"
+        onClick={props.onReturnToday}
+        data-testid="past-day-return"
+      >
+        {PAST_DAY_RETURN_LABEL}
+      </button>
+    </>
+  );
+}
+
+function ComparisonLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-past-day-line" data-testid="past-day-comparison">
+      {text}
+    </p>
   );
 }
 

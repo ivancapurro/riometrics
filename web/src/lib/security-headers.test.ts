@@ -7,6 +7,7 @@ import { INA_ORIGIN, OPEN_METEO_ORIGIN, PREFECTURA_API_ORIGIN } from "./constant
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
+  "style-src 'self'",
   `connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN}`,
   "object-src 'none'",
   "frame-ancestors 'none'",
@@ -23,6 +24,8 @@ test("vercel.json pins the CSP and Referrer-Policy", () => {
     { key: "X-Content-Type-Options", value: "nosniff" },
   ]);
   expect(CSP).toContain(`connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN}`);
+  expect(CSP).toContain("style-src 'self'");
+  expect(CSP).not.toContain("style-src 'self' 'unsafe-inline'");
   expect(CSP).not.toContain("*");
   expect(CSP).not.toContain("http://");
 });

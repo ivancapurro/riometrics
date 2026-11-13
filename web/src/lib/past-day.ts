@@ -1,15 +1,33 @@
 import { artCalendarDate } from "./art-time";
-import { formatDayMonth, isCalendarDate, shiftCalendarDate } from "./calendar-date";
 import {
+  type CalendarDate,
+  formatDayMonth,
+  formatDayMonthYear,
+  isCalendarDate,
+  parseCalendarDate,
+  shiftCalendarDate,
+} from "./calendar-date";
+import {
+  PAST_DAY_DATE_JOIN,
   PAST_DAY_EQUAL_LEAD,
-  PAST_DAY_HEIGHT_LEAD,
   PAST_DAY_LOOKBACK_DAYS,
+  PAST_DAY_MISSING_TEXT,
   PAST_DAY_MORNING_NOTE,
   PAST_DAY_RELATIVE_LEAD,
 } from "./constants";
 import { latestReadingPerDay } from "./daily-readings";
 import { formatHeightMeters } from "./height-centimeters";
 import type { SeriesReading } from "./types";
+
+const WEEKDAY_ES = [
+  "domingo",
+  "lunes",
+  "martes",
+  "miércoles",
+  "jueves",
+  "viernes",
+  "sábado",
+] as const;
 
 const COMPARISON_PLUS = "+";
 const COMPARISON_MINUS = "\u2212";
@@ -24,7 +42,8 @@ export type PastDayWindow = {
 
 export type PastDayReading = {
   kind: "reading";
-  heightLine: string;
+  headline: string;
+  dateLine: string;
   comparisonLine: string | null;
 };
 
@@ -33,6 +52,13 @@ export type PastDayMissing = {
 };
 
 export type PastDayReport = PastDayReading | PastDayMissing;
+
+export type PastDayPresentation = {
+  day: string;
+  headline: string;
+  dateLine: string;
+  comparisonLine: string | null;
+};
 
 export function pastDayWindow(now: Date): PastDayWindow {
   const max = artCalendarDate(now);
@@ -70,9 +96,37 @@ export function reportPastDay(readings: readonly SeriesReading[], day: string): 
   }
   return {
     kind: "reading",
-    heightLine: formatPastHeight(selected),
+    headline: formatHeightMeters(selected.centimeters),
+    dateLine: pastDayDateLine(day),
     comparisonLine: comparisonAgainstPrevious(selected, byDate),
   };
+}
+
+export function presentPastDay(report: PastDayReport, day: string): PastDayPresentation {
+  const dateLine = pastDayDateLine(day);
+  switch (report.kind) {
+    case "missing":
+      return { day, headline: PAST_DAY_MISSING_TEXT, dateLine, comparisonLine: null };
+    case "reading":
+      return {
+        day,
+        headline: report.headline,
+        dateLine,
+        comparisonLine: report.comparisonLine,
+      };
+    default: {
+      const exhaustive: never = report;
+      return exhaustive;
+    }
+  }
+}
+
+export function pastDayDateLine(day: string): string {
+  const name = WEEKDAY_ES[utcWeekday(parseCalendarDate(day))];
+  if (name === undefined) {
+    throw new RangeError(`Día de semana fuera de rango: ${day}`);
+  }
+  return `${name} ${formatDayMonthYear(day)}${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`;
 }
 
 function dayInside(value: string, window: PastDayWindow): string | null {
@@ -93,10 +147,8 @@ function comparisonAgainstPrevious(
   return formatComparison(selected, previous);
 }
 
-function formatPastHeight(reading: SeriesReading): string {
-  const day = formatDayMonth(reading.calendarDate);
-  const height = formatHeightMeters(reading.centimeters);
-  return `${PAST_DAY_HEIGHT_LEAD} ${day} (${PAST_DAY_MORNING_NOTE}): ${height}`;
+function utcWeekday(date: CalendarDate): number {
+  return new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay();
 }
 
 function formatComparison(selected: SeriesReading, previous: SeriesReading): string {
