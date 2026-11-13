@@ -122,7 +122,7 @@ function newDay(context: RunContext): Draft {
 
 function sameDayMessages(context: RunContext, recomputed: CrossingKind | null): AlertMessage[] {
   const messages: AlertMessage[] = [];
-  pushCorrection(messages, context);
+  pushCorrection(messages, context, shouldAnnounceSameDay(context, recomputed));
   if (shouldAnnounceSameDay(context, recomputed)) {
     const sentence = crossingSentence(recomputed, context.latest, null);
     messages.push({
@@ -142,7 +142,7 @@ type NewDayFacts = {
 
 function newDayMessages(facts: NewDayFacts): AlertMessage[] {
   const messages: AlertMessage[] = [];
-  pushCorrection(messages, facts.context);
+  pushCorrection(messages, facts.context, facts.kind !== null);
   pushCrossing(messages, facts);
   pushTrend(messages, facts);
   return messages;
@@ -170,14 +170,18 @@ function pushTrend(messages: AlertMessage[], facts: NewDayFacts): void {
   });
 }
 
-function pushCorrection(messages: AlertMessage[], context: RunContext): void {
+function pushCorrection(
+  messages: AlertMessage[],
+  context: RunContext,
+  withCrossing: boolean,
+): void {
   if (context.correction === null) {
     return;
   }
   messages.push({
     key: "correction",
     text: aboutLatest(context.latest, context.today, [
-      correctionSentence(context.correction, context.latest),
+      correctionSentence(context.correction, context.latest, withCrossing),
     ]),
   });
 }
@@ -196,7 +200,7 @@ function correctionOnly(context: RunContext): Draft {
     return { messages: [], next: context.previous };
   }
   const messages: AlertMessage[] = [];
-  pushCorrection(messages, context);
+  pushCorrection(messages, context, false);
   return {
     messages,
     next: { ...context.previous, lastNotice: noticeAfterCorrection(context) },
@@ -346,6 +350,9 @@ function noticeOf(kind: NoticeKind, reading: DailyReading): StoredNotice {
 
 function baselineCentimeters(context: RunContext): number {
   const stored = context.previous.latestReading;
+  if (levelOf(context.latest.centimeters) !== "normal") {
+    return stored.centimeters;
+  }
   const corrected = correctedStoredReading(context.correction, stored);
   return corrected?.centimeters ?? stored.centimeters;
 }

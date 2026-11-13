@@ -56,10 +56,16 @@ export function trendSentence(reading: DailyReading, observed: TrendObservation)
   return `${placeAndHeight(reading)}. Cambió la tendencia: ahora ${word} (${detail}).`;
 }
 
-export function correctionSentence(correction: DailyReading, latest: DailyReading): string {
+export function correctionSentence(
+  correction: DailyReading,
+  latest: DailyReading,
+  withCrossing: boolean,
+): string {
   const when = formatDayMonth(correction.calendarDate);
   const height = formatMeters(correction.centimeters);
-  return `Corrección: el INA corrigió la lectura del ${when} a ${height} m. ${correctionFollowUp(latest)}`;
+  const head = `Corrección: el INA corrigió la lectura del ${when} a ${height} m.`;
+  const followUp = correctionFollowUp(latest, withCrossing);
+  return followUp === "" ? head : `${head} ${followUp}`;
 }
 
 export function lateReadingDate(calendarDate: string, today: string): string | null {
@@ -120,13 +126,17 @@ function withTrend(sentence: string, observed: TrendObservation | null): string 
   return `${sentence} ${trendClause(observed)}.`;
 }
 
-function correctionFollowUp(latest: DailyReading): string {
+function correctionFollowUp(latest: DailyReading, withCrossing: boolean): string {
   const level = levelOf(latest.centimeters);
   switch (level) {
     case "alert":
-      return `Hoy sigue en ${STILL_IN_ALERT_LABEL} (${formatMeters(latest.centimeters)} m).`;
+      return withCrossing
+        ? ""
+        : `Hoy sigue en ${STILL_IN_ALERT_LABEL} (${formatMeters(latest.centimeters)} m).`;
     case "evacuation":
-      return `Hoy sigue en ${STILL_IN_EVACUATION_LABEL} (${formatMeters(latest.centimeters)} m).`;
+      return withCrossing
+        ? ""
+        : `Hoy sigue en ${STILL_IN_EVACUATION_LABEL} (${formatMeters(latest.centimeters)} m).`;
     case "normal":
       return CORRECTION_VOID_PHRASE;
     default: {

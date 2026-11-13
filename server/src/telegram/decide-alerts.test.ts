@@ -367,6 +367,71 @@ describe("decideAlerts", () => {
     expect(result.messages).toEqual([]);
   });
 
+  test("posts only the correction when the stored crossing day is revised below threshold and today stays in alert", () => {
+    const previous = stateOn(YESTERDAY, "6,50", {
+      lastNotice: {
+        kind: "entry-alert",
+        calendarDate: YESTERDAY,
+        centimeters: centimeters("6,50"),
+      },
+    });
+    const readings = [
+      reading(DAY_BEFORE, "6,40"),
+      reading(YESTERDAY, "6,40"),
+      reading(TODAY, "6,70"),
+    ];
+    const result = decideAlerts({ previous, readings, today: TODAY });
+    const again = decideAlerts({ previous: result.next, readings, today: TODAY });
+    const msg = result.messages[0] ?? "";
+
+    expect(result.messages).toHaveLength(1);
+    expect(msg).toContain(
+      "Corrección: el INA corrigió la lectura del 27/10 a 6,40 m. Hoy sigue en ALERTA (6,70 m).",
+    );
+    expect(msg).not.toContain("Entró");
+    expect(msg).not.toContain("ya no vale");
+    expectPhoneLine(msg, "6,70 m", "Alerta");
+    expect(result.messageKeys).toEqual(["correction"]);
+    expect(result.next?.lastNotice).toEqual({
+      kind: "entry-alert",
+      calendarDate: YESTERDAY,
+      centimeters: centimeters("6,40"),
+    });
+    expect(again.messages).toEqual([]);
+  });
+
+  test("keeps Entró en EVACUACIÓN without a contradictory Hoy sigue en when today crosses higher", () => {
+    const previous = stateOn(YESTERDAY, "6,50", {
+      lastNotice: {
+        kind: "entry-alert",
+        calendarDate: YESTERDAY,
+        centimeters: centimeters("6,50"),
+      },
+    });
+    const readings = [
+      reading(DAY_BEFORE, "6,40"),
+      reading(YESTERDAY, "6,40"),
+      reading(TODAY, "7,30"),
+    ];
+    const result = decideAlerts({ previous, readings, today: TODAY });
+    const again = decideAlerts({ previous: result.next, readings, today: TODAY });
+    const correctionMessage = result.messages[0] ?? "";
+    const crossingMessage = result.messages[1] ?? "";
+
+    expect(result.messages).toHaveLength(2);
+    expect(correctionMessage).toContain(
+      "Corrección: el INA corrigió la lectura del 27/10 a 6,40 m.\n",
+    );
+    expect(correctionMessage).not.toContain("Hoy sigue en");
+    expect(correctionMessage).not.toContain("ya no vale");
+    expect(crossingMessage).toContain("Entró en EVACUACIÓN (7,00 m)");
+    expect(crossingMessage).not.toContain("Hoy sigue en");
+    expect(result.messageKeys).toEqual(["correction", "entry-evacuation"]);
+    expectPhoneLine(correctionMessage, "7,30 m", "Evacuación");
+    expectPhoneLine(crossingMessage, "7,30 m", "Evacuación");
+    expect(again.messages).toEqual([]);
+  });
+
   test("announces a same-day revision that crosses into alert", () => {
     const result = decideAlerts({
       previous: stateOn(TODAY, "6,40"),
