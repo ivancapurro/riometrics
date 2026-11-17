@@ -185,6 +185,46 @@ test("a live reload keeps the past-day headline instead of the loading message",
   expect(screen.queryByTestId("past-day-date-line")).toBeNull();
 });
 
+test("a past day shows the status chip, date heading, Volver a hoy button, aria-current and polite announcement", () => {
+  const view = freshReading();
+  const { rerender } = render(statusPage(view, null));
+  const section = document.getElementById("lectura-actual");
+  if (section === null) {
+    throw new Error("expected lectura-actual section");
+  }
+
+  expect(section.getAttribute("aria-current")).toBeNull();
+  expect(screen.queryByTestId("past-day-chip")).toBeNull();
+  expect(screen.queryByTestId("past-day-return")).toBeNull();
+  expect(screen.getByTestId("past-day-live").getAttribute("aria-live")).toBe("polite");
+  expect(screen.getByTestId("past-day-live").textContent).toBe("");
+
+  rerender(statusPage(view, PAST_DAY));
+
+  expect(section.getAttribute("aria-current")).toBe("date");
+  const chip = screen.getByTestId("past-day-chip");
+  const returnButton = screen.getByTestId("past-day-return");
+  const heading = screen.getByTestId("past-day-heading");
+  const height = screen.getByTestId("river-height");
+
+  expect(chip.textContent).toBe("Viendo un día pasado · 03/11/2026");
+  expect(heading.textContent).toBe("martes 03/11/2026");
+  expect(screen.getByTestId("past-day-morning-note").textContent).toBe(" · lectura de la mañana");
+  expect(screen.getByTestId("past-day-live").textContent).toBe("Viendo el martes 03/11/2026");
+  expect(chip.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(
+    returnButton.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(heading.compareDocumentPosition(height) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  rerender(statusPage(view, null));
+
+  expect(section.getAttribute("aria-current")).toBeNull();
+  expect(screen.queryByTestId("past-day-chip")).toBeNull();
+  expect(screen.queryByTestId("past-day-return")).toBeNull();
+  expect(screen.getByTestId("past-day-live").textContent).toBe("");
+});
+
 function statusPage(view: RiverPageView, past: PastDayPresentation | null, children?: ReactNode) {
   return (
     <RiverStatusPage

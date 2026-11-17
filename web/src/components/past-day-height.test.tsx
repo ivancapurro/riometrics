@@ -348,8 +348,8 @@ test("Elegir applies the picked day to the headline and leaves it unchanged unti
   expect(dateLine.textContent).toBe("lunes 02/11/2026 · lectura de la mañana");
   expect(comparison.textContent).toBe(`+0,22${NBSP}m respecto del 01/11`);
   expect(document.body.textContent).not.toContain("Altura del");
-  expect(follows(height, dateLine)).toBe(true);
-  expect(follows(dateLine, comparison)).toBe(true);
+  expect(follows(dateLine, height)).toBe(true);
+  expect(follows(height, comparison)).toBe(true);
 });
 
 test("a day without a reading puts Sin dato in the headline and never a zero or a neighbour", async () => {

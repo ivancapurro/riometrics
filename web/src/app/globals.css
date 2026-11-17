@@ -349,6 +349,50 @@ a:focus-visible,
   box-shadow: var(--card-shadow);
 }
 
+.river[data-past-day="true"] {
+  border-top-color: var(--color-amber);
+  background: var(--color-surface-subtle);
+}
+
+.river-past-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.river-past-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.river-past-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1.5px solid var(--color-ink);
+  border-left: 0.35rem solid var(--color-amber);
+  border-radius: var(--radius);
+  background: var(--color-sheet);
+  color: var(--color-text);
+  font-size: var(--text-note);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .river-height {
   margin: 0 0 var(--space-xs);
   color: var(--color-ink);
@@ -360,17 +404,39 @@ a:focus-visible,
 }
 
 .river-past-date-line {
-  margin: 0 0 var(--space-xs);
+  display: grid;
+  gap: 0.15rem;
+  margin: 0 0 var(--space-sm);
   color: var(--color-text);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.25;
   overflow-wrap: anywhere;
   text-wrap: pretty;
+}
+
+.river-past-heading {
+  display: block;
+  color: var(--color-ink);
+  font-size: var(--text-status);
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: capitalize;
+}
+
+.river-past-morning {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-note);
+  font-weight: 600;
 }
 
 .river-past-day-apply,
 .river-past-return {
   max-width: 100%;
+}
+
+.river-past-return {
+  margin-top: 0;
 }
 
 .river-band {
@@ -1139,6 +1205,17 @@ a:focus-visible,
 
 .series-today-label {
   fill: var(--color-muted);
+}
+
+.series-past-day-line {
+  stroke: var(--color-amber);
+  stroke-dasharray: 4 3;
+  stroke-linecap: round;
+}
+
+.series-past-day-label {
+  fill: var(--color-ink);
+  font-weight: 700;
 }
 
 .series-line {

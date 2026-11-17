@@ -29,8 +29,11 @@ import { useElementWidth } from "./use-element-width";
 const SERIES_STROKE_WIDTH = 2;
 const TREND_STROKE_WIDTH = 1.5;
 const RULE_STROKE_WIDTH = 1;
+const PAST_DAY_STROKE_WIDTH = 1.5;
 const TODAY_LABEL_INSET = 4;
 const TODAY_LABEL_LIFT = 11;
+const PAST_DAY_LABEL_LIFT = 23;
+const PAST_DAY_EDGE_ROOM = 36;
 const TODAY_LABEL_TEXT = "Hoy";
 
 export type SeriesChartProps = {
@@ -39,6 +42,7 @@ export type SeriesChartProps = {
   yMaxAtLeast: number;
   domainStart: string;
   domainEnd: string;
+  pastDay?: string | null;
   trend?: ChartTrend;
   trendScaleNote?: string;
   pointLabel: (point: ChartDatum) => string;
@@ -116,6 +120,7 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
       <SeriesAreas areas={plot.areas} />
       <LevelLines plot={plot} />
       <TodayLine plot={plot} />
+      <PastDayLine plot={plot} />
       <SeriesLines plot={plot} />
       <Baseline plot={plot} />
       <LatestDot point={plot.latest} />
@@ -125,6 +130,7 @@ function ChartSvg({ plot, chart }: { plot: SeriesPlot; chart: SeriesChartProps }
       <AxisLabels labels={plot.xLabels} anchor="middle" />
       <LevelLabels labels={plot.levelLabels} />
       <TodayLabel plot={plot} />
+      <PastDayLabel plot={plot} />
     </svg>
   );
 }
@@ -222,12 +228,52 @@ function TodayLabel({ plot }: { plot: SeriesPlot }) {
   }
   return (
     <text
+      data-testid="series-today-label"
       x={plot.trend.todayX + TODAY_LABEL_INSET}
       y={plot.plotTop + TODAY_LABEL_LIFT}
       fontSize={AXIS_FONT_SIZE}
       className="series-today-label"
     >
       {TODAY_LABEL_TEXT}
+    </text>
+  );
+}
+
+function PastDayLine({ plot }: { plot: SeriesPlot }) {
+  if (plot.pastDay === null) {
+    return null;
+  }
+  return (
+    <line
+      data-testid="series-past-day-line"
+      data-date={plot.pastDay.date}
+      className="series-past-day-line"
+      x1={plot.pastDay.x}
+      x2={plot.pastDay.x}
+      y1={plot.plotTop}
+      y2={plot.plotBottom}
+      strokeWidth={PAST_DAY_STROKE_WIDTH}
+    />
+  );
+}
+
+function PastDayLabel({ plot }: { plot: SeriesPlot }) {
+  const mark = plot.pastDay;
+  if (mark === null) {
+    return null;
+  }
+  const nearRight = plot.plotRight - mark.x < PAST_DAY_EDGE_ROOM;
+  return (
+    <text
+      data-testid="series-past-day-label"
+      data-date={mark.date}
+      x={nearRight ? mark.x - TODAY_LABEL_INSET : mark.x + TODAY_LABEL_INSET}
+      y={plot.plotTop + PAST_DAY_LABEL_LIFT}
+      textAnchor={nearRight ? "end" : "start"}
+      fontSize={AXIS_FONT_SIZE}
+      className="series-past-day-label"
+    >
+      {mark.label}
     </text>
   );
 }

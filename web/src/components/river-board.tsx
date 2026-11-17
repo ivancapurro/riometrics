@@ -63,6 +63,7 @@ export function RiverBoard(props: RiverBoardProps) {
       <div className="river-side">
         <RiverHistory
           city={props.city}
+          day={applied.selection.day}
           fetch={props.fetch}
           now={props.now}
           timeoutMs={props.timeoutMs}

@@ -50,6 +50,7 @@ type HistoryBindings = {
 
 export type RiverHistoryProps = {
   city: City;
+  day?: string | null;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -78,6 +79,7 @@ export function RiverHistory(props: RiverHistoryProps) {
       </h2>
       <HistoryBody
         city={props.city}
+        day={props.day ?? null}
         view={view}
         periodDays={periodDays}
         onPeriod={setPeriodDays}
@@ -143,6 +145,7 @@ function startRetry(
 
 type HistoryBodyProps = {
   city: City;
+  day: string | null;
   view: HistoryView;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
@@ -201,6 +204,7 @@ function HistoryUnavailable({ onRetry }: { onRetry: () => void }) {
 
 function HistoryReady(props: {
   city: City;
+  day: string | null;
   readings: readonly SeriesReading[];
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
@@ -222,6 +226,7 @@ function HistoryReady(props: {
   return (
     <HistoryPlot
       city={props.city}
+      day={props.day}
       series={series}
       periodDays={props.periodDays}
       onPeriod={props.onPeriod}
@@ -260,6 +265,7 @@ function HistoryEmpty(props: {
 
 function HistoryPlot(props: {
   city: City;
+  day: string | null;
   series: HistorySeries;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
@@ -276,6 +282,7 @@ function HistoryPlot(props: {
       {props.trend === null ? null : <TrendToggle control={props.trendControl} />}
       <HistoryChart
         city={props.city}
+        day={props.day}
         series={props.series}
         selection={selection}
         trend={shownTrend(props.trend, props.trendControl)}
@@ -305,6 +312,7 @@ function TrendToggle({ control }: { control: TrendControl }) {
 
 function HistoryChart(props: {
   city: City;
+  day: string | null;
   series: HistorySeries;
   selection: PointSelection;
   trend: ChartTrend | null;
@@ -316,6 +324,7 @@ function HistoryChart(props: {
       yMaxAtLeast={chartFloorCm(props.city.levels)}
       domainStart={props.series.domainStart}
       domainEnd={trendDomainEnd(props.series.domainEnd, props.trend)}
+      pastDay={props.day}
       trend={props.trend ?? undefined}
       trendScaleNote={forecastScaleNoteText(props.city) ?? undefined}
       pointLabel={chartPointLabelFor(props.city.levels)}

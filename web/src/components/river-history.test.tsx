@@ -83,6 +83,24 @@ test("a forecast from today on draws the trend band, its label, and today's line
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
 });
 
+test("passing a past day marks that date on the chart while keeping Hoy on today", async () => {
+  const city = cityFactory();
+  const fetch = okFetch(PERIOD_BODY);
+  const forecast = forecastRun();
+  const { rerender } = render(
+    <RiverHistory city={city} day="2026-10-10" fetch={fetch} now={now} forecast={forecast} />,
+  );
+  await screen.findByTestId("history-summary");
+
+  expect(screen.getByTestId("series-past-day-label").textContent).toBe("10/10");
+  expect(screen.getByTestId("series-today-label").textContent).toBe("Hoy");
+
+  rerender(<RiverHistory city={city} day={null} fetch={fetch} now={now} forecast={forecast} />);
+
+  expect(screen.queryByTestId("series-past-day-label")).toBeNull();
+  expect(screen.getByTestId("series-today-label").textContent).toBe("Hoy");
+});
+
 test("Paso's trend says it is Corrientes's scale, right under the trend label", async () => {
   render(
     <RiverHistory

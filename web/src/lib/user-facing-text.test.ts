@@ -15,6 +15,9 @@ import {
   FORECAST_TITLE,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
+  PAST_DAY_CHIP_LEAD,
+  PAST_DAY_LIVE_LEAD,
+  PAST_DAY_RETURN_LABEL,
   RECENT_AGE_LABEL,
   RETRY_LABEL,
   TREND_SPAN_UNIT,
@@ -116,4 +119,10 @@ test("the height band copy keeps the source line and avoids forbidden words", ()
     expect(text).not.toContain("récord");
     expect(text).not.toContain("máximo histórico");
   }
+});
+
+test("the past-day chip, live announcement, and return button use the approved copy", () => {
+  expect(PAST_DAY_CHIP_LEAD).toBe("Viendo un día pasado");
+  expect(PAST_DAY_LIVE_LEAD).toBe("Viendo el");
+  expect(PAST_DAY_RETURN_LABEL).toBe("Volver a hoy");
 });

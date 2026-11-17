@@ -8,8 +8,10 @@ import {
   shiftCalendarDate,
 } from "./calendar-date";
 import {
+  PAST_DAY_CHIP_LEAD,
   PAST_DAY_DATE_JOIN,
   PAST_DAY_EQUAL_LEAD,
+  PAST_DAY_LIVE_LEAD,
   PAST_DAY_LOOKBACK_DAYS,
   PAST_DAY_MISSING_TEXT,
   PAST_DAY_MORNING_NOTE,
@@ -121,12 +123,24 @@ export function presentPastDay(report: PastDayReport, day: string): PastDayPrese
   }
 }
 
-export function pastDayDateLine(day: string): string {
+export function pastDayHeading(day: string): string {
   const name = WEEKDAY_ES[utcWeekday(parseCalendarDate(day))];
   if (name === undefined) {
     throw new RangeError(`Día de semana fuera de rango: ${day}`);
   }
-  return `${name} ${formatDayMonthYear(day)}${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`;
+  return `${name} ${formatDayMonthYear(day)}`;
+}
+
+export function pastDayChipText(day: string): string {
+  return `${PAST_DAY_CHIP_LEAD}${PAST_DAY_DATE_JOIN}${formatDayMonthYear(day)}`;
+}
+
+export function pastDayLiveText(day: string): string {
+  return `${PAST_DAY_LIVE_LEAD} ${pastDayHeading(day)}`;
+}
+
+export function pastDayDateLine(day: string): string {
+  return `${pastDayHeading(day)}${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`;
 }
 
 function dayInside(value: string, window: PastDayWindow): string | null {

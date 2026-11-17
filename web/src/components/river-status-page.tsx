@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 
-import { PAST_DAY_RETURN_LABEL, RETRY_LABEL } from "../lib/constants";
-import type { PastDayPresentation } from "../lib/past-day";
+import {
+  PAST_DAY_DATE_JOIN,
+  PAST_DAY_MORNING_NOTE,
+  PAST_DAY_RETURN_LABEL,
+  RETRY_LABEL,
+} from "../lib/constants";
+import {
+  type PastDayPresentation,
+  pastDayChipText,
+  pastDayHeading,
+  pastDayLiveText,
+} from "../lib/past-day";
 import type {
   EmptyPageView,
   HeightBandView,
@@ -20,11 +30,26 @@ export type RiverStatusPageProps = {
 };
 
 export function RiverStatusPage(props: RiverStatusPageProps) {
+  const past = props.past ?? null;
   return (
-    <section id="lectura-actual" className="river">
+    <section
+      id="lectura-actual"
+      className="river"
+      aria-current={past !== null ? "date" : undefined}
+      data-past-day={past !== null ? "true" : undefined}
+    >
+      <PastLiveAnnouncement past={past} />
       {renderView(props)}
-      {props.past == null ? props.children : null}
+      {past === null ? props.children : null}
     </section>
+  );
+}
+
+function PastLiveAnnouncement({ past }: { past: PastDayPresentation | null }) {
+  return (
+    <p className="river-past-live" aria-live="polite" data-testid="past-day-live">
+      {past === null ? "" : pastDayLiveText(past.day)}
+    </p>
   );
 }
 
@@ -116,21 +141,31 @@ function ReadingNotes({ reading }: { reading: ReadingPageView | null }) {
 function PastHeadline(props: { past: PastDayPresentation; onReturnToday: () => void }) {
   return (
     <>
+      <div className="river-past-header">
+        <p className="river-past-chip" data-testid="past-day-chip">
+          {pastDayChipText(props.past.day)}
+        </p>
+        <button
+          type="button"
+          className="retry-button river-past-return"
+          onClick={props.onReturnToday}
+          data-testid="past-day-return"
+        >
+          {PAST_DAY_RETURN_LABEL}
+        </button>
+      </div>
+      <p className="river-past-date-line" data-testid="past-day-date-line">
+        <span className="river-past-heading" data-testid="past-day-heading">
+          {pastDayHeading(props.past.day)}
+        </span>
+        <span className="river-past-morning" data-testid="past-day-morning-note">
+          {`${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`}
+        </span>
+      </p>
       <p className="river-height" data-testid="river-height">
         {props.past.headline}
       </p>
-      <p className="river-past-date-line" data-testid="past-day-date-line">
-        {props.past.dateLine}
-      </p>
       <ComparisonLine text={props.past.comparisonLine} />
-      <button
-        type="button"
-        className="retry-button river-past-return"
-        onClick={props.onReturnToday}
-        data-testid="past-day-return"
-      >
-        {PAST_DAY_RETURN_LABEL}
-      </button>
     </>
   );
 }
