@@ -43,7 +43,7 @@ jobs:
           fi
 
           issue_number="$(
-            gh api search/issues \
+            gh api -X GET search/issues \
               -f q="repo:${REPO} type:issue state:open in:title \"${TITLE}\"" |
               jq -r --arg title "$TITLE" '[.items[]? | select(.title == $title and (.pull_request | not)) | .number][0] // empty'
           )"
