@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
 
-import {
-  PAST_DAY_DATE_JOIN,
-  PAST_DAY_MORNING_NOTE,
-  PAST_DAY_RETURN_LABEL,
-  RETRY_LABEL,
-} from "../lib/constants";
+import { PAST_DAY_MORNING_NOTE, PAST_DAY_RETURN_LABEL, RETRY_LABEL } from "../lib/constants";
 import {
   type PastDayPresentation,
   pastDayChipText,
@@ -159,7 +154,7 @@ function PastHeadline(props: { past: PastDayPresentation; onReturnToday: () => v
           {pastDayHeading(props.past.day)}
         </span>
         <span className="river-past-morning" data-testid="past-day-morning-note">
-          {`${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`}
+          {PAST_DAY_MORNING_NOTE}
         </span>
       </p>
       <p className="river-height" data-testid="river-height">

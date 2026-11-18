@@ -111,7 +111,7 @@ test("a view without data does not render a band", () => {
 const PAST_DAY: PastDayPresentation = {
   day: "2026-11-03",
   headline: "4,00 m",
-  dateLine: "martes 03/11/2026 · lectura de la mañana",
+  dateLine: "martes 03/11/2026lectura de la mañana",
   comparisonLine: null,
 };
 
@@ -209,7 +209,7 @@ test("a past day shows the status chip, date heading, Volver a hoy button, aria-
 
   expect(chip.textContent).toBe("Viendo un día pasado · 03/11/2026");
   expect(heading.textContent).toBe("martes 03/11/2026");
-  expect(screen.getByTestId("past-day-morning-note").textContent).toBe(" · lectura de la mañana");
+  expect(screen.getByTestId("past-day-morning-note").textContent).toBe("lectura de la mañana");
   expect(screen.getByTestId("past-day-live").textContent).toBe("Viendo el martes 03/11/2026");
   expect(chip.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(
