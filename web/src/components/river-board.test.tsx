@@ -6,6 +6,9 @@ import {
   FORECAST_ERROR_TEXT,
   HISTORY_ERROR_TEXT,
   INA_UNAVAILABLE_TEXT,
+  PAST_DAY_APPLY_LABEL,
+  PAST_DAY_PREVIOUS_LABEL,
+  PAST_DAY_RETURN_LABEL,
   RETRY_LABEL,
 } from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
@@ -134,6 +137,32 @@ test("when the main reading also fails the page says INA no responde and draws n
   expect(document.body.textContent).not.toContain("0,00");
   expect(screen.queryByTestId("river-height")).toBeNull();
   expect(screen.queryByTestId("series-chart")).toBeNull();
+});
+
+test("selecting a past day marks it on the history chart and Volver a hoy clears it", async () => {
+  render(
+    <RiverBoard
+      city={cityFactory()}
+      fetch={splitFetch(okHistoryFetch())}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
+
+  await screen.findByTestId("history-summary");
+  fireEvent.click(screen.getByRole("button", { name: PAST_DAY_PREVIOUS_LABEL }));
+
+  expect((await screen.findByTestId("series-past-day-label")).textContent).toBe("21/10");
+  expect((await screen.findByTestId("past-day-chip")).textContent).toBe(
+    "Viendo un día pasado · 21/10/2026",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: PAST_DAY_RETURN_LABEL }));
+
+  expect(screen.queryByTestId("series-past-day-label")).toBeNull();
+  expect(screen.queryByTestId("past-day-chip")).toBeNull();
+  expect(PAST_DAY_APPLY_LABEL).toBe("Elegir");
 });
 
 function comesBefore(first: Element, second: Element): boolean {

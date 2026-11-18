@@ -8,11 +8,12 @@ import {
   shiftCalendarDate,
 } from "./calendar-date";
 import {
+  PAST_DAY_CHIP_LEAD,
   PAST_DAY_DATE_JOIN,
   PAST_DAY_EQUAL_LEAD,
+  PAST_DAY_LIVE_LEAD,
   PAST_DAY_LOOKBACK_DAYS,
   PAST_DAY_MISSING_TEXT,
-  PAST_DAY_MORNING_NOTE,
   PAST_DAY_RELATIVE_LEAD,
 } from "./constants";
 import { latestReadingPerDay } from "./daily-readings";
@@ -43,7 +44,6 @@ export type PastDayWindow = {
 export type PastDayReading = {
   kind: "reading";
   headline: string;
-  dateLine: string;
   comparisonLine: string | null;
 };
 
@@ -56,7 +56,6 @@ export type PastDayReport = PastDayReading | PastDayMissing;
 export type PastDayPresentation = {
   day: string;
   headline: string;
-  dateLine: string;
   comparisonLine: string | null;
 };
 
@@ -97,21 +96,18 @@ export function reportPastDay(readings: readonly SeriesReading[], day: string): 
   return {
     kind: "reading",
     headline: formatHeightMeters(selected.centimeters),
-    dateLine: pastDayDateLine(day),
     comparisonLine: comparisonAgainstPrevious(selected, byDate),
   };
 }
 
 export function presentPastDay(report: PastDayReport, day: string): PastDayPresentation {
-  const dateLine = pastDayDateLine(day);
   switch (report.kind) {
     case "missing":
-      return { day, headline: PAST_DAY_MISSING_TEXT, dateLine, comparisonLine: null };
+      return { day, headline: PAST_DAY_MISSING_TEXT, comparisonLine: null };
     case "reading":
       return {
         day,
         headline: report.headline,
-        dateLine,
         comparisonLine: report.comparisonLine,
       };
     default: {
@@ -121,12 +117,20 @@ export function presentPastDay(report: PastDayReport, day: string): PastDayPrese
   }
 }
 
-export function pastDayDateLine(day: string): string {
+export function pastDayHeading(day: string): string {
   const name = WEEKDAY_ES[utcWeekday(parseCalendarDate(day))];
   if (name === undefined) {
     throw new RangeError(`Día de semana fuera de rango: ${day}`);
   }
-  return `${name} ${formatDayMonthYear(day)}${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`;
+  return `${name} ${formatDayMonthYear(day)}`;
+}
+
+export function pastDayChipText(day: string): string {
+  return `${PAST_DAY_CHIP_LEAD}${PAST_DAY_DATE_JOIN}${formatDayMonthYear(day)}`;
+}
+
+export function pastDayLiveText(day: string): string {
+  return `${PAST_DAY_LIVE_LEAD} ${pastDayHeading(day)}`;
 }
 
 function dayInside(value: string, window: PastDayWindow): string | null {

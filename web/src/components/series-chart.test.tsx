@@ -171,13 +171,38 @@ test("the today line and its label are drawn only when a trend is shown", () => 
   const { unmount } = render(<SeriesChart {...chartProps(GAP_POINTS, TREND)} />);
 
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
-  expect(document.body.textContent).toContain("Hoy");
+  expect(screen.getByTestId("series-today-label").textContent).toBe("Hoy");
   unmount();
 
   render(<SeriesChart {...chartProps(GAP_POINTS)} />);
   expect(screen.queryByTestId("series-trend-today")).toBeNull();
   expect(screen.queryByTestId("series-trend-band")).toBeNull();
   expect(screen.queryByTestId("series-trend-label")).toBeNull();
+});
+
+test("a past day inside the visible range marks that date apart from Hoy, and returning to today clears it", () => {
+  const { rerender } = render(
+    <SeriesChart {...chartProps(GAP_POINTS, TREND)} pastDay="2026-10-19" />,
+  );
+
+  const pastLine = screen.getByTestId("series-past-day-line");
+  const pastLabel = screen.getByTestId("series-past-day-label");
+  const todayLine = screen.getByTestId("series-trend-today");
+  const todayLabel = screen.getByTestId("series-today-label");
+
+  expect(pastLine.getAttribute("data-date")).toBe("2026-10-19");
+  expect(pastLine.getAttribute("class")).toBe("series-past-day-line");
+  expect(todayLine.getAttribute("class")).toBe("series-trend-today");
+  expect(pastLabel.textContent).toBe("19/10");
+  expect(todayLabel.textContent).toBe("Hoy");
+  expect(Number(pastLine.getAttribute("x1"))).toBeLessThan(Number(todayLine.getAttribute("x1")));
+
+  rerender(<SeriesChart {...chartProps(GAP_POINTS, TREND)} pastDay={null} />);
+
+  expect(screen.queryByTestId("series-past-day-line")).toBeNull();
+  expect(screen.queryByTestId("series-past-day-label")).toBeNull();
+  expect(screen.getByTestId("series-trend-today")).toBeTruthy();
+  expect(screen.getByTestId("series-today-label").textContent).toBe("Hoy");
 });
 
 function ChartHarness({ points }: { points: readonly ChartDatum[] }) {

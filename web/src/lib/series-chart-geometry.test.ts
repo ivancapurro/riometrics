@@ -182,6 +182,24 @@ describe("trend band", () => {
 
     expect(plot.trend).toBeNull();
   });
+
+  test("places the selected past day inside the history domain and ignores days outside it", () => {
+    const inside = buildSeriesPlot({
+      ...trendInput([trendDay(TREND_TODAY), trendDay(TREND_LAST_DAY)]),
+      pastDay: "2026-10-15",
+    });
+    const outside = buildSeriesPlot({
+      ...trendInput([trendDay(TREND_TODAY), trendDay(TREND_LAST_DAY)]),
+      pastDay: "2026-08-01",
+    });
+
+    expect(inside.pastDay).not.toBeNull();
+    expect(inside.pastDay?.date).toBe("2026-10-15");
+    expect(inside.pastDay?.label).toBe("15/10");
+    expect(inside.pastDay?.x).toBeGreaterThan(inside.plotLeft);
+    expect(inside.pastDay?.x).toBeLessThan(trendOf(inside).todayX);
+    expect(outside.pastDay).toBeNull();
+  });
 });
 
 describe("level zones and grid", () => {

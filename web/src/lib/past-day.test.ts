@@ -6,6 +6,9 @@ import {
   adjacentPastDay,
   choosePastDay,
   type PastDayWindow,
+  pastDayChipText,
+  pastDayHeading,
+  pastDayLiveText,
   pastDayWindow,
   reportPastDay,
 } from "./past-day";
@@ -111,11 +114,9 @@ describe("the height of a past day", () => {
     expect(report).toEqual({
       kind: "reading",
       headline: `4,00${NBSP}m`,
-      dateLine: "lunes 02/11/2026 · lectura de la mañana",
       comparisonLine: `+0,22${NBSP}m respecto del 01/11`,
     });
     expect(report.kind === "reading" && report.headline).not.toMatch(/\d{2}:\d{2}/);
-    expect(report.kind === "reading" && report.dateLine).not.toMatch(/\d{2}:\d{2}/);
   });
 
   test("formats a lower morning reading with a minus sign against the previous day", () => {
@@ -127,7 +128,6 @@ describe("the height of a past day", () => {
     expect(report).toEqual({
       kind: "reading",
       headline: `3,53${NBSP}m`,
-      dateLine: "domingo 08/11/2026 · lectura de la mañana",
       comparisonLine: `${MINUS}0,12${NBSP}m respecto del 07/11`,
     });
   });
@@ -141,7 +141,6 @@ describe("the height of a past day", () => {
     expect(report).toEqual({
       kind: "reading",
       headline: `3,65${NBSP}m`,
-      dateLine: "domingo 08/11/2026 · lectura de la mañana",
       comparisonLine: "igual que el 07/11",
     });
   });
@@ -155,7 +154,6 @@ describe("the height of a past day", () => {
     expect(report).toEqual({
       kind: "reading",
       headline: `3,65${NBSP}m`,
-      dateLine: "lunes 09/11/2026 · lectura de la mañana",
       comparisonLine: null,
     });
   });
@@ -169,7 +167,6 @@ describe("the height of a past day", () => {
     expect(report).toEqual({
       kind: "reading",
       headline: `4,00${NBSP}m`,
-      dateLine: "sábado 07/11/2026 · lectura de la mañana",
       comparisonLine: null,
     });
   });
@@ -199,9 +196,14 @@ describe("the height of a past day", () => {
     expect(report).toEqual({
       kind: "reading",
       headline: `2,00${NBSP}m`,
-      dateLine: "domingo 08/11/2026 · lectura de la mañana",
       comparisonLine: "igual que el 07/11",
     });
+  });
+
+  test("formats the heading, status chip and live announcement for a past day", () => {
+    expect(pastDayHeading("2026-11-11")).toBe("miércoles 11/11/2026");
+    expect(pastDayChipText("2026-11-11")).toBe("Viendo un día pasado · 11/11/2026");
+    expect(pastDayLiveText("2026-11-11")).toBe("Viendo el miércoles 11/11/2026");
   });
 });
 

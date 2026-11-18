@@ -103,7 +103,7 @@ test("the picker shows dd/mm/yyyy and compares against the previous day", async 
 
   expect(dateField().textContent).toBe("02/11/2026");
   expect((await screen.findByTestId("past-day-date-line")).textContent).toBe(
-    "lunes 02/11/2026 · lectura de la mañana",
+    "lunes 02/11/2026 lectura de la mañana",
   );
   expect(screen.getByTestId("river-height").textContent).toBe(`4,00${NBSP}m`);
   expect(screen.getByTestId("past-day-comparison").textContent).toBe(
@@ -226,7 +226,7 @@ test("picking another day replaces the previous height and comparison", async ()
 
   expect((await shownHeight(`3,53${NBSP}m`)).textContent).toBe(`3,53${NBSP}m`);
   expect(screen.getByTestId("past-day-date-line").textContent).toBe(
-    "sábado 07/11/2026 · lectura de la mañana",
+    "sábado 07/11/2026 lectura de la mañana",
   );
   expect(screen.getByTestId("past-day-comparison").textContent).toBe(
     `\u22120,12${NBSP}m respecto del 06/11`,
@@ -301,7 +301,7 @@ test("a day published after the first load shows its reading when picked again",
 
   expect((await shownHeight(`3,70${NBSP}m`)).textContent).toBe(`3,70${NBSP}m`);
   expect(screen.getByTestId("past-day-date-line").textContent).toBe(
-    "domingo 08/11/2026 · lectura de la mañana",
+    "domingo 08/11/2026 lectura de la mañana",
   );
 });
 
@@ -345,11 +345,11 @@ test("Elegir applies the picked day to the headline and leaves it unchanged unti
   const comparison = screen.getByTestId("past-day-comparison");
   expect(dateField().textContent).toBe("02/11/2026");
   expect(height.textContent).toBe(`4,00${NBSP}m`);
-  expect(dateLine.textContent).toBe("lunes 02/11/2026 · lectura de la mañana");
+  expect(dateLine.textContent).toBe("lunes 02/11/2026 lectura de la mañana");
   expect(comparison.textContent).toBe(`+0,22${NBSP}m respecto del 01/11`);
   expect(document.body.textContent).not.toContain("Altura del");
-  expect(follows(height, dateLine)).toBe(true);
-  expect(follows(dateLine, comparison)).toBe(true);
+  expect(follows(dateLine, height)).toBe(true);
+  expect(follows(height, comparison)).toBe(true);
 });
 
 test("a day without a reading puts Sin dato in the headline and never a zero or a neighbour", async () => {
@@ -364,7 +364,7 @@ test("a day without a reading puts Sin dato in the headline and never a zero or 
   expect(height.textContent).not.toContain("3,65");
   expect(screen.queryByTestId("past-day-comparison")).toBeNull();
   expect(screen.getByTestId("past-day-date-line").textContent).toBe(
-    "martes 03/11/2026 · lectura de la mañana",
+    "martes 03/11/2026 lectura de la mañana",
   );
 });
 
@@ -439,7 +439,7 @@ test.each(CITIES)("applying a past day shows that day's height for $name", async
 
   expect((await shownHeight(`4,00${NBSP}m`)).textContent).toBe(`4,00${NBSP}m`);
   expect(screen.getByTestId("past-day-date-line").textContent).toBe(
-    "lunes 02/11/2026 · lectura de la mañana",
+    "lunes 02/11/2026 lectura de la mañana",
   );
   expect(requested.some((url) => url.includes(`/series/${city.seriesId}/`))).toBe(true);
 });

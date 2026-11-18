@@ -112,6 +112,12 @@ export type PlacedTrend = {
   center: readonly PlacedXY[];
 };
 
+export type PlacedDayMark = {
+  date: string;
+  label: string;
+  x: number;
+};
+
 export type ChartSegment = {
   key: string;
   points: readonly PlacedDatum[];
@@ -165,6 +171,7 @@ export type SeriesPlot = {
   levels: readonly PlacedLevel[];
   levelLabels: readonly LevelLabel[];
   trend: PlacedTrend | null;
+  pastDay: PlacedDayMark | null;
   zones: readonly PlacedZone[];
   grid: readonly GridLine[];
   yLabels: readonly AxisLabel[];
@@ -177,6 +184,7 @@ export type SeriesPlotInput = {
   yMaxAtLeast: number;
   domainStart: string;
   domainEnd: string;
+  pastDay?: string | null;
   trend?: ChartTrend;
   width?: number;
 };
@@ -264,6 +272,7 @@ export function buildSeriesPlot(input: SeriesPlotInput): SeriesPlot {
     levels,
     levelLabels: placeLevelLabels(levels, frame),
     trend: placeTrend(input.trend, frame),
+    pastDay: placePastDay(input.pastDay, frame),
     zones: placeZones(levels, frame),
     grid: gridLines(frame),
     yLabels: yAxisLabels(frame),
@@ -541,6 +550,20 @@ function placeTrend(trend: ChartTrend | undefined, frame: PlotFrame): PlacedTren
     todayX: xFor(trend.todayDate, frame),
     outline: bandOutline(trend.points, frame),
     center: trend.points.map((point) => placeXY(point.date, point.meanCm, frame)),
+  };
+}
+
+function placePastDay(pastDay: string | null | undefined, frame: PlotFrame): PlacedDayMark | null {
+  if (pastDay === undefined || pastDay === null) {
+    return null;
+  }
+  if (pastDay < frame.domainStart || pastDay > frame.xSpans.history.toDate) {
+    return null;
+  }
+  return {
+    date: pastDay,
+    label: formatDayMonth(pastDay),
+    x: xFor(pastDay, frame),
   };
 }
 
