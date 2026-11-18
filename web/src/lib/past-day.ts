@@ -14,7 +14,6 @@ import {
   PAST_DAY_LIVE_LEAD,
   PAST_DAY_LOOKBACK_DAYS,
   PAST_DAY_MISSING_TEXT,
-  PAST_DAY_MORNING_NOTE,
   PAST_DAY_RELATIVE_LEAD,
 } from "./constants";
 import { latestReadingPerDay } from "./daily-readings";
@@ -45,7 +44,6 @@ export type PastDayWindow = {
 export type PastDayReading = {
   kind: "reading";
   headline: string;
-  dateLine: string;
   comparisonLine: string | null;
 };
 
@@ -58,7 +56,6 @@ export type PastDayReport = PastDayReading | PastDayMissing;
 export type PastDayPresentation = {
   day: string;
   headline: string;
-  dateLine: string;
   comparisonLine: string | null;
 };
 
@@ -99,21 +96,18 @@ export function reportPastDay(readings: readonly SeriesReading[], day: string): 
   return {
     kind: "reading",
     headline: formatHeightMeters(selected.centimeters),
-    dateLine: pastDayDateLine(day),
     comparisonLine: comparisonAgainstPrevious(selected, byDate),
   };
 }
 
 export function presentPastDay(report: PastDayReport, day: string): PastDayPresentation {
-  const dateLine = pastDayDateLine(day);
   switch (report.kind) {
     case "missing":
-      return { day, headline: PAST_DAY_MISSING_TEXT, dateLine, comparisonLine: null };
+      return { day, headline: PAST_DAY_MISSING_TEXT, comparisonLine: null };
     case "reading":
       return {
         day,
         headline: report.headline,
-        dateLine,
         comparisonLine: report.comparisonLine,
       };
     default: {
@@ -137,10 +131,6 @@ export function pastDayChipText(day: string): string {
 
 export function pastDayLiveText(day: string): string {
   return `${PAST_DAY_LIVE_LEAD} ${pastDayHeading(day)}`;
-}
-
-export function pastDayDateLine(day: string): string {
-  return `${pastDayHeading(day)}${PAST_DAY_DATE_JOIN}${PAST_DAY_MORNING_NOTE}`;
 }
 
 function dayInside(value: string, window: PastDayWindow): string | null {

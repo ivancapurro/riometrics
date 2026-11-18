@@ -111,9 +111,9 @@ test("a view without data does not render a band", () => {
 const PAST_DAY: PastDayPresentation = {
   day: "2026-11-03",
   headline: "4,00 m",
-  dateLine: "martes 03/11/2026lectura de la mañana",
   comparisonLine: null,
 };
+const PAST_DAY_DATE_LINE = "martes 03/11/2026 lectura de la mañana";
 
 test("a past day hides today's stale warning and Volver a hoy restores it", () => {
   const view = staleReading();
@@ -158,7 +158,7 @@ test("an empty or unavailable live view still shows the selected past day", () =
   const { rerender } = render(statusPage(empty, PAST_DAY));
 
   expect(screen.getByTestId("river-height").textContent).toBe(PAST_DAY.headline);
-  expect(screen.getByTestId("past-day-date-line").textContent).toBe(PAST_DAY.dateLine);
+  expect(screen.getByTestId("past-day-date-line").textContent).toBe(PAST_DAY_DATE_LINE);
   expect(screen.queryByTestId("empty-readings")).toBeNull();
 
   rerender(statusPage(unavailablePageView(), PAST_DAY));
@@ -177,7 +177,7 @@ test("a live reload keeps the past-day headline instead of the loading message",
 
   expect(screen.queryByTestId("river-loading")).toBeNull();
   expect(screen.getByTestId("river-height").textContent).toBe(PAST_DAY.headline);
-  expect(screen.getByTestId("past-day-date-line").textContent).toBe(PAST_DAY.dateLine);
+  expect(screen.getByTestId("past-day-date-line").textContent).toBe(PAST_DAY_DATE_LINE);
 
   rerender(statusPage(loadingPageView(), null));
 
@@ -223,6 +223,20 @@ test("a past day shows the status chip, date heading, Volver a hoy button, aria-
   expect(screen.queryByTestId("past-day-chip")).toBeNull();
   expect(screen.queryByTestId("past-day-return")).toBeNull();
   expect(screen.getByTestId("past-day-live").textContent).toBe("");
+});
+
+test("separates past-day heading and morning note with a space in the DOM", () => {
+  render(
+    statusPage(freshReading(), {
+      day: "2026-11-11",
+      headline: "4,00 m",
+      comparisonLine: null,
+    }),
+  );
+
+  expect(screen.getByTestId("past-day-date-line").textContent).toBe(
+    "miércoles 11/11/2026 lectura de la mañana",
+  );
 });
 
 function statusPage(view: RiverPageView, past: PastDayPresentation | null, children?: ReactNode) {

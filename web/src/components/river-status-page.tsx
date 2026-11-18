@@ -136,32 +136,44 @@ function ReadingNotes({ reading }: { reading: ReadingPageView | null }) {
 function PastHeadline(props: { past: PastDayPresentation; onReturnToday: () => void }) {
   return (
     <>
-      <div className="river-past-header">
-        <p className="river-past-chip" data-testid="past-day-chip">
-          {pastDayChipText(props.past.day)}
-        </p>
-        <button
-          type="button"
-          className="retry-button river-past-return"
-          onClick={props.onReturnToday}
-          data-testid="past-day-return"
-        >
-          {PAST_DAY_RETURN_LABEL}
-        </button>
-      </div>
-      <p className="river-past-date-line" data-testid="past-day-date-line">
-        <span className="river-past-heading" data-testid="past-day-heading">
-          {pastDayHeading(props.past.day)}
-        </span>
-        <span className="river-past-morning" data-testid="past-day-morning-note">
-          {PAST_DAY_MORNING_NOTE}
-        </span>
-      </p>
+      <PastHeader day={props.past.day} onReturnToday={props.onReturnToday} />
+      <PastDateLine day={props.past.day} />
       <p className="river-height" data-testid="river-height">
         {props.past.headline}
       </p>
       <ComparisonLine text={props.past.comparisonLine} />
     </>
+  );
+}
+
+function PastHeader(props: { day: string; onReturnToday: () => void }) {
+  return (
+    <div className="river-past-header">
+      <p className="river-past-chip" data-testid="past-day-chip">
+        {pastDayChipText(props.day)}
+      </p>
+      <button
+        type="button"
+        className="retry-button river-past-return"
+        onClick={props.onReturnToday}
+        data-testid="past-day-return"
+      >
+        {PAST_DAY_RETURN_LABEL}
+      </button>
+    </div>
+  );
+}
+
+function PastDateLine({ day }: { day: string }) {
+  return (
+    <p className="river-past-date-line" data-testid="past-day-date-line">
+      <span className="river-past-heading" data-testid="past-day-heading">
+        {pastDayHeading(day)}
+      </span>{" "}
+      <span className="river-past-morning" data-testid="past-day-morning-note">
+        {PAST_DAY_MORNING_NOTE}
+      </span>
+    </p>
   );
 }
 
