@@ -111,13 +111,12 @@ test("an older trend base says en N días", () => {
 });
 
 test("the height band copy keeps the source line and avoids forbidden words", () => {
-  expect(HEIGHT_BAND_COPY_STRINGS).toContain(
-    "Umbrales: Prefectura e INA (Inst. Nacional del Agua)",
-  );
+  expect(HEIGHT_BAND_COPY_STRINGS).toContain("Fuentes: Prefectura e INA (Inst. Nacional del Agua)");
   for (const text of HEIGHT_BAND_COPY_STRINGS) {
     expect(text).not.toContain("alerta oficial");
     expect(text).not.toContain("récord");
     expect(text).not.toContain("máximo histórico");
+    expect(text.toLowerCase()).not.toContain("umbrales");
   }
 });
 

@@ -18,7 +18,7 @@ type HeightBandRule = {
   maxExclusiveCm?: number;
 };
 
-export const HEIGHT_BAND_SOURCE_TEXT = "Umbrales: Prefectura e INA (Inst. Nacional del Agua)";
+export const HEIGHT_BAND_SOURCE_TEXT = "Fuentes: Prefectura e INA (Inst. Nacional del Agua)";
 
 export const HEIGHT_BAND_COPY_STRINGS = [
   HEIGHT_BAND_SOURCE_TEXT,
