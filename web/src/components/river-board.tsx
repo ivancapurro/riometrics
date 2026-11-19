@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { EnsoCardView } from "../lib/enso-copy";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
@@ -19,6 +19,7 @@ export type RiverBoardProps = {
   enso?: EnsoCardView | null;
   fetch?: FetchLike;
   now?: () => Date;
+  onDayChange?: (day: string | null) => void;
   warn?: (message: string) => void;
   timeoutMs?: number;
 };
@@ -26,6 +27,7 @@ export type RiverBoardProps = {
 export function RiverBoard(props: RiverBoardProps) {
   const [forecast, setForecast] = useState<ForecastRun | null>(null);
   const applied = useAppliedPastDay();
+  useReportedDay(applied.selection.day, props.onDayChange);
   return (
     <>
       <div className="river-stack">
@@ -86,4 +88,11 @@ export function RiverBoard(props: RiverBoardProps) {
       />
     </>
   );
+}
+
+function useReportedDay(day: string | null, onDayChange?: (day: string | null) => void): void {
+  useEffect(() => {
+    onDayChange?.(day);
+  }, [day, onDayChange]);
+  useEffect(() => () => onDayChange?.(null), [onDayChange]);
 }

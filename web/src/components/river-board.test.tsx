@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   FORECAST_ERROR_TEXT,
   HISTORY_ERROR_TEXT,
@@ -163,6 +163,28 @@ test("selecting a past day marks it on the history chart and Volver a hoy clears
   expect(screen.queryByTestId("series-past-day-label")).toBeNull();
   expect(screen.queryByTestId("past-day-chip")).toBeNull();
   expect(PAST_DAY_APPLY_LABEL).toBe("Elegir");
+});
+
+test("RiverBoard reports the selected past day and null after Volver a hoy", async () => {
+  const onDayChange = vi.fn();
+  render(
+    <RiverBoard
+      city={cityFactory()}
+      fetch={splitFetch(okHistoryFetch())}
+      now={now}
+      onDayChange={onDayChange}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
+
+  await screen.findByTestId("history-summary");
+  fireEvent.click(screen.getByRole("button", { name: PAST_DAY_PREVIOUS_LABEL }));
+  await screen.findByTestId("past-day-chip");
+  expect(onDayChange).toHaveBeenLastCalledWith("2026-10-21");
+
+  fireEvent.click(screen.getByRole("button", { name: PAST_DAY_RETURN_LABEL }));
+  expect(onDayChange).toHaveBeenLastCalledWith(null);
 });
 
 function comesBefore(first: Element, second: Element): boolean {

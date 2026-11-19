@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { cityDocumentTitle, cityHeadline, cityRiverLine } from "../lib/cities";
 import type { EnsoCardView } from "../lib/enso-copy";
 import { pageSourceLines } from "../lib/page-sources";
@@ -24,15 +26,26 @@ export type CityPageProps = {
 
 export function CityPage({ enso, satelliteManifest }: CityPageProps) {
   const { city, resolved, choose } = useCitySelection();
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const satelliteView = satelliteViewFor(city, satelliteManifest);
   return (
     <>
       <title>{cityDocumentTitle(city)}</title>
-      <MobileNav city={city} hasEnso={enso !== null} hasSatellite={satelliteView !== null} />
+      <MobileNav
+        city={city}
+        day={selectedDay}
+        hasEnso={enso !== null}
+        hasSatellite={satelliteView !== null}
+      />
       <CitySelect selected={city} onChoose={choose} />
       <CityHeading city={city} />
       {resolved ? (
-        <RiverBoard key={`river-${city.slug}`} city={city} enso={enso} />
+        <RiverBoard
+          key={`river-${city.slug}`}
+          city={city}
+          enso={enso}
+          onDayChange={setSelectedDay}
+        />
       ) : (
         <AwaitingCity enso={enso} />
       )}
