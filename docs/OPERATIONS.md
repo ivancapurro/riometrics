@@ -62,8 +62,8 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
   - Corre a las `19:00` UTC (16:00 ART) usando `github.token`.
   - Abre o cierra el issue «INA sin dato hoy» si la serie 18 de Paso de la Patria no publicó lectura.
 - **GitHub Action `ci.yml`:**
-  - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`), sin secrets.
-- **Dependabot:** configurado en `.github/dependabot.yml`.
+  - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`, `npm audit --audit-level=high` en `web` y `server`, y `gitleaks` sobre los commits del PR), sin secrets.
+- **Dependabot:** configurado en `.github/dependabot.yml` con actualizaciones semanales agrupadas (1 PR por ecosistema/directorio: `/web` npm, `/server` npm y `github-actions`, límite 2). `server/package.json` mantiene un `overrides` de `zod` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`.
 
 ## Servicios externos / fuentes de datos
 
