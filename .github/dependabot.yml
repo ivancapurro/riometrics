@@ -7,7 +7,17 @@ updates:
       interval: weekly
     open-pull-requests-limit: 2
     groups:
-      npm-weekly:
+      npm-web-weekly:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      npm-server-weekly:
         patterns:
           - "*"
 
