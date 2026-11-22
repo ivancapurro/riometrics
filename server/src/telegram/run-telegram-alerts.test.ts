@@ -1,5 +1,9 @@
-import { describe, expect, test } from "vitest";
-import { BLOB_PUT_ERROR, createFailingSaveStore } from "../test/telegram-stores.js";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  BLOB_PUT_ERROR,
+  createAfterLoadStore,
+  createFailingSaveStore,
+} from "../test/telegram-stores.js";
 import {
   ENTRY_EVACUATION_PHRASE,
   EXIT_EVACUATION_TO_NORMAL_PHRASE,
@@ -23,6 +27,12 @@ const NOW = new Date("2026-10-28T17:00:00.000Z");
 const READING: DailyReading = { calendarDate: "2026-10-28", centimeters: 650 };
 const CORRECTION_PREFIX = "Corrección:";
 const TREND_CHANGE_PREFIX = "Cambió la tendencia:";
+const OVERLAP_CONFLICT_LOG = "Telegram alert run skipped: state updated by another run";
+const FIRST_RUN_READING: DailyReading = { calendarDate: "2026-10-28", centimeters: 774 };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const PREVIOUS: TelegramAlertState = {
   version: 1,
@@ -117,6 +127,47 @@ function recordTo(messages: string[]): (text: string) => Promise<void> {
   };
 }
 
+function createLoadBarrier(parties: number): () => Promise<void> {
+  let arrived = 0;
+  let release: (() => void) | null = null;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return async () => {
+    arrived += 1;
+    if (arrived === parties) {
+      release?.();
+    }
+    await ready;
+  };
+}
+
+async function expectSingleDeliveryOnOverlap(
+  initial: TelegramAlertState | null,
+  reading: DailyReading,
+): Promise<void> {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const inner = createMemoryStateStore(initial);
+  const store = createAfterLoadStore(inner, createLoadBarrier(2));
+  const readings: readonly DailyReading[] = [reading];
+  const expected = decideAlerts({ previous: initial, readings, today: "2026-10-28" });
+  const sent: string[] = [];
+
+  const results = await Promise.all([
+    runAlertsOnce({ store, readings, send: recordTo(sent) }),
+    runAlertsOnce({ store, readings, send: recordTo(sent) }),
+  ]);
+
+  expect(sent).toHaveLength(1);
+  expect(results.map((result) => result.sent).sort((left, right) => left - right)).toEqual([0, 1]);
+  expect(warnSpy).toHaveBeenCalledTimes(1);
+  expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  expect(inner.read()).toEqual({
+    ...expected.next,
+    delivered: { readingAt: readingMarkerAt(reading), keys: [...expected.messageKeys] },
+  });
+}
+
 async function runAlertsOnce(input: {
   store: AlertStateStore;
   readings: readonly DailyReading[];
@@ -134,11 +185,13 @@ async function runAlertsOnce(input: {
 describe("deliverAlerts", () => {
   test("does not resend a message that failed after save and sends only remaining messages", async () => {
     const store = createMemoryStateStore(PREVIOUS);
+    const initial = await store.load(SIGNAL);
     const first: string[] = [];
     await expect(
       deliverAlerts({
         messages: BATCH,
-        previous: PREVIOUS,
+        previous: initial.state,
+        version: initial.version,
         next: NEXT,
         reading: READING,
         signal: SIGNAL,
@@ -152,14 +205,15 @@ describe("deliverAlerts", () => {
       }),
     ).rejects.toBeInstanceOf(TelegramSendError);
 
-    const saved = store.read();
+    const saved = await store.load(SIGNAL);
     expect(first).toEqual(["one", "two"]);
-    expect(saved?.delivered?.keys).toEqual(["correction", "entry-alert"]);
+    expect(saved.state?.delivered?.keys).toEqual(["correction", "entry-alert"]);
 
     const second: string[] = [];
     await deliverAlerts({
       messages: BATCH,
-      previous: saved,
+      previous: saved.state,
+      version: saved.version,
       next: NEXT,
       reading: READING,
       signal: SIGNAL,
@@ -172,12 +226,14 @@ describe("deliverAlerts", () => {
 
   test("blocks send when saving the marker fails and sends the full batch on retry", async () => {
     const store = createFailingSaveStore({ initial: PREVIOUS, failOnCall: 1 });
+    const initial = await store.load(SIGNAL);
     const firstSent: string[] = [];
 
     await expect(
       deliverAlerts({
         messages: BATCH,
-        previous: PREVIOUS,
+        previous: initial.state,
+        version: initial.version,
         next: NEXT,
         reading: READING,
         signal: SIGNAL,
@@ -188,10 +244,12 @@ describe("deliverAlerts", () => {
 
     expect(firstSent).toEqual([]);
 
+    const reloaded = await store.load(SIGNAL);
     const secondSent: string[] = [];
     await deliverAlerts({
       messages: BATCH,
-      previous: store.read(),
+      previous: reloaded.state,
+      version: reloaded.version,
       next: NEXT,
       reading: READING,
       signal: SIGNAL,
@@ -431,5 +489,59 @@ describe("runTelegramAlerts", () => {
     expect(secondSent).toHaveLength(1);
     expect(secondSent[0]).toContain(EXIT_TO_NORMAL_PHRASE);
     expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("overlapping runs on an existing-state crossing send once in total and the loser logs and returns sent 0", async () => {
+    await expectSingleDeliveryOnOverlap(PREVIOUS, READING);
+  });
+
+  test("overlapping first-ever runs with null state send once in total and the loser logs and returns sent 0", async () => {
+    await expectSingleDeliveryOnOverlap(null, FIRST_RUN_READING);
+  });
+
+  test("returns partial sent count and skips remaining messages when another run updates state mid-batch", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const store = createMemoryStateStore(ENTRY_ALERT_PREVIOUS);
+    const sent: string[] = [];
+
+    const result = await runAlertsOnce({
+      store,
+      readings: CORRECTION_AND_EVACUATION_RUN1,
+      send: async (text) => {
+        sent.push(text);
+        const current = await store.load(SIGNAL);
+        if (current.state !== null) {
+          await store.save({
+            state: current.state,
+            expectedVersion: current.version,
+            signal: SIGNAL,
+          });
+        }
+      },
+    });
+
+    expect(result).toEqual({ sent: 1 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(CORRECTION_PREFIX);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  });
+
+  test("logs and returns sent 0 when an overlapping quiet-day idle save conflicts", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const inner = createMemoryStateStore(PREVIOUS);
+    const store = createAfterLoadStore(inner, createLoadBarrier(2));
+    const readings: readonly DailyReading[] = [{ calendarDate: "2026-10-28", centimeters: 640 }];
+    const sent: string[] = [];
+
+    const results = await Promise.all([
+      runAlertsOnce({ store, readings, send: recordTo(sent) }),
+      runAlertsOnce({ store, readings, send: recordTo(sent) }),
+    ]);
+
+    expect(results).toEqual([{ sent: 0 }, { sent: 0 }]);
+    expect(sent).toEqual([]);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
   });
 });

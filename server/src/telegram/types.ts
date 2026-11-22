@@ -54,7 +54,18 @@ export type DecideAlertsResult = {
   changed: boolean;
 };
 
+export type LoadedAlertState = {
+  state: TelegramAlertState | null;
+  version: string | null;
+};
+
+export type SaveAlertStateInput = {
+  state: TelegramAlertState;
+  expectedVersion: string | null;
+  signal: AbortSignal;
+};
+
 export type AlertStateStore = {
-  load(signal: AbortSignal): Promise<TelegramAlertState | null>;
-  save(state: TelegramAlertState, signal: AbortSignal): Promise<void>;
+  load(signal: AbortSignal): Promise<LoadedAlertState>;
+  save(input: SaveAlertStateInput): Promise<string>;
 };
