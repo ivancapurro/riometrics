@@ -11,6 +11,7 @@ import type {
 export type AlertDelivery = {
   key: string;
   text: string;
+  checkpoint?: TelegramAlertState | null;
 };
 
 export type RunTelegramDeps = {
@@ -51,21 +52,19 @@ export async function deliverAlerts(input: DeliverAlertsInput): Promise<number> 
   const readingAt = input.reading === null ? null : readingMarkerAt(input.reading);
   const pending = pendingMessages(input.messages, input.previous, readingAt);
   let keys = keysFor(input.previous, readingAt);
+  let checkpoint = input.previous;
   let sent = 0;
   for (let index = 0; index < pending.length; index += 1) {
     const message = pending[index];
     if (message === undefined) {
       continue;
     }
+    keys = [...keys, message.key];
+    checkpoint = message.checkpoint ?? checkpoint;
+    const base = index === pending.length - 1 ? (input.next ?? checkpoint) : checkpoint;
+    await saveMarker({ input, base, readingAt, keys });
     await input.send(message.text, input.signal);
     sent += 1;
-    keys = [...keys, message.key];
-    await saveMarker({
-      input,
-      readingAt,
-      keys,
-      last: index === pending.length - 1,
-    });
   }
   if (pending.length === 0) {
     await saveIdle(input, readingAt, keys);
@@ -83,6 +82,7 @@ function deliveryFrom(
     messages: decision.messageKeys.map((key, index) => ({
       key,
       text: decision.messages[index] ?? "",
+      checkpoint: decision.messageCheckpoints[index] ?? null,
     })),
     previous,
     next: decision.next,
@@ -95,18 +95,15 @@ function deliveryFrom(
 
 async function saveMarker(progress: {
   input: DeliverAlertsInput;
+  base: TelegramAlertState | null;
   readingAt: string | null;
   keys: readonly string[];
-  last: boolean;
 }): Promise<void> {
   const delivered = markers(progress.readingAt, progress.keys);
-  const base = progress.last
-    ? (progress.input.next ?? progress.input.previous)
-    : progress.input.previous;
-  if (base === null || delivered === null) {
+  if (progress.base === null || delivered === null) {
     return;
   }
-  await progress.input.store.save({ ...base, delivered }, progress.input.signal);
+  await progress.input.store.save({ ...progress.base, delivered }, progress.input.signal);
 }
 
 async function saveIdle(
