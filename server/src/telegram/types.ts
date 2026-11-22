@@ -49,6 +49,7 @@ export type DecideAlertsInput = {
 export type DecideAlertsResult = {
   messages: readonly string[];
   messageKeys: readonly string[];
+  messageCheckpoints: readonly (TelegramAlertState | null)[];
   next: TelegramAlertState | null;
   changed: boolean;
 };

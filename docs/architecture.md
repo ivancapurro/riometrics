@@ -61,7 +61,7 @@ El cron vive en el proyecto de Vercel `riometrics-server` (directorio `server/`)
 
 El endpoint exige `Authorization: Bearer` con `CRON_SECRET`, comparado en tiempo constante. Otro método responde 405. Las respuestas llevan `Cache-Control: no-store`.
 
-Cada corrida lee la serie 18 del INA con una copia del parser de `web/src/lib` en `server/src/ina`. La página no cambia. Si el INA no publicó una lectura nueva, no sale aviso. Si Telegram responde mal, la corrida responde 5xx y no escribe estado: primero se publica, después se guarda.
+Cada corrida lee la serie 18 del INA con una copia del parser de `web/src/lib` en `server/src/ina`. La página no cambia. Si el INA no publicó una lectura nueva, no sale aviso. Primero se guarda el estado y después se publica (at-most-once): si falla el guardado en Blob responde 502 sin llamar a Telegram y se reintenta en la próxima corrida; si falla Telegram responde 502 con el estado ya guardado para no duplicar avisos.
 
 El estado es un solo JSON en un Vercel Blob privado (`access: private`). El store está vinculado solo a `riometrics-server`, no al proyecto de la página. El adaptador está en `server/src/telegram/blob-state-store.ts`; los tests usan uno en memoria. Se escribe solo cuando el estado cambia.
 

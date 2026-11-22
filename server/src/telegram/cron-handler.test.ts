@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as telegramRoute from "../../api/cron/telegram.js";
 import type { DailyReading } from "../ina/types.js";
+import { createFailingSaveStore } from "../test/telegram-stores.js";
 import type { FetchLike } from "../types.js";
 import { createVercelBlobStateStore } from "./blob-state-store.js";
 import { TELEGRAM_TIMEOUT_MS } from "./constants.js";
@@ -77,7 +78,7 @@ describe("GET /api/cron/telegram", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  test("posts to Telegram before writing state", async () => {
+  test("writes state before posting to Telegram", async () => {
     const store = recordingStore(null);
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
@@ -93,12 +94,38 @@ describe("GET /api/cron/telegram", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(store.events).toEqual(["send", "save"]);
+    expect(store.events).toEqual(["save", "send"]);
     expect(await response.json()).toEqual({ sent: 1 });
   });
 
-  test("returns 502 and writes nothing when Telegram fails", async () => {
+  test("returns 502 without calling Telegram when Blob save fails and sends once on next cron", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = createFailingSaveStore({ initial: null, failOnCall: 1 });
+    const sent: string[] = [];
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store,
+      fetchIna: async () => [reading("2026-10-28", 774)],
+      send: async (text) => {
+        sent.push(text);
+      },
+    });
+
+    const first = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    expect(first.status).toBe(502);
+    expect(sent).toEqual([]);
+
+    const second = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ sent: 1 });
+    expect(sent).toHaveLength(1);
+  });
+
+  test("returns 502, logs TelegramSendError, and does not resend after Telegram fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const store = recordingStore(null);
+    let shouldFail = true;
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
       now: () => FIXED_NOW,
@@ -106,16 +133,23 @@ describe("GET /api/cron/telegram", () => {
       fetchIna: async () => [reading("2026-10-28", 774)],
       send: async () => {
         store.events.push("send");
-        throw new TelegramSendError(500);
+        if (shouldFail) {
+          throw new TelegramSendError(500);
+        }
       },
     });
 
-    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
-    const body = await response.json();
+    const first = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    expect(first.status).toBe(502);
+    expect(await first.json()).toEqual({ error: "Telegram send failed" });
+    expect(spy).toHaveBeenCalledWith("TelegramSendError");
+    expect(store.events).toEqual(["save", "send"]);
 
-    expect(response.status).toBe(502);
-    expect(body).toEqual({ error: "Telegram send failed" });
-    expect(store.events).toEqual(["send"]);
+    shouldFail = false;
+    const second = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ sent: 0 });
+    expect(store.events).toEqual(["save", "send"]);
   });
 
   test("does not write when the reading was already handled", async () => {
@@ -295,7 +329,7 @@ describe("GET /api/cron/telegram", () => {
     expect(sent).toHaveLength(1);
   });
 
-  test("does not abort a hanging Telegram fetch at 9999 ms and fails with 5xx at 10000 ms without writing state", async () => {
+  test("does not abort a hanging Telegram fetch at 9999 ms and fails with 502 at 10000 ms after persisting state", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
       const controller = new AbortController();
@@ -341,14 +375,14 @@ describe("GET /api/cron/telegram", () => {
       expect(timeoutSpy).toHaveBeenCalledWith(TELEGRAM_TIMEOUT_MS);
       await vi.advanceTimersByTimeAsync(JUST_BEFORE_TIMEOUT_MS);
       expect(aborted).toBe(false);
-      expect(store.events).toEqual([]);
+      expect(store.events).toEqual(["save"]);
 
       await vi.advanceTimersByTimeAsync(1);
       const response = await pending;
 
       expect(aborted).toBe(true);
       expect(response.status).toBe(502);
-      expect(store.events).toEqual([]);
+      expect(store.events).toEqual(["save"]);
     } finally {
       timeoutSpy.mockRestore();
       vi.useRealTimers();
