@@ -1,37 +1,45 @@
-import { get, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import {
   BLOB_ACCESS_PRIVATE,
   BLOB_CACHE_MAX_AGE_SECONDS,
   BLOB_STATE_PATHNAME,
 } from "./constants.js";
-import { AlertStateError } from "./errors.js";
+import { AlertStateError, StateConflictError } from "./errors.js";
 import { parseAlertState } from "./state-json.js";
-import type { AlertStateStore, TelegramAlertState } from "./types.js";
+import type {
+  AlertStateStore,
+  LoadedAlertState,
+  SaveAlertStateInput,
+  TelegramAlertState,
+} from "./types.js";
 
 const CORRUPT_ALERT_STATE_LOG = "Stored alert state is unusable";
+const MISSING_ETAG_MESSAGE = "Stored alert state is missing ETag";
 
 export function createVercelBlobStateStore(token: string): AlertStateStore {
   return {
     async load(signal) {
       return await loadState(token, signal);
     },
-    async save(state, signal) {
-      await saveState(token, state, signal);
+    async save(input) {
+      return await saveState(token, input);
     },
   };
 }
 
-async function loadState(token: string, signal: AbortSignal): Promise<TelegramAlertState | null> {
+async function loadState(token: string, signal: AbortSignal): Promise<LoadedAlertState> {
   const result = await get(BLOB_STATE_PATHNAME, {
     access: BLOB_ACCESS_PRIVATE,
     token,
     abortSignal: signal,
     useCache: false,
   });
-  if (result === null || result.stream === null) {
-    return null;
+  if (result === null) {
+    return { state: null, version: null };
   }
-  return readStoredState(await new Response(result.stream).text());
+  const state =
+    result.stream === null ? null : readStoredState(await new Response(result.stream).text());
+  return { state, version: requireEtag(result.blob.etag) };
 }
 
 function readStoredState(text: string): TelegramAlertState | null {
@@ -46,18 +54,40 @@ function readStoredState(text: string): TelegramAlertState | null {
   }
 }
 
-async function saveState(
-  token: string,
-  state: TelegramAlertState,
-  signal: AbortSignal,
-): Promise<void> {
-  await put(BLOB_STATE_PATHNAME, JSON.stringify(state), {
+async function saveState(token: string, input: SaveAlertStateInput): Promise<string> {
+  try {
+    const result = await put(
+      BLOB_STATE_PATHNAME,
+      JSON.stringify(input.state),
+      putOptions(token, input),
+    );
+    return requireEtag(result.etag);
+  } catch (error) {
+    if (error instanceof BlobPreconditionFailedError) {
+      throw new StateConflictError({ cause: error });
+    }
+    throw error;
+  }
+}
+
+function putOptions(token: string, input: SaveAlertStateInput) {
+  const base = {
     access: BLOB_ACCESS_PRIVATE,
     token,
-    abortSignal: signal,
-    allowOverwrite: true,
+    abortSignal: input.signal,
     addRandomSuffix: false,
     contentType: "application/json",
     cacheControlMaxAge: BLOB_CACHE_MAX_AGE_SECONDS,
-  });
+  };
+  if (input.expectedVersion !== null) {
+    return { ...base, allowOverwrite: true, ifMatch: requireEtag(input.expectedVersion) };
+  }
+  return { ...base, allowOverwrite: false };
+}
+
+function requireEtag(etag: string | undefined): string {
+  if (typeof etag !== "string" || etag.length === 0) {
+    throw new AlertStateError(MISSING_ETAG_MESSAGE);
+  }
+  return etag;
 }

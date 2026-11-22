@@ -2,7 +2,7 @@ import { get, put } from "@vercel/blob";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as telegramRoute from "../../api/cron/telegram.js";
 import type { DailyReading } from "../ina/types.js";
-import { createFailingSaveStore } from "../test/telegram-stores.js";
+import { createAfterLoadStore, createFailingSaveStore } from "../test/telegram-stores.js";
 import type { FetchLike } from "../types.js";
 import { createVercelBlobStateStore } from "./blob-state-store.js";
 import { TELEGRAM_TIMEOUT_MS } from "./constants.js";
@@ -11,10 +11,14 @@ import { TelegramSendError } from "./errors.js";
 import { createMemoryStateStore } from "./memory-state-store.js";
 import type { AlertStateStore, TelegramAlertState } from "./types.js";
 
-vi.mock("@vercel/blob", () => ({
-  get: vi.fn(),
-  put: vi.fn(),
-}));
+vi.mock("@vercel/blob", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vercel/blob")>();
+  return {
+    ...actual,
+    get: vi.fn(),
+    put: vi.fn(),
+  };
+});
 
 const SECRET = "cron-secret";
 const WRONG_SHORT_SECRET = "short";
@@ -22,6 +26,15 @@ const BOT_TOKEN = "999:telegram-bot-token";
 const CHAT_ID = "-100123";
 const FIXED_NOW = new Date("2026-10-28T17:00:00.000Z");
 const JUST_BEFORE_TIMEOUT_MS = TELEGRAM_TIMEOUT_MS - 1;
+const PREVIOUS_NORMAL_STATE: TelegramAlertState = {
+  version: 1,
+  latestReading: { calendarDate: "2026-10-27", centimeters: 640 },
+  establishedTrend: null,
+  pendingTrend: null,
+  lastNotice: { kind: "state", calendarDate: "2026-10-27", centimeters: 640 },
+  delivered: null,
+};
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -49,9 +62,9 @@ function recordingStore(
     async load(signal) {
       return await inner.load(signal);
     },
-    async save(state, signal) {
+    async save(input) {
       events.push("save");
-      await inner.save(state, signal);
+      return await inner.save(input);
     },
   };
 }
@@ -216,8 +229,8 @@ describe("GET /api/cron/telegram", () => {
   test("returns 500 when Telegram config is missing even on a quiet day and does not touch the store", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const store: AlertStateStore = {
-      load: vi.fn(async () => null),
-      save: vi.fn(async () => undefined),
+      load: vi.fn(async () => ({ state: null, version: null })),
+      save: vi.fn(async () => "1"),
     };
     const fetchIna = vi.fn(async () => []);
     const handler = createTelegramCronHandler({
@@ -283,9 +296,10 @@ describe("GET /api/cron/telegram", () => {
 
   test("treats corrupt stored state as missing and announces the current height once", async () => {
     vi.mocked(get).mockResolvedValue(storedBlob("{not-json"));
-    vi.mocked(put).mockResolvedValue({ pathname: "telegram/alert-state.json" } as Awaited<
-      ReturnType<typeof put>
-    >);
+    vi.mocked(put).mockResolvedValue({
+      pathname: "telegram/alert-state.json",
+      etag: "etag-2",
+    } as Awaited<ReturnType<typeof put>>);
     const sent: string[] = [];
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
@@ -327,6 +341,48 @@ describe("GET /api/cron/telegram", () => {
     expect(await first.json()).toEqual({ sent: 1 });
     expect(await second.json()).toEqual({ sent: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  test("returns 200 with sent 0 and does not send when another run updates state before save", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const inner = createMemoryStateStore(PREVIOUS_NORMAL_STATE);
+    const readings = [reading("2026-10-28", 650)];
+    const winnerSent: string[] = [];
+    const loserSent: string[] = [];
+    const winner = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store: inner,
+      fetchIna: async () => readings,
+      send: async (text) => {
+        winnerSent.push(text);
+      },
+    });
+    let winnerStatus: number | null = null;
+    const loser = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store: createAfterLoadStore(inner, async () => {
+        const winnerResponse = await winner(cronRequest("GET", `Bearer ${SECRET}`));
+        winnerStatus = winnerResponse.status;
+      }),
+      fetchIna: async () => readings,
+      send: async (text) => {
+        loserSent.push(text);
+      },
+    });
+
+    const response = await loser(cronRequest("GET", `Bearer ${SECRET}`));
+
+    expect(winnerStatus).toBe(200);
+    expect(winnerSent).toHaveLength(1);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ sent: 0 });
+    expect(loserSent).toEqual([]);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   test("does not abort a hanging Telegram fetch at 9999 ms and fails with 502 at 10000 ms after persisting state", async () => {
