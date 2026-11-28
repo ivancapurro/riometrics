@@ -10,6 +10,7 @@ import type { SeriesReading } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const PERIOD_DAYS = 30;
+const SEVEN_DAY_PERIOD = 7;
 const PASO_SERIES_ID = 18;
 
 describe("buildHistorySeries", () => {
@@ -55,6 +56,47 @@ describe("buildHistorySeries", () => {
     });
 
     expect(series.hasGap).toBe(false);
+  });
+
+  test("the 7-day window drops the day before it and matches those days in 30 days", () => {
+    const readings = [
+      point("2026-10-14", 200),
+      point("2026-10-15", 400),
+      point("2026-10-16", 410),
+      point("2026-10-22", 510),
+    ];
+    const week = buildHistorySeries({ readings, now: NOW, periodDays: SEVEN_DAY_PERIOD });
+    const month = buildHistorySeries({ readings, now: NOW, periodDays: PERIOD_DAYS });
+
+    expect(week.domainStart).toBe("2026-10-15");
+    expect(week.domainEnd).toBe("2026-10-22");
+    expect(week.points).toEqual([
+      { date: "2026-10-15", centimeters: 400 },
+      { date: "2026-10-16", centimeters: 410 },
+      { date: "2026-10-22", centimeters: 510 },
+    ]);
+    expect(month.points.filter((item) => item.date >= week.domainStart)).toEqual([...week.points]);
+  });
+
+  test("a missing day inside 7 days is a gap and does not invent a value", () => {
+    const series = buildHistorySeries({
+      readings: [
+        point("2026-10-18", 400),
+        point("2026-10-19", 410),
+        point("2026-10-21", 430),
+        point("2026-10-22", 440),
+      ],
+      now: NOW,
+      periodDays: SEVEN_DAY_PERIOD,
+    });
+
+    expect(series.points.map((item) => item.date)).toEqual([
+      "2026-10-18",
+      "2026-10-19",
+      "2026-10-21",
+      "2026-10-22",
+    ]);
+    expect(series.hasGap).toBe(true);
   });
 
   test("the 30-day window drops the day before it", () => {
