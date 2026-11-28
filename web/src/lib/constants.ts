@@ -65,7 +65,7 @@ export const PAST_DAY_FETCH_EXTRA_DAYS = 1;
 
 /** Longest history window. One request covers every period; the client slices it. */
 export const HISTORY_LOOKBACK_DAYS = 365;
-export const HISTORY_PERIOD_DAYS = [30, 90, 365] as const;
+export const HISTORY_PERIOD_DAYS = [7, 30, 90, 365] as const;
 export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
 /** Provisional default (P-1.1). Change this constant to open on another period. */
 export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;

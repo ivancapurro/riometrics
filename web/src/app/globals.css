@@ -1065,8 +1065,8 @@ a:focus-visible,
 
 .history-periods {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
   margin: 0 0 var(--space-sm);
   padding: 0;
   border: 0;
@@ -1090,6 +1090,10 @@ a:focus-visible,
 
 .history-period-button {
   width: 100%;
+  padding-inline: var(--space-xs);
+  font-size: var(--text-note);
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .trend-toggle {
@@ -1674,6 +1678,8 @@ a:focus-visible,
   .history-period-button {
     flex: 0 0 auto;
     width: auto;
+    padding-inline: var(--space-md);
+    font-size: inherit;
   }
 
   .trend-toggle {
