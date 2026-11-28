@@ -32,7 +32,7 @@ const SUMMARY_90 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 2,00
 const SUMMARY_365 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 1,50\u00A0m el 01/07.";
 const SUMMARY_WEEK_30 =
   "En este período: máximo 7,00\u00A0m el 18/10; mínimo 3,00\u00A0m el 14/10.";
-const SUMMARY_WEEK_7 = "En este período: máximo 7,00\u00A0m el 18/10; mínimo 4,10\u00A0m el 15/10.";
+const SUMMARY_WEEK_7 = "En este período: máximo 7,00\u00A0m el 18/10; mínimo 4,20\u00A0m el 17/10.";
 const PERIOD_BUTTON_DAYS = [7, 30, 90, 365] as const;
 
 const CORRIENTES_BODY = rawSeries([
@@ -55,6 +55,7 @@ const WEEK_BODY = seriesBody([
   { date: "2026-10-14", meters: "3.00" },
   { date: "2026-10-15", meters: "4.10" },
   { date: "2026-10-16", meters: "6.50" },
+  { date: "2026-10-17", meters: "4.20" },
   { date: "2026-10-18", meters: "7.00" },
   { date: "2026-10-22", meters: "5.10" },
 ]);
