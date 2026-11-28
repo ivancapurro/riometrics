@@ -32,6 +32,7 @@ const Y_MARGIN_MIN_CM = 20;
 const MIN_Y_MARK_SPAN_CM = 2 * CENTIMETERS_PER_METER;
 const METER_UNIT = "m";
 const WEEK_DAYS = 7;
+const SEVEN_DAY_LOOKBACK = 6;
 const TICK_STEPS_DAYS = [WEEK_DAYS, 2 * WEEK_DAYS] as const;
 const AVERAGE_DAYS_PER_MONTH = 30.44;
 const MONTHS_PER_YEAR = 12;
@@ -427,6 +428,22 @@ function xAxisLabels(frame: PlotFrame): AxisLabel[] {
 }
 
 function axisDates(frame: PlotFrame): AxisDate[] {
+  const historyEnd = frame.xSpans.history.toDate;
+  if (isSevenDayHistory(frame.domainStart, historyEnd)) {
+    return endpointDates(frame.domainStart, historyEnd);
+  }
+  return spacedAxisDates(frame);
+}
+
+function isSevenDayHistory(start: string, end: string): boolean {
+  return calendarDaysBetween(end, start) === SEVEN_DAY_LOOKBACK;
+}
+
+function endpointDates(start: string, end: string): AxisDate[] {
+  return [start, end].map((date) => ({ date, label: formatDayMonth(date) }));
+}
+
+function spacedAxisDates(frame: PlotFrame): AxisDate[] {
   const span = calendarDaysBetween(frame.domainEnd, frame.domainStart);
   if (span <= 0) {
     return [];
