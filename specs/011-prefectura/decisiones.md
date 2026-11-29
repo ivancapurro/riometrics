@@ -1,0 +1,23 @@
+# 011 Prefectura: decisiones
+
+## P-8.1 vigente en main
+
+El issue #31 deja la pregunta: si el INA no responde, ¿la altura grande pasa a ser Prefectura? PO recomienda que no. No hay en #31 un comentario «Ivan eligió (a)». El README y `docs/architecture.md` describen ese comportamiento como el actual: el estado sale del INA y Prefectura es una línea aparte. #110, cuando se implemente, lo reemplaza.
+
+## Todas las ciudades con estación (Ivan, 11/11/2026 19:31 ART)
+
+Issue #78. PR #79. Forma parte del cierre del MVP. La API necesita el OK de Architect; el issue lo dice como pendiente en ese momento. No hay otro comentario con el GO. El cambio está mergeado.
+
+## Deploy del server (Ivan, 13/11/2026)
+
+OPERATIONS: proyecto creado por Ivan el 11/11/2026; producción con su OK el 13/11/2026, commit `2bed71c`.
+
+## Dato principal (Ivan, 28/11/2026 21:19 ART)
+
+#110. Reemplaza P-8.1 al implementarse. Misma hora: #111, la tendencia de Prefectura. Elección previa de Ivan el 28/11 a las 20:44 ART, citada en los dos issues. Stop vigente: Backlog hasta que él retome y elija la herramienta.
+
+## Historial (Ivan, 29/11/2026 00:21 ART)
+
+Textual en #112: «OK al diseño de #112 de Architect (Neon Free, ingesta cada 2 h, gráfico aparte)». El diseño está en el comentario del 28/11 (https://github.com/ivancapurro/riometrics/issues/112#issuecomment-7248064155). El comentario de las 00:21 ART (https://github.com/ivancapurro/riometrics/issues/112#issuecomment-7250004596) lo deja en Backlog por el stop y dice que el ADR se escribe al retomar.
+
+PO había recomendado no guardar el historial por ahora. Ivan igual lo aprobó.
