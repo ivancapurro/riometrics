@@ -73,6 +73,9 @@ cd server && npm ci && npm run lint && npm run typecheck && npm test
 - Nothing is merged or deployed to production without Ivan's explicit OK (deploys are manual from the box via Vercel CLI or Vercel API, never from WSL).
 - Never commit secrets, tokens, or `.env` files to the repository.
 - Keep hosting and services at $0 (free/Hobby plans); never switch to paid plans without Ivan's OK.
+- Use only the personal GitHub account `ivancapurro` for this repo; never a work GitHub account.
+- Do not assume which tool or model runs a task (Grok cloud agent, Antigravity, Codex, OpenCode or any other). Ask Ivan which one to use for each task unless he already named it for that specific task, and never carry an earlier choice over to other work.
+- Merge only with Ivan's explicit OK tied to the exact head SHA of the PR; an OK for an earlier SHA does not cover later pushes.
 
 ## Flujo de trabajo
 
