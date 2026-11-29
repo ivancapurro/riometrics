@@ -87,3 +87,43 @@ cd server && npm ci && npm run lint && npm run typecheck && npm test
 - When the PR opens, move the issue to `In review` (the Project may do it automatically; if not, do it by hand). Project statuses are `Backlog`, `Ready`, `In progress`, `In review`, `Done`, `Paused`; set `In progress` when you start.
 - If the issue is not `Ready`, or is `Paused` or `Backlog`, stop and ask Ivan instead of starting.
 - Context and token rules are already defined in the `Context and tokens` section of this file (do not duplicate them).
+
+## Session-start routine (any harness)
+
+This file is the single entry point for every harness. `CLAUDE.md` only points here.
+
+1. Read this file (`AGENTS.md`) in full.
+2. Read `specs/README.md` and the row for the work in `specs/INDEX.md`.
+3. When the work is a task, read its spec first: `specs/<NNN>-<slug>/spec.md`, `decisiones.md` in that folder, and the task file under `tasks/`. Then open the GitHub issue. The issue is the status and the work queue. The spec is the business source of truth.
+4. If the issue is not `Ready` on the Project, or it is `Paused` or `Backlog`, or a development stop is in force, stop and ask Ivan. Do not start from the spec alone.
+5. Inspect git status before making edits.
+6. Do the requested work. The rules in `Conventions (workflow)` and `Flujo de trabajo` still apply, including which account and tool to use, one issue per PR, `$0` hosting, and Ivan's merge OK tied to the head SHA.
+7. If a business rule or a decision changes, update that spec and `decisiones.md` in the same change, with who decided and the date. Do not change application behavior without Ivan's explicit OK.
+
+## Change-tracking routine
+
+When a significant feature or behavior is added, or a decision changes, update:
+
+- `specs/<NNN>-<slug>/spec.md` and, when someone named in the decision approved it, `decisiones.md`
+- any of `README.md`, `docs/architecture.md`, `docs/OPERATIONS.md`, or `docs/deploy-vercel.md` that would otherwise contradict the spec
+
+Do not leave a new business rule or acceptance criterion only in the issue.
+
+## Spec-driven workflow
+
+Sources, when they disagree, in this order:
+
+1. A later decision, written in `specs/<NNN>-<slug>/decisiones.md` with who approved it and the date. It overrides that spec.
+2. The spec: `specs/<NNN>-<slug>/spec.md` (why, scope, acceptance criteria).
+3. The GitHub issue and the Project (https://github.com/users/ivancapurro/projects/3): status and the work queue. They do not replace the spec.
+4. `docs/` for how the running system is operated and deployed.
+
+Each feature is one folder `specs/<NNN>-<slug>/` with `spec.md`, `decisiones.md`, and `tasks/<id>-<slug>.md`. Task front-matter has `id`, `title`, `spec`, `issue`, `status`, `blocked_by`, and `side`. On main, `status` is only `todo`, `blocked`, or `done`. An open pull request is not a fourth status in the file.
+
+```bash
+rg -n '^status:' specs/*/tasks/
+rg -l '^status: blocked' specs/*/tasks/
+rg -n '^issue: 113$' specs/*/tasks/
+```
+
+Where a decision or a criterion was not written down, the spec says so under `Preguntas abiertas`. Do not invent one. This repo does not use PR-group branch locks.
