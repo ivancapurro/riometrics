@@ -22,6 +22,10 @@ Textual en #112: «OK al diseño de #112 de Architect (Neon Free, ingesta cada 2
 
 PO había recomendado no guardar el historial por ahora. Ivan igual lo aprobó.
 
+## Meses en inglés en el parser de Prefectura (Ivan, 01/12/2026 23:49 ART)
+
+Issue #118. Aprobado por Ivan vía Tech Lead el 01/12/2026 23:49 ART: aceptar las abreviaturas de mes en inglés (`JAN`, `APR`, `AUG`, `DEC` además de las 8 coincidentes) junto con las abreviaturas en español en el parser de Prefectura (`PREFECTURA_MONTH_MAP`), manteniendo el formato en mayúsculas y el offset `-03:00`.
+
 ## Ventana del historial (PO y Tech Lead, 02/12/2026 00:40 ART)
 
 Cierra la pregunta abierta de `spec.md` sobre «7 o 30 días». El gráfico «Prefectura Naval, lecturas puntuales» tiene selector de 7 y 30 días, con 7 días por defecto: se lee bien en 360 px y aprovecha los 30 días que guarda Neon. Si la ventana elegida tiene menos de 2 lecturas (por ejemplo, recién hecho el deploy), se muestra un aviso corto en lugar del gráfico, sin tocar el gráfico del INA. El aviso de dato viejo (más de 34 h) reutiliza el copy existente `Prefectura: dato viejo`. Implementación arrancada con el OK de Ivan del 01/12/2026 23:49 ART.

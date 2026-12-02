@@ -61,6 +61,27 @@ describe("parsePrefecturaHtml", () => {
     }
   });
 
+  test("parses English month abbreviations (JAN, APR, AUG, DEC)", () => {
+    // Arrange
+    const cases = [
+      { dateTime: "01/DEC/26 - 1200", expected: "2026-12-01T12:00:00-03:00" },
+      { dateTime: "09/DEC/26 - 1400", expected: "2026-12-09T14:00:00-03:00" },
+      { dateTime: "15/JAN/26 - 1000", expected: "2026-01-15T10:00:00-03:00" },
+      { dateTime: "10/APR/26 - 0830", expected: "2026-04-10T08:30:00-03:00" },
+      { dateTime: "20/AUG/26 - 1845", expected: "2026-08-20T18:45:00-03:00" },
+    ];
+
+    for (const { dateTime, expected } of cases) {
+      const html = buildHtmlDocument(buildPasoRowHtml({ dateTime }));
+
+      // Act
+      const result = parsePrefecturaHtml(html);
+
+      // Assert
+      expect(result.observed_at_art).toBe(expected);
+    }
+  });
+
   test("rejects HTML when the Paso de la Patria row is missing", () => {
     // Arrange
     const missingRowHtml = buildHtmlDocument(
@@ -104,7 +125,10 @@ describe("parsePrefecturaHtml", () => {
   test("rejects malformed or impossible dates and times", () => {
     // Arrange
     const invalidDateTimes = [
-      "09/DEC/26 - 1400", // Non-Spanish abbreviation
+      "09/XYZ/26 - 1400", // Unknown 3-letter uppercase month
+      "01/dec/26 - 1200", // Lowercase month rejected by uppercase-only regex
+      "15/jan/26 - 1000", // Lowercase month rejected by uppercase-only regex
+      "31/APR/26 - 1200", // April has 30 days
       "31/NOV/26 - 1400", // November has 30 days
       "29/FEB/25 - 1400", // 2025 is not a leap year
       "09/NOV/26 - 2500", // Invalid hour 25
