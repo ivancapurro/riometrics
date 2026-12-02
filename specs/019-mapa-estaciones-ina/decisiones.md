@@ -6,11 +6,11 @@ El banner del issue #113: aprobado, sin arrancar. Se avanza con la licencia CC B
 
 El pedido original es de las 20:43 ART del mismo día: sumar el mapa si es legal y sin pagar.
 
-## Mapa base: propuesta de Architect, no OK de Ivan
+## Mapa base y paso a Ready (Ivan, 01/12/2026 23:49 ART y 02/12/2026 00:28 ART)
 
-28/11/2026, comentario en el issue, acuerdo de Tech Lead, sin código: OpenFreeMap + MapLibre GL, estilo Positron, proxy en `riometrics-server`, MapLibre en diferido.
-
-El body sigue pidiendo elegir el mapa base con Architect antes de Ready. No hay una frase de Ivan que acepte OpenFreeMap. Esa elección queda abierta a propósito. Ver `Preguntas abiertas` en `spec.md`.
+- **01/12/2026 23:49 ART**: Ivan aprueba el pase a `Ready` del issue #113. Las 10 estaciones pertenecen solo al mapa (no se agregan a `CITIES`).
+- **02/12/2026 00:28 ART**: Ivan aprueba **OpenFreeMap (instancia pública) + MapLibre GL, estilo Positron**, cargado en diferido (`IntersectionObserver` + `import()` dinámico), con proxy en `riometrics-server` (`GET /api/ina/stations`).
+- **02/12/2026 (cierre de puntos de implementación)**: `levels: null` con lectura vigente usa tono normal y `UPSTREAM_NO_LEVELS_TEXT`; sin entrada en `MobileNav`; lista plana en el orden de la allowlist.
 
 ## Costo
 

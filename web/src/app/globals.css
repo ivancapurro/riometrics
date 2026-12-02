@@ -113,6 +113,7 @@ a:focus-visible,
 #river-upstream-title,
 #river-history-title,
 #river-forecast-title,
+#river-stations-map-title,
 #river-comparison-title,
 #river-peaks-title,
 #rain-forecast-title,
@@ -1048,6 +1049,7 @@ a:focus-visible,
 
 .river-history,
 .river-forecast,
+.river-stations-map,
 .river-comparison {
   width: 100%;
   max-width: 100%;
@@ -1061,12 +1063,14 @@ a:focus-visible,
 }
 
 .river-history,
+.river-stations-map,
 .river-comparison {
   border-top: 4px solid var(--color-ink);
 }
 
 .river-history-title,
 .river-forecast-title,
+.river-stations-map-title,
 .river-comparison-title {
   margin: 0 0 var(--space-md);
   color: var(--color-ink);
@@ -1768,9 +1772,14 @@ a:focus-visible,
     padding-top: var(--space-sm);
   }
 
-  .river-comparison {
+  .river-stations-map {
     grid-column: 1 / -1;
     grid-row: 6;
+  }
+
+  .river-comparison {
+    grid-column: 1 / -1;
+    grid-row: 7;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     column-gap: var(--space-2xl);
@@ -1814,6 +1823,103 @@ a:focus-visible,
   .retry-button {
     max-width: 24rem;
   }
+}
+
+.stations-map-canvas {
+  width: 100%;
+  height: 20rem;
+  margin-bottom: var(--space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.stations-map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stations-map-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius);
+  background: var(--color-surface-subtle);
+  font-size: var(--text-note);
+}
+
+.stations-map-item-highlighted {
+  border: 2px solid var(--color-ink);
+  font-weight: 700;
+}
+
+.stations-map-dot {
+  flex: 0 0 auto;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--color-frame);
+}
+
+.stations-map-dot-below,
+.stations-map-dot-nolevels {
+  background: var(--color-ink);
+}
+
+.stations-map-dot-alert {
+  background: var(--color-amber);
+}
+
+.stations-map-dot-evacuation {
+  background: var(--color-red);
+}
+
+.stations-map-dot-stale,
+.stations-map-dot-nodata {
+  background: var(--color-frame);
+}
+
+.stations-map-name {
+  font-weight: 600;
+}
+
+.stations-map-height {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.stations-map-time,
+.stations-map-status {
+  color: var(--color-muted);
+}
+
+.stations-map-unavailable {
+  margin: var(--space-sm) 0;
+  color: var(--color-muted);
+}
+
+.stations-map-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+  color: var(--color-muted);
+  font-size: var(--text-note);
+}
+
+.stations-map-footer-text {
+  margin: 0;
+}
+
+.stations-map-footer-link {
+  color: var(--color-ink);
 }
 
 @media (prefers-reduced-motion: no-preference) {

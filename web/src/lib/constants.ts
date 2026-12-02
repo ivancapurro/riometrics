@@ -27,8 +27,21 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export const INA_ORIGIN = "https://alerta.ina.gob.ar";
 export const OPEN_METEO_ORIGIN = "https://api.open-meteo.com";
+export const OPENFREEMAP_ORIGIN = "https://tiles.openfreemap.org";
+export const OPENFREEMAP_POSITRON_STYLE_URL = `${OPENFREEMAP_ORIGIN}/styles/positron`;
 export const PREFECTURA_API_ORIGIN = "https://riometrics-server.vercel.app";
 export const PREFECTURA_API_PATH = "/api/prefectura/stations";
+export const INA_STATIONS_API_PATH = "/api/ina/stations";
+export const INA_STATIONS_TIMEOUT_SECONDS = 8;
+export const INA_STATIONS_TIMEOUT_MS = INA_STATIONS_TIMEOUT_SECONDS * MS_PER_SECOND;
+export const STATIONS_MAP_TITLE = "Cómo viene el río arriba";
+export const STATIONS_MAP_NO_DATA_TEXT = "Sin dato";
+export const STATIONS_MAP_STALE_TEXT = "Dato viejo";
+export const STATIONS_MAP_UNAVAILABLE_TEXT = "Sin dato del INA para el mapa de estaciones.";
+export const STATIONS_MAP_FOOTER_TEXT =
+  "Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.";
+export const STATIONS_MAP_INA_LINK_URL = `${INA_ORIGIN}/`;
+export const STATIONS_MAP_ATTRIBUTION = "Datos: INA (CC BY 4.0)";
 export const PREFECTURA_STATION_IDS: Readonly<Record<string, string>> = {
   "paso-de-la-patria": "120",
   corrientes: "130",

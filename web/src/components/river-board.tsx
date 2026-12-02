@@ -11,6 +11,7 @@ import { RiverForecast } from "./river-forecast";
 import { RiverHistory } from "./river-history";
 import { RiverLive } from "./river-live";
 import { RiverPrefectura } from "./river-prefectura";
+import { RiverStationsMap } from "./river-stations-map";
 import { RiverUpstream } from "./river-upstream";
 import { useAppliedPastDay } from "./use-applied-past-day";
 import { usePrefecturaLoad } from "./use-prefectura-load";
@@ -80,6 +81,12 @@ export function RiverBoard(props: RiverBoardProps) {
           onRun={setForecast}
         />
       </div>
+      <RiverStationsMap
+        city={props.city}
+        fetch={props.fetch}
+        now={props.now}
+        timeoutMs={props.timeoutMs}
+      />
       <RiverComparison
         city={props.city}
         day={applied.selection.day}

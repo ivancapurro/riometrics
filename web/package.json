@@ -14,6 +14,7 @@
     "build": "NEXT_TELEMETRY_DISABLED=1 next build"
   },
   "dependencies": {
+    "maplibre-gl": "6.20.0",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1"
