@@ -1,6 +1,6 @@
 # 011 Prefectura
 
-Estado: la línea aparte está en main (#31, #78). #110, #111 y #112 están aprobados y no se arrancan mientras siga el stop.
+Estado: la línea aparte (#31, #78) está en main; #110 y #111 están implementados (01/12/2026), reemplazan P-8.1. #112 sigue aprobado y sin implementar.
 
 ## Por qué
 
@@ -8,11 +8,11 @@ Una segunda fuente cuando el INA se atrasa (story 8). Después Ivan pidió que, 
 
 ## Lo que está en main
 
-`riometrics-server` en gru1 expone `/api/prefectura` y `/api/prefectura/stations`. La web muestra la línea en las ciudades con estación y no la muestra donde no hay. Si falla, `Prefectura: sin dato`, sin romper al INA. Si tiene más de 34 h, `Prefectura: dato viejo (DD/MM)`. El color y el estado salen solo del INA. La altura de Prefectura es informativa.
+`riometrics-server` en gru1 expone `/api/prefectura` y `/api/prefectura/stations` (con `variation_m` y `period_h` aditivos por estación para #111). La web selecciona la lectura principal entre INA y Prefectura (#110): si Prefectura es al menos 3 h más nueva que el INA (o el INA no tiene lectura), Prefectura pasa a ser el dato principal, con su estado, su línea de fuente y su tendencia (#111); si la diferencia es menor a 3 h o Prefectura falla / dice «S/E» / no valida, gana el INA y se muestra la línea aparte de Prefectura (`Prefectura: …`, `Prefectura: sin dato` o `Prefectura: dato viejo (DD/MM)`).
 
-Eso es P-8.1 tal como lo recomendó PO en #31: si el INA no responde, Prefectura no pasa a ser la altura grande. #78 (Ivan, 11/11/2026 19:31 ART) extiende la línea a todas las ciudades con estación, no solo Paso de la Patria. El proyecto no se llama `riometrics-api`: es `server/` / `riometrics-server`. El deploy a producción de ese proyecto lo documenta OPERATIONS (OK de Ivan el 13/11/2026, commit `2bed71c`).
+Esto reemplaza P-8.1 (que en #31 dejaba a Prefectura solo como línea informativa). #78 (Ivan, 11/11/2026 19:31 ART) había extendido la línea a todas las ciudades con estación, no solo Paso de la Patria. El proyecto no se llama `riometrics-api`: es `server/` / `riometrics-server`. El deploy a producción de ese proyecto lo documenta OPERATIONS (OK de Ivan el 13/11/2026, commit `2bed71c`).
 
-El alcance de #110/#111/#112 sigue igual; #118 corrige el parser de fechas de Prefectura en `server/`.
+El comportamiento de #110, #111 y #112 no cambia; #118 corrige el parser de fechas de Prefectura en `server/`.
 
 ## #118, meses en inglés en el parser de Prefectura
 
@@ -24,24 +24,24 @@ Criterios:
 2. El formato de salida y el offset ART (`-03:00`) no cambian.
 3. Meses desconocidos, minúsculas y fechas de calendario inválidas siguen siendo rechazados con `PrefecturaParseError`.
 
-## #110, aprobado y sin implementar
+## #110, implementado (01/12/2026)
 
-Ivan, 28/11/2026 21:19 ART, aprobó los criterios de PO. Esto cambia P-8.1 cuando se implemente. Hasta entonces main sigue como arriba. El stop sigue: no arrancar hasta que Ivan lo diga y elija la herramienta.
+Ivan aprobó los criterios de PO el 28/11/2026 21:19 ART y autorizó arrancar #110 y #111 juntos en un solo PR el 01/12/2026 21:38 ART. Reemplaza P-8.1.
 
 Criterios:
 
-1. Gana la lectura más nueva. Si hay menos de 3 h de diferencia, gana el INA.
+1. Gana la lectura más nueva. Si hay menos de 3 h de diferencia, gana el INA (con 3 h o más de ventaja gana Prefectura).
 2. Debajo del nivel se ven la fuente y la hora, por ejemplo «Prefectura Naval · 28/11 12:00» o «INA · 28/11 08:00».
-3. Ejemplo del issue: Prefectura 6,55 a las 12:00 e INA 6,45 a las 08:00 muestran «6,55 · ALERTA · Prefectura Naval 12:00». El gráfico no cambia.
+3. Ejemplo del issue: Prefectura 6,55 a las 12:00 e INA 6,45 a las 08:00 muestran 6,55 m, estado ALERTA y línea de fuente «Prefectura Naval · 28/11 12:00». El gráfico no cambia.
 4. Si Prefectura dice «S/E», no responde o no valida, se usa el INA, sin aviso extra. Nunca 0 ni un valor inventado.
 5. La línea aparte de Prefectura solo aparece cuando el principal es el INA.
 6. Si no hay dato de ninguna, se mantiene el comportamiento actual.
 
 No entra: el gráfico diario (sigue solo INA), el historial, puertos nuevos y Telegram.
 
-## #111, aprobado y sin implementar
+## #111, implementado (01/12/2026)
 
-Misma fecha y mismo stop. Depende de #110. Cuando el bloque principal es de Prefectura, se muestra su tendencia, por ejemplo «Crece 0,11 m en 12 h». Nunca CRECE o BAJA a secas. Solo en ese caso. Si la variación no es un número válido, no hay tendencia y el resto sigue. No hay dos flechas que se contradigan con la tendencia del INA. La variación de 7 días y la de ayer siguen saliendo del INA.
+Misma aprobación (28/11/2026 21:19 ART) y arranque junto con #110 (01/12/2026 21:38 ART). Cuando el bloque principal es de Prefectura, se muestra su tendencia, por ejemplo «Crece 0,11 m en 12 h», «Baja 0,05 m en 2 h» o «Sin cambios en 2 h». Nunca CRECE o BAJA a secas. Solo en ese caso. Si la variación o el período faltan o no son válidos, no hay tendencia y el resto sigue. No hay flechas ni íconos que se contradigan con la tendencia del INA. La variación de ayer / hasta 7 días sigue saliendo del INA. `/api/prefectura/stations` expone `variation_m` y `period_h` (`number | null`) por estación de forma aditiva y retrocompatible.
 
 ## #112, diseño aprobado y sin implementar
 
@@ -67,6 +67,5 @@ Criterios que el issue dejó en borrador:
 
 ## Preguntas abiertas
 
-- #110 y #111 no tienen más detalle que los criterios de arriba. No hay GO de Architect escrito para el cambio de P-8.1.
 - #112: el comentario de aprobación dice que el ADR espera al fin del stop. Los criterios numerados del issue no fueron reescritos después del OK; no está dicho si «7 o 30 días» de vista queda en 7, en 30, o en los dos.
 - El body de #31 todavía nombra `riometrics-api`. El repo lo resolvió como `riometrics-server`. No hay una frase de Ivan en el issue que renombre el proyecto; lo hace el código y OPERATIONS.

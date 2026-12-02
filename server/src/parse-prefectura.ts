@@ -3,12 +3,15 @@ import {
   HEIGHT_MAX_METERS,
   HEIGHT_MIN_METERS,
   HISTORIC_STATION_ID,
+  PERIOD_MAX_HOURS,
+  PERIOD_MIN_HOURS,
   PORT_NAME,
   PREFECTURA_MONTH_MAP,
   PREFECTURA_STATION_ALLOWLIST,
   PREFECTURA_STATIONS_MAX_ROWS,
   RIVER_NAME,
   SOURCE_ATTRIBUTION,
+  VARIATION_MAX_ABS_METERS,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
 import type {
@@ -88,6 +91,52 @@ function extractAllRows(html: string): string[] {
   return rows;
 }
 
+type RowTrend = {
+  variation_m: number | null;
+  period_h: number | null;
+};
+
+function parseVariationMeters(rowHtml: string): number | null {
+  const match = rowHtml.match(/<td[^>]*data-label="Variacion"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    return null;
+  }
+  const raw = match[1].trim();
+  if (!/^-?\d+(?:\.\d{1,2})?$/.test(raw)) {
+    return null;
+  }
+  const variation = Number(raw);
+  if (Math.abs(variation) > VARIATION_MAX_ABS_METERS) {
+    return null;
+  }
+  return Object.is(variation, -0) ? 0 : variation;
+}
+
+function parsePeriodHours(rowHtml: string): number | null {
+  const match = rowHtml.match(/<td[^>]*data-label="Periodo"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    return null;
+  }
+  const raw = match[1].trim();
+  if (!/^[1-9]\d*$/.test(raw)) {
+    return null;
+  }
+  const hours = Number(raw);
+  if (hours < PERIOD_MIN_HOURS || hours > PERIOD_MAX_HOURS) {
+    return null;
+  }
+  return hours;
+}
+
+function extractRowTrend(rowHtml: string): RowTrend {
+  const variation_m = parseVariationMeters(rowHtml);
+  const period_h = parsePeriodHours(rowHtml);
+  if (variation_m === null || period_h === null) {
+    return { variation_m: null, period_h: null };
+  }
+  return { variation_m, period_h };
+}
+
 function parseStationRow(
   rows: readonly string[],
   spec: PrefecturaStationSpec,
@@ -107,6 +156,7 @@ function parseStationRow(
       height_m,
       observed_at_art,
       prefectura_id: spec.prefecturaId,
+      ...extractRowTrend(rowHtml),
     };
   } catch (error) {
     if (error instanceof PrefecturaParseError) {

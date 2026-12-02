@@ -17,6 +17,8 @@ export type PrefecturaStationReading = {
   height_m: number;
   observed_at_art: string;
   prefectura_id: string;
+  variation_m: number | null;
+  period_h: number | null;
 };
 
 export type PrefecturaStationsResponse = {

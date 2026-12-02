@@ -13,6 +13,7 @@ import { RiverLive } from "./river-live";
 import { RiverPrefectura } from "./river-prefectura";
 import { RiverUpstream } from "./river-upstream";
 import { useAppliedPastDay } from "./use-applied-past-day";
+import { usePrefecturaLoad } from "./use-prefectura-load";
 
 export type RiverBoardProps = {
   city: City;
@@ -26,6 +27,12 @@ export type RiverBoardProps = {
 export function RiverBoard(props: RiverBoardProps) {
   const [forecast, setForecast] = useState<ForecastRun | null>(null);
   const applied = useAppliedPastDay();
+  const prefectura = usePrefecturaLoad({
+    city: props.city,
+    fetch: props.fetch,
+    now: props.now,
+    timeoutMs: props.timeoutMs,
+  });
   return (
     <>
       <div className="river-stack">
@@ -34,15 +41,11 @@ export function RiverBoard(props: RiverBoardProps) {
           fetch={props.fetch}
           now={props.now}
           warn={props.warn}
+          prefectura={prefectura}
           past={applied.shown}
           onReturnToday={applied.onReturnToday}
         >
-          <RiverPrefectura
-            city={props.city}
-            fetch={props.fetch}
-            now={props.now}
-            timeoutMs={props.timeoutMs}
-          />
+          <RiverPrefectura panel={prefectura} />
         </RiverLive>
         <PastDayHeight
           city={props.city}

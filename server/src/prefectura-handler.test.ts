@@ -410,11 +410,15 @@ describe("GET /api/prefectura/stations handler", () => {
       height_m: 6.98,
       observed_at_art: "2026-11-11T18:00:00-03:00",
       prefectura_id: "120",
+      variation_m: 0,
+      period_h: 2,
     });
     expect(body.stations.gualeguaychu).toEqual({
       height_m: 1.92,
       observed_at_art: "2026-11-11T00:00:00-03:00",
       prefectura_id: "740",
+      variation_m: -0.04,
+      period_h: 12,
     });
   });
 
