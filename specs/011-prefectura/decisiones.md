@@ -21,3 +21,7 @@ OPERATIONS: proyecto creado por Ivan el 11/11/2026; producción con su OK el 13/
 Textual en #112: «OK al diseño de #112 de Architect (Neon Free, ingesta cada 2 h, gráfico aparte)». El diseño está en el comentario del 28/11 (https://github.com/ivancapurro/riometrics/issues/112#issuecomment-7248064155). El comentario de las 00:21 ART (https://github.com/ivancapurro/riometrics/issues/112#issuecomment-7250004596) lo deja en Backlog por el stop y dice que el ADR se escribe al retomar.
 
 PO había recomendado no guardar el historial por ahora. Ivan igual lo aprobó.
+
+## Meses en inglés en el parser de Prefectura (Ivan, 01/12/2026 23:49 ART)
+
+Issue #118. Aprobado por Ivan vía Tech Lead el 01/12/2026 23:49 ART: aceptar las abreviaturas de mes en inglés (`JAN`, `APR`, `AUG`, `DEC` además de las 8 coincidentes) junto con las abreviaturas en español en el parser de Prefectura (`PREFECTURA_MONTH_MAP`), manteniendo el formato en mayúsculas y el offset `-03:00`.

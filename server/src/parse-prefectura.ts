@@ -4,11 +4,11 @@ import {
   HEIGHT_MIN_METERS,
   HISTORIC_STATION_ID,
   PORT_NAME,
+  PREFECTURA_MONTH_MAP,
   PREFECTURA_STATION_ALLOWLIST,
   PREFECTURA_STATIONS_MAX_ROWS,
   RIVER_NAME,
   SOURCE_ATTRIBUTION,
-  SPANISH_MONTH_MAP,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
 import type {
@@ -175,9 +175,9 @@ function extractRowObservedAt(rowHtml: string): string {
     throw new PrefecturaParseError("Date/time parts missing");
   }
 
-  const monthNum = SPANISH_MONTH_MAP[monthStr];
+  const monthNum = PREFECTURA_MONTH_MAP[monthStr];
   if (!monthNum) {
-    throw new PrefecturaParseError(`Unknown Spanish month: "${monthStr}"`);
+    throw new PrefecturaParseError(`Unknown month: "${monthStr}"`);
   }
 
   const year = 2000 + Number(yearStr);

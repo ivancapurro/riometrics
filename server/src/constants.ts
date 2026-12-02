@@ -104,19 +104,23 @@ export const PREFECTURA_STATION_ALLOWLIST: Readonly<Record<string, PrefecturaSta
   },
 };
 
-export const SPANISH_MONTH_MAP: Readonly<Record<string, string>> = {
+export const PREFECTURA_MONTH_MAP: Readonly<Record<string, string>> = {
   ENE: "01",
+  JAN: "01",
   FEB: "02",
   MAR: "03",
   ABR: "04",
+  APR: "04",
   MAY: "05",
   JUN: "06",
   JUL: "07",
   AGO: "08",
+  AUG: "08",
   SEP: "09",
   OCT: "10",
   NOV: "11",
   DIC: "12",
+  DEC: "12",
 };
 
 export const ART_TIMEZONE_OFFSET = "-03:00";

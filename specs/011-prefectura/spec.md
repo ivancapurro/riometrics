@@ -12,6 +12,18 @@ Una segunda fuente cuando el INA se atrasa (story 8). Después Ivan pidió que, 
 
 Eso es P-8.1 tal como lo recomendó PO en #31: si el INA no responde, Prefectura no pasa a ser la altura grande. #78 (Ivan, 11/11/2026 19:31 ART) extiende la línea a todas las ciudades con estación, no solo Paso de la Patria. El proyecto no se llama `riometrics-api`: es `server/` / `riometrics-server`. El deploy a producción de ese proyecto lo documenta OPERATIONS (OK de Ivan el 13/11/2026, commit `2bed71c`).
 
+El alcance de #110/#111/#112 sigue igual; #118 corrige el parser de fechas de Prefectura en `server/`.
+
+## #118, meses en inglés en el parser de Prefectura
+
+Aprobado por Ivan (01/12/2026 23:49 ART, vía Tech Lead) e implementado en este PR.
+
+Criterios:
+
+1. El parser acepta las abreviaturas de mes en mayúsculas tanto en español (`ENE`..`DIC`) como en inglés (`JAN`, `APR`, `AUG`, `DEC`, más las 8 coincidentes).
+2. El formato de salida y el offset ART (`-03:00`) no cambian.
+3. Meses desconocidos, minúsculas y fechas de calendario inválidas siguen siendo rechazados con `PrefecturaParseError`.
+
 ## #110, aprobado y sin implementar
 
 Ivan, 28/11/2026 21:19 ART, aprobó los criterios de PO. Esto cambia P-8.1 cuando se implemente. Hasta entonces main sigue como arriba. El stop sigue: no arrancar hasta que Ivan lo diga y elija la herramienta.
