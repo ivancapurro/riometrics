@@ -46,4 +46,4 @@ npm run test:export
 
 `npm test` no necesita build. `npm run test:export` lee `web/out` y falla si no existe: antes corre `npm run build`. El job `web` de CI corre `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm run test:export`, en ese orden.
 
-Prefectura ahora es parte de las features nuevas (tanda 3). Las features están en los issues #24 a #33, en el tablero https://github.com/users/ivancapurro/projects/2.
+En las ciudades con estación de Prefectura Naval Argentina, la página consulta además `/api/prefectura/stations` en `riometrics-server`: si la lectura de Prefectura es al menos 3 h más nueva que la del INA (o el INA no tiene dato), pasa a ser la lectura principal con su fuente, estado y tendencia («Crece/Baja … en N h»); si no, el INA sigue como principal y Prefectura aparece en una línea aparte debajo. El gráfico diario sigue siendo solo del INA.

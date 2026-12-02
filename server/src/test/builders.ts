@@ -7,6 +7,8 @@ export type RowOverrides = {
   height?: string;
   dateTime?: string;
   stationId?: string;
+  variation?: string;
+  period?: string;
 };
 
 const DEFAULT_PORT = "PASO DE LA PATRIA";
@@ -21,12 +23,20 @@ export function buildStationRowHtml(overrides: RowOverrides = {}): string {
   const height = overrides.height ?? DEFAULT_HEIGHT;
   const dateTime = overrides.dateTime ?? DEFAULT_DATE_TIME;
   const stationId = overrides.stationId ?? DEFAULT_STATION_ID;
+  const variationCell =
+    overrides.variation === undefined
+      ? ""
+      : `\n      <td data-label="Variacion">${overrides.variation}</td>`;
+  const periodCell =
+    overrides.period === undefined
+      ? ""
+      : `\n      <td data-label="Periodo">${overrides.period}</td>`;
 
   return `
     <tr>
       <th data-label="Puerto:">${port}</th>
       <td data-label="Río:">${river}</td>
-      <td data-label="Ultimo Registro:">${height}</td>
+      <td data-label="Ultimo Registro:">${height}</td>${variationCell}${periodCell}
       <td data-label="Fecha Hora:">${dateTime}</td>
       <td><a href="/alturas/?page=historico&tiempo=7&id=${stationId}">Histórico</a></td>
     </tr>

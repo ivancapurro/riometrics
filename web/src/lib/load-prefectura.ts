@@ -3,6 +3,7 @@ import { PrefecturaError } from "./errors";
 import {
   formatPrefecturaLine,
   isPrefecturaAllowlistedCity,
+  type PrefecturaReading,
   parsePrefecturaStationsPayload,
   prefecturaApiUrl,
 } from "./prefectura";
@@ -12,6 +13,7 @@ import type { City, FetchLike } from "./types";
 export type PrefecturaReady = {
   kind: "ready";
   line: string;
+  reading: PrefecturaReading;
 };
 
 export type PrefecturaUnavailable = {
@@ -101,7 +103,7 @@ function parsePayload(
   if (reading === null) {
     return { kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT };
   }
-  return { kind: "ready", line: formatPrefecturaLine(reading, now) };
+  return { kind: "ready", line: formatPrefecturaLine(reading, now), reading };
 }
 
 function parseJson(text: string): unknown {

@@ -15,7 +15,7 @@ Actualizado con el alta de `specs/` (rama de docs, sin cambio de comportamiento)
 | [008-comparacion-y-dia](008-comparacion-y-dia/spec.md) | Otros años, picos, día elegido | #28, #76, #84, #91 | #84 `blocked` |
 | [009-eventos-observados](009-eventos-observados/spec.md) | Eventos de prensa: cerrado sin construir | #29 | done (cerrada sin construir) |
 | [010-lluvia-prevista](010-lluvia-prevista/spec.md) | Lluvia 7 días, Open-Meteo, solo Paso de la Patria | #30 | done |
-| [011-prefectura](011-prefectura/spec.md) | Línea de Prefectura y los tres issues nuevos | #31, #78, #110, #111, #112 | #110 #111 #112 `blocked` |
+| [011-prefectura](011-prefectura/spec.md) | Línea de Prefectura y los tres issues nuevos | #31, #78, #110, #111, #112 | #110 #111 `done`; #112 `blocked` |
 | [012-avisos-telegram](012-avisos-telegram/spec.md) | Canal público, idempotencia, F10 y fase 2 | #32, #33, #88, #101, #103 | #33 #88 `blocked` |
 | [013-ciudades-litoral](013-ciudades-litoral/spec.md) | Selector de 13 ciudades | sin issue; PR #41 | done |
 | [014-enso-noaa](014-enso-noaa/spec.md) | Tarjeta El Niño / La Niña | sin issue; PR #50 | done |
@@ -49,7 +49,7 @@ Siguen en cada spec. Resumen:
 12. **#87.** Ivan lo cerró (18/11/2026 23:13 ART) sin dejar escrito si el `onError` actual alcanza.
 13. **#29.** Cerrado sin construir. P-6.1, P-6.2 y P-6.3 no se decidieron. Si se reabre, siguen abiertas.
 14. **#112.** El diseño (Neon Free, cada 2 h, gráfico aparte) tiene OK de Ivan (29/11/2026 00:21 ART). El ADR en `docs/adr/` todavía no está: el mismo comentario dice que se escribe cuando se levante el stop. Los criterios del issue seguían en borrador.
-15. **#110 y #111.** Aprobados el 28/11/2026 21:19 ART y sin arrancar. #110 cambia P-8.1, que sigue siendo el comportamiento de main hasta que se implemente.
+15. **#110 y #111.** Resuelto: aprobados el 28/11/2026 21:19 ART, arranque autorizado el 01/12/2026 21:38 ART e implementados el 01/12/2026 (reemplaza P-8.1).
 16. **Ciudades, El Niño y satélite.** No tienen issue. El comportamiento vigente está en el README y en `docs/architecture.md`. No hay una fecha de aprobación de Ivan en un issue.
 17. **Dominio propio.** #20 y #21 dicen que `riometrics.ar` lo gestiona Bastion. `docs/OPERATIONS.md` no lo confirma.
 18. **#20, el click del alta.** El nombre que quedó documentado es `riometrics` (README y OPERATIONS). El issue no tiene un comentario con la fecha en que Ivan apretó Deploy.
