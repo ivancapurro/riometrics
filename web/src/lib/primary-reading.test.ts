@@ -189,7 +189,7 @@ describe("resolvePrimaryRiverView", () => {
     expect(resolved).toMatchObject({
       primarySource: "prefectura",
       heightLabel: "6,55\u00A0m",
-      sourceLine: "Prefectura Naval · 28/11 12:00",
+      sourceLine: "Prefectura Naval · 28/11 12:00 (ART)",
       morningReadingLine: null,
       trendLine: null,
       prefecturaTrendLine: "Crece 0,11\u00A0m en 12\u00A0h",
@@ -330,7 +330,7 @@ describe("resolvePrimaryRiverView", () => {
     expect(resolved.trendLine).toBe("Subió 10\u00A0cm desde el 27/11");
     expect(resolved).toMatchObject({
       primarySource: "prefectura",
-      sourceLine: "Prefectura Naval · 28/11 12:00",
+      sourceLine: "Prefectura Naval · 28/11 12:00 (ART)",
       prefecturaTrendLine: "Crece 0,11\u00A0m en 12\u00A0h",
       staleWarning: null,
     });

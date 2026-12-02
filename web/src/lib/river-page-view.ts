@@ -9,6 +9,7 @@ import {
   LOADING_TEXT,
   MORNING_READING_LEAD,
   RETRY_LABEL,
+  SOURCE_LINE_ART_MARKER,
   SOURCE_LINE_SEPARATOR,
 } from "./constants";
 import { formatHeightBandView, stationSlugForHeightBand } from "./height-band";
@@ -169,7 +170,8 @@ export function buildPrefecturaPageView(input: BuildPrefecturaPageInput): Readin
 function formatInaSourceLine(reading: MorningReading): string {
   const dayMonth = formatDayMonth(reading.calendarDate);
   const stamp = clockStampOf(reading);
-  const when = stamp === null ? dayMonth : `${dayMonth} ${formatArtClock(stamp)}`;
+  const when =
+    stamp === null ? dayMonth : `${dayMonth} ${formatArtClock(stamp)} ${SOURCE_LINE_ART_MARKER}`;
   return `${INA_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${when}`;
 }
 

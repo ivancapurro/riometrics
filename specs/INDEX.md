@@ -22,7 +22,7 @@ Actualizado con el alta de `specs/` (rama de docs, sin cambio de comportamiento)
 | [015-satelite](015-satelite/spec.md) | NASA Worldview y el fallback | #87; PRs #51 #54 #57 | done (Ivan cerró #87) |
 | [016-seguridad-dependencias](016-seguridad-dependencias/spec.md) | Dependabot, audit y gitleaks | #90 | done |
 | [017-deuda-chica](017-deuda-chica/spec.md) | Deuda post-MVP chica | #77 | done |
-| [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs | #106 | `blocked` |
+| [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs | #106 | `todo` |
 | [019-mapa-estaciones-ina](019-mapa-estaciones-ina/spec.md) | Mapa de estaciones del INA | #113 | `blocked` |
 
 ## Issues cubiertos
@@ -37,8 +37,8 @@ Siguen en cada spec. Resumen:
 
 1. **#113, mapa base.** Ivan aprobó el mapa, la licencia CC BY 4.0 y la atribución «Datos: INA» (28/11/2026 21:20 ART). El body dice que antes de Ready falta elegir el mapa base con Architect. El comentario de Architect del 28/11 propone OpenFreeMap y MapLibre y dice que no quedan preguntas técnicas. No hay un OK de Ivan fechado sobre ese mapa base.
 2. **Dato viejo del INA, 34 h o 40 h.** El comentario de PO en #12 y el README dicen más de 34 h. `STALE_READING_AFTER_HOURS` en `web/src/lib/constants.ts` es 40, y #106 llama vigente a 40 h (INA) y 34 h (Prefectura) y pide no cambiarlo. No hay una decisión de Ivan que explique el paso.
-3. **#106, copy de atraso.** PO pide «Atrasado: última lectura del DD/MM». El README vigente dice `Dato viejo: …`. No está unificado.
-4. **#106, `llms.txt`.** Es opcional y no hay decisión de incluirlo. Las partes 2a/2b no están aprobadas. Sigue bloqueada por #33.
+3. **#106, copy de atraso.** Cerrada (PO y Tech Lead, 02/12/2026): se mantiene «Dato viejo» y no se agrega «Atrasado».
+4. **#106, `llms.txt`.** Es opcional y no hay decisión de incluirlo. Las partes 2a/2b no están aprobadas. La parte 1 fue desbloqueada por Ivan el 01/12/2026.
 5. **#26.** P-3.1 (a) y reemplazar la tarjeta «Río arriba» no están aprobados (comentario del 18/11/2026 23:13 ART). La tira de 7 puertos no arranca.
 6. **#25 frente al README.** El issue deja en provisorio el aviso a los 8 días y habla del pronóstico de Corrientes. El README dice 14 días en el Paraná (Corrientes a Rosario), 8 en Formosa y ninguno en el Uruguay. No hay una decisión fechada que los unifique. P-1.1 (default 30 días) quedó provisorio en #24; el PR #109 lo mantiene y no trae fecha del OK.
 7. **#28, P-5.1.** Cuántos picos muestra el ranking: PO recomendó 10 y el issue no trae el OK de Ivan.

@@ -76,7 +76,7 @@ describe("buildRiverPageView", () => {
     // Assert
     expect(view).toMatchObject({
       primarySource: "ina",
-      sourceLine: "INA · 22/10 12:00",
+      sourceLine: "INA · 22/10 12:00 (ART)",
       prefecturaTrendLine: null,
     });
   });

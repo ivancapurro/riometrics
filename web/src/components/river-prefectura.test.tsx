@@ -149,7 +149,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
 
     // Assert
     const source = await screen.findByTestId("river-source");
-    expect(source.textContent).toBe("Prefectura Naval · 28/11 12:00");
+    expect(source.textContent).toBe("Prefectura Naval · 28/11 12:00 (ART)");
     expect(screen.getByTestId("river-height").textContent).toBe("6,55\u00A0m");
     expect(screen.getByTestId("river-status").textContent).toBe(STATUS_ALERT_TEXT);
     expect(screen.getByTestId("prefectura-trend").textContent).toBe(
@@ -308,7 +308,9 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     // Assert
     const height = await screen.findByTestId("river-height");
     expect(height.textContent).toBe("6,98\u00A0m");
-    expect(screen.getByTestId("river-source").textContent).toBe("Prefectura Naval · 22/10 15:00");
+    expect(screen.getByTestId("river-source").textContent).toBe(
+      "Prefectura Naval · 22/10 15:00 (ART)",
+    );
     expect(screen.getByTestId("river-status").textContent).toBe(STATUS_ALERT_TEXT);
     expect(screen.queryByTestId("ina-unavailable")).toBeNull();
     expect(screen.queryByTestId("prefectura-line")).toBeNull();
@@ -420,7 +422,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
 
     // Assert
     const source = await screen.findByTestId("river-source");
-    expect(source.textContent).toBe("Prefectura Naval · 22/10 15:00");
+    expect(source.textContent).toBe("Prefectura Naval · 22/10 15:00 (ART)");
     expect(screen.getByTestId("river-height").textContent).toBe("14,00\u00A0m");
     expect(screen.getByTestId("river-status").textContent).toBe(STATUS_EVACUATION_TEXT);
     expect(screen.queryByTestId("prefectura-line")).toBeNull();

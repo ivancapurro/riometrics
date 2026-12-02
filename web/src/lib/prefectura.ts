@@ -21,6 +21,7 @@ import {
   PREFECTURA_TREND_RISE_TEXT,
   PREFECTURA_TREND_SPAN_LEAD,
   PREFECTURA_VARIATION_MAX_ABS_METERS,
+  SOURCE_LINE_ART_MARKER,
   SOURCE_LINE_SEPARATOR,
 } from "./constants";
 import { PrefecturaError } from "./errors";
@@ -102,7 +103,8 @@ export function formatPrefecturaLine(reading: PrefecturaReading, now: Date): str
 }
 
 export function formatPrefecturaSourceLine(reading: PrefecturaReading): string {
-  return `${PREFECTURA_PRIMARY_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${formatArtStamp(reading.observedAt)}`;
+  const stamp = formatArtStamp(reading.observedAt);
+  return `${PREFECTURA_PRIMARY_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${stamp} ${SOURCE_LINE_ART_MARKER}`;
 }
 
 export function formatPrefecturaTrend(trend: PrefecturaTrend | null): string | null {
