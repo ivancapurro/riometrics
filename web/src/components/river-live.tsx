@@ -7,9 +7,12 @@ import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
 import type { PastDayPresentation } from "../lib/past-day";
+import type { PrefecturaReading } from "../lib/prefectura";
+import { resolvePrimaryRiverView } from "../lib/primary-reading";
 import { loadingPageView } from "../lib/river-page-view";
 import type { City, FetchLike, RiverPageView } from "../lib/types";
 import { RiverStatusPage } from "./river-status-page";
+import type { PrefecturaPanel } from "./use-prefectura-load";
 
 type RiverLiveProps = {
   city: City;
@@ -17,6 +20,7 @@ type RiverLiveProps = {
   now?: () => Date;
   warn?: (message: string) => void;
   lastReadings?: LastReadingStore;
+  prefectura?: PrefecturaPanel;
   past?: PastDayPresentation | null;
   onReturnToday?: () => void;
   children?: ReactNode;
@@ -43,9 +47,15 @@ export function RiverLive(props: RiverLiveProps) {
     lastReadings: props.lastReadings ?? defaultLastReadings,
   };
   const { view, retry } = useRiverAttempt(bindings);
+  const resolvedView = resolvePrimaryRiverView({
+    inaView: view,
+    prefectura: prefecturaReadingOf(props.prefectura),
+    city: props.city,
+    now: bindings.now(),
+  });
   return (
     <RiverStatusPage
-      view={view}
+      view={resolvedView}
       onRetry={retry}
       past={props.past}
       onReturnToday={props.onReturnToday}
@@ -53,6 +63,10 @@ export function RiverLive(props: RiverLiveProps) {
       {props.children}
     </RiverStatusPage>
   );
+}
+
+function prefecturaReadingOf(panel: PrefecturaPanel | undefined): PrefecturaReading | null {
+  return panel?.kind === "ready" ? panel.reading : null;
 }
 
 function useRiverAttempt(

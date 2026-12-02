@@ -12,9 +12,9 @@ Issue #78. PR #79. Forma parte del cierre del MVP. La API necesita el OK de Arch
 
 OPERATIONS: proyecto creado por Ivan el 11/11/2026; producción con su OK el 13/11/2026, commit `2bed71c`.
 
-## Dato principal (Ivan, 28/11/2026 21:19 ART)
+## Dato principal y tendencia de Prefectura (Ivan, aprobado 28/11/2026 21:19 ART; arranque 01/12/2026 21:38 ART; implementado 01/12/2026)
 
-#110. Reemplaza P-8.1 al implementarse. Misma hora: #111, la tendencia de Prefectura. Elección previa de Ivan el 28/11 a las 20:44 ART, citada en los dos issues. Stop vigente: Backlog hasta que él retome y elija la herramienta.
+#110 y #111 implementados juntos en un solo PR por indicación de Ivan (01/12/2026 21:38 ART), reemplazando P-8.1. Elección previa de Ivan el 28/11 a las 20:44 ART y aprobación de criterios el 28/11/2026 21:19 ART. Cuando Prefectura es principal y tiene más de 34 h, se reutiliza el copy existente de `Dato viejo` (`formatStaleWarning`) sin agregar texto nuevo.
 
 ## Historial (Ivan, 29/11/2026 00:21 ART)
 

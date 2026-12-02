@@ -35,9 +35,16 @@ export function RiverStatusPage(props: RiverStatusPageProps) {
     >
       <PastLiveAnnouncement past={past} />
       {renderView(props)}
-      {past === null ? props.children : null}
+      {showSecondarySlot(props.view, past) ? props.children : null}
     </section>
   );
+}
+
+function showSecondarySlot(view: RiverPageView, past: PastDayPresentation | null): boolean {
+  if (past !== null || view.kind === "loading") {
+    return false;
+  }
+  return !(view.kind === "reading" && view.primarySource === "prefectura");
 }
 
 function PastLiveAnnouncement({ past }: { past: PastDayPresentation | null }) {
@@ -197,15 +204,56 @@ function Reading({ view, onRetry }: { view: ReadingPageView; onRetry: () => void
         {view.heightLabel}
       </p>
       <StatusLine status={view.status} />
-      <div className="river-readout">
-        <p className="river-morning">{view.morningReadingLine}</p>
-        <TrendLine text={view.trendLine} />
-      </div>
+      <SourceLine text={view.sourceLine} />
+      <Readout view={view} />
       <ReferenceLine text={view.referenceLevelsLine} />
       <HeightBand band={view.heightBand} />
       <VerificationLine text={view.verificationLine} />
       {view.notice === null ? null : <RetryButton label={RETRY_LABEL} onRetry={onRetry} />}
     </>
+  );
+}
+
+function Readout({ view }: { view: ReadingPageView }) {
+  if (
+    view.morningReadingLine === null &&
+    view.prefecturaTrendLine === null &&
+    view.trendLine === null
+  ) {
+    return null;
+  }
+  return (
+    <div className="river-readout">
+      <MorningLine text={view.morningReadingLine} />
+      <PrefecturaTrendLine text={view.prefecturaTrendLine} />
+      <TrendLine text={view.trendLine} />
+    </div>
+  );
+}
+
+function SourceLine({ text }: { text: string }) {
+  return (
+    <p className="river-source" data-testid="river-source">
+      {text}
+    </p>
+  );
+}
+
+function MorningLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return <p className="river-morning">{text}</p>;
+}
+
+function PrefecturaTrendLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="river-prefectura-trend" data-testid="prefectura-trend">
+      {text}
+    </p>
   );
 }
 
