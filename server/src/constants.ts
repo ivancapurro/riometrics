@@ -13,6 +13,9 @@ export const CACHE_MAX_AGE_SECONDS = 600;
 
 export const HEIGHT_MIN_METERS = -2;
 export const HEIGHT_MAX_METERS = 15;
+export const VARIATION_MAX_ABS_METERS = HEIGHT_MAX_METERS - HEIGHT_MIN_METERS;
+export const PERIOD_MIN_HOURS = 1;
+export const PERIOD_MAX_HOURS = 168;
 
 export const SOURCE_ATTRIBUTION = "Prefectura Naval Argentina";
 export const ERROR_MESSAGE_BAD_GATEWAY = "Prefectura no responde.";

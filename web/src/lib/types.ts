@@ -86,13 +86,19 @@ export type ForecastRun = {
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
+export type PrimarySource = "ina" | "prefectura";
+
 export type ReadingPageView = {
   kind: "reading";
+  primarySource: PrimarySource;
+  observedAt: Date;
   heightLabel: string;
   heightBand: HeightBandView | null;
   status: RiverStatus | null;
-  morningReadingLine: string;
+  sourceLine: string;
+  morningReadingLine: string | null;
   trendLine: string | null;
+  prefecturaTrendLine: string | null;
   referenceLevelsLine: string | null;
   verificationLine: string | null;
   staleWarning: string | null;
