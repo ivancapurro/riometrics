@@ -84,7 +84,7 @@ async function fetchPrefectura(deps: PrefecturaLoadDeps): Promise<PrefecturaLoad
 }
 
 async function executeRequest(deps: PrefecturaLoadDeps, signal: AbortSignal): Promise<string> {
-  const response = await deps.fetch(prefecturaApiUrl(), requestInit(signal));
+  const response = await deps.fetch(prefecturaApiUrl(), prefecturaRequestInit(signal));
   if (!response.ok) {
     await discardResponseBody(response);
     throw new PrefecturaError(`HTTP ${response.status}`);
@@ -118,7 +118,7 @@ async function discardResponseBody(response: Response): Promise<void> {
   await response.body?.cancel();
 }
 
-function requestInit(signal: AbortSignal): RequestInit {
+export function prefecturaRequestInit(signal: AbortSignal): RequestInit {
   return {
     method: "GET",
     credentials: "omit",
@@ -153,7 +153,7 @@ type LinkedAbort = {
   stop: () => void;
 };
 
-function startTimeout(timeoutMs: number): CancellableTimeout {
+export function startTimeout(timeoutMs: number): CancellableTimeout {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort(new DOMException("The operation timed out", "TimeoutError"));
@@ -166,7 +166,10 @@ function startTimeout(timeoutMs: number): CancellableTimeout {
   };
 }
 
-function linkAbortSignals(caller: AbortSignal | undefined, timeout: AbortSignal): LinkedAbort {
+export function linkAbortSignals(
+  caller: AbortSignal | undefined,
+  timeout: AbortSignal,
+): LinkedAbort {
   if (caller === undefined) {
     return { signal: timeout, stop: () => undefined };
   }
@@ -196,7 +199,7 @@ function followAbort(source: AbortSignal, linked: AbortController): () => void {
   };
 }
 
-function signalReason(signal: AbortSignal): Error {
+export function signalReason(signal: AbortSignal): Error {
   if (signal.reason instanceof Error) {
     return signal.reason;
   }
