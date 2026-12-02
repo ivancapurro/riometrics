@@ -258,7 +258,7 @@ test("shows stale notice reusing PREFECTURA_STALE_LEAD when last reading is > 34
   expect(screen.getByText(`${PREFECTURA_STALE_LEAD} (10/11)`)).toBeTruthy();
 });
 
-test("degrades to sin historial on fetch, HTTP, or shape error", async () => {
+test("degrades to 'Sin historial de Prefectura por ahora.' on fetch, HTTP, or shape error", async () => {
   // Arrange
   const fetch: FetchLike = async () => new Response("error", { status: 500 });
 

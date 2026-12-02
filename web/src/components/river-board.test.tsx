@@ -204,7 +204,7 @@ function changedJsonFetch(): FetchLike {
   return async () => new Response('{"valor":7.77}', { status: 200 });
 }
 
-test("when /api/prefectura/history fails, the Prefectura history block shows sin historial while INA height and chart remain intact", async () => {
+test("when /api/prefectura/history fails, the Prefectura history block shows 'Sin historial de Prefectura por ahora.' while INA height and chart remain intact", async () => {
   // Arrange
   const fetch: FetchLike = async (url, init) => {
     if (String(url).includes("/api/prefectura/history")) {

@@ -35,6 +35,7 @@ const INSERT_SQL = `
     $8::numeric[]
   )
   ON CONFLICT (station_slug, observed_at) DO NOTHING
+  RETURNING 1
 `;
 
 const PRUNE_SQL = `

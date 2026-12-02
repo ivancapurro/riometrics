@@ -70,7 +70,7 @@ export const PREFECTURA_HISTORY_DEFAULT_DAYS: PrefecturaHistoryDays = 7;
 export const PREFECTURA_HISTORY_GAP_HOURS = 6;
 export const PREFECTURA_HISTORY_MIN_POINTS = 2;
 export const PREFECTURA_HISTORY_TITLE = "Prefectura Naval, lecturas puntuales";
-export const PREFECTURA_HISTORY_UNAVAILABLE_TEXT = "sin historial";
+export const PREFECTURA_HISTORY_UNAVAILABLE_TEXT = "Sin historial de Prefectura por ahora.";
 export const PREFECTURA_HISTORY_TOO_FEW_TEXT =
   "Todavía hay pocas lecturas de Prefectura para graficar.";
 export const OPEN_METEO_FORECAST_PATH = "/v1/forecast";

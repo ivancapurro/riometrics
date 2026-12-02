@@ -18,6 +18,7 @@ function buildIngestRow(overrides: Partial<PrefecturaIngestRow> = {}): Prefectur
 
 function buildFakeSqlExecutor(
   queryRows: readonly Record<string, unknown>[] = [],
+  transactionResults: readonly unknown[] = [{ rowCount: 1 }, { rowCount: 0 }],
 ): NeonSqlExecutor & {
   queryCalls: Array<{ text: string; params: readonly unknown[] }>;
   transactionCalls: Array<readonly SqlStatement[]>;
@@ -33,7 +34,7 @@ function buildFakeSqlExecutor(
     },
     async transaction(statements) {
       transactionCalls.push(statements);
-      return [{ rowCount: 1 }, { rowCount: 0 }];
+      return transactionResults;
     },
   };
 }
@@ -72,10 +73,28 @@ describe("neon-store", () => {
     expect(insertStmt?.text).toMatch(
       /ON\s+CONFLICT\s*\(\s*station_slug\s*,\s*observed_at\s*\)\s*DO\s+NOTHING/i,
     );
+    expect(insertStmt?.text).toMatch(/RETURNING\s+1/i);
     expect(insertStmt?.params.length).toBeGreaterThan(0);
 
     expect(deleteStmt?.text).toMatch(/DELETE\s+FROM\s+prefectura_readings/i);
     expect(deleteStmt?.text).toMatch(/interval\s*'12 months'/i);
+  });
+
+  test("saveAndPrune returns insertedCount from neon() RETURNING array results", async () => {
+    // Arrange
+    const insertedSql = buildFakeSqlExecutor([], [[{ "?column?": 1 }, { "?column?": 1 }], []]);
+    const duplicateSql = buildFakeSqlExecutor([], [[], []]);
+    const insertedStore = createNeonIngestStore(insertedSql);
+    const duplicateStore = createNeonIngestStore(duplicateSql);
+    const rows = [buildIngestRow(), buildIngestRow({ stationSlug: "paso-de-la-patria" })];
+
+    // Act
+    const insertedResult = await insertedStore.saveAndPrune(rows);
+    const duplicateResult = await duplicateStore.saveAndPrune(rows);
+
+    // Assert
+    expect(insertedResult).toEqual({ insertedCount: 2 });
+    expect(duplicateResult).toEqual({ insertedCount: 0 });
   });
 
   test("readStationHistory runs parameterized SELECT with $1/$2 placeholders and maps TIMESTAMPTZ/NUMERIC rows to StoredPrefecturaReading", async () => {

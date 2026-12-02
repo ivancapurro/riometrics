@@ -52,7 +52,7 @@ El diseño del comentario de Architect (28/11/2026), que ese OK cubre:
 1. Neon Free, una tabla, menos de 30k filas por año, retención 12 meses, poda en el mismo job, vista de los últimos 7 o 30 días. No Blob.
 2. Vercel Schedules (beta) en `riometrics-server` (gru1), cada 2 h, función privada. Unas 360 corridas por mes contra un tope de 5.000. Plan B: 12 crons legacy con `CRON_SECRET`.
 3. Clave única `(estacion_id, leido_en)`, `ON CONFLICT DO NOTHING`. Se descartan S/E, no numéricos, fuera de rango, horas futuras y estaciones fuera del catálogo.
-4. Gráfico aparte, nunca en el mismo eje que el INA. Título «Prefectura Naval, lecturas puntuales». Sin interpolar. Si Neon falla, «sin historial» y la página sigue con el INA.
+4. Gráfico aparte, nunca en el mismo eje que el INA. Título «Prefectura Naval, lecturas puntuales». Sin interpolar. Si Neon falla, «Sin historial de Prefectura por ahora.» y la página sigue con el INA.
 5. $0: Neon Free sin medio de pago. Dos roles (escritura y solo lectura). Las variables las carga Ivan, solo en Production.
 
 El ADR en `docs/adr/` se escribe cuando se levante el stop, en un PR solo de docs. Los criterios del body seguían marcados como borrador a confirmar; el OK cita Neon Free, la ingesta cada 2 h y el gráfico aparte, no una lista nueva de criterios.
