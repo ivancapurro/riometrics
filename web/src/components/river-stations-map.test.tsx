@@ -373,6 +373,71 @@ describe("RiverStationsMap", () => {
     expect(screen.getAllByTestId("station-map-item")).toHaveLength(10);
   });
 
+  test("destroys the live map and hides the canvas when the map reports an error after mounting", async () => {
+    // Arrange
+    const destroy = vi.fn();
+    let reportError: () => void = () => undefined;
+    const mountStationsMap = vi.fn((options: { onError: () => void }): StationsMapHandle => {
+      reportError = options.onError;
+      return { update: vi.fn(), destroy };
+    });
+    const loadCanvas = vi.fn(async () => ({ mountStationsMap }));
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={loadCanvas}
+      />,
+    );
+    await screen.findByText("Posadas");
+    await act(async () => {
+      MockIntersectionObserver.triggerIntersect(true);
+      await flushPendingWork();
+    });
+    expect(destroy).not.toHaveBeenCalled();
+
+    // Act
+    await act(async () => {
+      reportError();
+      await flushPendingWork();
+    });
+
+    // Assert
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("stations-map-canvas")).toBeNull();
+    expect(screen.getAllByTestId("station-map-item")).toHaveLength(10);
+  });
+
+  test("destroys the map when it reports an error before mountStationsMap returns", async () => {
+    // Arrange
+    const destroy = vi.fn();
+    const mountStationsMap = vi.fn((options: { onError: () => void }): StationsMapHandle => {
+      options.onError();
+      return { update: vi.fn(), destroy };
+    });
+    const loadCanvas = vi.fn(async () => ({ mountStationsMap }));
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={loadCanvas}
+      />,
+    );
+    await screen.findByText("Posadas");
+
+    // Act
+    await act(async () => {
+      MockIntersectionObserver.triggerIntersect(true);
+      await flushPendingWork();
+    });
+
+    // Assert
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("stations-map-canvas")).toBeNull();
+  });
+
   test("shows unavailable copy and no map container when data fetch fails, keeping footer", async () => {
     // Arrange
     const failingFetch: FetchLike = async () => new Response("error", { status: 502 });

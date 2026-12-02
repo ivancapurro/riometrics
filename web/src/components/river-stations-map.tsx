@@ -122,19 +122,26 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
       return;
     }
     let cancelled = false;
+    let failedWhileMounting = false;
+    function failMap() {
+      failedWhileMounting = true;
+      handleRef.current?.destroy();
+      handleRef.current = null;
+      setMapFailed(true);
+    }
     async function mountCanvas(target: HTMLElement) {
       try {
         const mod = await loadCanvasFn();
         if (cancelled) {
           return;
         }
-        const handle = mod.mountStationsMap({
-          container: target,
-          items,
-          onError: () => setMapFailed(true),
-        });
+        const handle = mod.mountStationsMap({ container: target, items, onError: failMap });
         if (handle === null) {
           setMapFailed(true);
+          return;
+        }
+        if (failedWhileMounting) {
+          handle.destroy();
           return;
         }
         handleRef.current = handle;

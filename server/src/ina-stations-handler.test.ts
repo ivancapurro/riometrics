@@ -82,6 +82,37 @@ describe("GET /api/ina/stations handler", () => {
     }
   });
 
+  test("starts the GeoJSON and observations requests concurrently so the total stays within one timeout", async () => {
+    // Arrange
+    const startedUrls: string[] = [];
+    const releases: Array<() => void> = [];
+    const fetchMock: FetchLike = (url) => {
+      startedUrls.push(String(url));
+      const body = String(url).includes("estaciones") ? GEOJSON_FIXTURE : OBSERVATIONS_FIXTURE;
+      return new Promise((resolve) => {
+        releases.push(() => resolve(buildJsonResponse(body)));
+      });
+    };
+    const handler = createInaStationsHandler({
+      fetch: fetchMock,
+      now: FIXED_NOW,
+      region: EXPECTED_REGION,
+    });
+
+    // Act
+    const pending = handler(buildInaStationsRequest());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const startedBeforeAnyResponse = startedUrls.length;
+    for (const release of releases) {
+      release();
+    }
+    const response = await pending;
+
+    // Assert
+    expect(startedBeforeAnyResponse).toBe(2);
+    expect(response.status).toBe(200);
+  });
+
   test("omits CORS headers when Origin is absent or not in ALLOWED_ORIGINS", async () => {
     // Arrange
     const fetchMock: FetchLike = async (url) =>

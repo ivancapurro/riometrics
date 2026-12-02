@@ -89,12 +89,14 @@ export function createInaStationsEndpoint(
     const geojsonUrl = deps.geojsonUrl ?? INA_STATIONS_GEOJSON_URL;
 
     try {
+      // Observations never reject (they degrade to null), so starting them first runs both upstream calls in parallel.
+      const latestPromise = fetchLatestObservations(request.signal, now, deps);
       const geoText = await fetchInaText(geojsonUrl, request.signal, {
         fetch: deps.fetch,
         timeoutMs: deps.timeoutMs,
       });
       const geoById = parseInaStationsGeoJson(geoText);
-      const latestById = await fetchLatestObservations(request.signal, now, deps);
+      const latestById = await latestPromise;
       const body = assembleInaStationsResponse(geoById, latestById);
       return new Response(JSON.stringify(body), {
         status: 200,
