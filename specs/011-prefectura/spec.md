@@ -12,6 +12,18 @@ Una segunda fuente cuando el INA se atrasa (story 8). Después Ivan pidió que, 
 
 Esto reemplaza P-8.1 (que en #31 dejaba a Prefectura solo como línea informativa). #78 (Ivan, 11/11/2026 19:31 ART) había extendido la línea a todas las ciudades con estación, no solo Paso de la Patria. El proyecto no se llama `riometrics-api`: es `server/` / `riometrics-server`. El deploy a producción de ese proyecto lo documenta OPERATIONS (OK de Ivan el 13/11/2026, commit `2bed71c`).
 
+El comportamiento de #110, #111 y #112 no cambia; #118 corrige el parser de fechas de Prefectura en `server/`.
+
+## #118, meses en inglés en el parser de Prefectura
+
+Aprobado por Ivan (01/12/2026 23:49 ART, vía Tech Lead) e implementado en este PR.
+
+Criterios:
+
+1. El parser acepta las abreviaturas de mes en mayúsculas tanto en español (`ENE`..`DIC`) como en inglés (`JAN`, `APR`, `AUG`, `DEC`, más las 8 coincidentes).
+2. El formato de salida y el offset ART (`-03:00`) no cambian.
+3. Meses desconocidos, minúsculas y fechas de calendario inválidas siguen siendo rechazados con `PrefecturaParseError`.
+
 ## #110, implementado (01/12/2026)
 
 Ivan aprobó los criterios de PO el 28/11/2026 21:19 ART y autorizó arrancar #110 y #111 juntos en un solo PR el 01/12/2026 21:38 ART. Reemplaza P-8.1.
