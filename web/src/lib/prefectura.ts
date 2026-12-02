@@ -148,7 +148,7 @@ function parsePeriodHours(value: unknown): number | null {
   return value;
 }
 
-function parseHeightMeters(value: unknown): number {
+export function parseHeightMeters(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new PrefecturaError("Prefectura height_m must be a finite number");
   }
@@ -168,7 +168,7 @@ function hasMaxTwoDecimals(value: number): boolean {
   return Math.abs(value - rounded) < FLOAT_EPSILON;
 }
 
-function parseObservedAtArt(value: unknown): Date {
+export function parseObservedAtArt(value: unknown): Date {
   if (typeof value !== "string" || !value.endsWith(ART_OFFSET_SUFFIX)) {
     throw new PrefecturaError("Prefectura observed_at_art must end with -03:00");
   }
@@ -179,13 +179,13 @@ function parseObservedAtArt(value: unknown): Date {
   return new Date(utcIso);
 }
 
-function parseSource(value: unknown): string {
+export function parseSource(value: unknown): string {
   if (value !== PREFECTURA_SOURCE) {
     throw new PrefecturaError(`Prefectura source must be "${PREFECTURA_SOURCE}"`);
   }
   return value;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

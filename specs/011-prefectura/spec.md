@@ -43,7 +43,7 @@ No entra: el gráfico diario (sigue solo INA), el historial, puertos nuevos y Te
 
 Misma aprobación (28/11/2026 21:19 ART) y arranque junto con #110 (01/12/2026 21:38 ART). Cuando el bloque principal es de Prefectura, se muestra su tendencia, por ejemplo «Crece 0,11 m en 12 h», «Baja 0,05 m en 2 h» o «Sin cambios en 2 h». Nunca CRECE o BAJA a secas. Solo en ese caso. Si la variación o el período faltan o no son válidos, no hay tendencia y el resto sigue. No hay flechas ni íconos que se contradigan con la tendencia del INA. La variación de ayer / hasta 7 días sigue saliendo del INA. `/api/prefectura/stations` expone `variation_m` y `period_h` (`number | null`) por estación de forma aditiva y retrocompatible.
 
-## #112, diseño aprobado y sin implementar
+## #112, implementado (02/12/2026)
 
 Ivan eligió el 28/11 a las 20:44 ART guardar y mostrar el historial de Prefectura cada pocas horas, aunque PO recomendaba no hacerlo por ahora. El 29/11/2026 00:21 ART aprobó el diseño de Architect: «OK al diseño de #112 de Architect (Neon Free, ingesta cada 2 h, gráfico aparte)».
 
@@ -52,10 +52,14 @@ El diseño del comentario de Architect (28/11/2026), que ese OK cubre:
 1. Neon Free, una tabla, menos de 30k filas por año, retención 12 meses, poda en el mismo job, vista de los últimos 7 o 30 días. No Blob.
 2. Vercel Schedules (beta) en `riometrics-server` (gru1), cada 2 h, función privada. Unas 360 corridas por mes contra un tope de 5.000. Plan B: 12 crons legacy con `CRON_SECRET`.
 3. Clave única `(estacion_id, leido_en)`, `ON CONFLICT DO NOTHING`. Se descartan S/E, no numéricos, fuera de rango, horas futuras y estaciones fuera del catálogo.
-4. Gráfico aparte, nunca en el mismo eje que el INA. Título «Prefectura Naval, lecturas puntuales». Sin interpolar. Si Neon falla, «sin historial» y la página sigue con el INA.
+4. Gráfico aparte, nunca en el mismo eje que el INA. Título «Prefectura Naval, lecturas puntuales». Sin interpolar. Si Neon falla, «Sin historial de Prefectura por ahora.» y la página sigue con el INA.
 5. $0: Neon Free sin medio de pago. Dos roles (escritura y solo lectura). Las variables las carga Ivan, solo en Production.
 
 El ADR en `docs/adr/` se escribe cuando se levante el stop, en un PR solo de docs. Los criterios del body seguían marcados como borrador a confirmar; el OK cita Neon Free, la ingesta cada 2 h y el gráfico aparte, no una lista nueva de criterios.
+
+Ventana de la vista (PO y Tech Lead, 02/12/2026 00:40 ART): selector de 7 y 30 días, 7 por defecto. Con menos de 2 lecturas en la ventana, aviso corto «Todavía hay pocas lecturas de Prefectura para graficar.» en lugar del gráfico; el gráfico del INA no cambia. Detalle en `decisiones.md`.
+
+Implementación: tabla `prefectura_readings` en Neon (migración `server/db/migrations/0001_prefectura_readings.sql`, permisos `server/db/roles/0001_prefectura_grants.sql`), ingesta privada cada 2 h con Vercel Schedules (`api/prefectura/ingest`), `GET /api/prefectura/history?station=<slug>&days=<7|30>` y el gráfico aparte debajo del diario del INA. La migración y las variables `PREFECTURA_DB_WRITE_URL` / `PREFECTURA_DB_READ_URL` (solo Production) son pasos manuales de Ivan antes del deploy.
 
 Criterios que el issue dejó en borrador:
 
@@ -67,5 +71,4 @@ Criterios que el issue dejó en borrador:
 
 ## Preguntas abiertas
 
-- #112: el comentario de aprobación dice que el ADR espera al fin del stop. Los criterios numerados del issue no fueron reescritos después del OK; no está dicho si «7 o 30 días» de vista queda en 7, en 30, o en los dos.
 - El body de #31 todavía nombra `riometrics-api`. El repo lo resolvió como `riometrics-server`. No hay una frase de Ivan en el issue que renombre el proyecto; lo hace el código y OPERATIONS.

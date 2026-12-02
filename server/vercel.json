@@ -8,5 +8,22 @@
       "path": "/api/cron/telegram",
       "schedule": "0 17 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/prefectura/ingest.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "prefectura-ingest": {
+      "schedule": "0 */2 * * *",
+      "timezone": "America/Argentina/Buenos_Aires",
+      "jitter": 15,
+      "function": "api/prefectura/ingest"
+    }
+  }
 }

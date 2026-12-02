@@ -11,7 +11,7 @@
 - **Notion archivado (histórico, solo lectura):** https://app.notion.com/p/413303816f1781bfafe5fad75dc0cb7d
 - **Cuenta dueña (GitHub y Vercel):** `ivancapurro` (cuenta personal de GitHub; Vercel Hobby, scope/team `ivancapurro`, sin tarjeta ni add-ons pagos; costo total $0)
 - **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (futuro F10) no se documenta acá.
-- **Neon:** proyecto `riometrics`, sin uso en producción (el sitio es estático, sin base de datos).
+- **Neon:** proyecto Free sin medio de pago cargado para `prefectura_readings`, historial de Prefectura Naval en `riometrics-server`.
 
 ## Hosting y deploys
 
@@ -47,6 +47,8 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 | `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | `sensitive` | desconocido, completar |
 | `BLOB_STORE_ID` | Vercel, proyecto `riometrics-server` | `plain` | No vence |
 | `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | `plain` | desconocido, completar |
+| `PREFECTURA_DB_WRITE_URL` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | Rol `prefectura_ingest`; rotar en consola de Neon |
+| `PREFECTURA_DB_READ_URL` | Vercel, proyecto `riometrics-server` (solo Production, pooled) | `sensitive` | Rol `prefectura_reader`; rotar en consola de Neon |
 
 ## Cron y automatizaciones
 
@@ -54,6 +56,8 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
   - Endpoint: `/api/cron/telegram`, horario `0 17 * * *` UTC (14:00 ART).
   - Exige `Authorization: Bearer <CRON_SECRET>` (sin eso responde `401`; otro método responde `405`).
   - Registrado en producción el 13/11/2026. Publica el aviso diario en https://t.me/Riometrics.
+- **Vercel Schedule (`server/vercel.json`, proyecto `riometrics-server`):**
+  - Schedule `prefectura-ingest`: `0 */2 * * *` (`America/Argentina/Buenos_Aires`, `jitter: 15`) hacia la función privada `api/prefectura/ingest.ts` (`schedule/v1beta`, región `gru1`).
 - **GitHub Action `redeploy-diario` (`.github/workflows/redeploy-diario.yml`):**
   - Corre todos los días a las `13:00` UTC (10:00 ART) y admite ejecución manual (`workflow_dispatch`).
   - Vuelve a deployar a producción exactamente el commit que sirve hoy el alias `riometrics.vercel.app` (`web/`) para refrescar datos del build (p. ej. aviso El Niño); si no puede leer ese deployment, falla sin deployar.
@@ -87,6 +91,14 @@ Todas las fuentes operan sin API key:
 
 - Valores de Status, en orden: `Backlog`, `Ready`, `In progress`, `In review`, `Done`, `Paused`. Se trabaja solo desde `Ready` (ver `AGENTS.md`, sección `Flujo de trabajo`).
 - Workflows integrados del Project (Project settings > Workflows; se configuran a mano, GitHub no tiene API para esto): *Item added to project* -> `Backlog`, *Item closed* -> `Done`, *Pull request merged* -> `Done`, *Pull request linked to issue* -> `In review`, *Auto-close issue* activado. Verificarlos después de cualquier cambio en las opciones de Status: al editar las opciones, los workflows se apagan.
+
+## Alta inicial de Neon, manual antes del deploy de #112
+
+1. Crear proyecto Neon Free sin medio de pago cargado.
+2. Crear en la consola de Neon los roles `prefectura_ingest` y `prefectura_reader`.
+3. Ejecutar como owner `server/db/migrations/0001_prefectura_readings.sql` y luego `server/db/roles/0001_prefectura_grants.sql`.
+4. Configurar `PREFECTURA_DB_WRITE_URL` con el rol `prefectura_ingest` y `PREFECTURA_DB_READ_URL` con el rol `prefectura_reader` usando el connection string pooled, solo en Production del proyecto `riometrics-server` en Vercel.
+5. Desplegar `riometrics-server` y verificar el schedule `prefectura-ingest` en la pestaña Schedules de Vercel.
 
 ## Pendientes por completar
 

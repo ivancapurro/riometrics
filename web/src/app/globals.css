@@ -4,6 +4,7 @@
   --color-surface-subtle: #eaf0f4;
   --color-text: #11212a;
   --color-ink: #154a5c;
+  --color-prefectura: #0f5c4d;
   --color-ink-soft: #266077;
   --color-muted: #3d525d;
   --color-frame: #7a8f9a;
@@ -1934,4 +1935,97 @@ a:focus-visible,
       background-color var(--transition-quick),
       color var(--transition-quick);
   }
+}
+
+.river-prefectura-history {
+  margin-top: var(--space-lg);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-sheet);
+}
+
+.prefectura-history-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.river-prefectura-history-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-prefectura);
+}
+
+.prefectura-history-header .history-periods {
+  margin: 0;
+}
+
+.prefectura-history-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+.prefectura-history-grid {
+  stroke: var(--color-grid);
+  stroke-width: 1;
+}
+
+.prefectura-history-axis-label {
+  fill: var(--color-muted);
+  font-size: 12px;
+}
+
+.prefectura-history-line {
+  stroke: var(--color-prefectura);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.prefectura-history-dot {
+  fill: var(--color-prefectura);
+  stroke: var(--color-sheet);
+  stroke-width: 1.5;
+}
+
+.prefectura-history-level-alert {
+  stroke: var(--color-amber);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.prefectura-history-level-evacuation {
+  stroke: var(--color-red);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+}
+
+.prefectura-history-level-label-alert {
+  fill: var(--color-amber);
+  font-size: 11px;
+}
+
+.prefectura-history-level-label-evacuation {
+  fill: var(--color-red);
+  font-size: 11px;
+}
+
+.prefectura-history-stale {
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-left: 3px solid var(--color-amber);
+  background: var(--color-surface-subtle);
+  color: var(--color-amber);
+  font-size: 0.9rem;
+}
+
+.prefectura-history-status {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.95rem;
 }

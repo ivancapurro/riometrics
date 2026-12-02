@@ -127,3 +127,12 @@ export const PREFECTURA_MONTH_MAP: Readonly<Record<string, string>> = {
 };
 
 export const ART_TIMEZONE_OFFSET = "-03:00";
+
+export const INGEST_MAX_FUTURE_SKEW_MS = 15 * 60 * 1000;
+export const HISTORY_ALLOWED_DAYS = [7, 30] as const;
+export const HISTORY_DEFAULT_DAYS = 7;
+export const HISTORY_CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidate=600";
+
+export const ERROR_MESSAGE_DB_CONFIG = "Prefectura history database is not configured.";
+export const ERROR_MESSAGE_DB_UNAVAILABLE = "Prefectura history database is unavailable.";
+export const ERROR_MESSAGE_BAD_QUERY = "Invalid query parameters.";
