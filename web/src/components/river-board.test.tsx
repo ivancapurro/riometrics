@@ -9,6 +9,7 @@ import {
   PAST_DAY_APPLY_LABEL,
   PAST_DAY_PREVIOUS_LABEL,
   PAST_DAY_RETURN_LABEL,
+  PREFECTURA_HISTORY_UNAVAILABLE_TEXT,
   RETRY_LABEL,
 } from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
@@ -202,3 +203,29 @@ function http500Fetch(): FetchLike {
 function changedJsonFetch(): FetchLike {
   return async () => new Response('{"valor":7.77}', { status: 200 });
 }
+
+test("when /api/prefectura/history fails, the Prefectura history block shows sin historial while INA height and chart remain intact", async () => {
+  // Arrange
+  const fetch: FetchLike = async (url, init) => {
+    if (String(url).includes("/api/prefectura/history")) {
+      return new Response("error", { status: 500 });
+    }
+    return await splitFetch(okHistoryFetch())(url, init);
+  };
+
+  // Act
+  render(
+    <RiverBoard
+      city={cityFactory()}
+      fetch={fetch}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
+
+  // Assert
+  expect((await screen.findByTestId("river-height")).textContent).toContain("7,77");
+  expect(await screen.findByTestId("history-summary")).toBeTruthy();
+  expect(await screen.findByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeTruthy();
+});

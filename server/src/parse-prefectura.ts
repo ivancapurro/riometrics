@@ -36,7 +36,7 @@ const PASO_SPEC: PrefecturaStationSpec = {
   prefecturaId: HISTORIC_STATION_ID,
 };
 
-function matchesStationRow(rowHtml: string, spec: PrefecturaStationSpec): boolean {
+export function matchesStationRow(rowHtml: string, spec: PrefecturaStationSpec): boolean {
   const portMatch = rowHtml.match(/<th[^>]*data-label="Puerto:"[^>]*>([\s\S]*?)<\/th>/i);
   const riverMatch = rowHtml.match(/<td[^>]*data-label="Río:"[^>]*>([\s\S]*?)<\/td>/i);
   const historicMatch = rowHtml.match(/<a\b[^>]*href="([^"]*)"/i);
@@ -73,14 +73,14 @@ function findPasoRow(html: string): string {
   return matches[0] as string;
 }
 
-function assertStationsRowCount(rowCount: number): void {
+export function assertStationsRowCount(rowCount: number): void {
   if (rowCount <= PREFECTURA_STATIONS_MAX_ROWS) {
     return;
   }
   throw new PrefecturaParseError(`Prefectura table exceeds ${PREFECTURA_STATIONS_MAX_ROWS} rows`);
 }
 
-function extractAllRows(html: string): string[] {
+export function extractAllRows(html: string): string[] {
   const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
   const rows: string[] = [];
   for (const match of html.matchAll(rowRegex)) {
@@ -96,7 +96,7 @@ type RowTrend = {
   period_h: number | null;
 };
 
-function parseVariationMeters(rowHtml: string): number | null {
+export function parseVariationMeters(rowHtml: string): number | null {
   const match = rowHtml.match(/<td[^>]*data-label="Variacion"[^>]*>([\s\S]*?)<\/td>/i);
   if (!match?.[1]) {
     return null;
@@ -166,19 +166,14 @@ function parseStationRow(
   }
 }
 
-function extractRowHeight(rowHtml: string): number {
-  const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
-  if (!match?.[1]) {
-    throw new PrefecturaParseError("Missing Ultimo Registro field");
-  }
-
-  const raw = match[1].trim();
+export function parseHeightText(raw: string): number {
+  const trimmed = raw.trim();
   const decimalRegex = /^-?\d+(?:\.\d+)?$/;
-  if (!decimalRegex.test(raw)) {
-    throw new PrefecturaParseError(`Invalid height decimal format: "${raw}"`);
+  if (!decimalRegex.test(trimmed)) {
+    throw new PrefecturaParseError(`Invalid height decimal format: "${trimmed}"`);
   }
 
-  const height = Number(raw);
+  const height = Number(trimmed);
   if (!Number.isFinite(height) || height < HEIGHT_MIN_METERS || height > HEIGHT_MAX_METERS) {
     throw new PrefecturaParseError(
       `Height ${height} out of range [${HEIGHT_MIN_METERS}, ${HEIGHT_MAX_METERS}]`,
@@ -186,6 +181,15 @@ function extractRowHeight(rowHtml: string): number {
   }
 
   return height;
+}
+
+function extractRowHeight(rowHtml: string): number {
+  const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    throw new PrefecturaParseError("Missing Ultimo Registro field");
+  }
+
+  return parseHeightText(match[1]);
 }
 
 function validateCalendarDateTime(components: DateTimeComponents): void {
@@ -207,13 +211,8 @@ function validateCalendarDateTime(components: DateTimeComponents): void {
   }
 }
 
-function extractRowObservedAt(rowHtml: string): string {
-  const match = rowHtml.match(/<td[^>]*data-label="Fecha Hora:"[^>]*>([\s\S]*?)<\/td>/i);
-  if (!match?.[1]) {
-    throw new PrefecturaParseError("Missing Fecha Hora field");
-  }
-
-  const text = match[1].replace(/<[^>]*>/g, "").trim();
+export function parseObservedAtText(raw: string): string {
+  const text = raw.replace(/<[^>]*>/g, "").trim();
   const dateTimeRegex = /^(\d{2})\/([A-Z]{3})\/(\d{2})\s*-\s*(\d{2})(\d{2})$/;
   const parts = text.match(dateTimeRegex);
   if (!parts) {
@@ -239,6 +238,15 @@ function extractRowObservedAt(rowHtml: string): string {
   validateCalendarDateTime({ year, month, day, hour, minute });
 
   return `${year}-${monthNum}-${dayStr}T${hourStr}:${minStr}:00${ART_TIMEZONE_OFFSET}`;
+}
+
+function extractRowObservedAt(rowHtml: string): string {
+  const match = rowHtml.match(/<td[^>]*data-label="Fecha Hora:"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    throw new PrefecturaParseError("Missing Fecha Hora field");
+  }
+
+  return parseObservedAtText(match[1]);
 }
 
 export function parsePrefecturaHtml(html: string): PrefecturaReading {

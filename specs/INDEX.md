@@ -15,7 +15,7 @@ Actualizado con el alta de `specs/` (rama de docs, sin cambio de comportamiento)
 | [008-comparacion-y-dia](008-comparacion-y-dia/spec.md) | Otros años, picos, día elegido | #28, #76, #84, #91 | #84 `blocked` |
 | [009-eventos-observados](009-eventos-observados/spec.md) | Eventos de prensa: cerrado sin construir | #29 | done (cerrada sin construir) |
 | [010-lluvia-prevista](010-lluvia-prevista/spec.md) | Lluvia 7 días, Open-Meteo, solo Paso de la Patria | #30 | done |
-| [011-prefectura](011-prefectura/spec.md) | Línea de Prefectura y los tres issues nuevos | #31, #78, #110, #111, #112 | #110 #111 `done`; #112 `blocked` |
+| [011-prefectura](011-prefectura/spec.md) | Línea de Prefectura y los tres issues nuevos | #31, #78, #110, #111, #112 | #110 #111 #112 `done` |
 | [012-avisos-telegram](012-avisos-telegram/spec.md) | Canal público, idempotencia, F10 y fase 2 | #32, #33, #88, #101, #103 | #33 #88 `blocked` |
 | [013-ciudades-litoral](013-ciudades-litoral/spec.md) | Selector de 13 ciudades | sin issue; PR #41 | done |
 | [014-enso-noaa](014-enso-noaa/spec.md) | Tarjeta El Niño / La Niña | sin issue; PR #50 | done |

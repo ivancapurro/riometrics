@@ -42,3 +42,17 @@ export class PrefecturaParseError extends PrefecturaError {
     this.name = "PrefecturaParseError";
   }
 }
+
+export class PrefecturaDbConfigError extends PrefecturaError {
+  constructor(message: string) {
+    super(message);
+    this.name = "PrefecturaDbConfigError";
+  }
+}
+
+export class PrefecturaDbError extends PrefecturaError {
+  constructor(message: string) {
+    super(message);
+    this.name = "PrefecturaDbError";
+  }
+}
