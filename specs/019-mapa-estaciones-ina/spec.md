@@ -1,6 +1,6 @@
 # 019 Mapa de estaciones del INA
 
-Estado: aprobado por Ivan y sin arrancar. Issue #113. El stop de desarrollo sigue. La tarea está `blocked`.
+Estado: aprobado y en implementación (PR del issue #113). La tarea está `todo` (Ivan levantó el stop de desarrollo el 01/12/2026 23:49 ART y aprobó el mapa base el 02/12/2026 00:28 ART).
 
 ## Por qué
 
@@ -30,24 +30,17 @@ No entra embeber el visor del INA ni un mapa base pago.
 4. Al pie: «Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.» con un link al INA.
 5. A 360 px el mapa se lee sin zoom.
 
-## Propuesta técnica que todavía no es un OK de Ivan
+## Arquitectura implementada
 
-Comentario de Architect del 28/11/2026, con acuerdo de Tech Lead, sin código (https://github.com/ivancapurro/riometrics/issues/113#issuecomment-7248070598):
-
-- Mapa base: OpenFreeMap (instancia pública) con MapLibre GL, estilo Positron. Sin API key. Atribución «OpenFreeMap © OpenMapTiles Data from OpenStreetMap», que MapLibre agrega, más «Datos: INA (CC BY 4.0)».
-- CSP: `tiles.openfreemap.org` en `connect-src` e `img-src`, y `worker-src blob:`.
-- Si OpenFreeMap se cae, el mapa queda sin fondo y la lista sigue. La salida nombrada es autohostear un PMTiles recortado a Argentina. No hay SLA.
-- Los datos del INA salen por un proxy en `riometrics-server`, con caché de horas, tope de tamaño y validación. El navegador no habla directo con el INA.
-- Tech Lead pide cargar MapLibre en diferido, cuando el mapa entra en pantalla, y sumar eso como criterio al pasar a Ready.
-
-Ese comentario dice que no quedan preguntas técnicas y que pasa a Ready cuando Ivan levante el stop y elija la herramienta. El banner del issue, escrito como estado, sigue diciendo que antes de Ready falta elegir el mapa base con Architect. Las dos frases están en el issue. No hay una tercera, de Ivan, que diga «OK a OpenFreeMap».
+- **Mapa base**: OpenFreeMap (instancia pública) con MapLibre GL, estilo Positron (`https://tiles.openfreemap.org/styles/positron`), cargado en diferido al entrar en el viewport mediante `IntersectionObserver` e `import()` dinámico. Atribución visible: «OpenFreeMap © OpenMapTiles Data from OpenStreetMap» más «Datos: INA (CC BY 4.0)».
+- **CSP (`web/vercel.json`)**: `https://tiles.openfreemap.org` en `connect-src` e `img-src 'self' https://tiles.openfreemap.org`, más `worker-src blob:`.
+- **Proxy en `riometrics-server`**: `GET /api/ina/stations` consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas. Responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). Si solo falla `observaciones`, devuelve `200` con `latest: null` por estación.
+- **Fallback y lista**: debajo del mapa se renderiza siempre la lista plana en texto en el orden de la allowlist (Paraná luego Paraguay), sin entrada en `MobileNav`. Si `levels` es `null` con lectura vigente, usa tono normal y la leyenda `sin niveles de referencia`. Si no hay lectura, muestra `Sin dato` (nunca `0`).
 
 ## Fuera de alcance
 
-Implementar mientras el stop siga. Visor embebido. Proveedor pago. Reemplazar la spec 006: el mapa sería su vista, y #26 sigue con su propio alcance no aprobado.
+Visor embebido del INA. Proveedor pago. Agregar las estaciones del mapa que no están en `CITIES` al selector de ciudades. Reemplazar la spec 006: #26 sigue con su propio alcance no aprobado.
 
 ## Preguntas abiertas
 
-- El mapa base gratuito. Hay que conservar la decisión pendiente: el body pide elegirla con Architect antes de Ready, y el comentario de Architect propone OpenFreeMap sin un OK de Ivan fechado sobre esa elección.
-- El banner del issue y el comentario no dicen lo mismo sobre si ya está Ready. No se resuelve acá. El Project manda el estado, y el stop impide arrancar igual.
-- No está escrito si Pilcomayo y el resto de las estaciones que no están en `CITIES` se leen solo para el mapa o también pasan al catálogo. El alcance las nombra en el mapa, no en el selector.
+Ninguna abierta para #113: mapa base aprobado (02/12/2026 00:28 ART), issue `Ready` (01/12/2026 23:49 ART) y las 10 estaciones son solo del mapa (no entran en `CITIES`).
