@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   INA_ORIGIN,
@@ -299,6 +300,7 @@ describe("RiverStationsMap", () => {
     );
     expect(highlighted).toHaveLength(1);
     expect(highlighted[0]?.getAttribute("data-slug")).toBe("corrientes");
+    expect(highlighted[0]?.getAttribute("aria-current")).toBe("location");
 
     // Act: switch to rosario
     rerender(
@@ -310,12 +312,13 @@ describe("RiverStationsMap", () => {
       />,
     );
 
-    // Assert none highlighted
+    // Assert none highlighted and no aria-current
     await waitFor(() => {
       const itemsRosario = screen.getAllByTestId("station-map-item");
       expect(
         itemsRosario.filter((el) => el.getAttribute("data-highlighted") === "true"),
       ).toHaveLength(0);
+      expect(itemsRosario.filter((el) => el.getAttribute("aria-current") !== null)).toHaveLength(0);
     });
   });
 
@@ -595,4 +598,168 @@ describe("RiverStationsMap", () => {
     expect(mapIdx).toBeGreaterThan(workerIdx);
     handle?.destroy();
   });
+
+  test("selects clicked station card, sets aria-pressed, and unhighlights previous card", async () => {
+    // Arrange
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+
+    // Act: click Goya
+    const goyaCard = findCardBySlug("goya");
+    fireEvent.click(within(goyaCard).getByRole("button"));
+
+    // Assert: Goya highlighted, Corrientes unhighlighted but keeps aria-current="location"
+    const corrientesCard = findCardBySlug("corrientes");
+    expect(goyaCard.getAttribute("data-highlighted")).toBe("true");
+    expect(goyaCard.className).toContain("stations-map-item-highlighted");
+    expect(within(goyaCard).getByRole("button").getAttribute("aria-pressed")).toBe("true");
+    expect(goyaCard.getAttribute("aria-current")).toBeNull();
+    expect(corrientesCard.getAttribute("data-highlighted")).toBe("false");
+    expect(within(corrientesCard).getByRole("button").getAttribute("aria-pressed")).toBe("false");
+    expect(corrientesCard.getAttribute("aria-current")).toBe("location");
+    expect(highlightedCards()).toHaveLength(1);
+
+    // Act: click Posadas
+    const posadasCard = findCardBySlug("posadas");
+    fireEvent.click(within(posadasCard).getByRole("button"));
+
+    // Assert: only Posadas highlighted, Corrientes still has aria-current="location"
+    expect(posadasCard.getAttribute("data-highlighted")).toBe("true");
+    expect(within(posadasCard).getByRole("button").getAttribute("aria-pressed")).toBe("true");
+    expect(posadasCard.getAttribute("aria-current")).toBeNull();
+    expect(goyaCard.getAttribute("data-highlighted")).toBe("false");
+    expect(corrientesCard.getAttribute("aria-current")).toBe("location");
+    expect(highlightedCards()).toHaveLength(1);
+  });
+
+  test("updates map canvas highlight when a station card is clicked", async () => {
+    // Arrange
+    const update = vi.fn();
+    const mountStationsMap = vi.fn((): StationsMapHandle => ({ update, destroy: vi.fn() }));
+    const loadCanvas = vi.fn(async () => ({ mountStationsMap }));
+
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={loadCanvas}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+    await act(async () => {
+      MockIntersectionObserver.triggerIntersect(true);
+      await flushPendingWork();
+    });
+
+    // Act
+    fireEvent.click(within(findCardBySlug("goya")).getByRole("button"));
+
+    // Assert
+    expect(update).toHaveBeenCalled();
+    const updatedItems = update.mock.calls.at(-1)?.[0] as
+      | ReadonlyArray<{ slug: string; highlighted: boolean }>
+      | undefined;
+    expect(updatedItems?.filter((item) => item.highlighted).map((item) => item.slug)).toEqual([
+      "goya",
+    ]);
+  });
+
+  test("highlights matching card and updates map when a marker is selected from the canvas", async () => {
+    // Arrange
+    let capturedOnSelect: ((slug: string) => void) | undefined;
+    const update = vi.fn();
+    const mockMount = vi.fn(
+      (options: Parameters<typeof mountStationsMap>[0]): StationsMapHandle => {
+        capturedOnSelect = options.onSelect;
+        return { update, destroy: vi.fn() };
+      },
+    );
+    const loadCanvas = vi.fn(async () => ({ mountStationsMap: mockMount }));
+
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={loadCanvas}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+    await act(async () => {
+      MockIntersectionObserver.triggerIntersect(true);
+      await flushPendingWork();
+    });
+
+    // Act
+    expect(capturedOnSelect).toBeTypeOf("function");
+    await act(async () => {
+      capturedOnSelect?.("formosa");
+    });
+
+    // Assert
+    expect(findCardBySlug("formosa").getAttribute("data-highlighted")).toBe("true");
+    expect(findCardBySlug("corrientes").getAttribute("data-highlighted")).toBe("false");
+    const updatedItems = update.mock.calls.at(-1)?.[0] as
+      | ReadonlyArray<{ slug: string; highlighted: boolean }>
+      | undefined;
+    expect(updatedItems?.filter((item) => item.highlighted).map((item) => item.slug)).toEqual([
+      "formosa",
+    ]);
+  });
+
+  test("renders Goya card status label on its own second line via layout CSS", async () => {
+    // Arrange
+    const css = readFileSync(`${process.cwd()}/src/app/globals.css`, "utf8");
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+
+    // Act
+    const goyaCard = findCardBySlug("goya");
+    const statusEl = goyaCard.querySelector(".stations-map-status");
+    const statusRule = extractCssRule(css, ".stations-map-status");
+
+    // Assert
+    expect(statusEl).not.toBeNull();
+    expect(statusEl?.textContent).toBe("Debajo del nivel de alerta");
+    expect(statusRule).toMatch(
+      /flex-basis:\s*100%|width:\s*100%|flex:\s*\d+\s+\d+\s+100%|grid-column:\s*1\s*\/\s*-1/,
+    );
+  });
 });
+
+function findCardBySlug(slug: string): HTMLElement {
+  const match = screen
+    .getAllByTestId("station-map-item")
+    .find((el) => el.getAttribute("data-slug") === slug);
+  if (match === undefined) {
+    throw new Error(`Station card not found: ${slug}`);
+  }
+  return match;
+}
+
+function highlightedCards(): HTMLElement[] {
+  return screen
+    .getAllByTestId("station-map-item")
+    .filter((el) => el.getAttribute("data-highlighted") === "true");
+}
+
+function extractCssRule(css: string, selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const matches = [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g"))];
+  return matches.map((m) => m[1] ?? "").join("\n");
+}

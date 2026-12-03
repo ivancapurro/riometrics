@@ -187,7 +187,7 @@ function attachStationLayers(
   });
 }
 
-function attachInteractions(map: MapLibreMap): void {
+function attachInteractions(map: MapLibreMap, onSelect?: (slug: string) => void): void {
   map.on("click", CIRCLE_LAYER_ID, (event: MapLayerMouseEvent) => {
     const feature = event.features?.[0];
     if (feature?.geometry.type !== "Point") {
@@ -196,6 +196,10 @@ function attachInteractions(map: MapLibreMap): void {
     const [lon, lat] = feature.geometry.coordinates;
     if (lon === undefined || lat === undefined) {
       return;
+    }
+    const slug = feature.properties?.slug;
+    if (typeof slug === "string" && slug.length > 0) {
+      onSelect?.(slug);
     }
     new Popup({ closeButton: true })
       .setLngLat([lon, lat])
@@ -214,6 +218,7 @@ export function mountStationsMap(options: {
   container: HTMLElement;
   items: readonly StationMapItem[];
   onError: () => void;
+  onSelect?: (slug: string) => void;
 }): StationsMapHandle | null {
   let map: MapLibreMap;
   try {
@@ -244,7 +249,7 @@ export function mountStationsMap(options: {
   map.on("load", () => {
     loaded = true;
     attachStationLayers(map, currentItems, palette);
-    attachInteractions(map);
+    attachInteractions(map, options.onSelect);
     fitToStations(map, currentItems);
   });
 
