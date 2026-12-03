@@ -32,7 +32,7 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
   const satelliteView = satelliteViewFor(city, satelliteManifest);
   return (
     <>
-      <title>{cityDocumentTitle(city)}</title>
+      {fixedCity === undefined ? <title>{cityDocumentTitle(city)}</title> : null}
       <MobileNav city={city} hasEnso={enso !== null} hasSatellite={satelliteView !== null} />
       <CitySelect selected={city} onChoose={choose} />
       <CityHeading city={city} notice={fixedCity !== undefined ? <CityNotice /> : undefined} />
