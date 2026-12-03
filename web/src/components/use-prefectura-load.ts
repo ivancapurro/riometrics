@@ -19,33 +19,32 @@ export type UsePrefecturaLoadInput = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
-  initialLine?: string | null;
+  initial?: PrefecturaLoadResult;
 };
 
-function initialPanel(citySlug: string, initialLine?: string | null): PrefecturaPanel {
+function initialPanel(citySlug: string, initial?: PrefecturaLoadResult): PrefecturaPanel {
   if (!isPrefecturaAllowlistedCity(citySlug)) {
     return { kind: "none" };
   }
-  if (initialLine !== undefined && initialLine !== null) {
-    // Server snapshot carries only the formatted line without a reading object.
-    return { kind: "unavailable", line: initialLine };
+  if (initial !== undefined) {
+    return initial;
   }
   return { kind: "loading" };
 }
 
 export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPanel {
-  const { city, timeoutMs, initialLine } = input;
+  const { city, timeoutMs, initial } = input;
   const fetch = input.fetch ?? browserFetch;
   const now = input.now ?? defaultNow;
   const [state, setState] = useState<PrefecturaState>(() => ({
     citySlug: city.slug,
-    panel: initialPanel(city.slug, initialLine),
+    panel: initialPanel(city.slug, initial),
   }));
 
   useEffect(() => {
-    const initial = initialPanel(city.slug, initialLine);
-    setState({ citySlug: city.slug, panel: initial });
-    if (initial.kind === "none") {
+    const seed = initialPanel(city.slug, initial);
+    setState({ citySlug: city.slug, panel: seed });
+    if (!isPrefecturaAllowlistedCity(city.slug)) {
       return;
     }
     const controller = new AbortController();
@@ -57,13 +56,17 @@ export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPane
       timeoutMs,
       signal: controller.signal,
       onView: (panel) => {
+        if (panel.kind === "unavailable" && seed.kind === "ready") {
+          // A failed browser refresh must not discard the server reading.
+          return;
+        }
         setState({ citySlug: city.slug, panel });
       },
     });
     return () => {
       controller.abort();
     };
-  }, [city, fetch, initialLine, now, timeoutMs]);
+  }, [city, fetch, initial, now, timeoutMs]);
 
-  return state.citySlug === city.slug ? state.panel : initialPanel(city.slug, initialLine);
+  return state.citySlug === city.slug ? state.panel : initialPanel(city.slug, initial);
 }

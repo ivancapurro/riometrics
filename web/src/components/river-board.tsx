@@ -36,7 +36,7 @@ export function RiverBoard(props: RiverBoardProps) {
     fetch: props.fetch,
     now: props.now,
     timeoutMs: props.timeoutMs,
-    initialLine: props.snapshot?.prefecturaLine,
+    initial: props.snapshot?.prefectura,
   });
   return (
     <>

@@ -9,7 +9,10 @@ import {
   PAST_DAY_APPLY_LABEL,
   PAST_DAY_PREVIOUS_LABEL,
   PAST_DAY_RETURN_LABEL,
+  PREFECTURA_API_PATH,
   PREFECTURA_HISTORY_UNAVAILABLE_TEXT,
+  PREFECTURA_PRIMARY_SOURCE_LABEL,
+  PREFECTURA_SOURCE,
   RETRY_LABEL,
 } from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
@@ -235,10 +238,22 @@ test("when /api/prefectura/history fails, the Prefectura history block shows 'Si
 test("with snapshot (INA primary), renders height and prefecturaLine immediately without loading flash", () => {
   // Arrange
   const city = requireCity("paso-de-la-patria");
+  const view = buildRiverPageView(pageInput({ verification: null }));
+  const observedAt = view.kind === "reading" ? view.observedAt : NOW;
   const snapshot: CitySnapshot = {
     city,
-    view: buildRiverPageView(pageInput({ verification: null })),
+    view,
     prefecturaLine: "Prefectura: 6,98 m (22/10 15:00)",
+    prefectura: {
+      kind: "ready",
+      line: "Prefectura: 6,98 m (22/10 15:00)",
+      reading: {
+        centimeters: 698,
+        observedAt,
+        source: PREFECTURA_SOURCE,
+        trend: null,
+      },
+    },
   };
   const pending = deferredResponse();
   const fetch: FetchLike = async () => await pending.promise;
@@ -257,20 +272,26 @@ test("with snapshot (INA primary), renders height and prefecturaLine immediately
 test("with snapshot (Prefectura primary), does not render prefectura-line", () => {
   // Arrange
   const city = requireCity("paso-de-la-patria");
+  const prefecturaReading = {
+    centimeters: 698,
+    observedAt: new Date("2026-10-22T18:00:00.000Z"),
+    source: PREFECTURA_SOURCE,
+    trend: null,
+  };
   const snapshot: CitySnapshot = {
     city,
     view: buildPrefecturaPageView({
-      reading: {
-        centimeters: 698,
-        observedAt: new Date("2026-10-22T18:00:00.000Z"),
-        source: "Prefectura Naval Argentina",
-        trend: null,
-      },
+      reading: prefecturaReading,
       city,
       now: NOW,
       inaTrendLine: null,
     }),
     prefecturaLine: null,
+    prefectura: {
+      kind: "ready",
+      line: "Prefectura: 6,98 m (22/10 15:00)",
+      reading: prefecturaReading,
+    },
   };
   const pending = deferredResponse();
   const fetch: FetchLike = async () => await pending.promise;
@@ -281,5 +302,56 @@ test("with snapshot (Prefectura primary), does not render prefectura-line", () =
   // Assert
   expect(screen.queryByTestId("river-loading")).toBeNull();
   expect(screen.getByTestId("river-height").textContent).toContain("6,98");
+  expect(screen.queryByTestId("prefectura-line")).toBeNull();
+});
+
+test("with Prefectura-primary snapshot, keeps Prefectura height and label when browser INA settles with older reading and browser Prefectura fails", async () => {
+  // Arrange
+  const city = requireCity("paso-de-la-patria");
+  const prefecturaReading = {
+    centimeters: 698,
+    observedAt: new Date("2026-10-22T18:00:00.000Z"),
+    source: PREFECTURA_SOURCE,
+    trend: null,
+  };
+  const snapshot: CitySnapshot = {
+    city,
+    view: buildPrefecturaPageView({
+      reading: prefecturaReading,
+      city,
+      now: NOW,
+      inaTrendLine: null,
+    }),
+    prefecturaLine: null,
+    prefectura: {
+      kind: "ready",
+      line: "Prefectura: 6,98 m (22/10 15:00)",
+      reading: prefecturaReading,
+    },
+  };
+  const fetch: FetchLike = async (url, init) => {
+    if (String(url).includes(PREFECTURA_API_PATH)) {
+      return new Response("error", { status: 500 });
+    }
+    return await splitFetch(okHistoryFetch())(url, init);
+  };
+
+  // Act
+  render(
+    <RiverBoard
+      city={city}
+      snapshot={snapshot}
+      fetch={fetch}
+      now={now}
+      warn={warn}
+      timeoutMs={SHORT_TIMEOUT_MS}
+    />,
+  );
+
+  // Assert
+  expect(await screen.findByTestId("history-summary")).toBeTruthy();
+  expect(screen.getByTestId("river-height").textContent).toContain("6,98");
+  expect(screen.getByTestId("river-height").textContent).not.toContain("7,77");
+  expect(screen.getByTestId("river-source").textContent).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
   expect(screen.queryByTestId("prefectura-line")).toBeNull();
 });

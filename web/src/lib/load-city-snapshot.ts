@@ -39,6 +39,7 @@ export type CitySnapshot = {
   city: City;
   view: CitySnapshotView;
   prefecturaLine: string | null;
+  prefectura: PrefecturaLoadResult;
 };
 
 export type LoadCitySnapshotDeps = {
@@ -165,12 +166,18 @@ function resolveSnapshot(input: SnapshotResolutionInput): CitySnapshot {
       city,
       view: resolved,
       prefecturaLine: selectPrefecturaLine(resolved, prefecturaResult),
+      prefectura: prefecturaResult,
     };
   }
   if (deps.phase === "revalidate") {
     throw new CitySnapshotUnavailableError(city.slug);
   }
-  return { city, view: buildNoDataView(city), prefecturaLine: null };
+  return {
+    city,
+    view: buildNoDataView(city),
+    prefecturaLine: null,
+    prefectura: prefecturaResult,
+  };
 }
 
 function selectPrefecturaLine(

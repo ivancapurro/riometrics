@@ -246,6 +246,31 @@ test("renders stale warning Dato viejo when Prefectura is primary and older than
   expect(html).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
 });
 
+test("renders Prefectura-primary page without prefectura-line when INA is > 3 h older than Prefectura", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(FRESH_OBS_NOW);
+  stubGlobalFetch({
+    inaBody: rawSeries([
+      rawObservation({ timestart: "2026-11-03T06:00:00.000Z", valorText: "5.40" }),
+    ]),
+    prefecturaStations: {
+      "paso-de-la-patria": {
+        height_m: 6.15,
+        observed_at_art: "2026-11-03T08:00:00-03:00",
+        prefectura_id: "120",
+      },
+    },
+  });
+
+  const html = renderToStaticMarkup(
+    await CityRoutePage({ params: Promise.resolve({ slug: "paso-de-la-patria" }) }),
+  );
+
+  expect(html).toContain("6,15\u00A0m");
+  expect(html).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
+  expect(html).not.toContain('data-testid="prefectura-line"');
+});
+
 test.each(CITIES.map((city) => city.slug))(
   "smoke: renders %s without loading text",
   async (slug) => {
