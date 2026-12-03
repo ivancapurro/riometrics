@@ -16,6 +16,7 @@ import {
 } from "../lib/constants";
 import type { City, FetchLike } from "../lib/types";
 import { cityFactory, requireCity } from "../test/builders";
+import { deferredResponse } from "../test/fetch-stubs";
 import { usePrefecturaLoad } from "./use-prefectura-load";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -51,8 +52,16 @@ function jsonResponse(body: string): Response {
   });
 }
 
-function HookHarness({ city, fetch }: { city: City; fetch: FetchLike }) {
-  const panel = usePrefecturaLoad({ city, fetch, now });
+function HookHarness({
+  city,
+  fetch,
+  initialLine,
+}: {
+  city: City;
+  fetch: FetchLike;
+  initialLine?: string | null;
+}) {
+  const panel = usePrefecturaLoad({ city, fetch, now, initialLine });
   return (
     <div>
       <span data-testid="panel-kind">{panel.kind}</span>
@@ -152,5 +161,29 @@ describe("usePrefecturaLoad", () => {
     resolveCorrientes(jsonResponse(PREFECTURA_VALID_JSON));
 
     expect((await screen.findByTestId("panel-line")).textContent).toContain("6,82");
+  });
+
+  test("preserves initialLine before client fetch settles and updates when fetch completes", async () => {
+    // Arrange
+    const deferred = deferredResponse();
+    const fetch: FetchLike = async () => await deferred.promise;
+    const initialLine = "Prefectura: 6,50 m (22/10 12:00)";
+
+    // Act
+    render(
+      <HookHarness
+        city={requireCity("paso-de-la-patria")}
+        fetch={fetch}
+        initialLine={initialLine}
+      />,
+    );
+
+    // Assert
+    expect(screen.getByTestId("panel-kind").textContent).toBe("unavailable");
+    expect(screen.getByTestId("panel-line").textContent).toBe(initialLine);
+
+    deferred.resolve(jsonResponse(PREFECTURA_VALID_JSON));
+    expect((await screen.findByTestId("panel-line")).textContent).toContain("6,98");
+    expect(screen.getByTestId("panel-kind").textContent).toBe("ready");
   });
 });

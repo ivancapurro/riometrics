@@ -19,23 +19,31 @@ export type UsePrefecturaLoadInput = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
+  initialLine?: string | null;
 };
 
-function initialPanel(citySlug: string): PrefecturaPanel {
-  return isPrefecturaAllowlistedCity(citySlug) ? { kind: "loading" } : { kind: "none" };
+function initialPanel(citySlug: string, initialLine?: string | null): PrefecturaPanel {
+  if (!isPrefecturaAllowlistedCity(citySlug)) {
+    return { kind: "none" };
+  }
+  if (initialLine !== undefined && initialLine !== null) {
+    // Server snapshot carries only the formatted line without a reading object.
+    return { kind: "unavailable", line: initialLine };
+  }
+  return { kind: "loading" };
 }
 
 export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPanel {
-  const { city, timeoutMs } = input;
+  const { city, timeoutMs, initialLine } = input;
   const fetch = input.fetch ?? browserFetch;
   const now = input.now ?? defaultNow;
   const [state, setState] = useState<PrefecturaState>(() => ({
     citySlug: city.slug,
-    panel: initialPanel(city.slug),
+    panel: initialPanel(city.slug, initialLine),
   }));
 
   useEffect(() => {
-    const initial = initialPanel(city.slug);
+    const initial = initialPanel(city.slug, initialLine);
     setState({ citySlug: city.slug, panel: initial });
     if (initial.kind === "none") {
       return;
@@ -55,7 +63,7 @@ export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPane
     return () => {
       controller.abort();
     };
-  }, [city, fetch, now, timeoutMs]);
+  }, [city, fetch, initialLine, now, timeoutMs]);
 
-  return state.citySlug === city.slug ? state.panel : initialPanel(city.slug);
+  return state.citySlug === city.slug ? state.panel : initialPanel(city.slug, initialLine);
 }

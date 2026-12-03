@@ -65,11 +65,11 @@ const EMPTY_MANIFEST: SatelliteManifest = {
 };
 
 export function loadSatelliteManifest(manifestPath = defaultManifestPath()): SatelliteManifest {
-  if (!existsSync(manifestPath)) {
+  if (!existsSync(/*turbopackIgnore: true*/ manifestPath)) {
     return EMPTY_MANIFEST;
   }
   try {
-    const raw = readFileSync(manifestPath, "utf8");
+    const raw = readFileSync(/*turbopackIgnore: true*/ manifestPath, "utf8");
     const parsed = JSON.parse(raw) as Partial<SatelliteManifest> | null;
     if (parsed === null || typeof parsed !== "object") {
       return EMPTY_MANIFEST;

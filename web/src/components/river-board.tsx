@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { EnsoCardView } from "../lib/enso-copy";
+import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
 import { EnsoCard } from "./enso-card";
 import { PastDayHeight } from "./past-day-height";
@@ -19,6 +20,7 @@ import { usePrefecturaLoad } from "./use-prefectura-load";
 
 export type RiverBoardProps = {
   city: City;
+  snapshot?: CitySnapshot;
   enso?: EnsoCardView | null;
   fetch?: FetchLike;
   now?: () => Date;
@@ -34,12 +36,14 @@ export function RiverBoard(props: RiverBoardProps) {
     fetch: props.fetch,
     now: props.now,
     timeoutMs: props.timeoutMs,
+    initialLine: props.snapshot?.prefecturaLine,
   });
   return (
     <>
       <div className="river-stack">
         <RiverLive
           city={props.city}
+          initialView={props.snapshot?.view}
           fetch={props.fetch}
           now={props.now}
           warn={props.warn}

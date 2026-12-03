@@ -17,7 +17,7 @@
 
 - **Proyecto Vercel `riometrics` (`web/`):**
   - URL: https://riometrics.vercel.app
-  - Root Directory: `web` (`output: "export"` estático)
+  - Root Directory: `web` (Next.js App Router con ISR en `/ciudad/[slug]`, sin `output: "export"`)
   - `web/vercel.json` tiene `git.deploymentEnabled: false` (no hay deploys automáticos por git).
   - Sin variables de entorno ni secretos.
   - CSP en `web/vercel.json` permite `connect-src` a `alerta.ina.gob.ar`, `api.open-meteo.com` y `riometrics-server.vercel.app`.

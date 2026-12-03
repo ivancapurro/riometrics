@@ -14,9 +14,11 @@ import {
 } from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
 import { calibradosUrl } from "../lib/ina-urls";
+import type { CitySnapshot } from "../lib/load-city-snapshot";
+import { buildPrefecturaPageView, buildRiverPageView } from "../lib/river-page-view";
 import type { FetchLike } from "../lib/types";
-import { cityFactory, rawObservation, rawSeries } from "../test/builders";
-import { hang } from "../test/fetch-stubs";
+import { cityFactory, pageInput, rawObservation, rawSeries, requireCity } from "../test/builders";
+import { deferredResponse, hang } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -228,4 +230,56 @@ test("when /api/prefectura/history fails, the Prefectura history block shows 'Si
   expect((await screen.findByTestId("river-height")).textContent).toContain("7,77");
   expect(await screen.findByTestId("history-summary")).toBeTruthy();
   expect(await screen.findByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeTruthy();
+});
+
+test("with snapshot (INA primary), renders height and prefecturaLine immediately without loading flash", () => {
+  // Arrange
+  const city = requireCity("paso-de-la-patria");
+  const snapshot: CitySnapshot = {
+    city,
+    view: buildRiverPageView(pageInput({ verification: null })),
+    prefecturaLine: "Prefectura: 6,98 m (22/10 15:00)",
+  };
+  const pending = deferredResponse();
+  const fetch: FetchLike = async () => await pending.promise;
+
+  // Act
+  render(<RiverBoard city={city} snapshot={snapshot} fetch={fetch} now={now} warn={warn} />);
+
+  // Assert
+  expect(screen.queryByTestId("river-loading")).toBeNull();
+  expect(screen.getByTestId("river-height").textContent).toContain("7,77");
+  expect(screen.getByTestId("prefectura-line").textContent).toBe(
+    "Prefectura: 6,98 m (22/10 15:00)",
+  );
+});
+
+test("with snapshot (Prefectura primary), does not render prefectura-line", () => {
+  // Arrange
+  const city = requireCity("paso-de-la-patria");
+  const snapshot: CitySnapshot = {
+    city,
+    view: buildPrefecturaPageView({
+      reading: {
+        centimeters: 698,
+        observedAt: new Date("2026-10-22T18:00:00.000Z"),
+        source: "Prefectura Naval Argentina",
+        trend: null,
+      },
+      city,
+      now: NOW,
+      inaTrendLine: null,
+    }),
+    prefecturaLine: null,
+  };
+  const pending = deferredResponse();
+  const fetch: FetchLike = async () => await pending.promise;
+
+  // Act
+  render(<RiverBoard city={city} snapshot={snapshot} fetch={fetch} now={now} warn={warn} />);
+
+  // Assert
+  expect(screen.queryByTestId("river-loading")).toBeNull();
+  expect(screen.getByTestId("river-height").textContent).toContain("6,98");
+  expect(screen.queryByTestId("prefectura-line")).toBeNull();
 });
