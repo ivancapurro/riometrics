@@ -10,6 +10,7 @@ import {
   LOADING_TEXT,
   MORNING_READING_LEAD,
   RETRY_LABEL,
+  SOURCE_LINE_ART_MARKER,
   SOURCE_LINE_SEPARATOR,
 } from "./constants";
 import { formatHeightBandView, stationSlugForHeightBand } from "./height-band";
@@ -176,7 +177,7 @@ export function formatInaTimestamp(observedAt: Date): string {
 function formatInaSourceLine(reading: MorningReading): string {
   const dayMonth = formatDayMonth(reading.calendarDate);
   const stamp = clockStampOf(reading);
-  const when = stamp === null ? dayMonth : formatInaTimestamp(stamp);
+  const when = stamp === null ? dayMonth : `${formatInaTimestamp(stamp)} ${SOURCE_LINE_ART_MARKER}`;
   return `${INA_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${when}`;
 }
 

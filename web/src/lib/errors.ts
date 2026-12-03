@@ -108,3 +108,10 @@ export class PrefecturaError extends Error {
     this.name = "PrefecturaError";
   }
 }
+
+export class CitySnapshotUnavailableError extends Error {
+  constructor(slug: string) {
+    super(`City snapshot unavailable: ${slug}`);
+    this.name = "CitySnapshotUnavailableError";
+  }
+}

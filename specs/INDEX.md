@@ -22,7 +22,7 @@ Actualizado con el alta de `specs/` (rama de docs, sin cambio de comportamiento)
 | [015-satelite](015-satelite/spec.md) | NASA Worldview y el fallback | #87; PRs #51 #54 #57 | done (Ivan cerró #87) |
 | [016-seguridad-dependencias](016-seguridad-dependencias/spec.md) | Dependabot, audit y gitleaks | #90 | done |
 | [017-deuda-chica](017-deuda-chica/spec.md) | Deuda post-MVP chica | #77 | done |
-| [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs | #106 | `blocked` |
+| [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs | #106 | `todo` |
 | [019-mapa-estaciones-ina](019-mapa-estaciones-ina/spec.md) | Mapa de estaciones del INA | #113 | `todo` |
 
 ## Issues cubiertos
@@ -36,8 +36,8 @@ Los pull requests no son iniciativas aparte cuando cierran uno de esos issues. L
 Siguen en cada spec. Resumen:
 
 1. **Dato viejo del INA, 34 h o 40 h.** El comentario de PO en #12 y el README dicen más de 34 h. `STALE_READING_AFTER_HOURS` en `web/src/lib/constants.ts` es 40, y #106 llama vigente a 40 h (INA) y 34 h (Prefectura) y pide no cambiarlo. No hay una decisión de Ivan que explique el paso.
-2. **#106, copy de atraso.** PO pide «Atrasado: última lectura del DD/MM». El README vigente dice `Dato viejo: …`. No está unificado.
-3. **#106, `llms.txt`.** Es opcional y no hay decisión de incluirlo. Las partes 2a/2b no están aprobadas. Sigue bloqueada por #33.
+2. **#106, copy de atraso.** Cerrada (PO y Tech Lead, 02/12/2026): se mantiene «Dato viejo» y no se agrega «Atrasado».
+3. **#106, `llms.txt`.** Es opcional y no hay decisión de incluirlo. Las partes 2a/2b no están aprobadas. La parte 1 fue desbloqueada por Ivan el 01/12/2026.
 4. **#26.** P-3.1 (a) y reemplazar la tarjeta «Río arriba» no están aprobados (comentario del 18/11/2026 23:13 ART). La tira de 7 puertos no arranca.
 5. **#25 frente al README.** El issue deja en provisorio el aviso a los 8 días y habla del pronóstico de Corrientes. El README dice 14 días en el Paraná (Corrientes a Rosario), 8 en Formosa y ninguno en el Uruguay. No hay una decisión fechada que los unifique. P-1.1 (default 30 días) quedó provisorio en #24; el PR #109 lo mantiene y no trae fecha del OK.
 6. **#28, P-5.1.** Cuántos picos muestra el ranking: PO recomendó 10 y el issue no trae el OK de Ivan.

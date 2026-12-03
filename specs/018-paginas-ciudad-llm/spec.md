@@ -1,6 +1,6 @@
 # 018 Páginas por ciudad para que un LLM las pueda citar
 
-Estado: aprobada solo la parte 1. Issue #106 abierto. No se implementa: está bloqueada por #33 y el propio issue la deja post-MVP, después de #33. El stop de los issues del 28/11 también aplica.
+Estado: aprobada la parte 1; desbloqueada por Ivan el 01/12/2026. Issue #106 abierto, PR 1 de 4 en curso.
 
 ## Por qué
 
@@ -65,7 +65,7 @@ El issue parte el trabajo en cuatro PRs obligatorios (loader, ISR, metadata, red
 
 ## Preguntas abiertas
 
-- El copy «Atrasado: última lectura del DD/MM» no es el del README (`Dato viejo: …`). El issue lo pide como texto de PO y a la vez dice no cambiar la regla de horas. No hay una decisión que unifique el copy. El umbral de 40 h choca con el README y con el comentario de PO de #12; está en la spec 001.
+- **Cerrada (PO y Tech Lead, 02/12/2026):** se mantiene «Dato viejo» (`formatStaleWarning`) con los umbrales vigentes (40 h INA y 34 h Prefectura); no se agrega «Atrasado». El umbral de 40 h frente al README queda en la spec 001.
 - `llms.txt` no está incluido ni excluido.
 - Las partes 2a y 2b no están aprobadas. No se especifican acá.
-- Sigue bloqueada por #33, que no está cerrada. El issue dice que la implementación arranca desde el `main` de después de #33. El plan se escribió contra `ba3f24f`.
+- Desbloqueada por Ivan el 01/12/2026 para arrancar con la parte 1 (PR 1 de 4 en curso). El plan se escribió contra `ba3f24f`.

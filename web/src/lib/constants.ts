@@ -64,6 +64,13 @@ export const PRIMARY_SOURCE_TIE_HOURS = 3;
 export const INA_SOURCE_LABEL = "INA";
 export const PREFECTURA_PRIMARY_SOURCE_LABEL = "Prefectura Naval";
 export const SOURCE_LINE_SEPARATOR = " · ";
+export const SOURCE_LINE_ART_MARKER = "(ART)";
+export const SITE_ORIGIN = "https://riometrics.vercel.app";
+export const SERVER_FETCH_TIMEOUT_MS = 8_000;
+export const CITY_REVALIDATE_SECONDS = 1800;
+export const UNOFFICIAL_NOTICE_TEXT = "No es una alerta oficial.";
+export const CITY_SNAPSHOT_NO_DATA_TEXT = "Sin dato";
+export const NEXT_BUILD_PHASE = "phase-production-build";
 export const PREFECTURA_VARIATION_MAX_ABS_METERS = LEVEL_MAX_METERS - LEVEL_MIN_METERS;
 export const PREFECTURA_PERIOD_MIN_HOURS = 1;
 export const PREFECTURA_PERIOD_MAX_HOURS = 168;
@@ -137,6 +144,7 @@ const BYTES_PER_KIBIBYTE = 1024;
 const KIBIBYTES_PER_MEBIBYTE = 1024;
 /** 2 MiB, the same INA body cap pinned for the server client. */
 export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
+export const SERVER_FETCH_MAX_BYTES = INA_MAX_BYTES;
 
 export const BRAND_NAME = "Riometrics";
 export const CITY_HEADLINE_LEAD = "Altura del río en";

@@ -268,7 +268,7 @@ test("INA primary renders river-source after river-status, keeps morning and INA
   // Assert
   const status = screen.getByTestId("river-status");
   const source = screen.getByTestId("river-source");
-  expect(source.textContent).toBe("INA · 28/11 08:00");
+  expect(source.textContent).toBe("INA · 28/11 08:00 (ART)");
   expect(status.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(document.querySelector(".river-morning")).not.toBeNull();
   expect(screen.getByTestId("river-trend").textContent).toBe("Subió 10\u00A0cm desde el 27/11");
@@ -304,7 +304,7 @@ test("Prefectura primary renders height, alert status, source, prefectura trend,
   expect(status.textContent).toBe("Sobre nivel de alerta");
   expect(status.getAttribute("data-status")).toBe("alert");
   const source = screen.getByTestId("river-source");
-  expect(source.textContent).toBe("Prefectura Naval · 28/11 12:00");
+  expect(source.textContent).toBe("Prefectura Naval · 28/11 12:00 (ART)");
   expect(status.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(document.querySelector(".river-morning")).toBeNull();
   expect(screen.queryByTestId("prefectura-line")).toBeNull();
@@ -329,7 +329,9 @@ test("Prefectura primary with null trend omits prefectura-trend while rendering 
   // Assert
   expect(screen.getByTestId("river-height").textContent).toBe("6,55\u00A0m");
   expect(screen.getByTestId("river-status").textContent).toBe("Sobre nivel de alerta");
-  expect(screen.getByTestId("river-source").textContent).toBe("Prefectura Naval · 28/11 12:00");
+  expect(screen.getByTestId("river-source").textContent).toBe(
+    "Prefectura Naval · 28/11 12:00 (ART)",
+  );
   expect(screen.queryByTestId("prefectura-trend")).toBeNull();
 });
 
@@ -383,7 +385,9 @@ test("past-day mode hides river-source, prefectura-trend, and prefectura-line, a
   expect(screen.queryByTestId("prefectura-line")).toBeNull();
 
   rerender(statusPage(view, null, prefecturaLine()));
-  expect(screen.getByTestId("river-source").textContent).toBe("Prefectura Naval · 28/11 12:00");
+  expect(screen.getByTestId("river-source").textContent).toBe(
+    "Prefectura Naval · 28/11 12:00 (ART)",
+  );
   expect(screen.getByTestId("prefectura-trend").textContent).toBe("Crece 0,11\u00A0m en 12\u00A0h");
 });
 

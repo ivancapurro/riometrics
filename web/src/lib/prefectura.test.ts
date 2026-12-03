@@ -412,7 +412,7 @@ describe("formatPrefecturaTrend & formatPrefecturaSourceLine", () => {
     const line = formatPrefecturaSourceLine(reading);
 
     // Assert
-    expect(line).toBe("Prefectura Naval · 28/11 12:00");
+    expect(line).toBe("Prefectura Naval · 28/11 12:00 (ART)");
   });
 });
 
