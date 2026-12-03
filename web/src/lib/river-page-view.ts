@@ -1,6 +1,7 @@
 import { artCalendarDate, formatArtClock } from "./art-time";
 import { formatDayMonth } from "./calendar-date";
 import {
+  ART_MIDNIGHT_CLOCK,
   EMPTY_READINGS_TEXT,
   INA_READING_NOTE_TAIL,
   INA_SOURCE_LABEL,
@@ -167,11 +168,16 @@ export function buildPrefecturaPageView(input: BuildPrefecturaPageInput): Readin
   };
 }
 
+export function formatInaTimestamp(observedAt: Date): string {
+  const dayMonth = formatDayMonth(artCalendarDate(observedAt));
+  const clock = formatArtClock(observedAt);
+  return clock === ART_MIDNIGHT_CLOCK ? dayMonth : `${dayMonth} ${clock}`;
+}
+
 function formatInaSourceLine(reading: MorningReading): string {
   const dayMonth = formatDayMonth(reading.calendarDate);
   const stamp = clockStampOf(reading);
-  const when =
-    stamp === null ? dayMonth : `${dayMonth} ${formatArtClock(stamp)} ${SOURCE_LINE_ART_MARKER}`;
+  const when = stamp === null ? dayMonth : `${formatInaTimestamp(stamp)} ${SOURCE_LINE_ART_MARKER}`;
   return `${INA_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${when}`;
 }
 

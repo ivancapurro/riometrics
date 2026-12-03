@@ -1,0 +1,14 @@
+[
+  { "series_id": 14, "timestart": "2026-11-28T06:00:00.000Z", "valor": 2.15 },
+  { "series_id": 14, "timestart": "2026-11-28T11:00:00.000Z", "valor": 2.25 },
+  { "series_id": 15, "timestart": "2026-11-28T11:00:00.000Z", "valor": 1.85 },
+  { "series_id": 17, "timestart": "2026-11-28T11:00:00.000Z", "valor": 6.8 },
+  { "series_id": 18, "timestart": "2026-11-28T11:00:00.000Z", "valor": 4.12 },
+  { "series_id": 19, "timestart": "2026-11-28T11:00:00.000Z", "valor": 4.05 },
+  { "series_id": 20, "timestart": "2026-11-28T11:00:00.000Z", "valor": 3.95 },
+  { "series_id": 22, "timestart": "2026-11-28T11:00:00.000Z", "valor": 3.6 },
+  { "series_id": 23, "timestart": "2026-11-28T11:00:00.000Z", "valor": 3.42 },
+  { "series_id": 55, "timestart": "2026-11-28T11:00:00.000Z", "valor": 2.9 },
+  { "series_id": 57, "timestart": "2026-11-28T11:00:00.000Z", "valor": 8.45 },
+  { "series_id": 99, "timestart": "2026-11-28T11:00:00.000Z", "valor": 3.1 }
+]

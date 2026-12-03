@@ -1,0 +1,137 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-55.896, -27.367] },
+      "properties": {
+        "id": 14,
+        "nombre": "Posadas",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 5.4,
+        "nivel_evacuacion": 6.1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-56.683, -27.583] },
+      "properties": {
+        "id": 15,
+        "nombre": "Ituzaingó",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 3.5,
+        "nivel_evacuacion": 4.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-58.244, -27.269] },
+      "properties": {
+        "id": 17,
+        "nombre": "Itatí",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 6.8,
+        "nivel_evacuacion": 7.5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-58.575, -27.316] },
+      "properties": {
+        "id": 18,
+        "nombre": "Paso de la Patria",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 6.5,
+        "nivel_evacuacion": 7.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-58.834, -27.469] },
+      "properties": {
+        "id": 19,
+        "nombre": "Corrientes",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 6.5,
+        "nivel_evacuacion": 7.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-58.933, -27.483] },
+      "properties": {
+        "id": 20,
+        "nombre": "Barranqueras",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 6.0,
+        "nivel_evacuacion": 6.5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-59.048, -28.508] },
+      "properties": {
+        "id": 22,
+        "nombre": "Bella Vista",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 6.0,
+        "nivel_evacuacion": 6.4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-59.265, -29.141] },
+      "properties": {
+        "id": 23,
+        "nombre": "Goya",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 5.2,
+        "nivel_evacuacion": 5.7
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-57.651, -25.371] },
+      "properties": {
+        "id": 55,
+        "nombre": "Puerto Pilcomayo",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 5.35,
+        "nivel_evacuacion": 6.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-58.167, -26.183] },
+      "properties": {
+        "id": 57,
+        "nombre": "Puerto Formosa",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 7.8,
+        "nivel_evacuacion": 8.3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-60.7, -31.65] },
+      "properties": {
+        "id": 29,
+        "nombre": "Santa Fe",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 5.3,
+        "nivel_evacuacion": 5.7
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-59.5, -28.0] },
+      "properties": {
+        "id": 99,
+        "nombre": "Estación Extra",
+        "tabla": "alturas_prefe",
+        "nivel_alerta": 4.0,
+        "nivel_evacuacion": 5.0
+      }
+    }
+  ]
+}

@@ -29,6 +29,12 @@ test("the exported home page carries the satellite section, its images from the 
   expect(html).not.toMatch(/https:\/\/wvs\.earthdata\.nasa\.gov/);
 });
 
+test("the exported home page does not eagerly reference maplibre-gl in initial HTML", () => {
+  const html = readFileSync(join(exportedSiteRoot(), "index.html"), "utf8");
+
+  expect(html).not.toContain("maplibre-gl");
+});
+
 function exportedSiteRoot(): string {
   const root = fileURLToPath(new URL("../../out", import.meta.url));
   if (!existsSync(root)) {
