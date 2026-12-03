@@ -26,9 +26,11 @@ const defaultLoadCanvas = () => import("./stations-map-canvas");
 
 function StationList({
   items,
+  currentCitySlug,
   onSelect,
 }: {
   items: readonly StationMapItem[];
+  currentCitySlug: string;
   onSelect: (slug: string) => void;
 }) {
   return (
@@ -41,7 +43,7 @@ function StationList({
           data-slug={item.slug}
           data-tone={item.tone}
           data-highlighted={item.highlighted ? "true" : "false"}
-          aria-current={item.highlighted ? "location" : undefined}
+          aria-current={item.slug === currentCitySlug ? "location" : undefined}
         >
           <button
             type="button"
@@ -210,7 +212,7 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
               aria-hidden="true"
             />
           ) : null}
-          <StationList items={items} onSelect={setSelectedSlug} />
+          <StationList items={items} currentCitySlug={props.city.slug} onSelect={setSelectedSlug} />
         </>
       ) : null}
       <footer className="stations-map-footer">

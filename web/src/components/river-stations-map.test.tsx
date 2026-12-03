@@ -300,6 +300,7 @@ describe("RiverStationsMap", () => {
     );
     expect(highlighted).toHaveLength(1);
     expect(highlighted[0]?.getAttribute("data-slug")).toBe("corrientes");
+    expect(highlighted[0]?.getAttribute("aria-current")).toBe("location");
 
     // Act: switch to rosario
     rerender(
@@ -311,12 +312,13 @@ describe("RiverStationsMap", () => {
       />,
     );
 
-    // Assert none highlighted
+    // Assert none highlighted and no aria-current
     await waitFor(() => {
       const itemsRosario = screen.getAllByTestId("station-map-item");
       expect(
         itemsRosario.filter((el) => el.getAttribute("data-highlighted") === "true"),
       ).toHaveLength(0);
+      expect(itemsRosario.filter((el) => el.getAttribute("aria-current") !== null)).toHaveLength(0);
     });
   });
 
@@ -613,21 +615,27 @@ describe("RiverStationsMap", () => {
     const goyaCard = findCardBySlug("goya");
     fireEvent.click(within(goyaCard).getByRole("button"));
 
-    // Assert: Goya highlighted, Corrientes unhighlighted
+    // Assert: Goya highlighted, Corrientes unhighlighted but keeps aria-current="location"
+    const corrientesCard = findCardBySlug("corrientes");
     expect(goyaCard.getAttribute("data-highlighted")).toBe("true");
     expect(goyaCard.className).toContain("stations-map-item-highlighted");
     expect(within(goyaCard).getByRole("button").getAttribute("aria-pressed")).toBe("true");
-    expect(findCardBySlug("corrientes").getAttribute("data-highlighted")).toBe("false");
+    expect(goyaCard.getAttribute("aria-current")).toBeNull();
+    expect(corrientesCard.getAttribute("data-highlighted")).toBe("false");
+    expect(within(corrientesCard).getByRole("button").getAttribute("aria-pressed")).toBe("false");
+    expect(corrientesCard.getAttribute("aria-current")).toBe("location");
     expect(highlightedCards()).toHaveLength(1);
 
     // Act: click Posadas
     const posadasCard = findCardBySlug("posadas");
     fireEvent.click(within(posadasCard).getByRole("button"));
 
-    // Assert: only Posadas highlighted
+    // Assert: only Posadas highlighted, Corrientes still has aria-current="location"
     expect(posadasCard.getAttribute("data-highlighted")).toBe("true");
     expect(within(posadasCard).getByRole("button").getAttribute("aria-pressed")).toBe("true");
+    expect(posadasCard.getAttribute("aria-current")).toBeNull();
     expect(goyaCard.getAttribute("data-highlighted")).toBe("false");
+    expect(corrientesCard.getAttribute("aria-current")).toBe("location");
     expect(highlightedCards()).toHaveLength(1);
   });
 
