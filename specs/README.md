@@ -21,7 +21,7 @@ Si el issue y la spec no coinciden, manda `decisiones.md` y después `spec.md`. 
 
 Cualquier harness (Claude Code, Copilot, Antigravity, OpenCode, Cursor u otro) entra por `AGENTS.md`, sección `Session-start routine (any harness)`, y lee la spec de su tarea antes de tocar código.
 
-Hoy hay un stop de desarrollo, dicho en los issues #110, #111, #112 y #113 (28 y 29/11/2026): aunque una spec esté aprobada, no se implementa hasta que Ivan diga que se retoma y elija la herramienta. El merge sigue pidiendo su OK sobre el SHA del head.
+Solo toma issues en `Ready` del Project #3. El merge sigue requiriendo el OK explícito de Ivan sobre el SHA del head.
 
 ## Estado
 
