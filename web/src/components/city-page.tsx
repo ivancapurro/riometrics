@@ -1,7 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cityDocumentTitle, cityHeadline, cityRiverLine } from "../lib/cities";
+import { CITY_OFFICIAL_REFERRAL_TEXT, UNOFFICIAL_NOTICE_TEXT } from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
+import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { pageSourceLines } from "../lib/page-sources";
 import { loadingPageView } from "../lib/river-page-view";
 import { satelliteViewFor } from "../lib/satellite";
@@ -20,19 +23,21 @@ import { useCitySelection } from "./use-city-selection";
 export type CityPageProps = {
   enso: EnsoCardView | null;
   satelliteManifest: SatelliteManifest;
+  fixedCity?: City;
+  snapshot?: CitySnapshot;
 };
 
-export function CityPage({ enso, satelliteManifest }: CityPageProps) {
-  const { city, resolved, choose } = useCitySelection();
+export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityPageProps) {
+  const { city, resolved, choose } = useCitySelection(fixedCity);
   const satelliteView = satelliteViewFor(city, satelliteManifest);
   return (
     <>
       <title>{cityDocumentTitle(city)}</title>
       <MobileNav city={city} hasEnso={enso !== null} hasSatellite={satelliteView !== null} />
       <CitySelect selected={city} onChoose={choose} />
-      <CityHeading city={city} />
+      <CityHeading city={city} notice={fixedCity !== undefined ? <CityNotice /> : undefined} />
       {resolved ? (
-        <RiverBoard key={`river-${city.slug}`} city={city} enso={enso} />
+        <RiverBoard key={`river-${city.slug}`} city={city} snapshot={snapshot} enso={enso} />
       ) : (
         <AwaitingCity enso={enso} />
       )}
@@ -52,11 +57,20 @@ function AwaitingCity({ enso }: { enso: EnsoCardView | null }) {
   );
 }
 
-function CityHeading({ city }: { city: City }) {
+function CityHeading({ city, notice }: { city: City; notice?: ReactNode }) {
   return (
     <header className="city-heading">
       <h1 className="city-title">{cityHeadline(city)}</h1>
       <p className="city-river">{cityRiverLine(city)}</p>
+      {notice}
     </header>
+  );
+}
+
+function CityNotice() {
+  return (
+    <p className="city-notice" data-testid="city-notice">
+      {UNOFFICIAL_NOTICE_TEXT} {CITY_OFFICIAL_REFERRAL_TEXT}
+    </p>
   );
 }

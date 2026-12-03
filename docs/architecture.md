@@ -1,6 +1,6 @@
 # Arquitectura
 
-riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. `next build` escribe el sitio en `web/out`. La única ruta de la app es `/` (`web/src/app/page.tsx`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
+riometrics es la app Next.js App Router de `web/`. `web/next.config.ts` no usa `output: "export"`: `next build` genera el build ISR en `web/.next`. Las rutas son `/` (`web/src/app/page.tsx`, estática) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, ISR con `revalidate = 1800` para las 13 ciudades de `CITIES` y `dynamicParams = false`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
 
 ## Lectura del INA
 
@@ -97,7 +97,7 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 - render de texto, no de HTML
 - el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
-- el contenido es el export estático
+- el contenido es estático o prerenderizado por ISR (13 ciudades cada 30 min son ~18.720 invocaciones/mes, ~1,9 % del cupo de 1 M en Hobby; el riesgo real es el límite de 1 M de requests al CDN)
 - `connect-src` tiene tres orígenes: `https://alerta.ina.gob.ar`, `https://api.open-meteo.com` y `https://riometrics-server.vercel.app`
 - `form-action 'none'` y `object-src 'none'`
 

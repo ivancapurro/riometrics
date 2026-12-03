@@ -6,7 +6,7 @@ En `main` ya están #18 (tendencia, issue #15) y #19 (issue #17). `git.deploymen
 
 ## Qué se despliega
 
-Se despliega el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. No hay backend: la página lee las series de las ciudades del INA en el navegador, desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna.
+Se despliega la app Next.js de `web/` con build ISR en `web/.next` (sin `output: "export"` en `web/next.config.ts`). `/` se prerenderiza estática y `/ciudad/[slug]` compila como ISR (`revalidate = 1800`) para las 13 ciudades de `CITIES`. En el navegador la página sigue leyendo las series del INA desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna. En Hobby, 13 ciudades cada 30 min suman ~18.720 invocaciones/mes (~1,9 % del cupo de 1 M); el riesgo real es el límite de 1 M de requests al CDN.
 
 En `main`, `web/vercel.json` tiene los mismos headers y `"git": { "deploymentEnabled": false }`.
 
@@ -44,19 +44,13 @@ Antes de apretar Deploy, confirmá que el HEAD de main es el SHA revisado.
 
 Un proyecto nuevo hereda el default de Deployment Protection del team ([Deployment Protection](https://vercel.com/docs/deployment-protection)). Antes de cualquier **Create Deployment** de un commit que no sea de `main`, en **Settings → Deployment Protection** confirmá **Standard Protection** y **Vercel Authentication**: **verificar en el dashboard**. Standard Protection protege todo menos los dominios de producción. Password Protection no está en Hobby y es de pago ([methods](https://vercel.com/docs/deployment-protection/methods-to-protect-deployments)). No la actives. No actives Protection Bypass for Automation: eso crea un secret ([bypass](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation)).
 
-## Qué queda en `web/out`
+## Qué queda en `web/.next`
 
-`next build` con `output: 'export'` escribe el sitio en `out/`. Esta config no cambia `distDir`, así que el directorio sigue siendo `out` ([static exports](https://nextjs.org/docs/app/guides/static-exports)). El test `web/src/lib/static-export.test.ts` lee `web/out`.
+`next build` (sin `output: "export"`) escribe el build ISR en `web/.next`. El test `web/src/lib/static-export.test.ts` lee `web/.next` (manifiesto `prerender-manifest.json`, HTML en `.next/server/app/` y assets en `.next/static/`).
 
-La única ruta de la app es `/` (`web/src/app/page.tsx`). No hay `web/public/`. Un `next build` de este `main` (Next.js 16.4.2) deja en `web/out/`:
-- `index.html`, para `/`
-- `404.html`
-- `_not-found.html` y los `.txt` del payload de esa ruta y de `/`
-- JS y CSS en `_next/static/`. Los nombres con hash cambian en cada build.
+Las rutas de la app son `/` (`web/src/app/page.tsx`) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, 13 slugs prerenderizados con `initialRevalidateSeconds: 1800` y `fallback: false`).
 
-Con Root Directory `web`, ese directorio es `out/` para Vercel.
-
-**Output Directory.** Si Vercel detecta el framework, configura el output directory solo. El **Override**, o `outputDirectory` en `vercel.json`, pisa ese default ([Configuring a Build](https://vercel.com/docs/builds/configure-a-build), [`outputDirectory`](https://vercel.com/docs/project-configuration/vercel-json#outputdirectory)). `web/vercel.json` no define `outputDirectory`, `buildCommand` ni `installCommand`. No actives Override y no escribas `out` a mano. El texto que muestra el campo: **verificar en el dashboard**.
+**Output Directory.** Con Framework Preset **Next.js**, Vercel configura el output directory solo y no debe haber ningún override en **Output Directory** ni `outputDirectory` en `web/vercel.json`. No actives Override. El texto que muestra el campo: **verificar en el dashboard**.
 
 ## Verificación después del deploy
 
@@ -156,7 +150,7 @@ Se borró en el PR #23 (issue #22). Para retomarlo, recuperar src/ scripts/ db/ 
 
 `npm test --prefix web` no necesita build. `web/vitest.config.ts` excluye `src/lib/static-export.test.ts`.
 
-`npm run test:export --prefix web` lee `web/out` y falla si no existe. Antes:
+`npm run test:export --prefix web` lee `web/.next` y falla si no existe. Antes:
 
 ```bash
 npm run build --prefix web

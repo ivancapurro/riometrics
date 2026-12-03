@@ -4,8 +4,10 @@ import type { NextConfig } from "next";
 const webRoot = fileURLToPath(new URL(".", import.meta.url));
 
 const nextConfig: NextConfig = {
-  output: "export",
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    "/ciudad/[slug]": ["./src/lib/satellite-data.generated.json"],
+  },
   turbopack: {
     root: webRoot,
   },

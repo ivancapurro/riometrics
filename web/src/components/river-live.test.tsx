@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LAST_KNOWN_NOTICE_TEXT, RETRY_LABEL, RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import { lastReadingStore, rememberLastReading } from "../lib/last-reading";
+import { buildRiverPageView } from "../lib/river-page-view";
 import type { FetchLike } from "../lib/types";
 import {
   cityFactory,
   memoryCityStore,
+  pageInput,
   rawObservation,
   rawSeries,
   requireCity,
@@ -217,3 +220,36 @@ function failingThenReading(body: string, nextCall: () => number): FetchLike {
     return new Response(body, { status: 200 });
   };
 }
+
+test("with initialView, renders immediately without loading flash even under StrictMode and updates when client fetch settles", async () => {
+  // Arrange
+  const initialView = buildRiverPageView(pageInput({ verification: null }));
+  const deferred = deferredResponse();
+  const fetch: FetchLike = async () => await deferred.promise;
+
+  // Act
+  render(
+    <StrictMode>
+      <RiverLive
+        city={requireCity(PASO_SLUG)}
+        initialView={initialView}
+        fetch={fetch}
+        now={now}
+        warn={warn}
+      />
+    </StrictMode>,
+  );
+
+  // Assert
+  expect(screen.queryByTestId("river-loading")).toBeNull();
+  expect(screen.getByTestId("river-height").textContent).toContain("7,77");
+
+  await act(async () => {
+    deferred.resolve(
+      new Response(rawSeries([rawObservation({ valorText: "8.15" })]), { status: 200 }),
+    );
+    await flushPendingWork();
+  });
+
+  expect(screen.getByTestId("river-height").textContent).toContain("8,15");
+});

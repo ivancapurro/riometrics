@@ -69,6 +69,8 @@ export const SITE_ORIGIN = "https://riometrics.vercel.app";
 export const SERVER_FETCH_TIMEOUT_MS = 8_000;
 export const CITY_REVALIDATE_SECONDS = 1800;
 export const UNOFFICIAL_NOTICE_TEXT = "No es una alerta oficial.";
+export const CITY_OFFICIAL_REFERRAL_TEXT =
+  "Ante una emergencia, seguí las indicaciones de Defensa Civil y de tu Municipio.";
 export const CITY_SNAPSHOT_NO_DATA_TEXT = "Sin dato";
 export const NEXT_BUILD_PHASE = "phase-production-build";
 export const PREFECTURA_VARIATION_MAX_ABS_METERS = LEVEL_MAX_METERS - LEVEL_MIN_METERS;
@@ -199,6 +201,7 @@ export const TREND_FALL_TEXT = "Bajó";
 export const TREND_LEVEL_TEXT = "Igual desde el";
 
 export const UPSTREAM_TITLE_LEAD = "Río arriba:";
+export const UPSTREAM_LOADING_TEXT = "Cargando la lectura río arriba…";
 export const UPSTREAM_NOTE_TEXT =
   "Lo que pasa río arriba llega acá después. Cuánto tarda depende del caudal; no hay un dato oficial.";
 export const UPSTREAM_NO_LEVELS_TEXT = "sin niveles de referencia";

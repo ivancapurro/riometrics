@@ -22,6 +22,7 @@ import {
   loadCitySnapshot,
   resolveSnapshotPhase,
 } from "./load-city-snapshot";
+import * as prefecturaModule from "./prefectura";
 import { prefecturaApiUrl } from "./prefectura";
 import { formatStaleWarning } from "./stale-warning";
 import type { FetchLike, ReadingPageView } from "./types";
@@ -566,5 +567,85 @@ describe("loadCitySnapshot", () => {
       .map(String)
       .join(" ");
     expect(allLoggedText).not.toContain(SENTINEL_TOKEN);
+  });
+
+  test("includes prefectura ready result on snapshot when Prefectura succeeds", async () => {
+    // Arrange
+    const fetch = routeFetch({
+      ina: async () => jsonResponse(JSON.stringify(inaFixture18)),
+      prefectura: async () => jsonResponse(prefecturaStationsJson({ heightM: 7.12 })),
+    });
+
+    // Act
+    const snapshot = await loadCitySnapshot({
+      slug: PASO_SLUG,
+      phase: "revalidate",
+      fetch,
+      now: () => NOW_AFTER_FIXTURE,
+    });
+
+    // Assert
+    expect(snapshot.prefectura.kind).toBe("ready");
+    if (snapshot.prefectura.kind === "ready") {
+      expect(snapshot.prefectura.reading.centimeters).toBe(712);
+      expect(snapshot.prefectura.line).toContain("7,12");
+    }
+  });
+
+  test("includes prefectura unavailable result on snapshot when Prefectura fails (reading and build Sin dato)", async () => {
+    // Arrange
+    const inaOkFetch = routeFetch({
+      ina: async () => jsonResponse(JSON.stringify(inaFixture18)),
+      prefectura: async () => jsonResponse("error", 502),
+    });
+    const bothFailFetch = routeFetch({
+      ina: async () => jsonResponse("error", 500),
+      prefectura: async () => jsonResponse("error", 502),
+    });
+
+    // Act
+    const readingSnapshot = await loadCitySnapshot({
+      slug: PASO_SLUG,
+      phase: "revalidate",
+      fetch: inaOkFetch,
+      now: () => NOW_AFTER_FIXTURE,
+    });
+    const emptySnapshot = await loadCitySnapshot({
+      slug: PASO_SLUG,
+      phase: "build",
+      fetch: bothFailFetch,
+      now: () => NOW_AFTER_FIXTURE,
+    });
+
+    // Assert
+    expect(readingSnapshot.prefectura).toEqual({
+      kind: "unavailable",
+      line: PREFECTURA_UNAVAILABLE_TEXT,
+    });
+    expect(emptySnapshot.prefectura).toEqual({
+      kind: "unavailable",
+      line: PREFECTURA_UNAVAILABLE_TEXT,
+    });
+  });
+
+  test("includes prefectura none result on snapshot when city is not Prefectura-allowlisted", async () => {
+    // Arrange
+    vi.spyOn(prefecturaModule, "isPrefecturaAllowlistedCity").mockReturnValueOnce(false);
+    const fetch = routeFetch({
+      ina: async () => jsonResponse(JSON.stringify(inaFixture18)),
+      prefectura: async () => jsonResponse(prefecturaStationsJson()),
+    });
+
+    // Act
+    const snapshot = await loadCitySnapshot({
+      slug: PASO_SLUG,
+      phase: "revalidate",
+      fetch,
+      now: () => NOW_AFTER_FIXTURE,
+    });
+
+    // Assert
+    expect(snapshot.prefectura).toEqual({ kind: "none" });
+    expect(snapshot.prefecturaLine).toBeNull();
   });
 });
