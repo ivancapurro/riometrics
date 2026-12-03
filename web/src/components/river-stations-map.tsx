@@ -24,7 +24,13 @@ type PanelState = { kind: "loading" } | InaStationsLoadResult;
 
 const defaultLoadCanvas = () => import("./stations-map-canvas");
 
-function StationList({ items }: { items: readonly StationMapItem[] }) {
+function StationList({
+  items,
+  onSelect,
+}: {
+  items: readonly StationMapItem[];
+  onSelect: (slug: string) => void;
+}) {
   return (
     <ul className="stations-map-list">
       {items.map((item) => (
@@ -37,13 +43,20 @@ function StationList({ items }: { items: readonly StationMapItem[] }) {
           data-highlighted={item.highlighted ? "true" : "false"}
           aria-current={item.highlighted ? "location" : undefined}
         >
-          <span className={`stations-map-dot stations-map-dot-${item.tone}`} aria-hidden="true" />
-          <span className="stations-map-name">{item.name}</span>
-          <span className="stations-map-height">{item.heightText}</span>
-          {item.timeText !== null ? (
-            <span className="stations-map-time">{item.timeText}</span>
-          ) : null}
-          <span className="stations-map-status">{item.statusLabel}</span>
+          <button
+            type="button"
+            className="stations-map-button"
+            aria-pressed={item.highlighted}
+            onClick={() => onSelect(item.slug)}
+          >
+            <span className={`stations-map-dot stations-map-dot-${item.tone}`} aria-hidden="true" />
+            <span className="stations-map-name">{item.name}</span>
+            <span className="stations-map-height">{item.heightText}</span>
+            {item.timeText !== null ? (
+              <span className="stations-map-time">{item.timeText}</span>
+            ) : null}
+            <span className="stations-map-status">{item.statusLabel}</span>
+          </button>
         </li>
       ))}
     </ul>
@@ -52,8 +65,13 @@ function StationList({ items }: { items: readonly StationMapItem[] }) {
 
 export function RiverStationsMap(props: RiverStationsMapProps) {
   const [panel, setPanel] = useState<PanelState>({ kind: "loading" });
+  const [selectedSlug, setSelectedSlug] = useState(props.city.slug);
   const [inView, setInView] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+
+  useEffect(() => {
+    setSelectedSlug(props.city.slug);
+  }, [props.city.slug]);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -104,10 +122,10 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
     }
     return buildStationMapItems({
       stations: panel.stations,
-      currentCitySlug: props.city.slug,
+      currentCitySlug: selectedSlug,
       now: nowFn(),
     });
-  }, [panel, props.city.slug, nowFn]);
+  }, [panel, selectedSlug, nowFn]);
 
   useEffect(() => {
     if (!inView || panel.kind !== "ready" || items.length === 0 || mapFailed) {
@@ -135,7 +153,12 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
         if (cancelled) {
           return;
         }
-        const handle = mod.mountStationsMap({ container: target, items, onError: failMap });
+        const handle = mod.mountStationsMap({
+          container: target,
+          items,
+          onError: failMap,
+          onSelect: setSelectedSlug,
+        });
         if (handle === null) {
           setMapFailed(true);
           return;
@@ -187,7 +210,7 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
               aria-hidden="true"
             />
           ) : null}
-          <StationList items={items} />
+          <StationList items={items} onSelect={setSelectedSlug} />
         </>
       ) : null}
       <footer className="stations-map-footer">

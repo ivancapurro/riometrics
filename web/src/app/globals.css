@@ -103,7 +103,8 @@ a:focus-visible,
 .river-past-day-month-step:focus-visible,
 .river-past-day-day:focus-visible,
 .mobile-nav-toggle:focus-visible,
-.mobile-nav-link:focus-visible {
+.mobile-nav-link:focus-visible,
+.stations-map-button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
@@ -1846,14 +1847,26 @@ a:focus-visible,
 
 .stations-map-item {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius);
   background: var(--color-surface-subtle);
   font-size: var(--text-note);
+}
+
+.stations-map-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .stations-map-item-highlighted {
@@ -1896,8 +1909,12 @@ a:focus-visible,
   font-weight: 700;
 }
 
-.stations-map-time,
+.stations-map-time {
+  color: var(--color-muted);
+}
+
 .stations-map-status {
+  flex-basis: 100%;
   color: var(--color-muted);
 }
 
