@@ -9,6 +9,7 @@ import {
 import { formatHeightMeters } from "./height-centimeters";
 import type { PrefecturaHistoryLevels, PrefecturaHistoryPoint } from "./prefectura-history";
 import {
+  AXIS_FONT_SIZE,
   LEVEL_LABEL_CHAR_EM,
   LEVEL_LABEL_FONT_SIZE,
   LEVEL_LABEL_MIN_GAP,
@@ -29,7 +30,8 @@ const LEVEL_LABEL_TEXT_SHIFT = 4;
 const Y_PADDING_RATIO = 0.12;
 const Y_MIN_PAD_CM = 20;
 const HOURS_PER_DAY = 24;
-const SHORT_SPAN_HOURS = 48;
+const DAY_MS = HOURS_PER_DAY * MS_PER_HOUR;
+const CLOCK_ONLY_MAX_SPAN_MS = 2 * DAY_MS;
 const SHORT_SPAN_TICK_INTERVALS = 2;
 const LONG_SPAN_TICK_INTERVALS = 4;
 const MAX_GAP_MS = PREFECTURA_HISTORY_GAP_HOURS * MS_PER_HOUR;
@@ -137,27 +139,60 @@ function tickAnchor(index: number, lastIndex: number): PrefecturaPlotTick["ancho
   return index === lastIndex ? "end" : "middle";
 }
 
+function estimateTickBounds(tick: PrefecturaPlotTick): { left: number; right: number } {
+  const width = tick.label.length * AXIS_FONT_SIZE * LEVEL_LABEL_CHAR_EM;
+  if (tick.anchor === "start") {
+    return { left: tick.x, right: tick.x + width };
+  }
+  if (tick.anchor === "end") {
+    return { left: tick.x - width, right: tick.x };
+  }
+  return { left: tick.x - width / 2, right: tick.x + width / 2 };
+}
+
+function ticksOverlap(leftTick: PrefecturaPlotTick, rightTick: PrefecturaPlotTick): boolean {
+  return estimateTickBounds(leftTick).right >= estimateTickBounds(rightTick).left;
+}
+
 function buildXTicks(
   startMs: number,
   endMs: number,
   toX: (ms: number) => number,
 ): PrefecturaPlotTick[] {
-  const isShortSpan = endMs - startMs < SHORT_SPAN_HOURS * MS_PER_HOUR;
-  const tickCount = isShortSpan ? SHORT_SPAN_TICK_INTERVALS : LONG_SPAN_TICK_INTERVALS;
-  const ticks: PrefecturaPlotTick[] = [];
-  for (let i = 0; i <= tickCount; i += 1) {
-    const ms = startMs + ((endMs - startMs) * i) / tickCount;
+  const spanMs = endMs - startMs;
+  if (spanMs / LONG_SPAN_TICK_INTERVALS >= DAY_MS) {
+    return Array.from({ length: LONG_SPAN_TICK_INTERVALS + 1 }, (_, i) => {
+      const ms = startMs + (spanMs * i) / LONG_SPAN_TICK_INTERVALS;
+      return {
+        x: toX(ms),
+        label: formatDayMonth(artCalendarDate(new Date(ms))),
+        anchor: tickAnchor(i, LONG_SPAN_TICK_INTERVALS),
+      };
+    });
+  }
+
+  const isMiddleClockUnambiguous = spanMs < CLOCK_ONLY_MAX_SPAN_MS;
+  const ticks = Array.from({ length: SHORT_SPAN_TICK_INTERVALS + 1 }, (_, i) => {
+    const ms = startMs + (spanMs * i) / SHORT_SPAN_TICK_INTERVALS;
     const date = new Date(ms);
-    const label = isShortSpan
-      ? i === 0 || i === tickCount
-        ? formatArtStamp(date)
-        : formatArtClock(date)
-      : formatDayMonth(artCalendarDate(date));
-    ticks.push({
+    const isEndpoint = i === 0 || i === SHORT_SPAN_TICK_INTERVALS;
+    const label =
+      !isEndpoint && isMiddleClockUnambiguous ? formatArtClock(date) : formatArtStamp(date);
+    return {
       x: toX(ms),
       label,
-      anchor: tickAnchor(i, tickCount),
-    });
+      anchor: tickAnchor(i, SHORT_SPAN_TICK_INTERVALS),
+    };
+  });
+
+  const [startTick, middleTick, endTick] = ticks;
+  if (
+    startTick &&
+    middleTick &&
+    endTick &&
+    (ticksOverlap(startTick, middleTick) || ticksOverlap(middleTick, endTick))
+  ) {
+    return [startTick, endTick];
   }
   return ticks;
 }

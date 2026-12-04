@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { PrefecturaHistoryPoint } from "./prefectura-history";
-import { buildPrefecturaPlot, PLOT_PAD_LEFT } from "./prefectura-history-geometry";
+import {
+  buildPrefecturaPlot,
+  PLOT_PAD_LEFT,
+  type PrefecturaPlotTick,
+} from "./prefectura-history-geometry";
+import { AXIS_FONT_SIZE, LEVEL_LABEL_CHAR_EM } from "./series-chart-geometry";
 
 const NOW = new Date("2026-11-11T15:00:00.000Z");
 const DOT_DIAMETER_PX = 6;
@@ -282,4 +287,84 @@ describe("buildPrefecturaPlot", () => {
     expect(plot.xTicks[0]?.label).toBe("04/11");
     expect(plot.xTicks[plot.xTicks.length - 1]?.label).toBe("04/12");
   });
+
+  test.each([
+    { spanHours: 18, width: 328 },
+    { spanHours: 18, width: 640 },
+    { spanHours: 47, width: 328 },
+    { spanHours: 47, width: 640 },
+    { spanHours: 49, width: 328 },
+    { spanHours: 49, width: 640 },
+    { spanHours: 72, width: 328 },
+    { spanHours: 72, width: 640 },
+    { spanHours: 95, width: 328 },
+    { spanHours: 95, width: 640 },
+    { spanHours: 97, width: 328 },
+    { spanHours: 97, width: 640 },
+    { spanHours: 7 * 24, width: 328 },
+    { spanHours: 7 * 24, width: 640 },
+    { spanHours: 30 * 24, width: 328 },
+    { spanHours: 30 * 24, width: 640 },
+  ])(
+    "produces unique, unambiguous, non-overlapping xTicks for $spanHours h at width $width",
+    ({ spanHours, width }) => {
+      // Arrange
+      const endMs = REAL_NOW.getTime();
+      const startMs = endMs - spanHours * 60 * 60 * 1000;
+      const points = [
+        buildPoint(new Date(startMs).toISOString(), 310),
+        buildPoint(new Date(endMs).toISOString(), 350),
+      ];
+
+      // Act
+      const plot = buildPrefecturaPlot({
+        points,
+        levels: { alertCm: 650, evacuationCm: 700 },
+        days: 30,
+        now: REAL_NOW,
+        width,
+      });
+
+      // Assert
+      const labels = plot.xTicks.map((t) => t.label);
+      expect(new Set(labels).size).toBe(labels.length);
+
+      if (spanHours >= 96) {
+        expect(plot.xTicks).toHaveLength(5);
+        for (const label of labels) {
+          expect(label).toMatch(/^\d{2}\/\d{2}$/);
+        }
+      } else {
+        expect(labels[0]).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+        expect(labels[labels.length - 1]).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+        for (const middleLabel of labels.slice(1, -1)) {
+          if (spanHours >= 48) {
+            expect(middleLabel).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+          } else {
+            expect(middleLabel).toMatch(/^\d{2}:\d{2}$/);
+          }
+        }
+      }
+
+      for (let i = 1; i < plot.xTicks.length; i += 1) {
+        const prev = plot.xTicks[i - 1];
+        const curr = plot.xTicks[i];
+        if (!prev || !curr) {
+          throw new Error("Expected defined adjacent ticks");
+        }
+        expect(tickBounds(prev).right).toBeLessThan(tickBounds(curr).left);
+      }
+    },
+  );
 });
+
+function tickBounds(tick: PrefecturaPlotTick): { left: number; right: number } {
+  const width = tick.label.length * AXIS_FONT_SIZE * LEVEL_LABEL_CHAR_EM;
+  if (tick.anchor === "start") {
+    return { left: tick.x, right: tick.x + width };
+  }
+  if (tick.anchor === "end") {
+    return { left: tick.x - width, right: tick.x };
+  }
+  return { left: tick.x - width / 2, right: tick.x + width / 2 };
+}
