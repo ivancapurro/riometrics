@@ -92,7 +92,6 @@ export type ChartBandPoint = {
 export type ChartTrend = {
   todayDate: string;
   points: readonly ChartBandPoint[];
-  label: string;
 };
 
 export type PlacedXY = {
@@ -107,7 +106,6 @@ export type PlacedZone = {
 };
 
 export type PlacedTrend = {
-  label: string;
   todayX: number;
   outline: readonly PlacedXY[];
   center: readonly PlacedXY[];
@@ -563,7 +561,6 @@ function placeTrend(trend: ChartTrend | undefined, frame: PlotFrame): PlacedTren
     return null;
   }
   return {
-    label: trend.label,
     todayX: xFor(trend.todayDate, frame),
     outline: bandOutline(trend.points, frame),
     center: trend.points.map((point) => placeXY(point.date, point.meanCm, frame)),

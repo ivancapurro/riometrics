@@ -3,19 +3,13 @@
 import type { ReactElement } from "react";
 import type { PrefecturaHistoryDays } from "../lib/constants";
 import type { PrefecturaHistorySeries } from "../lib/prefectura-history";
-import {
-  buildPrefecturaPlot,
-  PLOT_PAD_LEFT,
-  PLOT_PAD_RIGHT,
-} from "../lib/prefectura-history-geometry";
+import { buildPrefecturaPlot, PLOT_PAD_LEFT } from "../lib/prefectura-history-geometry";
 import { AXIS_FONT_SIZE, LEVEL_LABEL_FONT_SIZE } from "../lib/series-chart-geometry";
 import { useElementWidth } from "./use-element-width";
 
 const DOT_RADIUS = 3;
 const Y_LABEL_X = 2;
 const Y_LABEL_DY = 4;
-const LEVEL_LABEL_INSET = 2;
-const LEVEL_LABEL_DY = 4;
 const X_TICK_BOTTOM_PAD = 6;
 
 export type PrefecturaHistoryChartProps = {
@@ -37,7 +31,6 @@ export function PrefecturaHistoryChart({
     now: now(),
     width,
   });
-  const plotRightX = plot.width - PLOT_PAD_RIGHT;
 
   return (
     <div className="prefectura-history-chart" ref={ref} data-testid="prefectura-history-chart">
@@ -52,7 +45,7 @@ export function PrefecturaHistoryChart({
             <line
               className="prefectura-history-grid"
               x1={PLOT_PAD_LEFT}
-              x2={plotRightX}
+              x2={plot.plotRight}
               y1={mark.y}
               y2={mark.y}
             />
@@ -72,15 +65,15 @@ export function PrefecturaHistoryChart({
             <line
               className={`prefectura-history-level-${level.kind}`}
               x1={PLOT_PAD_LEFT}
-              x2={plotRightX}
+              x2={plot.plotRight}
               y1={level.y}
               y2={level.y}
             />
             <text
               className={`prefectura-history-level-label-${level.kind}`}
-              x={plotRightX - LEVEL_LABEL_INSET}
-              y={level.y - LEVEL_LABEL_DY}
-              textAnchor="end"
+              x={level.x}
+              y={level.labelY}
+              textAnchor="start"
               fontSize={LEVEL_LABEL_FONT_SIZE}
             >
               {level.label}

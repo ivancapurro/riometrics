@@ -1,8 +1,33 @@
 import { describe, expect, test } from "vitest";
 import type { PrefecturaHistoryPoint } from "./prefectura-history";
-import { buildPrefecturaPlot } from "./prefectura-history-geometry";
+import {
+  buildPrefecturaPlot,
+  PLOT_PAD_LEFT,
+  type PrefecturaPlotTick,
+} from "./prefectura-history-geometry";
+import { AXIS_FONT_SIZE, LEVEL_LABEL_CHAR_EM } from "./series-chart-geometry";
 
 const NOW = new Date("2026-11-11T15:00:00.000Z");
+const DOT_DIAMETER_PX = 6;
+const REAL_NOW = new Date("2026-12-04T15:00:00.000Z"); // 12:00 ART
+
+function buildReal18hPoints(): PrefecturaHistoryPoint[] {
+  const readings: Array<[string, number, number | null, number | null]> = [
+    ["2026-12-03T14:00:00-03:00", 651, null, null],
+    ["2026-12-03T16:00:00-03:00", 652, 650, 700],
+    ["2026-12-03T18:00:00-03:00", 652, 650, 700],
+    ["2026-12-03T20:00:00-03:00", 652, 650, 700],
+    ["2026-12-03T22:00:00-03:00", 652, 650, 700],
+    ["2026-12-04T00:00:00-03:00", 652, 650, 700],
+    ["2026-12-04T02:00:00-03:00", 652, 650, 700],
+    ["2026-12-04T04:00:00-03:00", 652, 650, 700],
+    ["2026-12-04T06:00:00-03:00", 652, 650, 700],
+    ["2026-12-04T08:00:00-03:00", 652, 650, 700],
+  ];
+  return readings.map(([iso, cm, alertCm, evacuationCm]) =>
+    buildPoint(iso, cm, { alertCm, evacuationCm }),
+  );
+}
 
 function buildPoint(
   observedAtIso: string,
@@ -128,7 +153,218 @@ describe("buildPrefecturaPlot", () => {
     // Assert
     expect(narrow.width).toBe(288);
     expect(wide.width).toBe(600);
-    expect(wide.xTicks.slice(0, -1).every((tick) => tick.anchor === "middle")).toBe(true);
+    expect(wide.xTicks[0]?.anchor).toBe("start");
+    expect(wide.xTicks.slice(1, -1).every((tick) => tick.anchor === "middle")).toBe(true);
     expect(wide.xTicks[wide.xTicks.length - 1]?.anchor).toBe("end");
   });
+
+  test.each([
+    { days: 7 as const, width: 328 },
+    { days: 7 as const, width: 640 },
+    { days: 30 as const, width: 328 },
+    { days: 30 as const, width: 640 },
+  ])(
+    "spreads 18h sparse readings across the plot for $days d at width $width",
+    ({ days, width }) => {
+      // Arrange
+      const points = buildReal18hPoints();
+
+      // Act
+      const plot = buildPrefecturaPlot({
+        points,
+        levels: { alertCm: 650, evacuationCm: 700 },
+        days,
+        now: REAL_NOW,
+        width,
+      });
+
+      // Assert
+      for (let i = 1; i < plot.points.length; i += 1) {
+        const prev = plot.points[i - 1];
+        const curr = plot.points[i];
+        expect((curr?.x ?? 0) - (prev?.x ?? 0)).toBeGreaterThan(DOT_DIAMETER_PX);
+      }
+      expect(plot.points[0]?.x).toBeCloseTo(PLOT_PAD_LEFT, 1);
+      expect(plot.points[plot.points.length - 1]?.x).toBeCloseTo(plot.plotRight, 1);
+    },
+  );
+
+  test("places level labels outside the plot area so they never intersect any point box", () => {
+    // Arrange
+    const points = buildReal18hPoints();
+
+    // Act
+    const plot = buildPrefecturaPlot({
+      points,
+      levels: { alertCm: 650, evacuationCm: 700 },
+      days: 7,
+      now: REAL_NOW,
+      width: 328,
+    });
+
+    // Assert
+    const maxPointRight = Math.max(...plot.points.map((p) => p.x + DOT_DIAMETER_PX / 2));
+    for (const level of plot.levels) {
+      expect(level.x).toBeGreaterThan(maxPointRight);
+      expect(level.x).toBeLessThan(plot.width);
+    }
+  });
+
+  test("formats distinct ART time ticks for sub-48h spans within svg bounds", () => {
+    // Arrange
+    const points = buildReal18hPoints();
+
+    // Act
+    const plot = buildPrefecturaPlot({
+      points,
+      levels: { alertCm: 650, evacuationCm: 700 },
+      days: 7,
+      now: REAL_NOW,
+      width: 328,
+    });
+
+    // Assert
+    const labels = plot.xTicks.map((t) => t.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels[0]).toBe("03/12 14:00");
+    expect(labels[labels.length - 1]).toBe("04/12 08:00");
+    for (const tick of plot.xTicks) {
+      expect(tick.x).toBeGreaterThanOrEqual(PLOT_PAD_LEFT);
+      expect(tick.x).toBeLessThanOrEqual(plot.plotRight);
+    }
+  });
+
+  test("handles 0 points, 1 point, and readings above alert/evacuation", () => {
+    // Arrange & Act
+    const empty = buildPrefecturaPlot({
+      points: [],
+      levels: { alertCm: null, evacuationCm: null },
+      days: 7,
+      now: REAL_NOW,
+    });
+    const single = buildPrefecturaPlot({
+      points: [buildPoint("2026-12-04T11:00:00.000Z", 720)],
+      levels: { alertCm: 650, evacuationCm: 700 },
+      days: 7,
+      now: REAL_NOW,
+    });
+
+    // Assert
+    expect(empty.points).toHaveLength(0);
+    expect(empty.yMarks).toHaveLength(3);
+    expect(Number.isFinite(empty.yMarks[0]?.y)).toBe(true);
+    expect(empty.xTicks.length).toBeGreaterThanOrEqual(2);
+
+    expect(single.points).toHaveLength(1);
+    const onlyPoint = single.points[0];
+    expect(Number.isFinite(onlyPoint?.x)).toBe(true);
+    expect(onlyPoint?.x).toBeCloseTo((PLOT_PAD_LEFT + single.plotRight) / 2, 1);
+    const evacuationLevel = single.levels.find((l) => l.kind === "evacuation");
+    expect(onlyPoint?.y ?? 0).toBeLessThan(evacuationLevel?.y ?? 0);
+  });
+
+  test("keeps dd/MM ticks for 30d data covering the full 30d window", () => {
+    // Arrange
+    const start = new Date("2026-11-04T15:00:00.000Z");
+    const points = [
+      buildPoint(start.toISOString(), 310),
+      buildPoint("2026-11-19T15:00:00.000Z", 350),
+      buildPoint(REAL_NOW.toISOString(), 390),
+    ];
+
+    // Act
+    const plot = buildPrefecturaPlot({
+      points,
+      levels: { alertCm: 650, evacuationCm: 700 },
+      days: 30,
+      now: REAL_NOW,
+      width: 640,
+    });
+
+    // Assert
+    expect(plot.points[0]?.x).toBeCloseTo(PLOT_PAD_LEFT, 1);
+    expect(plot.points[2]?.x).toBeCloseTo(plot.plotRight, 1);
+    expect(plot.xTicks[0]?.label).toBe("04/11");
+    expect(plot.xTicks[plot.xTicks.length - 1]?.label).toBe("04/12");
+  });
+
+  test.each([
+    { spanHours: 18, width: 328 },
+    { spanHours: 18, width: 640 },
+    { spanHours: 47, width: 328 },
+    { spanHours: 47, width: 640 },
+    { spanHours: 49, width: 328 },
+    { spanHours: 49, width: 640 },
+    { spanHours: 72, width: 328 },
+    { spanHours: 72, width: 640 },
+    { spanHours: 95, width: 328 },
+    { spanHours: 95, width: 640 },
+    { spanHours: 97, width: 328 },
+    { spanHours: 97, width: 640 },
+    { spanHours: 7 * 24, width: 328 },
+    { spanHours: 7 * 24, width: 640 },
+    { spanHours: 30 * 24, width: 328 },
+    { spanHours: 30 * 24, width: 640 },
+  ])(
+    "produces unique, unambiguous, non-overlapping xTicks for $spanHours h at width $width",
+    ({ spanHours, width }) => {
+      // Arrange
+      const endMs = REAL_NOW.getTime();
+      const startMs = endMs - spanHours * 60 * 60 * 1000;
+      const points = [
+        buildPoint(new Date(startMs).toISOString(), 310),
+        buildPoint(new Date(endMs).toISOString(), 350),
+      ];
+
+      // Act
+      const plot = buildPrefecturaPlot({
+        points,
+        levels: { alertCm: 650, evacuationCm: 700 },
+        days: 30,
+        now: REAL_NOW,
+        width,
+      });
+
+      // Assert
+      const labels = plot.xTicks.map((t) => t.label);
+      expect(new Set(labels).size).toBe(labels.length);
+
+      if (spanHours >= 96) {
+        expect(plot.xTicks).toHaveLength(5);
+        for (const label of labels) {
+          expect(label).toMatch(/^\d{2}\/\d{2}$/);
+        }
+      } else {
+        expect(labels[0]).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+        expect(labels[labels.length - 1]).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+        for (const middleLabel of labels.slice(1, -1)) {
+          if (spanHours >= 48) {
+            expect(middleLabel).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+          } else {
+            expect(middleLabel).toMatch(/^\d{2}:\d{2}$/);
+          }
+        }
+      }
+
+      for (let i = 1; i < plot.xTicks.length; i += 1) {
+        const prev = plot.xTicks[i - 1];
+        const curr = plot.xTicks[i];
+        if (!prev || !curr) {
+          throw new Error("Expected defined adjacent ticks");
+        }
+        expect(tickBounds(prev).right).toBeLessThan(tickBounds(curr).left);
+      }
+    },
+  );
 });
+
+function tickBounds(tick: PrefecturaPlotTick): { left: number; right: number } {
+  const width = tick.label.length * AXIS_FONT_SIZE * LEVEL_LABEL_CHAR_EM;
+  if (tick.anchor === "start") {
+    return { left: tick.x, right: tick.x + width };
+  }
+  if (tick.anchor === "end") {
+    return { left: tick.x - width, right: tick.x };
+  }
+  return { left: tick.x - width / 2, right: tick.x + width / 2 };
+}
