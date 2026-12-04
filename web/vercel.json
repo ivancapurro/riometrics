@@ -28,7 +28,7 @@
           "value": "paso-de-la-patria"
         }
       ],
-      "destination": "/ciudad/paso-de-la-patria",
+      "destination": "/ciudad/paso-de-la-patria?ciudad=",
       "permanent": true
     },
     {
@@ -40,7 +40,7 @@
           "value": "corrientes"
         }
       ],
-      "destination": "/ciudad/corrientes",
+      "destination": "/ciudad/corrientes?ciudad=",
       "permanent": true
     },
     {
@@ -52,7 +52,7 @@
           "value": "barranqueras"
         }
       ],
-      "destination": "/ciudad/barranqueras",
+      "destination": "/ciudad/barranqueras?ciudad=",
       "permanent": true
     },
     {
@@ -64,7 +64,7 @@
           "value": "goya"
         }
       ],
-      "destination": "/ciudad/goya",
+      "destination": "/ciudad/goya?ciudad=",
       "permanent": true
     },
     {
@@ -76,7 +76,7 @@
           "value": "parana"
         }
       ],
-      "destination": "/ciudad/parana",
+      "destination": "/ciudad/parana?ciudad=",
       "permanent": true
     },
     {
@@ -88,7 +88,7 @@
           "value": "santa-fe"
         }
       ],
-      "destination": "/ciudad/santa-fe",
+      "destination": "/ciudad/santa-fe?ciudad=",
       "permanent": true
     },
     {
@@ -100,7 +100,7 @@
           "value": "rosario"
         }
       ],
-      "destination": "/ciudad/rosario",
+      "destination": "/ciudad/rosario?ciudad=",
       "permanent": true
     },
     {
@@ -112,7 +112,7 @@
           "value": "formosa"
         }
       ],
-      "destination": "/ciudad/formosa",
+      "destination": "/ciudad/formosa?ciudad=",
       "permanent": true
     },
     {
@@ -124,7 +124,7 @@
           "value": "santo-tome"
         }
       ],
-      "destination": "/ciudad/santo-tome",
+      "destination": "/ciudad/santo-tome?ciudad=",
       "permanent": true
     },
     {
@@ -136,7 +136,7 @@
           "value": "paso-de-los-libres"
         }
       ],
-      "destination": "/ciudad/paso-de-los-libres",
+      "destination": "/ciudad/paso-de-los-libres?ciudad=",
       "permanent": true
     },
     {
@@ -148,7 +148,7 @@
           "value": "concordia"
         }
       ],
-      "destination": "/ciudad/concordia",
+      "destination": "/ciudad/concordia?ciudad=",
       "permanent": true
     },
     {
@@ -160,7 +160,7 @@
           "value": "concepcion-del-uruguay"
         }
       ],
-      "destination": "/ciudad/concepcion-del-uruguay",
+      "destination": "/ciudad/concepcion-del-uruguay?ciudad=",
       "permanent": true
     },
     {
@@ -172,7 +172,7 @@
           "value": "gualeguaychu"
         }
       ],
-      "destination": "/ciudad/gualeguaychu",
+      "destination": "/ciudad/gualeguaychu?ciudad=",
       "permanent": true
     }
   ],

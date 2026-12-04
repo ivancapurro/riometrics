@@ -90,7 +90,7 @@ function buildCityRedirectRule(slug: string): CityRedirectRule {
   return {
     source: "/",
     has: [{ type: "query", key: CITY_QUERY_KEY, value: slug }],
-    destination: `/ciudad/${slug}`,
+    destination: `/ciudad/${slug}?${CITY_QUERY_KEY}=`,
     permanent: true,
   };
 }
