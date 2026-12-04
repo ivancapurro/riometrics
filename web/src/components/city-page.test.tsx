@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vitest";
-
+import { findCity } from "../lib/cities";
 import { rawObservation, rawSeries } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { satelliteDataFixture } from "../test/satellite-fixture";
@@ -99,6 +99,19 @@ test("the document title names the city the page opens on", async () => {
   await waitFor(() => {
     expect(document.title).toBe("Altura del río en Goya | Riometrics");
   });
+});
+
+test("a page fixed to a city leaves the document title to the route metadata", () => {
+  const goya = findCity("goya");
+  if (goya === null) {
+    throw new Error("goya must be in the city catalog");
+  }
+
+  const html = renderToStaticMarkup(
+    <CityPage enso={null} satelliteManifest={satelliteDataFixture} fixedCity={goya} />,
+  );
+
+  expect(html).not.toContain("<title>");
 });
 
 test("the sources footer lists exactly the siglas that appear elsewhere on the page", async () => {

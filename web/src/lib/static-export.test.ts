@@ -10,6 +10,7 @@ import {
   CITY_SNAPSHOT_NO_DATA_TEXT,
   LOADING_TEXT,
   SATELLITE_ALL_ERROR_TEXT,
+  SITE_ORIGIN,
   UNOFFICIAL_NOTICE_TEXT,
 } from "./constants";
 
@@ -95,6 +96,38 @@ test("the prerendered city page renders full HTML without loading flash or 0,00 
   }
   expect(html).not.toContain("Cargando la lectura del INA");
   expect(html).not.toContain(LOADING_TEXT);
+});
+
+test("prerendered city pages include canonical link, OpenGraph tags, one title, and exactly one JSON-LD script", () => {
+  for (const city of CITIES) {
+    const html = readFileSync(join(nextRoot(), "server/app", `ciudad/${city.slug}.html`), "utf8");
+    const canonicalUrl = `${SITE_ORIGIN}/ciudad/${city.slug}`;
+
+    expect(html).toContain(`rel="canonical"`);
+    expect(html).toContain(`href="${canonicalUrl}"`);
+    expect(html).toContain(`property="og:title"`);
+    expect(html).toContain(`property="og:description"`);
+    expect(html).toContain(`property="og:url"`);
+    expect(html.match(/<script type="application\/ld\+json">/g)).toHaveLength(1);
+    expect(html.match(/<title>/g)).toHaveLength(1);
+  }
+});
+
+test("robots.txt and sitemap.xml are generated in the build output", () => {
+  const robotsPath = join(nextRoot(), "server/app/robots.txt.body");
+  const sitemapPath = join(nextRoot(), "server/app/sitemap.xml.body");
+
+  expect(existsSync(robotsPath)).toBe(true);
+  expect(existsSync(sitemapPath)).toBe(true);
+
+  const robotsBody = readFileSync(robotsPath, "utf8");
+  const sitemapBody = readFileSync(sitemapPath, "utf8");
+
+  expect(robotsBody).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
+  expect(sitemapBody).toContain(`<loc>${SITE_ORIGIN}/</loc>`);
+  for (const city of CITIES) {
+    expect(sitemapBody).toContain(`<loc>${SITE_ORIGIN}/ciudad/${city.slug}</loc>`);
+  }
 });
 
 test("the ciudad/[slug] trace manifest includes satellite-data.generated.json without tracing test files", () => {

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
+  BRAND_NAME,
   CITIES,
   CITY_OFFICIAL_REFERRAL_TEXT,
   CITY_REVALIDATE_SECONDS,
@@ -15,6 +16,7 @@ import {
   PREFECTURA_PRIMARY_SOURCE_LABEL,
   PREFECTURA_SOURCE,
   PREFECTURA_STALE_AFTER_HOURS,
+  SITE_ORIGIN,
   STALE_READING_AFTER_HOURS,
   STALE_WARNING_LEAD,
   STATUS_EVACUATION_TEXT,
@@ -24,7 +26,12 @@ import { CitySnapshotUnavailableError } from "../../../lib/errors";
 import { formatReferenceLevelsLine } from "../../../lib/reference-levels";
 import { rawObservation, rawSeries, requireCity } from "../../../test/builders";
 import inaObs18 from "../../../test/fixtures/ina-observaciones-18.json";
-import CityRoutePage, { dynamicParams, generateStaticParams, revalidate } from "./page";
+import CityRoutePage, {
+  dynamicParams,
+  generateMetadata,
+  generateStaticParams,
+  revalidate,
+} from "./page";
 
 const { notFoundMock } = vi.hoisted(() => ({
   notFoundMock: vi.fn(() => {
@@ -100,6 +107,35 @@ test("unknown slug calls notFound()", async () => {
   expect(notFoundMock).toHaveBeenCalledTimes(1);
 });
 
+test("generateMetadata returns per-city title, unofficial notice, canonical, and OpenGraph without fetching", async () => {
+  const fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
+  const city = requireCity("rosario");
+
+  const metadata = await generateMetadata({ params: Promise.resolve({ slug: city.slug }) });
+
+  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(metadata.title).toContain(city.name);
+  expect(metadata.title).toContain(city.river);
+  expect(metadata.title).toContain(BRAND_NAME);
+  expect(metadata.description).toContain("No es una alerta oficial");
+  expect(metadata.alternates?.canonical).toBe(`${SITE_ORIGIN}/ciudad/${city.slug}`);
+  expect(metadata.openGraph).toMatchObject({
+    url: `${SITE_ORIGIN}/ciudad/${city.slug}`,
+    siteName: BRAND_NAME,
+    locale: "es_AR",
+    type: "website",
+  });
+});
+
+test("generateMetadata returns empty object for unknown slug", async () => {
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ slug: "ciudad-inexistente" }),
+  });
+
+  expect(metadata).toEqual({});
+});
+
 test("propagates CitySnapshotUnavailableError during revalidate when both sources fail", async () => {
   stubGlobalFetch({ inaFail: true, prefecturaFail: true });
 
@@ -152,6 +188,11 @@ test("renders full server HTML for INA reading with height, (ART), source, trend
   expect(html).toContain('data-testid="prefectura-line"');
   expect(html).not.toContain(LOADING_TEXT);
   expect(html).not.toContain("maplibre-gl");
+  const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  expect(jsonLdMatch).not.toBeNull();
+  const jsonLd = JSON.parse(jsonLdMatch?.[1] ?? "");
+  expect(jsonLd["@context"]).toBe("https://schema.org");
+  expect(jsonLd["@graph"][1].variableMeasured.value).toBe(7.27);
 });
 
 test("renders (ART) in INA source line when observation includes a non-midnight hour", async () => {
