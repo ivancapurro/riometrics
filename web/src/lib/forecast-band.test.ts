@@ -1,14 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { forecastRun } from "../test/builders";
-import { buildChartTrend, trendChartLabel, trendDomainEnd } from "./forecast-band";
+import { buildChartTrend, trendDomainEnd } from "./forecast-band";
 
 const TODAY = "2026-11-03";
 const TWO_DAYS_BEFORE_TODAY = "2026-11-01";
 const DAY_BEFORE_TODAY = "2026-11-02";
 const LAST_POINT_DATE = "2026-11-10";
-const TREND_LABEL =
-  "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 30/10";
 const STATION = "Corrientes";
 const OUTLOOK_POINT = { lowerCm: 400, meanCm: 450, upperCm: 500 };
 
@@ -43,22 +41,6 @@ describe("buildChartTrend", () => {
     });
 
     expect(trend).toBeNull();
-  });
-
-  test("the trend label names the day the INA issued the forecast", () => {
-    const trend = buildChartTrend({
-      run: forecastRun({ issuedDate: "2026-10-30" }),
-      today: TODAY,
-      stationName: STATION,
-    });
-
-    expect(trend?.label).toBe(TREND_LABEL);
-  });
-});
-
-describe("trendChartLabel", () => {
-  test("reads Tendencia: INA (Inst. Nacional del Agua), estación <estación>, publicada el dd/mm", () => {
-    expect(trendChartLabel(STATION, "2026-10-30")).toBe(TREND_LABEL);
   });
 });
 

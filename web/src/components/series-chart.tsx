@@ -44,7 +44,6 @@ export type SeriesChartProps = {
   domainEnd: string;
   pastDay?: string | null;
   trend?: ChartTrend;
-  trendScaleNote?: string;
   pointLabel: (point: ChartDatum) => string;
   ariaLabel: string;
   idleValueText: string;
@@ -68,40 +67,12 @@ function MeasuredChart({ chart }: { chart: SeriesChartProps }) {
   const { ref, width } = useElementWidth();
   const plot = buildSeriesPlot({ ...chart, width });
   return (
-    <>
-      <div className="series-chart-plot">
-        <div className="series-chart-canvas" ref={ref}>
-          <ChartSvg plot={plot} chart={chart} />
-          <ChartKeyboard plot={plot} chart={chart} />
-        </div>
+    <div className="series-chart-plot">
+      <div className="series-chart-canvas" ref={ref}>
+        <ChartSvg plot={plot} chart={chart} />
+        <ChartKeyboard plot={plot} chart={chart} />
       </div>
-      <TrendNote trend={plot.trend} scaleNote={chart.trendScaleNote} />
-    </>
-  );
-}
-
-function TrendNote({ trend, scaleNote }: { trend: PlacedTrend | null; scaleNote?: string }) {
-  if (trend === null) {
-    return null;
-  }
-  return (
-    <>
-      <p className="series-trend-note" data-testid="series-trend-label">
-        {trend.label}
-      </p>
-      <ScaleNote text={scaleNote} />
-    </>
-  );
-}
-
-function ScaleNote({ text }: { text?: string }) {
-  if (text === undefined) {
-    return null;
-  }
-  return (
-    <p className="scale-note" data-testid="series-scale-note">
-      {text}
-    </p>
+    </div>
   );
 }
 
