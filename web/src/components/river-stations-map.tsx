@@ -5,8 +5,10 @@ import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import {
   STATIONS_MAP_FOOTER_TEXT,
   STATIONS_MAP_INA_LINK_URL,
+  STATIONS_MAP_NO_DATA_TEXT,
   STATIONS_MAP_TITLE,
   STATIONS_MAP_TREND_DOWN_LABEL,
+  STATIONS_MAP_TREND_NO_DATA_MARK,
   STATIONS_MAP_TREND_STEADY_LABEL,
   STATIONS_MAP_TREND_UP_LABEL,
 } from "../lib/constants";
@@ -66,6 +68,33 @@ function TrendIcon({ trend, label }: { trend: InaStationTrend; label?: string })
   );
 }
 
+function StationTrendIndicator({
+  trend,
+  label,
+}: {
+  trend: InaStationTrend | null | undefined;
+  label?: string;
+}) {
+  if (trend === undefined) {
+    return null;
+  }
+  if (trend === null) {
+    if (label === undefined) {
+      return (
+        <span className="stations-map-trend stations-map-trend-nodata" aria-hidden="true">
+          {STATIONS_MAP_TREND_NO_DATA_MARK}
+        </span>
+      );
+    }
+    return (
+      <span className="stations-map-trend stations-map-trend-nodata" role="img" aria-label={label}>
+        {STATIONS_MAP_TREND_NO_DATA_MARK}
+      </span>
+    );
+  }
+  return <TrendIcon trend={trend} label={label} />;
+}
+
 function StationsMapLegend() {
   return (
     <div className="stations-map-legend" data-testid="stations-map-legend">
@@ -75,6 +104,10 @@ function StationsMapLegend() {
           <span>{TREND_LABELS[trend]}</span>
         </span>
       ))}
+      <span className="stations-map-legend-item">
+        <StationTrendIndicator trend={null} />
+        <span>{STATIONS_MAP_NO_DATA_TEXT}</span>
+      </span>
     </div>
   );
 }
@@ -109,9 +142,16 @@ function StationList({
             <span className={`stations-map-dot stations-map-dot-${item.tone}`} aria-hidden="true" />
             <span className="stations-map-name">{item.name}</span>
             <span className="stations-map-height">{item.heightText}</span>
-            {item.trend !== null ? (
-              <TrendIcon trend={item.trend} label={TREND_LABELS[item.trend]} />
-            ) : null}
+            <StationTrendIndicator
+              trend={item.trend}
+              label={
+                item.trend === undefined
+                  ? undefined
+                  : item.trend === null
+                    ? STATIONS_MAP_NO_DATA_TEXT
+                    : TREND_LABELS[item.trend]
+              }
+            />
             {item.timeText !== null ? (
               <span className="stations-map-time">{item.timeText}</span>
             ) : null}

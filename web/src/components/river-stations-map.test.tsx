@@ -741,7 +741,7 @@ describe("RiverStationsMap", () => {
     );
   });
 
-  test("renders trend icons with accessible labels when present and omits them when null", async () => {
+  test("renders trend icons for up/down/steady, '--' with 'Sin dato' for null, and omits indicator when undefined", async () => {
     // Arrange
     const payload = buildTenStationsPayload();
     const trendsBySlug: Record<string, "up" | "down" | "steady" | null> = {
@@ -773,11 +773,18 @@ describe("RiverStationsMap", () => {
     expect(within(findCardBySlug("posadas")).getByRole("img", { name: "Sube" })).toBeTruthy();
     expect(within(findCardBySlug("ituzaingo")).getByRole("img", { name: "Baja" })).toBeTruthy();
     expect(within(findCardBySlug("itati")).getByRole("img", { name: "Estacionado" })).toBeTruthy();
-    expect(within(findCardBySlug("paso-de-la-patria")).queryByRole("img")).toBeNull();
-    expect(within(findCardBySlug("corrientes")).queryByRole("img")).toBeNull();
+
+    const pasoCard = findCardBySlug("paso-de-la-patria");
+    const pasoIndicator = within(pasoCard).getByRole("img", { name: "Sin dato" });
+    expect(pasoIndicator.textContent).toBe("--");
+    expect(pasoCard.querySelector("svg")).toBeNull();
+
+    const corrientesCard = findCardBySlug("corrientes");
+    expect(within(corrientesCard).queryByRole("img")).toBeNull();
+    expect(corrientesCard.textContent).not.toContain("--");
   });
 
-  test("renders a legend with Sube, Baja, and Estacionado labels in the stations map section", async () => {
+  test("renders a legend with Sube, Baja, Estacionado, and Sin dato items", async () => {
     // Arrange
     render(
       <RiverStationsMap
@@ -796,6 +803,8 @@ describe("RiverStationsMap", () => {
     expect(within(legend).getByText("Sube")).toBeTruthy();
     expect(within(legend).getByText("Baja")).toBeTruthy();
     expect(within(legend).getByText("Estacionado")).toBeTruthy();
+    expect(within(legend).getByText("Sin dato")).toBeTruthy();
+    expect(within(legend).getByText("--").getAttribute("aria-hidden")).toBe("true");
     expect(legend.querySelectorAll("svg")).toHaveLength(3);
   });
 });

@@ -1926,6 +1926,14 @@ a:focus-visible,
   color: var(--color-muted);
 }
 
+.stations-map-trend-nodata {
+  color: var(--color-frame);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
 .stations-map-time {
   color: var(--color-muted);
 }

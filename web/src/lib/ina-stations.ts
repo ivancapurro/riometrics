@@ -47,7 +47,7 @@ export type StationMapItem = {
   timeText: string | null;
   statusLabel: string;
   highlighted: boolean;
-  trend: InaStationTrend | null;
+  trend: InaStationTrend | null | undefined;
 };
 
 export function inaStationsApiUrl(origin: string = PREFECTURA_API_ORIGIN): string {
@@ -83,7 +83,10 @@ function isValidLatest(value: unknown): value is InaStationLatest | null {
   );
 }
 
-function normalizeTrend(value: unknown): InaStationTrend | null {
+function normalizeTrend(value: unknown): InaStationTrend | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
   if (value === "up" || value === "down" || value === "steady") {
     return value;
   }
@@ -153,6 +156,7 @@ function toStationMapItem(
   now: Date,
 ): StationMapItem {
   const highlighted = station.slug === currentCitySlug;
+  const trend = normalizeTrend(station.trend);
   if (station.latest === null) {
     return {
       slug: station.slug,
@@ -165,7 +169,7 @@ function toStationMapItem(
       timeText: null,
       statusLabel: STATIONS_MAP_NO_DATA_TEXT,
       highlighted,
-      trend: null,
+      trend,
     };
   }
   const observedAt = new Date(station.latest.observedAt);
@@ -182,7 +186,7 @@ function toStationMapItem(
     timeText: formatInaTimestamp(observedAt),
     statusLabel,
     highlighted,
-    trend: normalizeTrend(station.trend),
+    trend,
   };
 }
 

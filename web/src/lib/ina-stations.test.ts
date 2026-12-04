@@ -220,20 +220,30 @@ describe("buildStationMapItems", () => {
     expect(rosarioItems.map((i) => i.highlighted)).toEqual([false, false]);
   });
 
-  test("exposes trend on StationMapItem and defaults missing or nodata trend to null", () => {
+  test("exposes trend on StationMapItem and preserves undefined vs null including nodata stations", () => {
     // Arrange
     const stations: InaStationRecord[] = [
       stationRecordFactory({ slug: "posadas" }),
       { ...stationRecordFactory({ slug: "ituzaingo" }), trend: "up" },
       { ...stationRecordFactory({ slug: "itati" }), trend: "down" },
       { ...stationRecordFactory({ slug: "goya" }), trend: "steady" },
-      { ...stationRecordFactory({ slug: "pilcomayo", latest: null }), trend: "up" },
+      { ...stationRecordFactory({ slug: "formosa" }), trend: null },
+      stationRecordFactory({ slug: "pilcomayo", latest: null }),
+      { ...stationRecordFactory({ slug: "bella-vista", latest: null }), trend: null },
     ];
 
     // Act
     const items = buildStationMapItems({ stations, currentCitySlug: "rosario", now: NOW });
 
     // Assert
-    expect(items.map((i) => i.trend)).toEqual([null, "up", "down", "steady", null]);
+    expect(items.map((i) => i.trend)).toEqual([
+      undefined,
+      "up",
+      "down",
+      "steady",
+      null,
+      undefined,
+      null,
+    ]);
   });
 });

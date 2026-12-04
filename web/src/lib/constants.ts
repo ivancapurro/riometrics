@@ -41,6 +41,7 @@ export const STATIONS_MAP_UNAVAILABLE_TEXT = "Sin dato del INA para el mapa de e
 export const STATIONS_MAP_TREND_UP_LABEL = "Sube";
 export const STATIONS_MAP_TREND_DOWN_LABEL = "Baja";
 export const STATIONS_MAP_TREND_STEADY_LABEL = "Estacionado";
+export const STATIONS_MAP_TREND_NO_DATA_MARK = "--";
 export const STATIONS_MAP_FOOTER_TEXT =
   "Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.";
 export const STATIONS_MAP_INA_LINK_URL = `${INA_ORIGIN}/`;
