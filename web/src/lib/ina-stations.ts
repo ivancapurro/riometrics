@@ -16,6 +16,8 @@ export type InaStationLevels = {
   evacuationMeters: number;
 };
 
+export type InaStationTrend = "up" | "down" | "steady";
+
 export type InaStationLatest = {
   meters: number;
   observedAt: string;
@@ -29,6 +31,7 @@ export type InaStationRecord = {
   lat: number;
   levels: InaStationLevels | null;
   latest: InaStationLatest | null;
+  trend?: InaStationTrend | null;
 };
 
 export type StationTone = "below" | "alert" | "evacuation" | "stale" | "nodata" | "nolevels";
@@ -44,6 +47,7 @@ export type StationMapItem = {
   timeText: string | null;
   statusLabel: string;
   highlighted: boolean;
+  trend: InaStationTrend | null | undefined;
 };
 
 export function inaStationsApiUrl(origin: string = PREFECTURA_API_ORIGIN): string {
@@ -79,6 +83,16 @@ function isValidLatest(value: unknown): value is InaStationLatest | null {
   );
 }
 
+function normalizeTrend(value: unknown): InaStationTrend | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === "up" || value === "down" || value === "steady") {
+    return value;
+  }
+  return null;
+}
+
 function isValidStationRecord(value: unknown): value is InaStationRecord {
   if (!isRecord(value)) {
     return false;
@@ -94,6 +108,14 @@ function isValidStationRecord(value: unknown): value is InaStationRecord {
   );
 }
 
+function sanitizeStationTrend(station: InaStationRecord): InaStationRecord {
+  if (!("trend" in station) || station.trend === undefined || station.trend === null) {
+    return station;
+  }
+  const normalized = normalizeTrend(station.trend);
+  return normalized === station.trend ? station : { ...station, trend: normalized };
+}
+
 export function parseInaStationsPayload(payload: unknown): InaStationRecord[] | null {
   if (!isRecord(payload) || payload.source !== "INA" || !Array.isArray(payload.stations)) {
     return null;
@@ -101,7 +123,7 @@ export function parseInaStationsPayload(payload: unknown): InaStationRecord[] | 
   if (!payload.stations.every(isValidStationRecord)) {
     return null;
   }
-  return payload.stations;
+  return payload.stations.map(sanitizeStationTrend);
 }
 
 function resolveStationTone(
@@ -134,6 +156,7 @@ function toStationMapItem(
   now: Date,
 ): StationMapItem {
   const highlighted = station.slug === currentCitySlug;
+  const trend = normalizeTrend(station.trend);
   if (station.latest === null) {
     return {
       slug: station.slug,
@@ -146,6 +169,7 @@ function toStationMapItem(
       timeText: null,
       statusLabel: STATIONS_MAP_NO_DATA_TEXT,
       highlighted,
+      trend,
     };
   }
   const observedAt = new Date(station.latest.observedAt);
@@ -162,6 +186,7 @@ function toStationMapItem(
     timeText: formatInaTimestamp(observedAt),
     statusLabel,
     highlighted,
+    trend,
   };
 }
 

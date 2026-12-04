@@ -1916,6 +1916,24 @@ a:focus-visible,
   font-weight: 700;
 }
 
+.stations-map-trend {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--color-ink);
+}
+
+.stations-map-trend-steady {
+  color: var(--color-muted);
+}
+
+.stations-map-trend-nodata {
+  color: var(--color-frame);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
 .stations-map-time {
   color: var(--color-muted);
 }
@@ -1923,6 +1941,22 @@ a:focus-visible,
 .stations-map-status {
   flex-basis: 100%;
   color: var(--color-muted);
+}
+
+.stations-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--text-note);
+}
+
+.stations-map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
 }
 
 .stations-map-unavailable {

@@ -338,4 +338,35 @@ describe("GET /api/ina/stations handler", () => {
     expect(response.status).toBe(502);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
+
+  test("computes trend per station from multi-day observations and returns null when observations fail", async () => {
+    // Arrange
+    const multiDayObs = JSON.stringify([
+      { series_id: 14, timestart: "2026-11-27T11:00:00.000Z", valor: 2.0 },
+      { series_id: 14, timestart: "2026-11-28T11:00:00.000Z", valor: 2.25 },
+      { series_id: 15, timestart: "2026-11-27T11:00:00.000Z", valor: 2.0 },
+      { series_id: 15, timestart: "2026-11-28T11:00:00.000Z", valor: 1.85 },
+      { series_id: 17, timestart: "2026-11-27T11:00:00.000Z", valor: 6.8 },
+      { series_id: 17, timestart: "2026-11-28T11:00:00.000Z", valor: 6.8 },
+      { series_id: 18, timestart: "2026-11-28T11:00:00.000Z", valor: 4.12 },
+    ]);
+    const handler = createInaStationsHandler({
+      fetch: async (url) =>
+        buildJsonResponse(String(url).includes("estaciones") ? GEOJSON_FIXTURE : multiDayObs),
+      now: FIXED_NOW,
+      region: EXPECTED_REGION,
+    });
+
+    // Act
+    const response = await handler(buildInaStationsRequest());
+    const body = (await response.json()) as InaStationsResponse;
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(body.stations.find((s) => s.slug === "posadas")?.trend).toBe("up");
+    expect(body.stations.find((s) => s.slug === "ituzaingo")?.trend).toBe("down");
+    expect(body.stations.find((s) => s.slug === "itati")?.trend).toBe("steady");
+    expect(body.stations.find((s) => s.slug === "paso-de-la-patria")?.trend).toBeNull();
+    expect(body.stations.find((s) => s.slug === "corrientes")?.trend).toBeNull();
+  });
 });

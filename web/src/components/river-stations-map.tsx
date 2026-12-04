@@ -5,9 +5,18 @@ import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import {
   STATIONS_MAP_FOOTER_TEXT,
   STATIONS_MAP_INA_LINK_URL,
+  STATIONS_MAP_NO_DATA_TEXT,
   STATIONS_MAP_TITLE,
+  STATIONS_MAP_TREND_DOWN_LABEL,
+  STATIONS_MAP_TREND_NO_DATA_MARK,
+  STATIONS_MAP_TREND_STEADY_LABEL,
+  STATIONS_MAP_TREND_UP_LABEL,
 } from "../lib/constants";
-import { buildStationMapItems, type StationMapItem } from "../lib/ina-stations";
+import {
+  buildStationMapItems,
+  type InaStationTrend,
+  type StationMapItem,
+} from "../lib/ina-stations";
 import { type InaStationsLoadResult, runInaStationsLoad } from "../lib/load-ina-stations";
 import type { City, FetchLike } from "../lib/types";
 import type { mountStationsMap, StationsMapHandle } from "./stations-map-canvas";
@@ -23,6 +32,85 @@ export type RiverStationsMapProps = {
 type PanelState = { kind: "loading" } | InaStationsLoadResult;
 
 const defaultLoadCanvas = () => import("./stations-map-canvas");
+
+const TREND_ICON_PATHS: Record<InaStationTrend, string> = {
+  up: "M8 13V3M3.5 7.5 8 3l4.5 4.5",
+  down: "M8 3v10M3.5 8.5 8 13l4.5-4.5",
+  steady: "M3 8h10",
+};
+
+const TREND_LABELS: Record<InaStationTrend, string> = {
+  up: STATIONS_MAP_TREND_UP_LABEL,
+  down: STATIONS_MAP_TREND_DOWN_LABEL,
+  steady: STATIONS_MAP_TREND_STEADY_LABEL,
+};
+
+const TREND_ORDER: readonly InaStationTrend[] = ["up", "down", "steady"];
+
+function TrendIcon({ trend, label }: { trend: InaStationTrend; label?: string }) {
+  return (
+    <svg
+      className={`stations-map-trend stations-map-trend-${trend}`}
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      role={label === undefined ? undefined : "img"}
+      aria-label={label}
+      aria-hidden={label === undefined ? true : undefined}
+    >
+      <path d={TREND_ICON_PATHS[trend]} />
+    </svg>
+  );
+}
+
+function StationTrendIndicator({
+  trend,
+  label,
+}: {
+  trend: InaStationTrend | null | undefined;
+  label?: string;
+}) {
+  if (trend === undefined) {
+    return null;
+  }
+  if (trend === null) {
+    if (label === undefined) {
+      return (
+        <span className="stations-map-trend stations-map-trend-nodata" aria-hidden="true">
+          {STATIONS_MAP_TREND_NO_DATA_MARK}
+        </span>
+      );
+    }
+    return (
+      <span className="stations-map-trend stations-map-trend-nodata" role="img" aria-label={label}>
+        {STATIONS_MAP_TREND_NO_DATA_MARK}
+      </span>
+    );
+  }
+  return <TrendIcon trend={trend} label={label} />;
+}
+
+function StationsMapLegend() {
+  return (
+    <div className="stations-map-legend" data-testid="stations-map-legend">
+      {TREND_ORDER.map((trend) => (
+        <span key={trend} className="stations-map-legend-item">
+          <TrendIcon trend={trend} />
+          <span>{TREND_LABELS[trend]}</span>
+        </span>
+      ))}
+      <span className="stations-map-legend-item">
+        <StationTrendIndicator trend={null} />
+        <span>{STATIONS_MAP_NO_DATA_TEXT}</span>
+      </span>
+    </div>
+  );
+}
 
 function StationList({
   items,
@@ -54,6 +142,16 @@ function StationList({
             <span className={`stations-map-dot stations-map-dot-${item.tone}`} aria-hidden="true" />
             <span className="stations-map-name">{item.name}</span>
             <span className="stations-map-height">{item.heightText}</span>
+            <StationTrendIndicator
+              trend={item.trend}
+              label={
+                item.trend === undefined
+                  ? undefined
+                  : item.trend === null
+                    ? STATIONS_MAP_NO_DATA_TEXT
+                    : TREND_LABELS[item.trend]
+              }
+            />
             {item.timeText !== null ? (
               <span className="stations-map-time">{item.timeText}</span>
             ) : null}
@@ -213,6 +311,7 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
             />
           ) : null}
           <StationList items={items} currentCitySlug={props.city.slug} onSelect={setSelectedSlug} />
+          <StationsMapLegend />
         </>
       ) : null}
       <footer className="stations-map-footer">

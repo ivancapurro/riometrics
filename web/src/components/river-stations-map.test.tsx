@@ -740,6 +740,73 @@ describe("RiverStationsMap", () => {
       /flex-basis:\s*100%|width:\s*100%|flex:\s*\d+\s+\d+\s+100%|grid-column:\s*1\s*\/\s*-1/,
     );
   });
+
+  test("renders trend icons for up/down/steady, '--' with 'Sin dato' for null, and omits indicator when undefined", async () => {
+    // Arrange
+    const payload = buildTenStationsPayload();
+    const trendsBySlug: Record<string, "up" | "down" | "steady" | null> = {
+      posadas: "up",
+      ituzaingo: "down",
+      itati: "steady",
+      "paso-de-la-patria": null,
+    };
+    payload.stations = payload.stations.map((station) =>
+      station.slug in trendsBySlug ? { ...station, trend: trendsBySlug[station.slug] } : station,
+    );
+    const fetchWithTrends: FetchLike = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={fetchWithTrends}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+
+    // Act / Assert
+    expect(within(findCardBySlug("posadas")).getByRole("img", { name: "Sube" })).toBeTruthy();
+    expect(within(findCardBySlug("ituzaingo")).getByRole("img", { name: "Baja" })).toBeTruthy();
+    expect(within(findCardBySlug("itati")).getByRole("img", { name: "Estacionado" })).toBeTruthy();
+
+    const pasoCard = findCardBySlug("paso-de-la-patria");
+    const pasoIndicator = within(pasoCard).getByRole("img", { name: "Sin dato" });
+    expect(pasoIndicator.textContent).toBe("--");
+    expect(pasoCard.querySelector("svg")).toBeNull();
+
+    const corrientesCard = findCardBySlug("corrientes");
+    expect(within(corrientesCard).queryByRole("img")).toBeNull();
+    expect(corrientesCard.textContent).not.toContain("--");
+  });
+
+  test("renders a legend with Sube, Baja, Estacionado, and Sin dato items", async () => {
+    // Arrange
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+
+    // Act
+    const legend = screen.getByTestId("stations-map-legend");
+
+    // Assert
+    expect(within(legend).getByText("Sube")).toBeTruthy();
+    expect(within(legend).getByText("Baja")).toBeTruthy();
+    expect(within(legend).getByText("Estacionado")).toBeTruthy();
+    expect(within(legend).getByText("Sin dato")).toBeTruthy();
+    expect(within(legend).getByText("--").getAttribute("aria-hidden")).toBe("true");
+    expect(legend.querySelectorAll("svg")).toHaveLength(3);
+  });
 });
 
 function findCardBySlug(slug: string): HTMLElement {
