@@ -38,6 +38,9 @@ export const STATIONS_MAP_TITLE = "Cómo viene el río arriba";
 export const STATIONS_MAP_NO_DATA_TEXT = "Sin dato";
 export const STATIONS_MAP_STALE_TEXT = "Dato viejo";
 export const STATIONS_MAP_UNAVAILABLE_TEXT = "Sin dato del INA para el mapa de estaciones.";
+export const STATIONS_MAP_TREND_UP_LABEL = "Sube";
+export const STATIONS_MAP_TREND_DOWN_LABEL = "Baja";
+export const STATIONS_MAP_TREND_STEADY_LABEL = "Estacionado";
 export const STATIONS_MAP_FOOTER_TEXT =
   "Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.";
 export const STATIONS_MAP_INA_LINK_URL = `${INA_ORIGIN}/`;

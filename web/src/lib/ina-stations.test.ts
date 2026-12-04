@@ -67,6 +67,28 @@ describe("parseInaStationsPayload", () => {
     expect(parsed).toEqual([stationRecordFactory()]);
   });
 
+  test("accepts optional trend values and treats invalid trend values as null", () => {
+    // Arrange
+    const payload = {
+      source: "INA",
+      stations: [
+        stationRecordFactory({ slug: "posadas" }),
+        { ...stationRecordFactory({ slug: "ituzaingo" }), trend: "up" },
+        { ...stationRecordFactory({ slug: "itati" }), trend: "down" },
+        { ...stationRecordFactory({ slug: "goya" }), trend: "steady" },
+        { ...stationRecordFactory({ slug: "formosa" }), trend: null },
+        { ...stationRecordFactory({ slug: "pilcomayo" }), trend: "sideways" },
+      ],
+    };
+
+    // Act
+    const parsed = parseInaStationsPayload(payload);
+
+    // Assert
+    expect(parsed).not.toBeNull();
+    expect(parsed?.map((s) => s.trend)).toEqual([undefined, "up", "down", "steady", null, null]);
+  });
+
   test("rejects malformed payloads or invalid station fields", () => {
     // Arrange
     const invalidPayloads: unknown[] = [
@@ -196,5 +218,22 @@ describe("buildStationMapItems", () => {
     // Assert
     expect(corrientesItems.map((i) => i.highlighted)).toEqual([false, true]);
     expect(rosarioItems.map((i) => i.highlighted)).toEqual([false, false]);
+  });
+
+  test("exposes trend on StationMapItem and defaults missing or nodata trend to null", () => {
+    // Arrange
+    const stations: InaStationRecord[] = [
+      stationRecordFactory({ slug: "posadas" }),
+      { ...stationRecordFactory({ slug: "ituzaingo" }), trend: "up" },
+      { ...stationRecordFactory({ slug: "itati" }), trend: "down" },
+      { ...stationRecordFactory({ slug: "goya" }), trend: "steady" },
+      { ...stationRecordFactory({ slug: "pilcomayo", latest: null }), trend: "up" },
+    ];
+
+    // Act
+    const items = buildStationMapItems({ stations, currentCitySlug: "rosario", now: NOW });
+
+    // Assert
+    expect(items.map((i) => i.trend)).toEqual([null, "up", "down", "steady", null]);
   });
 });

@@ -740,6 +740,64 @@ describe("RiverStationsMap", () => {
       /flex-basis:\s*100%|width:\s*100%|flex:\s*\d+\s+\d+\s+100%|grid-column:\s*1\s*\/\s*-1/,
     );
   });
+
+  test("renders trend icons with accessible labels when present and omits them when null", async () => {
+    // Arrange
+    const payload = buildTenStationsPayload();
+    const trendsBySlug: Record<string, "up" | "down" | "steady" | null> = {
+      posadas: "up",
+      ituzaingo: "down",
+      itati: "steady",
+      "paso-de-la-patria": null,
+    };
+    payload.stations = payload.stations.map((station) =>
+      station.slug in trendsBySlug ? { ...station, trend: trendsBySlug[station.slug] } : station,
+    );
+    const fetchWithTrends: FetchLike = async () =>
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={fetchWithTrends}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+
+    // Act / Assert
+    expect(within(findCardBySlug("posadas")).getByRole("img", { name: "Sube" })).toBeTruthy();
+    expect(within(findCardBySlug("ituzaingo")).getByRole("img", { name: "Baja" })).toBeTruthy();
+    expect(within(findCardBySlug("itati")).getByRole("img", { name: "Estacionado" })).toBeTruthy();
+    expect(within(findCardBySlug("paso-de-la-patria")).queryByRole("img")).toBeNull();
+    expect(within(findCardBySlug("corrientes")).queryByRole("img")).toBeNull();
+  });
+
+  test("renders a legend with Sube, Baja, and Estacionado labels in the stations map section", async () => {
+    // Arrange
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findAllByTestId("station-map-item");
+
+    // Act
+    const legend = screen.getByTestId("stations-map-legend");
+
+    // Assert
+    expect(within(legend).getByText("Sube")).toBeTruthy();
+    expect(within(legend).getByText("Baja")).toBeTruthy();
+    expect(within(legend).getByText("Estacionado")).toBeTruthy();
+    expect(legend.querySelectorAll("svg")).toHaveLength(3);
+  });
 });
 
 function findCardBySlug(slug: string): HTMLElement {

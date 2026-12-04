@@ -1,4 +1,5 @@
-import { LEVEL_MAX_METERS, LEVEL_MIN_METERS } from "./ina/constants.js";
+import { artCalendarDate } from "./ina/art-time.js";
+import { CENTIMETERS_PER_METER, LEVEL_MAX_METERS, LEVEL_MIN_METERS } from "./ina/constants.js";
 import { toUtcIso } from "./ina/utc-instant.js";
 import {
   INA_STATION_ALLOWLIST,
@@ -10,7 +11,13 @@ import type {
   InaStationLatest,
   InaStationLevels,
   InaStationsResponse,
+  InaStationTrend,
 } from "./ina-stations-types.js";
+
+export type InaStationObservationSummary = {
+  latest: InaStationLatest;
+  trend: InaStationTrend | null;
+};
 
 export type ParsedStationGeo = {
   id: number;
@@ -149,32 +156,124 @@ function parseObservationRow(
   return { seriesId, latest: { meters: valor, observedAt } };
 }
 
-export function parseInaObservations(text: string, now: Date): Map<number, InaStationLatest> {
-  const payload = parseJsonPayload(text, "observations");
-  if (!Array.isArray(payload)) {
-    throw new InaPayloadError("Observations payload is not an array");
+function pickLatestObservation(
+  current: InaStationLatest | undefined,
+  candidate: InaStationLatest,
+): InaStationLatest {
+  if (current === undefined || Date.parse(candidate.observedAt) > Date.parse(current.observedAt)) {
+    return candidate;
   }
-  const nowMs = now.getTime();
-  const latestById = new Map<number, InaStationLatest>();
+  return current;
+}
+
+function collectLatestByDay(
+  payload: readonly unknown[],
+  nowMs: number,
+): Map<number, Map<string, InaStationLatest>> {
+  const bySeries = new Map<number, Map<string, InaStationLatest>>();
   for (const row of payload) {
     const parsed = parseObservationRow(row, nowMs);
     if (parsed === null) {
       continue;
     }
-    const existing = latestById.get(parsed.seriesId);
-    if (
-      existing === undefined ||
-      Date.parse(parsed.latest.observedAt) > Date.parse(existing.observedAt)
-    ) {
-      latestById.set(parsed.seriesId, parsed.latest);
+    const day = artCalendarDate(new Date(parsed.latest.observedAt));
+    let byDay = bySeries.get(parsed.seriesId);
+    if (byDay === undefined) {
+      byDay = new Map<string, InaStationLatest>();
+      bySeries.set(parsed.seriesId, byDay);
     }
+    byDay.set(day, pickLatestObservation(byDay.get(day), parsed.latest));
+  }
+  return bySeries;
+}
+
+function newestDay(days: Iterable<string>, beforeDay?: string): string | null {
+  let newest: string | null = null;
+  for (const day of days) {
+    if (beforeDay !== undefined && day >= beforeDay) {
+      continue;
+    }
+    if (newest === null || day > newest) {
+      newest = day;
+    }
+  }
+  return newest;
+}
+
+function trendFromDeltaCm(deltaCm: number): InaStationTrend {
+  if (deltaCm > 0) {
+    return "up";
+  }
+  if (deltaCm < 0) {
+    return "down";
+  }
+  return "steady";
+}
+
+function summarizeDailyObservations(
+  byDay: ReadonlyMap<string, InaStationLatest>,
+): InaStationObservationSummary | null {
+  const latestDay = newestDay(byDay.keys());
+  if (latestDay === null) {
+    return null;
+  }
+  const latest = byDay.get(latestDay);
+  if (latest === undefined) {
+    return null;
+  }
+  const previousDay = newestDay(byDay.keys(), latestDay);
+  const previous = previousDay === null ? undefined : byDay.get(previousDay);
+  if (previous === undefined) {
+    return { latest, trend: null };
+  }
+  const latestCm = Math.round(latest.meters * CENTIMETERS_PER_METER);
+  const previousCm = Math.round(previous.meters * CENTIMETERS_PER_METER);
+  return { latest, trend: trendFromDeltaCm(latestCm - previousCm) };
+}
+
+export function parseInaObservationsWithTrend(
+  text: string,
+  now: Date,
+): Map<number, InaStationObservationSummary> {
+  const payload = parseJsonPayload(text, "observations");
+  if (!Array.isArray(payload)) {
+    throw new InaPayloadError("Observations payload is not an array");
+  }
+  const bySeries = collectLatestByDay(payload, now.getTime());
+  const summaries = new Map<number, InaStationObservationSummary>();
+  for (const [seriesId, byDay] of bySeries) {
+    const summary = summarizeDailyObservations(byDay);
+    if (summary !== null) {
+      summaries.set(seriesId, summary);
+    }
+  }
+  return summaries;
+}
+
+export function parseInaObservations(text: string, now: Date): Map<number, InaStationLatest> {
+  const summaries = parseInaObservationsWithTrend(text, now);
+  const latestById = new Map<number, InaStationLatest>();
+  for (const [seriesId, summary] of summaries) {
+    latestById.set(seriesId, summary.latest);
   }
   return latestById;
 }
 
+function resolveStationObservation(
+  entry: InaStationObservationSummary | InaStationLatest | undefined,
+): { latest: InaStationLatest | null; trend: InaStationTrend | null } {
+  if (entry === undefined) {
+    return { latest: null, trend: null };
+  }
+  if ("latest" in entry) {
+    return entry;
+  }
+  return { latest: entry, trend: null };
+}
+
 export function assembleInaStationsResponse(
   geoById: ReadonlyMap<number, ParsedStationGeo>,
-  latestById: ReadonlyMap<number, InaStationLatest> | null,
+  observationsById: ReadonlyMap<number, InaStationObservationSummary | InaStationLatest> | null,
 ): InaStationsResponse {
   const stations: InaStationItem[] = [];
   for (const spec of INA_STATION_ALLOWLIST) {
@@ -182,6 +281,7 @@ export function assembleInaStationsResponse(
     if (geo === undefined) {
       continue;
     }
+    const { latest, trend } = resolveStationObservation(observationsById?.get(spec.id));
     stations.push({
       slug: spec.slug,
       name: spec.name,
@@ -189,7 +289,8 @@ export function assembleInaStationsResponse(
       lon: geo.lon,
       lat: geo.lat,
       levels: geo.levels,
-      latest: latestById?.get(spec.id) ?? null,
+      latest,
+      trend,
     });
   }
   return { source: INA_STATIONS_SOURCE, stations };

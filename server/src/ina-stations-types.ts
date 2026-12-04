@@ -14,6 +14,8 @@ export type InaStationLevels = {
   evacuationMeters: number;
 };
 
+export type InaStationTrend = "up" | "down" | "steady";
+
 export type InaStationLatest = {
   meters: number;
   observedAt: string;
@@ -27,6 +29,7 @@ export type InaStationItem = {
   lat: number;
   levels: InaStationLevels | null;
   latest: InaStationLatest | null;
+  trend: InaStationTrend | null;
 };
 
 export type InaStationsResponse = {
