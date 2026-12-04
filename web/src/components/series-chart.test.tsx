@@ -15,12 +15,8 @@ import { SeriesChart, type SeriesChartProps } from "./series-chart";
 
 const EVACUATION_HEIGHT_CM = 700;
 
-const TREND_LABEL =
-  "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 22/10";
-const SCALE_NOTE = "Ojo: la tendencia es de la escala de Corrientes, no de Paso de la Patria.";
 const TREND: ChartTrend = {
   todayDate: "2026-10-22",
-  label: TREND_LABEL,
   points: [
     { date: "2026-10-22", lowerCm: 400, meanCm: 430, upperCm: 460 },
     { date: "2026-10-25", lowerCm: 380, meanCm: 420, upperCm: 470 },
@@ -143,28 +139,14 @@ test("the alert and evacuation zones are painted on the scale and a grid line ru
   expect(container.querySelectorAll(".series-grid-line").length).toBeGreaterThan(0);
 });
 
-test("a trend draws a band with a dashed line apart from the history line", () => {
+test("a trend draws a band with a dashed line apart from the history line without prose notes", () => {
   render(<SeriesChart {...chartProps(GAP_POINTS, TREND)} />);
 
-  expect(screen.getByTestId("series-trend-label").textContent).toBe(TREND_LABEL);
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+  expect(screen.queryByTestId("series-scale-note")).toBeNull();
   expect(screen.getByTestId("series-trend-band").getAttribute("class")).toBe("series-trend-band");
   expect(screen.getByTestId("series-trend-line").getAttribute("class")).toBe("series-trend-line");
   expect(screen.getAllByTestId("series-segment")[0]?.getAttribute("class")).toBe("series-line");
-});
-
-test("a scale note is shown under the trend label, and only with a trend", () => {
-  const { unmount } = render(
-    <SeriesChart {...chartProps(GAP_POINTS, TREND)} trendScaleNote={SCALE_NOTE} />,
-  );
-
-  expect(screen.getByTestId("series-scale-note").textContent).toBe(SCALE_NOTE);
-  expect(screen.getByTestId("series-trend-label").nextElementSibling).toBe(
-    screen.getByTestId("series-scale-note"),
-  );
-  unmount();
-
-  render(<SeriesChart {...chartProps(GAP_POINTS)} trendScaleNote={SCALE_NOTE} />);
-  expect(screen.queryByTestId("series-scale-note")).toBeNull();
 });
 
 test("the today line and its label are drawn only when a trend is shown", () => {

@@ -28,22 +28,12 @@ const now = () => NOW;
 const EVACUATION_HEIGHT_CM = 700;
 
 const SUMMARY_30 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 4,00\u00A0m el 22/09.";
-const TREND_SUMMARY_DEFAULT =
-  "Tendencia del INA: 03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m); 10/11: entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m).";
 const SUMMARY_90 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 2,00\u00A0m el 21/09.";
 const SUMMARY_365 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 1,50\u00A0m el 01/07.";
 const SUMMARY_WEEK_30 =
   "En este período: máximo 7,00\u00A0m el 18/10; mínimo 3,00\u00A0m el 14/10.";
 const SUMMARY_WEEK_7 = "En este período: máximo 7,00\u00A0m el 18/10; mínimo 4,20\u00A0m el 17/10.";
 const PERIOD_BUTTON_DAYS = [7, 30, 90, 365] as const;
-
-const CORRIENTES_BODY = rawSeries([
-  rawObservation({
-    timestart: "2026-10-22T09:00:00.000Z",
-    valorText: "5.10",
-    seriesId: requireCity("corrientes").seriesId,
-  }),
-]);
 
 const PERIOD_BODY = seriesBody([
   { date: "2026-07-01", meters: "1.50" },
@@ -91,9 +81,8 @@ test("a forecast from today on draws the trend band, its label, and today's line
   );
   await screen.findByTestId("history-summary");
 
-  expect(screen.getByTestId("series-trend-label").textContent).toBe(
-    "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 30/10",
-  );
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+  expect(screen.queryByTestId("series-scale-note")).toBeNull();
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
 });
@@ -114,56 +103,6 @@ test("passing a past day marks that date on the chart while keeping Hoy on today
 
   expect(screen.queryByTestId("series-past-day-label")).toBeNull();
   expect(screen.getByTestId("series-today-label").textContent).toBe("Hoy");
-});
-
-test("Paso's trend says it is Corrientes's scale, right under the trend label", async () => {
-  render(
-    <RiverHistory
-      city={cityFactory()}
-      fetch={okFetch(PERIOD_BODY)}
-      now={now}
-      forecast={forecastRun()}
-    />,
-  );
-  await screen.findByTestId("history-summary");
-
-  expect(screen.getByTestId("series-scale-note").textContent).toContain(
-    "la tendencia es de la escala de Corrientes, no de Paso de la Patria.",
-  );
-  expect(screen.getByTestId("series-trend-label").nextElementSibling).toBe(
-    screen.getByTestId("series-scale-note"),
-  );
-});
-
-test("Corrientes's own trend has no scale note", async () => {
-  render(
-    <RiverHistory
-      city={requireCity("corrientes")}
-      fetch={okFetch(CORRIENTES_BODY)}
-      now={now}
-      forecast={forecastRun()}
-    />,
-  );
-  await screen.findByTestId("history-summary");
-
-  expect(screen.getByTestId("series-trend-label").textContent).toContain("estación Corrientes");
-  expect(screen.queryByTestId("series-scale-note")).toBeNull();
-});
-
-test("hiding the trend hides its scale note too", async () => {
-  render(
-    <RiverHistory
-      city={cityFactory()}
-      fetch={okFetch(PERIOD_BODY)}
-      now={now}
-      forecast={forecastRun()}
-    />,
-  );
-  await screen.findByTestId("history-summary");
-
-  fireEvent.click(screen.getByTestId("trend-toggle"));
-
-  expect(screen.queryByTestId("series-scale-note")).toBeNull();
 });
 
 test("a city the INA gives no trend draws no band, even when a forecast run is passed", async () => {
@@ -249,7 +188,7 @@ test("without a forecast the chart is the same as before the trend", async () =>
   expect(screen.queryByTestId("series-trend-label")).toBeNull();
 });
 
-test("visible trend appends the projected summary to history-summary and idleValueText", async () => {
+test("visible trend keeps only the past-period summary in history-summary and idleValueText", async () => {
   render(
     <RiverHistory
       city={cityFactory()}
@@ -259,13 +198,12 @@ test("visible trend appends the projected summary to history-summary and idleVal
     />,
   );
   const summary = await screen.findByTestId("history-summary");
-  const expected = `${SUMMARY_30} ${TREND_SUMMARY_DEFAULT}`;
 
-  expect(summary.textContent).toBe(expected);
-  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(expected);
+  expect(summary.textContent).toBe(SUMMARY_30);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(SUMMARY_30);
 });
 
-test("hiding the trend with trend-toggle removes the projected summary", async () => {
+test("toggling trend visibility keeps the past-period summary unchanged", async () => {
   render(
     <RiverHistory
       city={cityFactory()}
@@ -283,7 +221,7 @@ test("hiding the trend with trend-toggle removes the projected summary", async (
 
   fireEvent.click(screen.getByTestId("trend-toggle"));
 
-  expect(summary.textContent).toBe(`${SUMMARY_30} ${TREND_SUMMARY_DEFAULT}`);
+  expect(summary.textContent).toBe(SUMMARY_30);
 });
 
 test("without a forecast only the past-period summary is shown", async () => {

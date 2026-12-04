@@ -138,7 +138,6 @@ export const FORECAST_NOT_PUBLISHED_TEXT = "El INA no publica una tendencia para
 export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
 export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
-export const TREND_NOTE_LEAD = "Tendencia: INA (Inst. Nacional del Agua), estación";
 export const TREND_SHOW_TEXT = "Mostrar tendencia";
 export const TREND_HIDE_TEXT = "Ocultar tendencia";
 

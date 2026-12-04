@@ -418,8 +418,6 @@ function plotInput(overrides: Partial<SeriesPlotInput> = {}): SeriesPlotInput {
   };
 }
 
-const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
-
 function trendDay(date: string): ChartBandPoint {
   return { date, lowerCm: 400, meanCm: 450, upperCm: 500 };
 }
@@ -432,7 +430,7 @@ function trendInput(days: readonly ChartBandPoint[]): SeriesPlotInput {
       { date: "2026-10-22", value: 410 },
     ],
     domainEnd: last?.date ?? "2026-10-22",
-    trend: { todayDate: "2026-10-22", points: days, label: TREND_LABEL },
+    trend: { todayDate: "2026-10-22", points: days },
   });
 }
 
