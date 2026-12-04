@@ -18,6 +18,164 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "paso-de-la-patria"
+        }
+      ],
+      "destination": "/ciudad/paso-de-la-patria",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "corrientes"
+        }
+      ],
+      "destination": "/ciudad/corrientes",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "barranqueras"
+        }
+      ],
+      "destination": "/ciudad/barranqueras",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "goya"
+        }
+      ],
+      "destination": "/ciudad/goya",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "parana"
+        }
+      ],
+      "destination": "/ciudad/parana",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "santa-fe"
+        }
+      ],
+      "destination": "/ciudad/santa-fe",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "rosario"
+        }
+      ],
+      "destination": "/ciudad/rosario",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "formosa"
+        }
+      ],
+      "destination": "/ciudad/formosa",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "santo-tome"
+        }
+      ],
+      "destination": "/ciudad/santo-tome",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "paso-de-los-libres"
+        }
+      ],
+      "destination": "/ciudad/paso-de-los-libres",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "concordia"
+        }
+      ],
+      "destination": "/ciudad/concordia",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "concepcion-del-uruguay"
+        }
+      ],
+      "destination": "/ciudad/concepcion-del-uruguay",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ciudad",
+          "value": "gualeguaychu"
+        }
+      ],
+      "destination": "/ciudad/gualeguaychu",
+      "permanent": true
+    }
+  ],
   "git": {
     "deploymentEnabled": false
   }
