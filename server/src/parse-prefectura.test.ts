@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import {
+  PREFECTURA_MONTH_MAP,
   PREFECTURA_STATION_ALLOWLIST,
   PREFECTURA_STATIONS_MAX_ROWS,
   SOURCE_ATTRIBUTION,
@@ -142,6 +143,53 @@ describe("parsePrefecturaHtml", () => {
 
       // Act & Assert
       expect(() => parsePrefecturaHtml(html)).toThrow(PrefecturaParseError);
+    }
+  });
+
+  test("rejects lowercase and mixed-case month tokens while accepting uppercase English and Spanish tokens", () => {
+    // Arrange
+    const rejected = [
+      "01/dec/26 - 1200",
+      "15/jan/26 - 1000",
+      "01/Dec/26 - 1200",
+      "15/Jan/26 - 1000",
+      "01/dEc/26 - 1200",
+    ];
+    const accepted = [
+      { dateTime: "01/DEC/26 - 1200", expected: "2026-12-01T12:00:00-03:00" },
+      { dateTime: "15/JAN/26 - 1000", expected: "2026-01-15T10:00:00-03:00" },
+      { dateTime: "01/DIC/26 - 1200", expected: "2026-12-01T12:00:00-03:00" },
+      { dateTime: "15/ENE/26 - 1000", expected: "2026-01-15T10:00:00-03:00" },
+    ];
+
+    for (const dateTime of rejected) {
+      const html = buildHtmlDocument(buildPasoRowHtml({ dateTime }));
+
+      // Act & Assert
+      expect(() => parsePrefecturaHtml(html)).toThrow(PrefecturaParseError);
+    }
+
+    for (const { dateTime, expected } of accepted) {
+      const html = buildHtmlDocument(buildPasoRowHtml({ dateTime }));
+
+      // Act
+      const result = parsePrefecturaHtml(html);
+
+      // Assert
+      expect(result.observed_at_art).toBe(expected);
+    }
+  });
+});
+
+describe("PREFECTURA_MONTH_MAP policy", () => {
+  test("every key is a 3-letter uppercase token", () => {
+    // Arrange
+    const keys = Object.keys(PREFECTURA_MONTH_MAP);
+
+    // Act & Assert
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(key).toMatch(/^[A-Z]{3}$/);
     }
   });
 });

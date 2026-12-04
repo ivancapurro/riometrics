@@ -15,7 +15,10 @@
     "lineWidth": 100
   },
   "linter": {
-    "enabled": true
+    "enabled": true,
+    "domains": {
+      "types": "recommended"
+    }
   },
   "javascript": {
     "formatter": {

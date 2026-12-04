@@ -27,7 +27,7 @@ P-5.1 (cuántos picos) lo recomienda PO en 10. No hay OK de Ivan en el issue.
 
 ## Criterios de #91 (cerrado, PR #93)
 
-Pedido de Ivan el 17/11/2026 (America/Buenos_Aires): al elegir un día pasado tiene que notarse de un vistazo en la card grande y en el gráfico, y tiene que ser fácil volver a hoy. Sin cambiar datos, APIs ni lo ya mergeado en #82. El diseño sigue Modern Web Guidance y la skill `frontend-design`. #84 queda aparte.
+Pedido de Ivan el 17/11/2026 (America/Buenos_Aires): al elegir un día pasado tiene que notarse de un vistazo en la card grande y en el gráfico, y tiene que ser fácil volver a hoy. Sin cambiar datos, APIs ni lo ya mergeado en #82. #84 queda aparte.
 
 ## Criterios de #84 (todavía abiertos)
 
