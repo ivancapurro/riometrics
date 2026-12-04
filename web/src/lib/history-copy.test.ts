@@ -16,6 +16,7 @@ import {
   formatHistoryPoint,
   formatHistorySource,
   formatHistorySummary,
+  formatTrendSummary,
   historyLevelMarks,
 } from "./history-copy";
 
@@ -98,5 +99,48 @@ describe("history copy", () => {
 
   test("the loading sentence is Cargando el historial del INA.", () => {
     expect(HISTORY_LOADING_TEXT).toBe("Cargando el historial del INA.");
+  });
+
+  test("the trend summary formats projected points and excludes the anchor before today", () => {
+    expect(
+      formatTrendSummary({
+        todayDate: "2026-10-22",
+        label: "Tendencia: INA, estación Corrientes, publicada el 30/10",
+        points: [
+          { date: "2026-10-20", lowerCm: 480, meanCm: 500, upperCm: 520 },
+          { date: "2026-11-03", lowerCm: 640, meanCm: 684, upperCm: 730 },
+          { date: "2026-11-10", lowerCm: 510, meanCm: 557, upperCm: 600 },
+        ],
+      }),
+    ).toBe(
+      "Tendencia del INA: 03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m); 10/11: entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m).",
+    );
+  });
+
+  test("the trend summary includes a projected point on todayDate", () => {
+    expect(
+      formatTrendSummary({
+        todayDate: "2026-10-22",
+        label: "Tendencia: INA, estación Corrientes, publicada el 22/10",
+        points: [{ date: "2026-10-22", lowerCm: 500, meanCm: 520, upperCm: 540 }],
+      }),
+    ).toBe("Tendencia del INA: 22/10: entre 5,00\u00A0m y 5,40\u00A0m (valor medio 5,20\u00A0m).");
+  });
+
+  test("the trend summary returns null when there are no points on or after todayDate", () => {
+    expect(
+      formatTrendSummary({
+        todayDate: "2026-10-22",
+        label: "Tendencia: INA, estación Corrientes, publicada el 20/10",
+        points: [{ date: "2026-10-20", lowerCm: 480, meanCm: 500, upperCm: 520 }],
+      }),
+    ).toBeNull();
+    expect(
+      formatTrendSummary({
+        todayDate: "2026-10-22",
+        label: "Tendencia: INA, estación Corrientes, publicada el 20/10",
+        points: [],
+      }),
+    ).toBeNull();
   });
 });

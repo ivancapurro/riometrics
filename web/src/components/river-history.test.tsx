@@ -28,6 +28,8 @@ const now = () => NOW;
 const EVACUATION_HEIGHT_CM = 700;
 
 const SUMMARY_30 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 4,00\u00A0m el 22/09.";
+const TREND_SUMMARY_DEFAULT =
+  "Tendencia del INA: 03/11: entre 6,40\u00A0m y 7,30\u00A0m (valor medio 6,84\u00A0m); 10/11: entre 5,10\u00A0m y 6,00\u00A0m (valor medio 5,57\u00A0m).";
 const SUMMARY_90 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 2,00\u00A0m el 21/09.";
 const SUMMARY_365 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 1,50\u00A0m el 01/07.";
 const SUMMARY_WEEK_30 =
@@ -245,6 +247,53 @@ test("without a forecast the chart is the same as before the trend", async () =>
 
   expect(screen.queryByTestId("series-trend-band")).toBeNull();
   expect(screen.queryByTestId("series-trend-label")).toBeNull();
+});
+
+test("visible trend appends the projected summary to history-summary and idleValueText", async () => {
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  const summary = await screen.findByTestId("history-summary");
+  const expected = `${SUMMARY_30} ${TREND_SUMMARY_DEFAULT}`;
+
+  expect(summary.textContent).toBe(expected);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(expected);
+});
+
+test("hiding the trend with trend-toggle removes the projected summary", async () => {
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  const summary = await screen.findByTestId("history-summary");
+
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(summary.textContent).toBe(SUMMARY_30);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(SUMMARY_30);
+
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(summary.textContent).toBe(`${SUMMARY_30} ${TREND_SUMMARY_DEFAULT}`);
+});
+
+test("without a forecast only the past-period summary is shown", async () => {
+  render(
+    <RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />,
+  );
+  const summary = await screen.findByTestId("history-summary");
+
+  expect(summary.textContent).toBe(SUMMARY_30);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(SUMMARY_30);
 });
 
 test("the period buttons run 7, 30, 90, and 365 días, and the chart opens on 30", async () => {

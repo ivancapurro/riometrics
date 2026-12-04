@@ -79,7 +79,7 @@ function staleWarning(issuedDate: string, today: string): string | null {
   return `${FORECAST_STALE_LEAD} ${formatDayMonth(issuedDate)}.`;
 }
 
-function pointLine(point: ForecastPoint): string {
+export function pointLine(point: ForecastPoint): string {
   const lower = formatHeightMeters(point.lowerCm);
   const upper = formatHeightMeters(point.upperCm);
   const mean = formatHeightMeters(point.meanCm);
