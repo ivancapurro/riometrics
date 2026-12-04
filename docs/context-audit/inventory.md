@@ -2,9 +2,9 @@
 
 - **Fecha:** 2026-12-04
 - **Worktree / rama:** `chore/context-audit-inventory` (`f29f5c833520b3bad9134240ca6dcf4ebdc95ef0`)
-- **Alcance:** Solo Fase 1 (inventario y clasificación). No se borró, movió, acortó ni convirtió ningún archivo existente.
-- **Nota de alcance en `.cursor/`:** Solo existen `.cursor/skills/frontend-design/SKILL.md` y `.cursor/skills/frontend-design/LICENSE.txt`. No existe `.cursor/rules` en `main`.
-- **Nota de alcance en `.agents/skills/`:** Todos los archivos pertenecen al paquete de terceros `modern-web-guidance` (210 archivos).
+- **Alcance:** Solo Fase 1 (inventario y clasificación). No se borró, movió, acortó ni convirtió ningún archivo existente. La Fase 2 (al final) sí podó el árbol; los totales de este documento corresponden a la medición de Fase 1 previa a la poda.
+- **Nota de alcance en `.cursor/`:** Solo existen `.cursor/skills/frontend-design/SKILL.md` y `.cursor/skills/frontend-design/LICENSE.txt`. No existe `.cursor/rules` en `main`. (retirado en la Fase 2)
+- **Nota de alcance en `.agents/skills/`:** Todos los archivos pertenecen al paquete de terceros `modern-web-guidance` (210 archivos). (retirado en la Fase 2)
 
 ## Método de clasificación y conteo de bytes
 
@@ -2174,3 +2174,55 @@ Selección de 5 issues reales del repositorio (`ivancapurro/riometrics`) pequeñ
 5. **#84 — `Post-MVP: on a past day the mobile nav still says «Hoy contra otros años»`** (`OPEN`)
    - **Por qué tiene tests objetivos:** El label de navegación móvil y el título `h2` comparten la regla de día pasado (`El DD/MM contra otros años` vs `Hoy contra otros años`), verificable con React Testing Library sobre `MobileNav` y `year-comparison-copy.ts` al cambiar día o ciudad.
    - **Archivos que tocaría una evaluación:** `web/src/components/mobile-nav.tsx`, `web/src/lib/year-comparison-copy.ts`, `web/src/components/river-comparison.test.tsx` (y/o nuevo test de `mobile-nav`).
+
+## Fase 2: poda
+
+- **Base:** rama `chore/context-audit-inventory` con `origin/main` mergeado (merge, sin rebase).
+- **Medición total** (mismo método del inventario: `AGENTS.md`, `CLAUDE.md`, `.cursor`, `.agents`, `docs/*.md` sin `docs/context-audit`, `specs`): antes **302 archivos, 2.152.249 B** (sin cambios respecto a Fase 1); después **90 archivos, 145.367 B** (**-93,2 %**).
+- **Contexto cargado por defecto** (`AGENTS.md` + `CLAUDE.md` + skills + reglas): antes **215 archivos, 2.012.971 B**; después **2 archivos, 1.993 B** (`AGENTS.md` 1.982 B, `CLAUDE.md` 11 B).
+
+### Quitado
+
+- `.agents/skills/modern-web-guidance` (210 archivos, 1.981.989 B).
+- `.cursor/skills/frontend-design` (2 archivos, 19.564 B), symlink `.opencode/skills/frontend-design` y `skills-lock.json` (solo bloqueaba `modern-web-guidance`).
+- **Referencias:** solo estaban en `AGENTS.md` y `skills-lock.json`; `specs/008-comparacion-y-dia/spec.md` menciona la skill como texto histórico y no se tocó.
+- `docs/` y `specs/` no se borraron, no se movieron y no se editaron.
+
+### Reglas pasadas a checks
+
+| Regla | Check | Dónde |
+|---|---|---|
+| Floating promises | `nursery/noFloatingPromises` (dominio `types` habilitado) | Biome (`web/biome.json`, `server/biome.json`) |
+| Sin `.then()` mezclado con `async`/`await` | Plugin GritQL | `.biome/no-then-chain.grit` |
+| `any` sin justificar | `suspicious/noExplicitAny` | Biome (`web/biome.json`, `server/biome.json`) |
+| Código muerto (variables e imports sin uso) | `correctness/noUnusedVariables` y `noUnusedImports` | Biome (`web/biome.json`, `server/biome.json`) |
+| Secretos / `.env` | Job `gitleaks` + `.gitignore` con `.env*` | `.github/workflows/ci.yml`, `.gitignore` |
+| Política de meses de Prefectura (mayúsculas; rechazo de `dec`/`jan`/`Dec`) | 2 tests nuevos (ver #118 / `289490b`) | `server/src/parse-prefectura.test.ts` |
+| Ítems 1, 7 y 9 del checklist de PR | Los mismos checks + `tsc --noEmit` | `web/` y `server/` |
+
+Las reglas (b) de `docs/` y `specs/` ya tienen sus tests citados arriba en el inventario y esos archivos no se tocaron.
+
+### No automatizable aún (queda en `AGENTS.md`)
+
+- `return await` dentro de `try`/`catch` (Biome 2.6.6 no tiene regla) y comentario de motivo en `void promise` (la regla acepta cualquier `void`).
+
+### Reglas (c) que quedan en `AGENTS.md` y por qué
+
+Por requerir juicio humano o proceso fuera del código:
+
+- Calidad de código (Clean Code/SOLID, nombres, errores, tests AAA).
+- Async que Biome no ve (`return await` en `try`/`catch`, motivo en `void promise`).
+- Alcance (sin cambio de comportamiento sin OK de Ivan; suite verde con el mismo conteo).
+- Revisión y release (Tech Lead, Architect, CI, OK de Ivan atado al SHA, deploy manual).
+- Flujo (issues `Ready` del Project #3, un issue por PR, `Closes #N`, un worktree por issue).
+- Costo `$0` y cuenta `ivancapurro`.
+- Una sola línea indica dónde están `specs/` y `docs/` y que no se cargan por defecto.
+
+### Reglas retiradas sin check que las reemplace
+
+- Sección `Context and tokens`, rutina de inicio de sesión, rutina de seguimiento de cambios, flujo spec-driven, referencia a `frontend-design`, ítems 2–6, 8 y 10 del checklist (resumidos en una línea de calidad y alcance) y la regla «no asumas qué herramienta o modelo corre una tarea» (abierta para decisión de Ivan).
+
+### Verificación post-poda
+
+- **Tests:** `server` 222 -> 224 (+2 de política de meses); `web` 1031 pasan + 1 fallo conocido (`select-production-commit`, falta `jq`), sin cambios.
+- **Lint, typecheck y build:** en verde.
