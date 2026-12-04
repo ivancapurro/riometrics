@@ -10,10 +10,11 @@ import {
   INA_STATIONS_GEOJSON_URL,
 } from "./ina-stations-constants.js";
 import { buildInaObservationsUrl, fetchInaText } from "./ina-stations-fetch.js";
-import type { InaStationLatest, InaStationsHandlerDeps } from "./ina-stations-types.js";
+import type { InaStationsHandlerDeps } from "./ina-stations-types.js";
 import {
   assembleInaStationsResponse,
-  parseInaObservations,
+  type InaStationObservationSummary,
+  parseInaObservationsWithTrend,
   parseInaStationsGeoJson,
 } from "./parse-ina-stations.js";
 
@@ -48,14 +49,14 @@ async function fetchLatestObservations(
   requestSignal: AbortSignal,
   now: Date,
   deps: InaStationsHandlerDeps,
-): Promise<Map<number, InaStationLatest> | null> {
+): Promise<Map<number, InaStationObservationSummary> | null> {
   const obsUrl = deps.observationsUrl ?? buildInaObservationsUrl(now);
   try {
     const obsText = await fetchInaText(obsUrl, requestSignal, {
       fetch: deps.fetch,
       timeoutMs: deps.timeoutMs,
     });
-    return parseInaObservations(obsText, now);
+    return parseInaObservationsWithTrend(obsText, now);
   } catch {
     return null;
   }

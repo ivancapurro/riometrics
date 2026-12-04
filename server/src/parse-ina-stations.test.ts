@@ -7,6 +7,7 @@ import {
   assembleInaStationsResponse,
   InaPayloadError,
   parseInaObservations,
+  parseInaObservationsWithTrend,
   parseInaStationsGeoJson,
 } from "./parse-ina-stations.js";
 
@@ -97,6 +98,7 @@ describe("parseInaStationsGeoJson + assembleInaStationsResponse", () => {
       lat: -27.367,
       levels: { alertMeters: 5.4, evacuationMeters: 6.1 },
       latest: { meters: 2.25, observedAt: "2026-11-28T11:00:00.000Z" },
+      trend: null,
     });
     expect(response.stations[8]).toMatchObject({
       slug: "formosa",
@@ -255,5 +257,60 @@ describe("parseInaObservations", () => {
     // Arrange / Act / Assert
     expect(() => parseInaObservations("{bad", NOW)).toThrow(InaPayloadError);
     expect(() => parseInaObservations(JSON.stringify({ rows: [] }), NOW)).toThrow(InaPayloadError);
+  });
+});
+
+describe("parseInaObservationsWithTrend", () => {
+  test("computes up, down, and steady trends against the latest reading of the most recent previous ART day", () => {
+    // Arrange
+    const rows = [
+      buildObservationRow({ seriesId: 14, timestart: "2026-11-26T15:00:00.000Z", valor: 9.0 }),
+      buildObservationRow({ seriesId: 14, timestart: "2026-11-27T09:00:00.000Z", valor: 1.5 }),
+      buildObservationRow({ seriesId: 14, timestart: "2026-11-27T21:00:00.000Z", valor: 2.0 }),
+      buildObservationRow({ seriesId: 14, timestart: "2026-11-28T06:00:00.000Z", valor: 1.8 }),
+      buildObservationRow({ seriesId: 14, timestart: "2026-11-28T11:00:00.000Z", valor: 2.25 }),
+      buildObservationRow({ seriesId: 15, timestart: "2026-11-27T11:00:00.000Z", valor: 3.0 }),
+      buildObservationRow({ seriesId: 15, timestart: "2026-11-28T11:00:00.000Z", valor: 2.85 }),
+      buildObservationRow({ seriesId: 17, timestart: "2026-11-27T11:00:00.000Z", valor: 4.124 }),
+      buildObservationRow({ seriesId: 17, timestart: "2026-11-28T11:00:00.000Z", valor: 4.121 }),
+    ];
+
+    // Act
+    const byId = parseInaObservationsWithTrend(JSON.stringify(rows), NOW);
+
+    // Assert
+    expect(byId.get(14)?.trend).toBe("up");
+    expect(byId.get(15)?.trend).toBe("down");
+    expect(byId.get(17)?.trend).toBe("steady");
+  });
+
+  test("uses ART calendar date boundaries (02:59Z is previous ART day, 03:00Z is current ART day)", () => {
+    // Arrange: 02:59Z = 23:59 ART on 2026-11-27; 03:00Z = 00:00 ART on 2026-11-28
+    const rows = [
+      buildObservationRow({ seriesId: 18, timestart: "2026-11-28T02:59:00.000Z", valor: 4.0 }),
+      buildObservationRow({ seriesId: 18, timestart: "2026-11-28T03:00:00.000Z", valor: 4.1 }),
+      buildObservationRow({ seriesId: 19, timestart: "2026-11-28T03:00:00.000Z", valor: 4.0 }),
+      buildObservationRow({ seriesId: 19, timestart: "2026-11-28T11:00:00.000Z", valor: 4.2 }),
+    ];
+
+    // Act
+    const byId = parseInaObservationsWithTrend(JSON.stringify(rows), NOW);
+
+    // Assert
+    expect(byId.get(18)?.trend).toBe("up");
+    expect(byId.get(19)?.trend).toBeNull();
+  });
+
+  test("returns trend null when observations are null or only one ART day exists", () => {
+    // Arrange
+    const geoById = parseInaStationsGeoJson(
+      buildFeatureCollection([buildGeoJsonFeature({ id: 18 })]),
+    );
+
+    // Act
+    const response = assembleInaStationsResponse(geoById, null);
+
+    // Assert
+    expect(response.stations[0]?.trend).toBeNull();
   });
 });
