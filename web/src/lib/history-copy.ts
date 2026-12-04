@@ -1,9 +1,11 @@
 import { formatDayMonth } from "./calendar-date";
 import { ALERT_LEVEL_LABEL, EVACUATION_LEVEL_LABEL } from "./constants";
+import { pointLine } from "./forecast-view";
 import { formatHeightMeters } from "./height-centimeters";
 import type { HistoryExtreme, HistoryExtremes, HistoryPoint } from "./history-series";
 import { formatNumberUnit } from "./number-unit";
 import { riverStatus } from "./river-status";
+import type { ChartTrend } from "./series-chart-geometry";
 import { siglaLabel } from "./siglas";
 import type { City, CityLevels } from "./types";
 
@@ -20,6 +22,23 @@ export function formatHistorySummary(extremes: HistoryExtremes): string {
   const maximum = extremeClause("máximo", extremes.maximum);
   const minimum = extremeClause("mínimo", extremes.minimum);
   return `En este período: ${maximum}; ${minimum}.`;
+}
+
+export function formatTrendSummary(trend: ChartTrend): string | null {
+  const projected = trend.points.filter((point) => point.date >= trend.todayDate);
+  if (projected.length === 0) {
+    return null;
+  }
+  return `Tendencia del INA: ${projected.map(pointLine).join("; ")}.`;
+}
+
+export function formatHistoryCaption(extremes: HistoryExtremes, trend: ChartTrend | null): string {
+  const history = formatHistorySummary(extremes);
+  if (trend === null) {
+    return history;
+  }
+  const trendSummary = formatTrendSummary(trend);
+  return trendSummary === null ? history : `${history} ${trendSummary}`;
 }
 
 export function formatHistoryPoint(point: HistoryPoint, levels: CityLevels | null): string {

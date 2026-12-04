@@ -18,10 +18,10 @@ import {
 import { buildChartTrend, trendDomainEnd } from "../lib/forecast-band";
 import { forecastScaleNoteText } from "../lib/forecast-view";
 import {
+  formatHistoryCaption,
   formatHistoryPeriodLabel,
   formatHistoryPoint,
   formatHistorySource,
-  formatHistorySummary,
   historyLevelMarks,
 } from "../lib/history-copy";
 import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "../lib/history-series";
@@ -276,6 +276,7 @@ function HistoryPlot(props: {
   if (props.series.extremes === null) {
     return null;
   }
+  const activeTrend = shownTrend(props.trend, props.trendControl);
   return (
     <>
       <PeriodSelector days={props.periodDays} onPeriod={props.onPeriod} />
@@ -285,9 +286,14 @@ function HistoryPlot(props: {
         day={props.day}
         series={props.series}
         selection={selection}
-        trend={shownTrend(props.trend, props.trendControl)}
+        trend={activeTrend}
       />
-      <HistoryCaption city={props.city} series={props.series} selection={selection} />
+      <HistoryCaption
+        city={props.city}
+        series={props.series}
+        selection={selection}
+        trend={activeTrend}
+      />
     </>
   );
 }
@@ -329,7 +335,7 @@ function HistoryChart(props: {
       trendScaleNote={forecastScaleNoteText(props.city) ?? undefined}
       pointLabel={chartPointLabelFor(props.city.levels)}
       ariaLabel={HISTORY_TITLE}
-      idleValueText={summaryText(props.series)}
+      idleValueText={summaryText(props.series, props.trend)}
       describedBy="history-summary"
       selectedDate={props.selection.selectedDate}
       onSelectDate={props.selection.onSelectDate}
@@ -337,7 +343,12 @@ function HistoryChart(props: {
   );
 }
 
-function HistoryCaption(props: { city: City; series: HistorySeries; selection: PointSelection }) {
+function HistoryCaption(props: {
+  city: City;
+  series: HistorySeries;
+  selection: PointSelection;
+  trend: ChartTrend | null;
+}) {
   const extremes = props.series.extremes;
   if (extremes === null) {
     return null;
@@ -352,7 +363,7 @@ function HistoryCaption(props: { city: City; series: HistorySeries; selection: P
         data-testid="history-summary"
         aria-live="polite"
       >
-        {formatHistorySummary(extremes)}
+        {summaryText(props.series, props.trend)}
       </p>
       <SourceLine city={props.city} />
     </>
@@ -435,9 +446,9 @@ function chartPointLabelFor(levels: CityLevels | null): (point: ChartDatum) => s
   return (point) => formatHistoryPoint({ date: point.date, centimeters: point.value }, levels);
 }
 
-function summaryText(series: HistorySeries): string {
+function summaryText(series: HistorySeries, trend: ChartTrend | null): string {
   if (series.extremes === null) {
     return HISTORY_TITLE;
   }
-  return formatHistorySummary(series.extremes);
+  return formatHistoryCaption(series.extremes, trend);
 }
