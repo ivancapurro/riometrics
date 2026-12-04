@@ -1,4 +1,4 @@
-import { artCalendarDate, formatArtStamp } from "./art-time";
+import { artCalendarDate, formatArtClock, formatArtStamp } from "./art-time";
 import { formatDayMonth } from "./calendar-date";
 import {
   CENTIMETERS_PER_METER,
@@ -8,6 +8,11 @@ import {
 } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
 import type { PrefecturaHistoryLevels, PrefecturaHistoryPoint } from "./prefectura-history";
+import {
+  LEVEL_LABEL_CHAR_EM,
+  LEVEL_LABEL_FONT_SIZE,
+  LEVEL_LABEL_MIN_GAP,
+} from "./series-chart-geometry";
 
 const DEFAULT_WIDTH = 328;
 const MIN_WIDTH = 288;
@@ -18,10 +23,15 @@ const MAX_HEIGHT = 260;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 24;
 export const PLOT_PAD_LEFT = 34;
-export const PLOT_PAD_RIGHT = 10;
+const PLOT_PAD_RIGHT = 10;
+const LEVEL_LABEL_AIR = 6;
+const LEVEL_LABEL_TEXT_SHIFT = 4;
 const Y_PADDING_RATIO = 0.12;
 const Y_MIN_PAD_CM = 20;
 const HOURS_PER_DAY = 24;
+const SHORT_SPAN_HOURS = 48;
+const SHORT_SPAN_TICK_INTERVALS = 2;
+const LONG_SPAN_TICK_INTERVALS = 4;
 const MAX_GAP_MS = PREFECTURA_HISTORY_GAP_HOURS * MS_PER_HOUR;
 
 export type PrefecturaPlotPoint = {
@@ -39,13 +49,15 @@ export type PrefecturaPlotSegment = {
 export type PrefecturaPlotLevel = {
   kind: "alert" | "evacuation";
   label: string;
+  x: number;
   y: number;
+  labelY: number;
 };
 
 export type PrefecturaPlotTick = {
   x: number;
   label: string;
-  anchor: "middle" | "end";
+  anchor: "start" | "middle" | "end";
 };
 
 export type PrefecturaPlotYMark = {
@@ -56,6 +68,7 @@ export type PrefecturaPlotYMark = {
 export type PrefecturaPlot = {
   width: number;
   height: number;
+  plotRight: number;
   points: readonly PrefecturaPlotPoint[];
   segments: readonly PrefecturaPlotSegment[];
   levels: readonly PrefecturaPlotLevel[];
@@ -91,6 +104,9 @@ function computeYRange(
   if (levels.evacuationCm !== null) {
     values.push(levels.evacuationCm);
   }
+  if (values.length === 0) {
+    return { minCm: 0, maxCm: CENTIMETERS_PER_METER };
+  }
   const rawMin = Math.min(...values);
   const rawMax = Math.max(...values);
   const span = Math.max(rawMax - rawMin, Y_MIN_PAD_CM);
@@ -114,20 +130,33 @@ function buildSegments(plotPoints: readonly PrefecturaPlotPoint[]): PrefecturaPl
   }));
 }
 
+function tickAnchor(index: number, lastIndex: number): PrefecturaPlotTick["anchor"] {
+  if (index === 0) {
+    return "start";
+  }
+  return index === lastIndex ? "end" : "middle";
+}
+
 function buildXTicks(
   startMs: number,
   endMs: number,
   toX: (ms: number) => number,
 ): PrefecturaPlotTick[] {
-  const tickCount = 4;
+  const isShortSpan = endMs - startMs < SHORT_SPAN_HOURS * MS_PER_HOUR;
+  const tickCount = isShortSpan ? SHORT_SPAN_TICK_INTERVALS : LONG_SPAN_TICK_INTERVALS;
   const ticks: PrefecturaPlotTick[] = [];
   for (let i = 0; i <= tickCount; i += 1) {
-    const ratio = i / tickCount;
-    const ms = startMs + (endMs - startMs) * ratio;
+    const ms = startMs + ((endMs - startMs) * i) / tickCount;
+    const date = new Date(ms);
+    const label = isShortSpan
+      ? i === 0 || i === tickCount
+        ? formatArtStamp(date)
+        : formatArtClock(date)
+      : formatDayMonth(artCalendarDate(date));
     ticks.push({
       x: toX(ms),
-      label: formatDayMonth(artCalendarDate(new Date(ms))),
-      anchor: i === tickCount ? "end" : "middle",
+      label,
+      anchor: tickAnchor(i, tickCount),
     });
   }
   return ticks;
@@ -159,36 +188,95 @@ function buildPlotPoints(
   }));
 }
 
-function buildPlotLevels(
-  levels: PrefecturaHistoryLevels,
-  toY: (cm: number) => number,
-): PrefecturaPlotLevel[] {
-  const result: PrefecturaPlotLevel[] = [];
+type LevelEntry = {
+  kind: "alert" | "evacuation";
+  label: string;
+  cm: number;
+};
+
+function levelEntries(levels: PrefecturaHistoryLevels): LevelEntry[] {
+  const entries: LevelEntry[] = [];
   if (levels.alertCm !== null) {
-    result.push({
+    entries.push({
       kind: "alert",
       label: `Alerta ${formatHeightMeters(levels.alertCm)}`,
-      y: toY(levels.alertCm),
+      cm: levels.alertCm,
     });
   }
   if (levels.evacuationCm !== null) {
-    result.push({
+    entries.push({
       kind: "evacuation",
       label: `Evacuación ${formatHeightMeters(levels.evacuationCm)}`,
-      y: toY(levels.evacuationCm),
+      cm: levels.evacuationCm,
+    });
+  }
+  return entries;
+}
+
+function rightPaddingForLevels(entries: readonly LevelEntry[]): number {
+  if (entries.length === 0) {
+    return PLOT_PAD_RIGHT;
+  }
+  const longest = Math.max(
+    ...entries.map((entry) => entry.label.length * LEVEL_LABEL_FONT_SIZE * LEVEL_LABEL_CHAR_EM),
+  );
+  return Math.max(PLOT_PAD_RIGHT, LEVEL_LABEL_AIR + longest);
+}
+
+function buildPlotLevels(
+  entries: readonly LevelEntry[],
+  toY: (cm: number) => number,
+  plotRight: number,
+): PrefecturaPlotLevel[] {
+  const sorted = [...entries].sort((a, b) => b.cm - a.cm);
+  const labelX = plotRight + LEVEL_LABEL_AIR;
+  const result: PrefecturaPlotLevel[] = [];
+  for (const entry of sorted) {
+    const y = toY(entry.cm);
+    const previous = result[result.length - 1];
+    const desiredLabelY = Math.max(y + LEVEL_LABEL_TEXT_SHIFT, LEVEL_LABEL_FONT_SIZE);
+    const labelY = previous
+      ? Math.max(desiredLabelY, previous.labelY + LEVEL_LABEL_MIN_GAP)
+      : desiredLabelY;
+    result.push({
+      kind: entry.kind,
+      label: entry.label,
+      x: labelX,
+      y,
+      labelY,
     });
   }
   return result;
 }
 
+function computeXDomain(
+  points: readonly PrefecturaHistoryPoint[],
+  days: PrefecturaHistoryDays,
+  now: Date,
+): { startMs: number; endMs: number } {
+  const windowEndMs = now.getTime();
+  const windowStartMs = windowEndMs - days * HOURS_PER_DAY * MS_PER_HOUR;
+  if (points.length === 0) {
+    return { startMs: windowStartMs, endMs: windowEndMs };
+  }
+  const timestamps = points.map((p) => p.observedAt.getTime());
+  const startMs = Math.max(windowStartMs, Math.min(...timestamps));
+  const endMs = Math.min(windowEndMs, Math.max(...timestamps));
+  if (endMs <= startMs) {
+    return { startMs: startMs - MS_PER_HOUR, endMs: startMs + MS_PER_HOUR };
+  }
+  return { startMs, endMs };
+}
+
 export function buildPrefecturaPlot(input: BuildPrefecturaPlotInput): PrefecturaPlot {
   const width = clampWidth(input.width);
   const height = computeHeight(width);
-  const plotWidth = width - PLOT_PAD_LEFT - PLOT_PAD_RIGHT;
+  const entries = levelEntries(input.levels);
+  const plotRight = width - rightPaddingForLevels(entries);
+  const plotWidth = plotRight - PLOT_PAD_LEFT;
   const plotHeight = height - PAD_TOP - PAD_BOTTOM;
 
-  const endMs = input.now.getTime();
-  const startMs = endMs - input.days * HOURS_PER_DAY * MS_PER_HOUR;
+  const { startMs, endMs } = computeXDomain(input.points, input.days, input.now);
   const timeSpan = Math.max(1, endMs - startMs);
   const toX = (ms: number) => PLOT_PAD_LEFT + ((ms - startMs) / timeSpan) * plotWidth;
 
@@ -201,9 +289,10 @@ export function buildPrefecturaPlot(input: BuildPrefecturaPlotInput): Prefectura
   return {
     width,
     height,
+    plotRight,
     points: plotPoints,
     segments: buildSegments(plotPoints),
-    levels: buildPlotLevels(input.levels, toY),
+    levels: buildPlotLevels(entries, toY, plotRight),
     xTicks: buildXTicks(startMs, endMs, toX),
     yMarks: buildYMarks(minCm, maxCm, toY),
   };
