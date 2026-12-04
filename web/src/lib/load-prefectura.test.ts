@@ -175,14 +175,15 @@ describe("loadPrefectura", () => {
     vi.useFakeTimers();
     const fetch: FetchLike = async (_url, init) => await hang(init?.signal);
     let settled: unknown;
-    const pending = loadPrefectura({
-      city: pasoDeLaPatria(),
-      fetch,
-      now: FIXED_NOW,
-    }).then((value) => {
+    const pending = (async () => {
+      const value = await loadPrefectura({
+        city: pasoDeLaPatria(),
+        fetch,
+        now: FIXED_NOW,
+      });
       settled = value;
       return value;
-    });
+    })();
 
     try {
       // Act

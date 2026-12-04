@@ -257,7 +257,8 @@ export function mountStationsMap(options: {
     update: (nextItems) => {
       currentItems = nextItems;
       const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
-      source?.setData(toGeoJson(nextItems));
+      // Fire-and-forget: synchronous update() callback triggers MapLibre worker refresh.
+      void source?.setData(toGeoJson(nextItems));
     },
     destroy: () => {
       map.remove();
