@@ -216,6 +216,126 @@ test("another city does not show the Paso comparison and does not ask INA for it
   expect(seen).toEqual([]);
 });
 
+test("returning to today via day={null} restores the Hoy heading and today's reading", async () => {
+  // Arrange
+  const city = cityFactory();
+  const laterNow = () => new Date("2026-11-12T15:00:00.000Z");
+  const recent = recentSeries([
+    { date: "2026-11-02", meters: "6.40" },
+    { date: "2026-11-12", meters: "7.00" },
+  ]);
+  const fetch = comparisonFetch({ "1983-11-02": dayBody("1983-11-02", "5.10") }, recent);
+
+  // Act
+  const { rerender } = render(
+    <RiverComparison city={city} fetch={fetch} now={laterNow} day="2026-11-02" />,
+  );
+
+  // Assert
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `02/11/2026: 6,40${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: "El 02/11 contra otros años" }).textContent).toBe(
+    "El 02/11 contra otros años",
+  );
+
+  // Act
+  rerender(<RiverComparison city={city} fetch={fetch} now={laterNow} day={null} />);
+
+  // Assert
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `12/11/2026: 7,00${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
+    COMPARISON_TITLE,
+  );
+});
+
+test("a year-end past day 31/12 from the previous year compares against 31/12 of historical years", async () => {
+  // Arrange
+  const januaryNow = () => new Date("2026-01-10T15:00:00.000Z");
+  const recent = recentSeries([
+    { date: "2025-12-31", meters: "6.15" },
+    { date: "2026-01-10", meters: "7.00" },
+  ]);
+  const fetch = comparisonFetch({ "1983-12-31": dayBody("1983-12-31", "5.40") }, recent);
+
+  // Act
+  render(<RiverComparison city={cityFactory()} fetch={fetch} now={januaryNow} day="2025-12-31" />);
+
+  // Assert
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `31/12/2025: 6,15${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: "El 31/12 contra otros años" }).textContent).toBe(
+    "El 31/12 contra otros años",
+  );
+  expect(rowText("31/12/1983")).toBe(`31/12/1983: 5,40${NBSP}m`);
+});
+
+test("selecting leap day 29/02 compares leap years, shows sin dato for non-leap years, and does not request 1983-02-", async () => {
+  // Arrange
+  const marchNow = () => new Date("2024-03-10T15:00:00.000Z");
+  const recent = recentSeries([
+    { date: "2024-02-29", meters: "5.80" },
+    { date: "2024-03-10", meters: "6.10" },
+  ]);
+  const seen: string[] = [];
+  const fetch = recordingComparisonFetch(seen, {
+    days: { "1992-02-29": dayBody("1992-02-29", "4.20") },
+    recent,
+  });
+
+  // Act
+  render(<RiverComparison city={cityFactory()} fetch={fetch} now={marchNow} day="2024-02-29" />);
+
+  // Assert
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `29/02/2024: 5,80${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: "El 29/02 contra otros años" }).textContent).toBe(
+    "El 29/02 contra otros años",
+  );
+  expect(rowText("29/02/1992")).toBe(`29/02/1992: 4,20${NBSP}m`);
+  expect(rowText("29/02/1983")).toBe("29/02/1983: sin dato");
+  expect(seen.some((url) => url.includes("1983-02-"))).toBe(false);
+});
+
+test("near midnight UTC, selecting 2026-11-11 stays Hoy in late ART night and flips to El 11/11 after ART midnight", async () => {
+  // Arrange
+  const city = cityFactory();
+  const lateArtNightNow = () => new Date("2026-11-12T01:30:00.000Z");
+  const earlyArtMorningNow = () => new Date("2026-11-12T04:30:00.000Z");
+  const recent = recentSeries([
+    { date: "2026-11-11", meters: "6.80" },
+    { date: "2026-11-12", meters: "7.00" },
+  ]);
+  const fetch = comparisonFetch({}, recent);
+
+  // Act
+  render(<RiverComparison city={city} fetch={fetch} now={lateArtNightNow} day="2026-11-11" />);
+
+  // Assert
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `11/11/2026: 6,80${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
+    COMPARISON_TITLE,
+  );
+  cleanup();
+
+  // Act
+  render(<RiverComparison city={city} fetch={fetch} now={earlyArtMorningNow} day="2026-11-11" />);
+
+  // Assert
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `11/11/2026: 6,80${NBSP}m`,
+  );
+  expect(screen.getByRole("heading", { name: "El 11/11 contra otros años" }).textContent).toBe(
+    "El 11/11 contra otros años",
+  );
+});
+
 function rowText(label: string): string {
   return rowElement(label).textContent ?? "";
 }
@@ -238,6 +358,29 @@ function dayBody(date: string, meters: string): string {
       seriesId: 18,
     }),
   ]);
+}
+
+function recentSeries(entries: readonly { date: string; meters: string }[]): string {
+  return rawSeries(
+    entries.map((entry) =>
+      rawObservation({
+        timestart: `${entry.date}T03:00:00.000Z`,
+        valorText: entry.meters,
+        seriesId: 18,
+      }),
+    ),
+  );
+}
+
+function recordingComparisonFetch(
+  seen: string[],
+  input: { days: Record<string, string>; recent: string },
+): FetchLike {
+  const delegate = comparisonFetch(input.days, input.recent);
+  return async (url, init) => {
+    seen.push(url);
+    return await delegate(url, init);
+  };
 }
 
 function comparisonFetch(days: Record<string, string>, recent: string): FetchLike {
