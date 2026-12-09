@@ -17,6 +17,7 @@ import {
 import {
   COMPARISON_TITLE,
   COMPARISON_UNAVAILABLE_TEXT,
+  comparisonHeading,
   formatComparisonLine,
   formatLastReadingNotice,
   INCOMPLETE_YEAR_NOTE,
@@ -74,6 +75,21 @@ describe("comparison copy", () => {
 
   test("peaksTitle omits desde when the peak list is empty", () => {
     expect(peaksTitle([])).toBe(PEAKS_TITLE_LEAD);
+  });
+
+  test("comparisonHeading keeps Hoy contra otros años for null or today and formats past dates", () => {
+    // Arrange
+    const today = "2026-10-22";
+
+    // Act
+    const forNull = comparisonHeading(null, today);
+    const forToday = comparisonHeading(today, today);
+    const forPast = comparisonHeading("2026-10-21", today);
+
+    // Assert
+    expect(forNull).toBe(COMPARISON_TITLE);
+    expect(forToday).toBe(COMPARISON_TITLE);
+    expect(forPast).toBe("El 21/10 contra otros años");
   });
 });
 
@@ -285,6 +301,102 @@ describe("loadYearComparison", () => {
 
     expect(published).toBe(false);
   });
+
+  test("with a selected past day, anchors on that day, queries that calendar date per year, and keeps today in live", async () => {
+    // Arrange
+    const pastDay = "2026-11-02";
+    const seen: string[] = [];
+    const recentBody = recentObservations([
+      { date: pastDay, meters: "6.40" },
+      { date: ANCHOR, meters: "7.09" },
+    ]);
+
+    // Act
+    const result = await loadYearComparison({
+      city: PASO,
+      day: pastDay,
+      fetch: recordingFetch(seen, {
+        recentBody,
+        days: { "1983-11-02": dayBody("1983-11-02", "5.10") },
+      }),
+      now: () => NOW,
+    });
+
+    // Assert
+    expect(result.kind).toBe("ready");
+    if (result.kind !== "ready") {
+      return;
+    }
+    expect(result.anchor).toEqual({ kind: "today", reading: reading(pastDay, 640) });
+    expect(result.live).toEqual(reading(ANCHOR, 709));
+    for (const year of COMPARISON_YEARS) {
+      expect(seen).toContain(seriesDayUrl(PASO.seriesId, requiredDay(pastDay, year)));
+    }
+    expect(result.rows.find((row) => row.label === "02/11/1983")?.value).toEqual({
+      kind: "height",
+      centimeters: 510,
+    });
+  });
+
+  test("when the selected past day has no reading in recent series, returns missing anchor, loads comparison rows, and keeps today in live", async () => {
+    // Arrange
+    const pastDay = "2026-11-02";
+    const seen: string[] = [];
+
+    // Act
+    const result = await loadYearComparison({
+      city: PASO,
+      day: pastDay,
+      fetch: recordingFetch(seen, {
+        recentDate: ANCHOR,
+        days: { "1983-11-02": dayBody("1983-11-02", "5.10") },
+      }),
+      now: () => NOW,
+    });
+
+    // Assert
+    expect(result.kind).toBe("ready");
+    if (result.kind !== "ready") {
+      return;
+    }
+    expect(result.anchor).toEqual({ kind: "missing", calendarDate: pastDay });
+    expect(result.live).toEqual(reading(ANCHOR, 709));
+    expect(seen).toContain(seriesDayUrl(PASO.seriesId, "1983-11-02"));
+    expect(result.rows.find((row) => row.label === "02/11/1983")?.value).toEqual({
+      kind: "height",
+      centimeters: 510,
+    });
+  });
+
+  test("when day equals today in ART and today has no reading yet, uses the live last-reading anchor instead of missing", async () => {
+    // Arrange
+    const lastReadingDate = "2026-11-07";
+    const seen: string[] = [];
+    const recentBody = recentObservations([{ date: lastReadingDate, meters: "6.20" }]);
+
+    // Act
+    const result = await loadYearComparison({
+      city: PASO,
+      day: ANCHOR,
+      fetch: recordingFetch(seen, {
+        recentBody,
+        days: { "1983-11-07": dayBody("1983-11-07", "5.10") },
+      }),
+      now: () => NOW,
+    });
+
+    // Assert
+    expect(result.kind).toBe("ready");
+    if (result.kind !== "ready") {
+      return;
+    }
+    expect(result.anchor).toEqual({
+      kind: "last-reading",
+      reading: reading(lastReadingDate, 620),
+    });
+    expect(result.live).toEqual(reading(lastReadingDate, 620));
+    expect(seen).toContain(seriesDayUrl(PASO.seriesId, "1983-11-07"));
+  });
 });
 
 function readSource(path: string): string {
@@ -305,6 +417,18 @@ function dayBody(date: string, meters: string): string {
   ]);
 }
 
+function recentObservations(entries: readonly { date: string; meters: string }[]): string {
+  return rawSeries(
+    entries.map((entry) =>
+      rawObservation({
+        timestart: `${entry.date}T03:00:00.000Z`,
+        valorText: entry.meters,
+        seriesId: PASO.seriesId,
+      }),
+    ),
+  );
+}
+
 function requiredDay(anchorDate: string, year: number): string {
   const day = comparisonDay(anchorDate, year);
   if (day === null) {
@@ -315,7 +439,7 @@ function requiredDay(anchorDate: string, year: number): string {
 
 function recordingFetch(
   seen: string[],
-  input: { recentDate: string; days: Record<string, string> },
+  input: { recentDate?: string; recentBody?: string; days: Record<string, string> },
 ): FetchLike {
   return async (url) => {
     seen.push(url);
@@ -325,6 +449,7 @@ function recordingFetch(
     if (start !== null && start === end) {
       return new Response(input.days[start] ?? "[]", { status: 200 });
     }
-    return new Response(dayBody(input.recentDate, "7.09"), { status: 200 });
+    const recent = input.recentBody ?? dayBody(input.recentDate ?? ANCHOR, "7.09");
+    return new Response(recent, { status: 200 });
   };
 }
