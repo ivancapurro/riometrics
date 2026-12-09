@@ -1,0 +1,41 @@
+# Riometrics
+
+> Monitoreo informativo de la altura de los ríos Paraná, Paraguay y Uruguay en 13 ciudades del Litoral argentino. No es una alerta oficial. Seguí a Defensa Civil y al Municipio de cada localidad.
+
+## Aviso importante
+
+No es una alerta oficial. Seguí a Defensa Civil y al Municipio de cada localidad.
+Riometrics es una herramienta informativa sobre lecturas hidrométricas públicas y no reemplaza los avisos oficiales de emergencia ni las indicaciones de Prefectura, Defensa Civil o cada municipio.
+
+## Unidades y convenciones
+
+- **Altura del río**: expresada en metros (`m`) con coma decimal y dos decimales (por ejemplo, `6,50 m`).
+- **Fecha y hora**: expresadas en hora de Argentina (`ART`, UTC-03:00, zona `America/Argentina/Buenos_Aires`, sin horario de verano).
+- **Niveles de referencia**: los niveles de Alerta y Evacuación de cada ciudad provienen de las escalas del INA (Inst. Nacional del Agua).
+- **Antigüedad y fuentes**: las lecturas del INA se marcan como dato viejo pasadas 40 h desde su medición, y las de Prefectura Naval Argentina pasadas 34 h. Cuando Prefectura tiene una lectura válida al menos 3 h más reciente que la del INA (o cuando el INA no responde), la página muestra Prefectura etiquetada sin mezclar fuentes ni inventar tendencia.
+- **Páginas por ciudad**: cada localidad cuenta con HTML completo generado en servidor (ISR cada 30 minutos) con datos estructurados JSON-LD (`Place` y `Dataset`), sin depender de JavaScript.
+
+## Fuentes
+
+- **INA (Inst. Nacional del Agua)**: alturas diarias observadas, niveles de referencia de alerta y evacuación, lecturas río arriba y tendencia oficial publicada en `https://alerta.ina.gob.ar`.
+- **Prefectura Naval Argentina**: lecturas puntuales e historial reciente en ciudades con estación hidrométrica.
+- **NOAA (Climate Prediction Center, ENSO)**: aviso de fase e índice del fenómeno El Niño / La Niña.
+- **NASA Worldview (GIBS)**: imágenes satelitales comparativas (capa MODIS Terra True Color).
+- **Open-Meteo**: pronóstico de lluvia diaria a 7 días (`mm`) para Paso de la Patria.
+
+## Rutas canónicas
+
+- [Inicio (selector interactivo)](https://riometrics.vercel.app/): vista interactiva principal con selector de ciudades del Litoral argentino.
+- [Paso de la Patria](https://riometrics.vercel.app/ciudad/paso-de-la-patria): Río Paraná, Corrientes — Alerta 6,50 m; Evacuación 7,00 m.
+- [Corrientes](https://riometrics.vercel.app/ciudad/corrientes): Río Paraná, Corrientes — Alerta 6,50 m; Evacuación 7,00 m.
+- [Barranqueras](https://riometrics.vercel.app/ciudad/barranqueras): Río Paraná, Chaco — Alerta 6,00 m; Evacuación 6,50 m.
+- [Goya](https://riometrics.vercel.app/ciudad/goya): Río Paraná, Corrientes — Alerta 5,20 m; Evacuación 5,70 m.
+- [Paraná](https://riometrics.vercel.app/ciudad/parana): Río Paraná, Entre Ríos — Alerta 4,70 m; Evacuación 5,00 m.
+- [Santa Fe](https://riometrics.vercel.app/ciudad/santa-fe): Río Paraná, Santa Fe — Alerta 5,30 m; Evacuación 5,70 m.
+- [Rosario](https://riometrics.vercel.app/ciudad/rosario): Río Paraná, Santa Fe — Alerta 5,00 m; Evacuación 5,25 m.
+- [Formosa](https://riometrics.vercel.app/ciudad/formosa): Río Paraguay, Formosa — Alerta 7,80 m; Evacuación 8,30 m.
+- [Santo Tomé](https://riometrics.vercel.app/ciudad/santo-tome): Río Uruguay, Corrientes — Alerta 11,50 m; Evacuación 12,50 m.
+- [Paso de los Libres](https://riometrics.vercel.app/ciudad/paso-de-los-libres): Río Uruguay, Corrientes — Alerta 7,50 m; Evacuación 8,50 m.
+- [Concordia](https://riometrics.vercel.app/ciudad/concordia): Río Uruguay, Entre Ríos — Alerta 11,00 m; Evacuación 12,50 m.
+- [Concepción del Uruguay](https://riometrics.vercel.app/ciudad/concepcion-del-uruguay): Río Uruguay, Entre Ríos — Alerta 5,30 m; Evacuación 6,30 m.
+- [Gualeguaychú](https://riometrics.vercel.app/ciudad/gualeguaychu): Río Uruguay, Entre Ríos — Alerta 3,50 m; Evacuación 3,80 m.
