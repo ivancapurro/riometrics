@@ -39,6 +39,12 @@ describe("supply-chain configuration", () => {
       expect(block).toContain("interval: weekly");
       expect(block).toContain(`${target.group}:`);
       expect(block).toContain('patterns:\n          - "*"');
+      expect(block).toContain('update-types:\n          - "minor"\n          - "patch"');
+      expect(block).toContain("cooldown:");
+      expect(block).toContain("default-days: 3");
+      expect(block).toContain("semver-patch-days: 3");
+      expect(block).toContain("semver-minor-days: 7");
+      expect(block).toContain("semver-major-days: 14");
 
       const limitMatch = block?.match(/open-pull-requests-limit:\s*(\d+)/);
       expect(limitMatch).not.toBeNull();
