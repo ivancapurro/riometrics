@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
@@ -6,7 +6,12 @@ const DEPENDABOT_PATH = fileURLToPath(new URL("../../../.github/dependabot.yml",
 const CI_WORKFLOW_PATH = fileURLToPath(
   new URL("../../../.github/workflows/ci.yml", import.meta.url),
 );
+const PRE_COMMIT_HOOK_PATH = fileURLToPath(
+  new URL("../../../.githooks/pre-commit", import.meta.url),
+);
+const GITLEAKS_IGNORE_PATH = fileURLToPath(new URL("../../../.gitleaksignore", import.meta.url));
 const MAX_OPEN_PRS = 2;
+const EXECUTABLE_BIT_MASK = 0o111;
 
 const DEPENDABOT_TARGETS = [
   { ecosystem: "npm", directory: "/web", group: "npm-web-weekly" },
@@ -73,5 +78,21 @@ describe("supply-chain configuration", () => {
     expect(block).toContain("sha256sum -c -");
     expect(block).toMatch(/--log-opts="\$\{BASE_SHA\}\.\.\$\{HEAD_SHA\}"/);
     expect(block).not.toContain("gitleaks-action");
+  });
+
+  test("pre-commit hook and gitleaksignore protect local commits and full-history scans", () => {
+    // Arrange
+    const hookExists = existsSync(PRE_COMMIT_HOOK_PATH);
+    const ignoreExists = existsSync(GITLEAKS_IGNORE_PATH);
+
+    // Act
+    const hookContent = readFileSync(PRE_COMMIT_HOOK_PATH, "utf8");
+    const hookMode = statSync(PRE_COMMIT_HOOK_PATH).mode;
+
+    // Assert
+    expect(hookExists).toBe(true);
+    expect(ignoreExists).toBe(true);
+    expect(hookMode & EXECUTABLE_BIT_MASK).toBeGreaterThan(0);
+    expect(hookContent).toContain("gitleaks protect --staged --no-banner --redact");
   });
 });

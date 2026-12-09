@@ -1,0 +1,3 @@
+# False positives: WebCrypto KEM algorithm literal 'MLKEM768-X25519' in removed skill guide
+712bc6ecdda4d389ffabbf7620caa0f7ad9ab154:.agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
+712bc6ecdda4d389ffabbf7620caa0f7ad9ab154:.agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201
