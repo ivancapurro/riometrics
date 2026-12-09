@@ -75,6 +75,20 @@ export function lateReadingDate(calendarDate: string, today: string): string | n
   return null;
 }
 
+export type DiscrepancyMessageInput = {
+  calendarDate: string;
+  inaCentimeters: number;
+  prefecturaCentimeters: number;
+};
+
+export function discrepancyMessage(input: DiscrepancyMessageInput): string {
+  const when = formatDayMonth(input.calendarDate);
+  const ina = formatMeters(input.inaCentimeters);
+  const prefectura = formatMeters(input.prefecturaCentimeters);
+  const diffCm = Math.abs(input.inaCentimeters - input.prefecturaCentimeters);
+  return `riometrics, control interno: el ${when} el INA dice ${ina} m y Prefectura ${prefectura} m (diferencia ${diffCm} cm). Revisá antes de confiar en el aviso público.`;
+}
+
 function firstLine(centimeters: number, level: RiverLevelName): string {
   return `${formatMeters(centimeters)} m, ${stateLabel(level)}`;
 }

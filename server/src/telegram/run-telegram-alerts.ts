@@ -1,6 +1,6 @@
 import { artCalendarDate } from "../ina/art-time.js";
 import type { DailyReading } from "../ina/types.js";
-import { decideAlerts } from "./decide-alerts.js";
+import { decideAlerts, decideDiscrepancy } from "./decide-alerts.js";
 import { StateConflictError } from "./errors.js";
 import type {
   AlertStateStore,
@@ -22,6 +22,8 @@ export type RunTelegramDeps = {
   store: AlertStateStore;
   fetchIna: (signal: AbortSignal) => Promise<readonly DailyReading[]>;
   send: (text: string, signal: AbortSignal) => Promise<void>;
+  fetchPrefectura?: (signal: AbortSignal) => Promise<DailyReading | null>;
+  sendPrivate?: (text: string, signal: AbortSignal) => Promise<void>;
   now: () => Date;
   signal: AbortSignal;
 };
@@ -44,8 +46,16 @@ export type RunTelegramResult = {
 type DeliveryProgress = {
   keys: readonly string[];
   checkpoint: TelegramAlertState | null;
+  state: TelegramAlertState | null;
   version: string | null;
   sent: number;
+};
+
+type DeliveryOutcome = {
+  sent: number;
+  state: TelegramAlertState | null;
+  version: string | null;
+  conflicted: boolean;
 };
 
 export function readingMarkerAt(reading: DailyReading): string {
@@ -60,30 +70,120 @@ export async function runTelegramAlerts(deps: RunTelegramDeps): Promise<RunTeleg
     readings,
     today: artCalendarDate(deps.now()),
   });
-  const sent = await deliverAlerts(deliveryFrom(decision, loaded, deps));
-  return { sent };
+  const outcome = await deliverAlertsWithState(deliveryFrom(decision, loaded, deps));
+  if (!outcome.conflicted) {
+    await maybeNotifyDiscrepancy({
+      deps,
+      readings,
+      state: outcome.state,
+      version: outcome.version,
+    });
+  }
+  return { sent: outcome.sent };
 }
 
 export async function deliverAlerts(input: DeliverAlertsInput): Promise<number> {
+  const outcome = await deliverAlertsWithState(input);
+  return outcome.sent;
+}
+
+async function deliverAlertsWithState(input: DeliverAlertsInput): Promise<DeliveryOutcome> {
   const readingAt = input.reading === null ? null : readingMarkerAt(input.reading);
   const pending = pendingMessages(input.messages, input.previous, readingAt);
   const progress: DeliveryProgress = {
     keys: keysFor(input.previous, readingAt),
     checkpoint: input.previous,
+    state: input.previous,
     version: input.version,
     sent: 0,
   };
   try {
     if (pending.length === 0) {
-      await saveIdle(input, readingAt, progress.keys);
-      return 0;
+      await saveIdle({ input, readingAt, progress });
+      return { sent: 0, state: progress.state, version: progress.version, conflicted: false };
     }
     await deliverPending({ input, pending, readingAt, progress });
-    return progress.sent;
+    return {
+      sent: progress.sent,
+      state: progress.state,
+      version: progress.version,
+      conflicted: false,
+    };
   } catch (error) {
     if (error instanceof StateConflictError) {
       console.warn(STATE_CONFLICT_LOG);
-      return progress.sent;
+      return {
+        sent: progress.sent,
+        state: progress.state,
+        version: progress.version,
+        conflicted: true,
+      };
+    }
+    throw error;
+  }
+}
+
+async function maybeNotifyDiscrepancy(input: {
+  deps: RunTelegramDeps;
+  readings: readonly DailyReading[];
+  state: TelegramAlertState | null;
+  version: string | null;
+}): Promise<void> {
+  const { deps, readings, state, version } = input;
+  if (deps.sendPrivate === undefined || deps.fetchPrefectura === undefined) {
+    return;
+  }
+  const prefecturaReading = await safeFetchPrefectura(deps.fetchPrefectura, deps.signal);
+  const discrepancy = decideDiscrepancy({
+    readings,
+    prefecturaReading,
+    notifiedDate: state?.discrepancyDate,
+  });
+  if (discrepancy === null || state === null) {
+    return;
+  }
+  const savedVersion = await saveDiscrepancyState({
+    store: deps.store,
+    state: { ...state, discrepancyDate: discrepancy.calendarDate },
+    expectedVersion: version,
+    signal: deps.signal,
+  });
+  if (savedVersion === null) {
+    return;
+  }
+  await deps.sendPrivate(discrepancy.message, deps.signal);
+}
+
+async function safeFetchPrefectura(
+  fetchPrefectura: (signal: AbortSignal) => Promise<DailyReading | null>,
+  signal: AbortSignal,
+): Promise<DailyReading | null> {
+  try {
+    return await fetchPrefectura(signal);
+  } catch (error) {
+    if (signal.aborted) {
+      throw error;
+    }
+    return null;
+  }
+}
+
+async function saveDiscrepancyState(input: {
+  store: AlertStateStore;
+  state: TelegramAlertState;
+  expectedVersion: string | null;
+  signal: AbortSignal;
+}): Promise<string | null> {
+  try {
+    return await input.store.save({
+      state: input.state,
+      expectedVersion: input.expectedVersion,
+      signal: input.signal,
+    });
+  } catch (error) {
+    if (error instanceof StateConflictError) {
+      console.warn(STATE_CONFLICT_LOG);
+      return null;
     }
     throw error;
   }
@@ -105,13 +205,7 @@ async function deliverPending(context: {
     progress.checkpoint = message.checkpoint ?? progress.checkpoint;
     const base =
       index === pending.length - 1 ? (input.next ?? progress.checkpoint) : progress.checkpoint;
-    progress.version = await saveMarker({
-      input,
-      base,
-      readingAt,
-      keys: progress.keys,
-      version: progress.version,
-    });
+    await saveMarker({ input, base, readingAt, progress });
     await input.send(message.text, input.signal);
     progress.sent += 1;
   }
@@ -139,41 +233,46 @@ function deliveryFrom(
   };
 }
 
-async function saveMarker(progress: {
+async function saveMarker(context: {
   input: DeliverAlertsInput;
   base: TelegramAlertState | null;
   readingAt: string | null;
-  keys: readonly string[];
-  version: string | null;
-}): Promise<string | null> {
-  const delivered = markers(progress.readingAt, progress.keys);
-  if (progress.base === null || delivered === null) {
-    return progress.version;
+  progress: DeliveryProgress;
+}): Promise<void> {
+  const { input, base, readingAt, progress } = context;
+  const delivered = markers(readingAt, progress.keys);
+  if (base === null || delivered === null) {
+    return;
   }
-  return await progress.input.store.save({
-    state: { ...progress.base, delivered },
+  const nextState = { ...base, delivered };
+  progress.version = await input.store.save({
+    state: nextState,
     expectedVersion: progress.version,
-    signal: progress.input.signal,
+    signal: input.signal,
   });
+  progress.state = nextState;
 }
 
-async function saveIdle(
-  input: DeliverAlertsInput,
-  readingAt: string | null,
-  keys: readonly string[],
-): Promise<void> {
+async function saveIdle(context: {
+  input: DeliverAlertsInput;
+  readingAt: string | null;
+  progress: DeliveryProgress;
+}): Promise<void> {
+  const { input, readingAt, progress } = context;
   if (input.next === null) {
     return;
   }
-  const delivered = markers(readingAt, keys);
+  const delivered = markers(readingAt, progress.keys);
   if (!idleChanged(input.previous, input.next, delivered)) {
     return;
   }
-  await input.store.save({
-    state: { ...input.next, delivered },
-    expectedVersion: input.version,
+  const nextState = { ...input.next, delivered };
+  progress.version = await input.store.save({
+    state: nextState,
+    expectedVersion: progress.version,
     signal: input.signal,
   });
+  progress.state = nextState;
 }
 
 function idleChanged(
@@ -226,6 +325,7 @@ function domainChanged(previous: TelegramAlertState, next: TelegramAlertState): 
     previous.pendingTrend?.count !== next.pendingTrend?.count ||
     previous.lastNotice?.kind !== next.lastNotice?.kind ||
     previous.lastNotice?.calendarDate !== next.lastNotice?.calendarDate ||
-    previous.lastNotice?.centimeters !== next.lastNotice?.centimeters
+    previous.lastNotice?.centimeters !== next.lastNotice?.centimeters ||
+    (previous.discrepancyDate ?? null) !== (next.discrepancyDate ?? null)
   );
 }

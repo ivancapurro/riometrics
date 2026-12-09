@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as telegramRoute from "../../api/cron/telegram.js";
 import type { DailyReading } from "../ina/types.js";
+import { buildHtmlDocument, buildPasoRowHtml } from "../test/builders.js";
 import { createAfterLoadStore, createFailingSaveStore } from "../test/telegram-stores.js";
 import type { FetchLike } from "../types.js";
 import { createVercelBlobStateStore } from "./blob-state-store.js";
@@ -452,6 +453,213 @@ describe("GET /api/cron/telegram", () => {
     expect("DELETE" in telegramRoute).toBe(false);
     expect("OPTIONS" in telegramRoute).toBe(false);
     expect("default" in telegramRoute).toBe(false);
+  });
+
+  test("sends private discrepancy message on > 2 cm difference and isolates public channel", async () => {
+    // Arrange
+    const store = createMemoryStateStore(null);
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store,
+      fetchIna: async () => [reading("2026-10-28", 774)],
+      fetchPrefectura: async () => reading("2026-10-28", 771),
+      send: async (text) => {
+        publicSent.push(text);
+      },
+      sendPrivate: async (text) => {
+        privateSent.push(text);
+      },
+    });
+
+    // Act
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ sent: 1 });
+    expect(privateSent).toEqual([
+      "riometrics, control interno: el 28/10 el INA dice 7,74 m y Prefectura 7,71 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.",
+    ]);
+    expect(publicSent).toHaveLength(1);
+    expect(publicSent[0]).not.toContain("riometrics, control interno:");
+  });
+
+  test("does not send private alert when difference is 2 cm, dates differ, or readings are missing", async () => {
+    // Arrange
+    const scenarios = [
+      {
+        ina: [reading("2026-10-28", 774)],
+        prefectura: reading("2026-10-28", 772),
+      },
+      {
+        ina: [reading("2026-10-28", 774)],
+        prefectura: reading("2026-10-27", 771),
+      },
+      {
+        ina: [],
+        prefectura: reading("2026-10-28", 771),
+      },
+      {
+        ina: [reading("2026-10-28", 774)],
+        prefectura: null,
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const privateSent: string[] = [];
+      const handler = createTelegramCronHandler({
+        cronSecret: SECRET,
+        now: () => FIXED_NOW,
+        store: createMemoryStateStore(PREVIOUS_NORMAL_STATE),
+        fetchIna: async () => scenario.ina,
+        fetchPrefectura: async () => scenario.prefectura,
+        send: async () => undefined,
+        sendPrivate: async (text) => {
+          privateSent.push(text);
+        },
+      });
+
+      // Act
+      const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+      // Assert
+      expect(response.status).toBe(200);
+      expect(privateSent).toEqual([]);
+    }
+  });
+
+  test("returns 200 and delivers public alerts when Prefectura fetch fails", async () => {
+    // Arrange
+    const store = createMemoryStateStore(null);
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store,
+      fetchIna: async () => [reading("2026-10-28", 774)],
+      fetchPrefectura: async () => {
+        throw new Error("Prefectura timeout");
+      },
+      send: async (text) => {
+        publicSent.push(text);
+      },
+      sendPrivate: async (text) => {
+        privateSent.push(text);
+      },
+    });
+
+    // Act
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ sent: 1 });
+    expect(publicSent).toHaveLength(1);
+    expect(privateSent).toEqual([]);
+  });
+
+  test("is idempotent on the same date and notifies again on the next day", async () => {
+    // Arrange
+    const store = createMemoryStateStore(null);
+    const privateSent: string[] = [];
+    let currentDate = "2026-10-28";
+    let inaReadings = [reading("2026-10-28", 774)];
+    let prefecturaReading = reading("2026-10-28", 771);
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => new Date(`${currentDate}T17:00:00.000Z`),
+      store,
+      fetchIna: async () => inaReadings,
+      fetchPrefectura: async () => prefecturaReading,
+      send: async () => undefined,
+      sendPrivate: async (text) => {
+        privateSent.push(text);
+      },
+    });
+
+    // Act
+    await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    await handler(cronRequest("GET", `Bearer ${SECRET}`));
+    currentDate = "2026-10-29";
+    inaReadings = [reading("2026-10-28", 774), reading("2026-10-29", 775)];
+    prefecturaReading = reading("2026-10-29", 771);
+    await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(privateSent).toHaveLength(2);
+    expect(privateSent[0]).toContain("el 28/10");
+    expect(privateSent[1]).toContain("el 29/10");
+  });
+
+  test("fetches Prefectura HTML, parses integer centimeters without float drift, and routes private message to privateChatId", async () => {
+    // Arrange
+    const store = createMemoryStateStore(PREVIOUS_NORMAL_STATE);
+    const telegramPayloads: Array<{ chat_id: string; text: string }> = [];
+    const prefecturaHtml = buildHtmlDocument(
+      buildPasoRowHtml({ height: "1.07", dateTime: "<b>28/OCT/26 - 0600</b>" }),
+    );
+    const fetchMock: FetchLike = async (url, init) => {
+      if (String(url).includes("prefecturanaval.gob.ar")) {
+        return new Response(prefecturaHtml, { status: 200 });
+      }
+      const parsed = JSON.parse(String(init?.body)) as { chat_id: string; text: string };
+      telegramPayloads.push(parsed);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    };
+    const privateChatId = "private-owner-chat";
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      botToken: BOT_TOKEN,
+      chatId: CHAT_ID,
+      privateChatId,
+      now: () => FIXED_NOW,
+      store,
+      fetchIna: async () => [reading("2026-10-27", 640), reading("2026-10-28", 110)],
+      fetch: fetchMock,
+    });
+
+    // Act
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(response.status).toBe(200);
+    const privatePayloads = telegramPayloads.filter((item) => item.chat_id === privateChatId);
+    const publicPayloads = telegramPayloads.filter((item) => item.chat_id === CHAT_ID);
+    expect(privatePayloads).toEqual([
+      {
+        chat_id: privateChatId,
+        text: "riometrics, control interno: el 28/10 el INA dice 1,10 m y Prefectura 1,07 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.",
+      },
+    ]);
+    expect(
+      publicPayloads.every((item) => !item.text.includes("riometrics, control interno:")),
+    ).toBe(true);
+  });
+
+  test("returns 500 without touching the store when privateChatId is configured without botToken", async () => {
+    // Arrange
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = recordingStore(null);
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      botToken: "",
+      privateChatId: "private-owner-chat",
+      send: async () => undefined,
+      store,
+      fetchIna: async () => [],
+    });
+
+    // Act
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(response.status).toBe(500);
+    expect(store.events).toEqual([]);
+    expect(spy).toHaveBeenCalledWith("AlertConfigError");
   });
 });
 

@@ -14,12 +14,16 @@ import {
   VARIATION_MAX_ABS_METERS,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
+import { parseHeightCentimeters } from "./ina/height-centimeters.js";
+import type { DailyReading } from "./ina/types.js";
 import type {
   PrefecturaReading,
   PrefecturaStationReading,
   PrefecturaStationSpec,
   PrefecturaStationsResponse,
 } from "./types.js";
+
+const ISO_CALENDAR_DATE_LENGTH = 10;
 
 type DateTimeComponents = {
   year: number;
@@ -183,13 +187,17 @@ export function parseHeightText(raw: string): number {
   return height;
 }
 
-function extractRowHeight(rowHtml: string): number {
+function extractRowHeightText(rowHtml: string): string {
   const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
   if (!match?.[1]) {
     throw new PrefecturaParseError("Missing Ultimo Registro field");
   }
 
-  return parseHeightText(match[1]);
+  return match[1];
+}
+
+function extractRowHeight(rowHtml: string): number {
+  return parseHeightText(extractRowHeightText(rowHtml));
 }
 
 function validateCalendarDateTime(components: DateTimeComponents): void {
@@ -258,6 +266,20 @@ export function parsePrefecturaHtml(html: string): PrefecturaReading {
     height_m,
     observed_at_art,
     source: SOURCE_ATTRIBUTION,
+  };
+}
+
+export function parsePrefecturaPasoDailyReading(html: string): DailyReading {
+  const row = findPasoRow(html);
+  const rawHeight = extractRowHeightText(row);
+  parseHeightText(rawHeight);
+  const observedAtArt = extractRowObservedAt(row);
+  const parsedCentimeters = parseHeightCentimeters(rawHeight.trim());
+  const centimeters = Object.is(parsedCentimeters, -0) ? 0 : parsedCentimeters;
+
+  return {
+    calendarDate: observedAtArt.slice(0, ISO_CALENDAR_DATE_LENGTH),
+    centimeters,
   };
 }
 

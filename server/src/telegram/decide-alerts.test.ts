@@ -7,7 +7,7 @@ import {
   TELEGRAM_VIEWPORT_PX,
   TREND_SUSTAINED_READINGS,
 } from "./constants.js";
-import { decideAlerts } from "./decide-alerts.js";
+import { decideAlerts, decideDiscrepancy } from "./decide-alerts.js";
 import type { TelegramAlertState } from "./types.js";
 
 const YESTERDAY = "2026-10-27";
@@ -653,5 +653,123 @@ describe("decideAlerts", () => {
     expect(CHANNEL_DESCRIPTION).toBe(
       "Avisos automáticos de la altura del río Paraná en Paso de la Patria con datos del INA. No es una alerta oficial.",
     );
+  });
+});
+
+describe("decideDiscrepancy", () => {
+  const EXPECTED_PRIVATE_MESSAGE =
+    "riometrics, control interno: el 28/10 el INA dice 7,74 m y Prefectura 7,71 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.";
+
+  test("returns private message when INA and Prefectura differ by more than 2 cm on the same ART date", () => {
+    // Arrange
+    const readings = [reading(YESTERDAY, "7,70"), reading(TODAY, "7,74")];
+    const prefecturaReading = reading(TODAY, "7,71");
+
+    // Act
+    const decision = decideDiscrepancy({ readings, prefecturaReading });
+
+    // Assert
+    expect(decision).toEqual({
+      calendarDate: TODAY,
+      message: EXPECTED_PRIVATE_MESSAGE,
+    });
+  });
+
+  test("returns null when the integer centimeter difference is at most 2 cm", () => {
+    // Arrange
+    const readings = [reading(TODAY, "7,74")];
+
+    // Act & Assert
+    expect(decideDiscrepancy({ readings, prefecturaReading: reading(TODAY, "7,72") })).toBeNull();
+    expect(decideDiscrepancy({ readings, prefecturaReading: reading(TODAY, "7,74") })).toBeNull();
+    expect(decideDiscrepancy({ readings, prefecturaReading: reading(TODAY, "7,76") })).toBeNull();
+  });
+
+  test("returns null when ART calendar dates differ", () => {
+    // Arrange
+    const readings = [reading(TODAY, "7,74")];
+    const prefecturaReading = reading(YESTERDAY, "7,71");
+
+    // Act
+    const decision = decideDiscrepancy({ readings, prefecturaReading });
+
+    // Assert
+    expect(decision).toBeNull();
+  });
+
+  test("returns null when INA or Prefectura reading is missing", () => {
+    // Arrange
+    const readings = [reading(TODAY, "7,74")];
+    const prefecturaReading = reading(TODAY, "7,71");
+
+    // Act & Assert
+    expect(decideDiscrepancy({ readings: [], prefecturaReading })).toBeNull();
+    expect(decideDiscrepancy({ readings, prefecturaReading: null })).toBeNull();
+  });
+
+  test("suppresses repeat alert on the same notified date and notifies again on a new date", () => {
+    // Arrange
+    const readingsToday = [reading(TODAY, "7,74")];
+    const nextDay = "2026-10-29";
+    const readingsNextDay = [reading(TODAY, "7,74"), reading(nextDay, "7,75")];
+
+    // Act
+    const sameDate = decideDiscrepancy({
+      readings: readingsToday,
+      prefecturaReading: reading(TODAY, "7,71"),
+      notifiedDate: TODAY,
+    });
+    const newDate = decideDiscrepancy({
+      readings: readingsNextDay,
+      prefecturaReading: reading(nextDay, "7,72"),
+      notifiedDate: TODAY,
+    });
+
+    // Assert
+    expect(sameDate).toBeNull();
+    expect(newDate?.calendarDate).toBe(nextDay);
+    expect(newDate?.message).toContain("el 29/10");
+    expect(newDate?.message).toContain("diferencia 3 cm");
+  });
+
+  test("preserves discrepancyDate across newDay, sameDay, correctionOnly, and checkpoint transitions", () => {
+    // Arrange
+    const priorWithDiscrepancy = stateOn(YESTERDAY, "6,50", {
+      lastNotice: {
+        kind: "entry-alert",
+        calendarDate: YESTERDAY,
+        centimeters: centimeters("6,50"),
+      },
+      discrepancyDate: YESTERDAY,
+    });
+
+    // Act
+    const newDayDecision = decideAlerts({
+      previous: priorWithDiscrepancy,
+      readings: [reading(DAY_BEFORE, "6,40"), reading(YESTERDAY, "6,40"), reading(TODAY, "7,30")],
+      today: TODAY,
+    });
+    const sameDayDecision = decideAlerts({
+      previous: stateOn(TODAY, "6,40", { discrepancyDate: TODAY }),
+      readings: [reading(YESTERDAY, "6,30"), reading(TODAY, "6,50")],
+      today: TODAY,
+    });
+    const correctionOnlyDecision = decideAlerts({
+      previous: priorWithDiscrepancy,
+      readings: [reading(DAY_BEFORE, "6,40")],
+      today: TODAY,
+    });
+    const withoutDiscrepancy = decideAlerts({
+      previous: stateOn(YESTERDAY, "6,49"),
+      readings: [reading(YESTERDAY, "6,49"), reading(TODAY, "6,50")],
+      today: TODAY,
+    });
+
+    // Assert
+    expect(newDayDecision.next?.discrepancyDate).toBe(YESTERDAY);
+    expect(newDayDecision.messageCheckpoints[0]?.discrepancyDate).toBe(YESTERDAY);
+    expect(sameDayDecision.next?.discrepancyDate).toBe(TODAY);
+    expect(correctionOnlyDecision.next?.discrepancyDate).toBe(YESTERDAY);
+    expect(withoutDiscrepancy.next).not.toHaveProperty("discrepancyDate");
   });
 });
