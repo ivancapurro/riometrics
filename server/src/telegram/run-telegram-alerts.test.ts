@@ -545,3 +545,286 @@ describe("runTelegramAlerts", () => {
     expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
   });
 });
+
+describe("runTelegramAlerts private discrepancy alerts", () => {
+  const PRIVATE_COPY =
+    "riometrics, control interno: el 28/10 el INA dice 7,74 m y Prefectura 7,71 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.";
+  const PRIVATE_PREFIX = "riometrics, control interno:";
+
+  async function runWithDiscrepancy(input: {
+    store: AlertStateStore;
+    readings: readonly DailyReading[];
+    prefecturaReading?: DailyReading | null;
+    fetchPrefectura?: (signal: AbortSignal) => Promise<DailyReading | null>;
+    publicSent: string[];
+    privateSent: string[];
+    now?: Date;
+    sendPrivate?: (text: string, signal: AbortSignal) => Promise<void>;
+  }): Promise<RunTelegramResult> {
+    return await runTelegramAlerts({
+      store: input.store,
+      fetchIna: async () => input.readings,
+      send: recordTo(input.publicSent),
+      fetchPrefectura: input.fetchPrefectura ?? (async () => input.prefecturaReading ?? null),
+      sendPrivate: input.sendPrivate ?? recordTo(input.privateSent),
+      now: () => input.now ?? NOW,
+      signal: SIGNAL,
+    });
+  }
+
+  test("sends exact private message on > 2 cm difference, saves discrepancyDate before sending, and keeps public channel clean", async () => {
+    // Arrange
+    const store = createMemoryStateStore(null);
+    const events: string[] = [];
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+    const spyStore: AlertStateStore = {
+      async load(signal) {
+        return await store.load(signal);
+      },
+      async save(saveInput) {
+        events.push(`save:${saveInput.state.discrepancyDate ?? "none"}`);
+        return await store.save(saveInput);
+      },
+    };
+
+    // Act
+    const result = await runWithDiscrepancy({
+      store: spyStore,
+      readings: [{ calendarDate: "2026-10-28", centimeters: 774 }],
+      prefecturaReading: { calendarDate: "2026-10-28", centimeters: 771 },
+      publicSent,
+      privateSent,
+      sendPrivate: async (text) => {
+        events.push("sendPrivate");
+        privateSent.push(text);
+      },
+    });
+
+    // Assert
+    expect(result).toEqual({ sent: 1 });
+    expect(privateSent).toEqual([PRIVATE_COPY]);
+    expect(publicSent).toHaveLength(1);
+    expect(publicSent.some((msg) => msg.includes(PRIVATE_PREFIX))).toBe(false);
+    expect(store.read()?.discrepancyDate).toBe("2026-10-28");
+    expect(events).toEqual(["save:none", "save:2026-10-28", "sendPrivate"]);
+  });
+
+  test("does not send private alert when difference is 2 cm, dates differ, or readings are missing", async () => {
+    // Arrange
+    const cases: Array<{
+      readings: readonly DailyReading[];
+      prefecturaReading: DailyReading | null;
+    }> = [
+      {
+        readings: [{ calendarDate: "2026-10-28", centimeters: 774 }],
+        prefecturaReading: { calendarDate: "2026-10-28", centimeters: 772 },
+      },
+      {
+        readings: [{ calendarDate: "2026-10-28", centimeters: 774 }],
+        prefecturaReading: { calendarDate: "2026-10-27", centimeters: 771 },
+      },
+      {
+        readings: [],
+        prefecturaReading: { calendarDate: "2026-10-28", centimeters: 771 },
+      },
+      {
+        readings: [{ calendarDate: "2026-10-28", centimeters: 774 }],
+        prefecturaReading: null,
+      },
+    ];
+
+    for (const scenario of cases) {
+      const store = createMemoryStateStore(PREVIOUS);
+      const publicSent: string[] = [];
+      const privateSent: string[] = [];
+
+      // Act
+      await runWithDiscrepancy({
+        store,
+        readings: scenario.readings,
+        prefecturaReading: scenario.prefecturaReading,
+        publicSent,
+        privateSent,
+      });
+
+      // Assert
+      expect(privateSent).toEqual([]);
+      expect(publicSent.some((msg) => msg.includes(PRIVATE_PREFIX))).toBe(false);
+    }
+  });
+
+  test("does not repeat private alert on the same date and sends again on the next date", async () => {
+    // Arrange
+    const store = createMemoryStateStore(null);
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+    const day1 = [{ calendarDate: "2026-10-28", centimeters: 774 }];
+    const day2 = [
+      { calendarDate: "2026-10-28", centimeters: 774 },
+      { calendarDate: "2026-10-29", centimeters: 776 },
+    ];
+
+    // Act
+    await runWithDiscrepancy({
+      store,
+      readings: day1,
+      prefecturaReading: { calendarDate: "2026-10-28", centimeters: 771 },
+      publicSent,
+      privateSent,
+    });
+    await runWithDiscrepancy({
+      store,
+      readings: day1,
+      prefecturaReading: { calendarDate: "2026-10-28", centimeters: 760 },
+      publicSent,
+      privateSent,
+    });
+    await runWithDiscrepancy({
+      store,
+      readings: day2,
+      prefecturaReading: { calendarDate: "2026-10-29", centimeters: 772 },
+      now: new Date("2026-10-29T17:00:00.000Z"),
+      publicSent,
+      privateSent,
+    });
+
+    // Assert
+    expect(privateSent).toHaveLength(2);
+    expect(privateSent[0]).toBe(PRIVATE_COPY);
+    expect(privateSent[1]).toContain("el 29/10");
+    expect(privateSent[1]).toContain("diferencia 4 cm");
+    expect(store.read()?.discrepancyDate).toBe("2026-10-29");
+    expect(publicSent.some((msg) => msg.includes(PRIVATE_PREFIX))).toBe(false);
+  });
+
+  test("persists discrepancyDate without ETag conflict after a quiet-day idle state save", async () => {
+    // Arrange
+    const store = createMemoryStateStore(PREVIOUS);
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+    const quietNextDay: DailyReading[] = [
+      { calendarDate: "2026-10-27", centimeters: 640 },
+      { calendarDate: "2026-10-28", centimeters: 642 },
+    ];
+
+    // Act
+    const result = await runWithDiscrepancy({
+      store,
+      readings: quietNextDay,
+      prefecturaReading: { calendarDate: "2026-10-28", centimeters: 638 },
+      publicSent,
+      privateSent,
+    });
+
+    // Assert
+    expect(result).toEqual({ sent: 0 });
+    expect(publicSent).toEqual([]);
+    expect(privateSent).toHaveLength(1);
+    expect(privateSent[0]).toContain("diferencia 4 cm");
+    expect(store.read()?.latestReading).toEqual({ calendarDate: "2026-10-28", centimeters: 642 });
+    expect(store.read()?.discrepancyDate).toBe("2026-10-28");
+  });
+
+  test("does not repeat private alert when sendPrivate fails after state persistence", async () => {
+    // Arrange
+    const store = createMemoryStateStore(PREVIOUS);
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+    const readings: DailyReading[] = [{ calendarDate: "2026-10-28", centimeters: 774 }];
+
+    // Act
+    await expect(
+      runWithDiscrepancy({
+        store,
+        readings,
+        prefecturaReading: { calendarDate: "2026-10-28", centimeters: 771 },
+        publicSent,
+        privateSent,
+        sendPrivate: async () => {
+          throw new TelegramSendError(500);
+        },
+      }),
+    ).rejects.toBeInstanceOf(TelegramSendError);
+
+    await runWithDiscrepancy({
+      store,
+      readings,
+      prefecturaReading: { calendarDate: "2026-10-28", centimeters: 771 },
+      publicSent,
+      privateSent,
+    });
+
+    // Assert
+    expect(privateSent).toEqual([]);
+    expect(store.read()?.discrepancyDate).toBe("2026-10-28");
+  });
+
+  test("skips Prefectura fetch and private alert when public delivery lost an overlap conflict", async () => {
+    // Arrange
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const inner = createMemoryStateStore(PREVIOUS);
+    const store = createAfterLoadStore(inner, createLoadBarrier(2));
+    const readings: DailyReading[] = [{ calendarDate: "2026-10-28", centimeters: 650 }];
+    const fetchPrefectura = vi.fn(async () => ({ calendarDate: "2026-10-28", centimeters: 640 }));
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+
+    // Act
+    await Promise.all([
+      runWithDiscrepancy({
+        store,
+        readings,
+        fetchPrefectura,
+        publicSent,
+        privateSent,
+      }),
+      runWithDiscrepancy({
+        store,
+        readings,
+        fetchPrefectura,
+        publicSent,
+        privateSent,
+      }),
+    ]);
+
+    // Assert
+    expect(publicSent).toHaveLength(1);
+    expect(privateSent).toHaveLength(1);
+    expect(fetchPrefectura).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test("skips sendPrivate and logs warning when discrepancy state save hits an ETag conflict", async () => {
+    // Arrange
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const store = createMemoryStateStore(PREVIOUS);
+    const publicSent: string[] = [];
+    const privateSent: string[] = [];
+
+    // Act
+    const result = await runWithDiscrepancy({
+      store,
+      readings: [{ calendarDate: "2026-10-27", centimeters: 640 }],
+      fetchPrefectura: async () => {
+        const current = await store.load(SIGNAL);
+        if (current.state !== null) {
+          await store.save({
+            state: current.state,
+            expectedVersion: current.version,
+            signal: SIGNAL,
+          });
+        }
+        return { calendarDate: "2026-10-27", centimeters: 635 };
+      },
+      publicSent,
+      privateSent,
+    });
+
+    // Assert
+    expect(result).toEqual({ sent: 0 });
+    expect(privateSent).toEqual([]);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  });
+});

@@ -1,6 +1,8 @@
 import { ERROR_MESSAGE_METHOD_NOT_ALLOWED } from "../constants.js";
 import { fetchPasoReadings } from "../ina/fetch-paso.js";
 import type { DailyReading } from "../ina/types.js";
+import { parsePrefecturaPasoDailyReading } from "../parse-prefectura.js";
+import { fetchPrefecturaHtml } from "../prefectura-fetch.js";
 import type { FetchLike } from "../types.js";
 import { createVercelBlobStateStore } from "./blob-state-store.js";
 import { ERROR_ALERT_RUN_FAILED, ERROR_TELEGRAM_FAILED, ERROR_UNAUTHORIZED } from "./constants.js";
@@ -14,9 +16,12 @@ export type CronHandlerDeps = {
   cronSecret?: string;
   botToken?: string;
   chatId?: string;
+  privateChatId?: string;
   store?: AlertStateStore;
   fetchIna?: (signal: AbortSignal) => Promise<readonly DailyReading[]>;
+  fetchPrefectura?: (signal: AbortSignal) => Promise<DailyReading | null>;
   send?: (text: string, signal: AbortSignal) => Promise<void>;
+  sendPrivate?: (text: string, signal: AbortSignal) => Promise<void>;
   now?: () => Date;
   fetch?: FetchLike;
   blobToken?: string;
@@ -53,11 +58,17 @@ export function createTelegramCronHandler(
 }
 
 function runDeps(deps: CronHandlerDeps, signal: AbortSignal): RunTelegramDeps {
+  const store = deps.store ?? storeFromEnv(deps);
+  const fetchIna =
+    deps.fetchIna ?? ((nextSignal) => fetchPasoReadings(nextSignal, { fetch: deps.fetch }));
+  const send = deps.send ?? senderFromEnv(deps);
+  const sendPrivate = privateSenderFromEnv(deps);
   return {
-    store: deps.store ?? storeFromEnv(deps),
-    fetchIna:
-      deps.fetchIna ?? ((nextSignal) => fetchPasoReadings(nextSignal, { fetch: deps.fetch })),
-    send: deps.send ?? senderFromEnv(deps),
+    store,
+    fetchIna,
+    send,
+    fetchPrefectura: prefecturaFetcherFromDeps(deps, sendPrivate),
+    sendPrivate,
     now: deps.now ?? defaultNow,
     signal,
   };
@@ -79,6 +90,47 @@ function senderFromEnv(
   if (token === undefined || token.length === 0 || chatId === undefined || chatId.length === 0) {
     throw new AlertConfigError("Telegram is not configured");
   }
+  return telegramSender(deps, token, chatId);
+}
+
+function privateSenderFromEnv(
+  deps: CronHandlerDeps,
+): ((text: string, signal: AbortSignal) => Promise<void>) | undefined {
+  if (deps.sendPrivate !== undefined) {
+    return deps.sendPrivate;
+  }
+  const chatId = deps.privateChatId ?? process.env.TELEGRAM_PRIVATE_CHAT_ID;
+  if (chatId === undefined || chatId.length === 0) {
+    return undefined;
+  }
+  const token = deps.botToken ?? process.env.TELEGRAM_BOT_TOKEN;
+  if (token === undefined || token.length === 0) {
+    throw new AlertConfigError("Telegram is not configured");
+  }
+  return telegramSender(deps, token, chatId);
+}
+
+function prefecturaFetcherFromDeps(
+  deps: CronHandlerDeps,
+  sendPrivate: ((text: string, signal: AbortSignal) => Promise<void>) | undefined,
+): ((signal: AbortSignal) => Promise<DailyReading | null>) | undefined {
+  if (deps.fetchPrefectura !== undefined) {
+    return deps.fetchPrefectura;
+  }
+  if (sendPrivate === undefined) {
+    return undefined;
+  }
+  return async (nextSignal) => {
+    const html = await fetchPrefecturaHtml(nextSignal, { fetch: deps.fetch });
+    return parsePrefecturaPasoDailyReading(html);
+  };
+}
+
+function telegramSender(
+  deps: CronHandlerDeps,
+  token: string,
+  chatId: string,
+): (text: string, signal: AbortSignal) => Promise<void> {
   return async (text, signal) => {
     await sendTelegramMessage({
       fetch: deps.fetch ?? globalThis.fetch,

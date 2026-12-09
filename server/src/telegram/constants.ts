@@ -42,3 +42,5 @@ export const BLOB_ACCESS_PRIVATE = "private" as const;
 export const BLOB_CACHE_MAX_AGE_SECONDS = 60;
 
 export const STATE_VERSION = 1 as const;
+
+export const DISCREPANCY_THRESHOLD_CM = 2;

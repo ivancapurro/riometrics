@@ -38,6 +38,7 @@ export type TelegramAlertState = {
   pendingTrend: TrendStreak | null;
   lastNotice: StoredNotice | null;
   delivered: DeliveredMarkers | null;
+  discrepancyDate?: string | null;
 };
 
 export type DecideAlertsInput = {
@@ -52,6 +53,17 @@ export type DecideAlertsResult = {
   messageCheckpoints: readonly (TelegramAlertState | null)[];
   next: TelegramAlertState | null;
   changed: boolean;
+};
+
+export type DecideDiscrepancyInput = {
+  readings: readonly DailyReading[];
+  prefecturaReading: DailyReading | null;
+  notifiedDate?: string | null;
+};
+
+export type DiscrepancyDecision = {
+  calendarDate: string;
+  message: string;
 };
 
 export type LoadedAlertState = {

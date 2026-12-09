@@ -1,10 +1,11 @@
-import { STATE_VERSION } from "./constants.js";
+import { DISCREPANCY_THRESHOLD_CM, STATE_VERSION } from "./constants.js";
 import { crossingKind, crossingStillHolds } from "./crossing.js";
 import { levelOf } from "./levels.js";
 import {
   assembleMessage,
   correctionSentence,
   crossingSentence,
+  discrepancyMessage,
   lateReadingDate,
   stateSentence,
   trendSentence,
@@ -15,6 +16,8 @@ import type {
   DailyReading,
   DecideAlertsInput,
   DecideAlertsResult,
+  DecideDiscrepancyInput,
+  DiscrepancyDecision,
   NoticeKind,
   StoredNotice,
   TelegramAlertState,
@@ -49,6 +52,31 @@ export function decideAlerts(input: DecideAlertsInput): DecideAlertsResult {
   }
   const context = runContext({ previous: input.previous, readings, latest, today: input.today });
   return publish(input.previous, nextRun(context), context);
+}
+
+export function decideDiscrepancy(input: DecideDiscrepancyInput): DiscrepancyDecision | null {
+  const latestIna = onePerDay(input.readings).at(-1) ?? null;
+  if (latestIna === null || input.prefecturaReading === null) {
+    return null;
+  }
+  if (latestIna.calendarDate !== input.prefecturaReading.calendarDate) {
+    return null;
+  }
+  if (input.notifiedDate === latestIna.calendarDate) {
+    return null;
+  }
+  const diffCm = Math.abs(latestIna.centimeters - input.prefecturaReading.centimeters);
+  if (diffCm <= DISCREPANCY_THRESHOLD_CM) {
+    return null;
+  }
+  return {
+    calendarDate: latestIna.calendarDate,
+    message: discrepancyMessage({
+      calendarDate: latestIna.calendarDate,
+      inaCentimeters: latestIna.centimeters,
+      prefecturaCentimeters: input.prefecturaReading.centimeters,
+    }),
+  };
 }
 
 function firstRun(readings: readonly DailyReading[], latest: DailyReading, today: string): Draft {
@@ -88,11 +116,14 @@ function sameDay(context: RunContext): Draft {
   }
   return {
     messages: sameDayMessages(context, recomputed),
-    next: {
-      ...context.previous,
-      latestReading: context.latest,
-      lastNotice: sameDayNotice(context, recomputed),
-    },
+    next: withDiscrepancyDate(
+      {
+        ...context.previous,
+        latestReading: context.latest,
+        lastNotice: sameDayNotice(context, recomputed),
+      },
+      context.previous.discrepancyDate,
+    ),
   };
 }
 
@@ -107,14 +138,17 @@ function newDay(context: RunContext): Draft {
   const kind = crossingKind(baselineCentimeters(context), context.latest.centimeters);
   return {
     messages: newDayMessages({ context, kind, observed, trendNotify: trend.notify }),
-    next: {
-      version: STATE_VERSION,
-      latestReading: context.latest,
-      establishedTrend: trend.established,
-      pendingTrend: trend.pending,
-      lastNotice: newDayNotice(context, kind, trend.notify),
-      delivered: null,
-    },
+    next: withDiscrepancyDate(
+      {
+        version: STATE_VERSION,
+        latestReading: context.latest,
+        establishedTrend: trend.established,
+        pendingTrend: trend.pending,
+        lastNotice: newDayNotice(context, kind, trend.notify),
+        delivered: null,
+      },
+      context.previous.discrepancyDate,
+    ),
   };
 }
 
@@ -201,7 +235,10 @@ function correctionOnly(context: RunContext): Draft {
   pushCorrection(messages, context, false);
   return {
     messages,
-    next: { ...context.previous, lastNotice: noticeAfterCorrection(context) },
+    next: withDiscrepancyDate(
+      { ...context.previous, lastNotice: noticeAfterCorrection(context) },
+      context.previous.discrepancyDate,
+    ),
   };
 }
 
@@ -235,7 +272,10 @@ function correctionCheckpoint(context: RunContext): TelegramAlertState {
     context.latest.calendarDate > context.previous.latestReading.calendarDate
       ? baselineReading(context)
       : context.previous.latestReading;
-  return { ...context.previous, latestReading, lastNotice: null };
+  return withDiscrepancyDate(
+    { ...context.previous, latestReading, lastNotice: null },
+    context.previous.discrepancyDate,
+  );
 }
 
 function runContext(input: Omit<RunContext, "correction">): RunContext {
@@ -443,6 +483,16 @@ function isCrossingKind(kind: NoticeKind): kind is CrossingKind {
   }
 }
 
+function withDiscrepancyDate(
+  state: TelegramAlertState,
+  discrepancyDate: string | null | undefined,
+): TelegramAlertState {
+  if (discrepancyDate === undefined) {
+    return state;
+  }
+  return { ...state, discrepancyDate };
+}
+
 function fingerprint(state: TelegramAlertState | null): string {
   if (state === null) {
     return "null";
@@ -457,5 +507,6 @@ function fingerprint(state: TelegramAlertState | null): string {
     state.lastNotice?.kind ?? null,
     state.lastNotice?.calendarDate ?? null,
     state.lastNotice?.centimeters ?? null,
+    state.discrepancyDate ?? null,
   ]);
 }

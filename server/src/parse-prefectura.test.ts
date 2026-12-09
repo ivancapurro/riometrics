@@ -9,7 +9,11 @@ import {
   SOURCE_ATTRIBUTION,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
-import { parsePrefecturaHtml, parsePrefecturaStationsHtml } from "./parse-prefectura.js";
+import {
+  parsePrefecturaHtml,
+  parsePrefecturaPasoDailyReading,
+  parsePrefecturaStationsHtml,
+} from "./parse-prefectura.js";
 import {
   buildHtmlDocument,
   buildPasoRowHtml,
@@ -578,5 +582,56 @@ describe("parsePrefecturaStationsHtml", () => {
     // Assert
     expect(Object.is(station?.variation_m, 0)).toBe(true);
     expect(station?.period_h).toBe(2);
+  });
+});
+
+describe("parsePrefecturaPasoDailyReading", () => {
+  test("parses the real Paso de la Patria HTML fixture into ART calendarDate and integer centimeters", () => {
+    // Arrange
+    const fixtureDir = fileURLToPath(new URL("./fixtures", import.meta.url));
+    const fixtureHtml = readFileSync(join(fixtureDir, "paso-ok.html"), "utf-8");
+
+    // Act
+    const result = parsePrefecturaPasoDailyReading(fixtureHtml);
+
+    // Assert
+    expect(result).toEqual({ calendarDate: "2026-11-09", centimeters: 709 });
+  });
+
+  test("parses decimal heights into exact integer centimeters without floating-point drift", () => {
+    // Arrange
+    const cases = [
+      { height: "7.74", expectedCm: 774 },
+      { height: "7.71", expectedCm: 771 },
+      { height: "1.10", expectedCm: 110 },
+      { height: "1.07", expectedCm: 107 },
+      { height: "8.6", expectedCm: 860 },
+      { height: "-0.00", expectedCm: 0 },
+    ];
+
+    for (const item of cases) {
+      const html = buildHtmlDocument(
+        buildPasoRowHtml({ height: item.height, dateTime: "28/OCT/26 - 0600" }),
+      );
+
+      // Act
+      const result = parsePrefecturaPasoDailyReading(html);
+
+      // Assert
+      expect(result.calendarDate).toBe("2026-10-28");
+      expect(Object.is(result.centimeters, item.expectedCm)).toBe(true);
+    }
+  });
+
+  test("rejects out-of-range or non-decimal heights", () => {
+    // Arrange
+    const invalidHeights = ["19.00", "-2.01", "7,09", "S/E"];
+
+    for (const height of invalidHeights) {
+      const html = buildHtmlDocument(buildPasoRowHtml({ height }));
+
+      // Act & Assert
+      expect(() => parsePrefecturaPasoDailyReading(html)).toThrow(PrefecturaParseError);
+    }
   });
 });

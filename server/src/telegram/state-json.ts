@@ -36,8 +36,13 @@ function isAlertState(value: unknown): value is TelegramAlertState {
     isTrend(value.establishedTrend) &&
     isPending(value.pendingTrend) &&
     isNotice(value.lastNotice) &&
-    isDelivered(value.delivered)
+    isDelivered(value.delivered) &&
+    isOptionalCalendarDate(value.discrepancyDate)
   );
+}
+
+function isOptionalCalendarDate(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || isCalendarDate(value);
 }
 
 function isDelivered(value: unknown): value is DeliveredMarkers | null | undefined {

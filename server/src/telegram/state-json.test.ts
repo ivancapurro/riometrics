@@ -29,4 +29,32 @@ describe("parseAlertState", () => {
     };
     expect(() => parseAlertState(JSON.stringify(invalid))).toThrow(AlertStateError);
   });
+
+  test("preserves discrepancyDate when present and omits it when absent", () => {
+    // Arrange
+    const withoutDiscrepancy = JSON.stringify({ ...VALID_STATE, delivered: null });
+    const withDiscrepancy = JSON.stringify({
+      ...VALID_STATE,
+      delivered: null,
+      discrepancyDate: "2026-10-28",
+    });
+
+    // Act
+    const parsedWithout = parseAlertState(withoutDiscrepancy);
+    const parsedWith = parseAlertState(withDiscrepancy);
+
+    // Assert
+    expect("discrepancyDate" in parsedWithout).toBe(false);
+    expect(parsedWith.discrepancyDate).toBe("2026-10-28");
+  });
+
+  test("rejects invalid discrepancyDate values", () => {
+    // Arrange
+    const impossibleDate = JSON.stringify({ ...VALID_STATE, discrepancyDate: "2026-02-30" });
+    const nonString = JSON.stringify({ ...VALID_STATE, discrepancyDate: 20261028 });
+
+    // Act & Assert
+    expect(() => parseAlertState(impossibleDate)).toThrow(AlertStateError);
+    expect(() => parseAlertState(nonString)).toThrow(AlertStateError);
+  });
 });
