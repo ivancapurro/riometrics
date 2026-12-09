@@ -2,6 +2,8 @@
 
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
+import { artCalendarDate } from "../lib/art-time";
+import { defaultNow } from "../lib/browser-defaults";
 import { upstreamGaugeOf } from "../lib/cities";
 import {
   DEFAULT_CITY_SLUG,
@@ -14,7 +16,7 @@ import {
   UPSTREAM_TITLE_LEAD,
 } from "../lib/constants";
 import type { City } from "../lib/types";
-import { COMPARISON_TITLE } from "../lib/year-comparison-copy";
+import { comparisonHeading } from "../lib/year-comparison-copy";
 
 const ESCAPE_KEY = "Escape";
 const DISMISS_EVENTS = ["keydown", "pointerdown"] as const;
@@ -36,8 +38,10 @@ export type MobileNavItem = {
 
 export type MobileNavProps = {
   city: City;
+  day: string | null;
   hasEnso: boolean;
   hasSatellite: boolean;
+  now?: () => Date;
 };
 
 export function MobileNav(props: MobileNavProps) {
@@ -192,7 +196,7 @@ function buildNavItems(props: MobileNavProps): MobileNavItem[] {
     ...readingNavItems(props),
     { id: "river-history-title", label: HISTORY_TITLE },
     { id: "river-forecast-title", label: FORECAST_TITLE },
-    ...comparisonNavItems(props.city),
+    ...comparisonNavItems(props),
     { id: "rain-forecast-title", label: RAIN_TITLE },
     ...(props.hasSatellite ? [{ id: "satellite-card-title", label: SATELLITE_TITLE }] : []),
     { id: "sources-title", label: SOURCES_TITLE },
@@ -211,12 +215,16 @@ function readingNavItems(props: MobileNavProps): MobileNavItem[] {
   ];
 }
 
-function comparisonNavItems(city: City): MobileNavItem[] {
-  if (city.slug !== DEFAULT_CITY_SLUG) {
+function comparisonNavItems(props: MobileNavProps): MobileNavItem[] {
+  if (props.city.slug !== DEFAULT_CITY_SLUG) {
     return [];
   }
   return [
-    { id: "river-comparison-title", label: COMPARISON_TITLE },
+    { id: "river-comparison-title", label: comparisonLabel(props) },
     { id: "river-peaks-title", label: PEAKS_NAV_LABEL },
   ];
+}
+
+function comparisonLabel(props: MobileNavProps): string {
+  return comparisonHeading(props.day, artCalendarDate((props.now ?? defaultNow)()));
 }
