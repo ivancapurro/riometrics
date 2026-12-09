@@ -3,7 +3,7 @@ id: "106"
 title: "Páginas /ciudad/{slug} indexables"
 spec: 018-paginas-ciudad-llm
 issue: 106
-status: todo
+status: done
 blocked_by: []
 side: web
 ---
