@@ -1,0 +1,10 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+`$obj.then($args)` as $call where {
+    register_diagnostic(
+        span = $call,
+        message = "Do not mix .then() chains with async/await; use await instead.",
+        severity = "error"
+    )
+}

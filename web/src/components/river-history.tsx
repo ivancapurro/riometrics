@@ -16,7 +16,6 @@ import {
   RETRY_LABEL,
 } from "../lib/constants";
 import { buildChartTrend, trendDomainEnd } from "../lib/forecast-band";
-import { forecastScaleNoteText } from "../lib/forecast-view";
 import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
@@ -276,6 +275,7 @@ function HistoryPlot(props: {
   if (props.series.extremes === null) {
     return null;
   }
+  const activeTrend = shownTrend(props.trend, props.trendControl);
   return (
     <>
       <PeriodSelector days={props.periodDays} onPeriod={props.onPeriod} />
@@ -285,7 +285,7 @@ function HistoryPlot(props: {
         day={props.day}
         series={props.series}
         selection={selection}
-        trend={shownTrend(props.trend, props.trendControl)}
+        trend={activeTrend}
       />
       <HistoryCaption city={props.city} series={props.series} selection={selection} />
     </>
@@ -326,7 +326,6 @@ function HistoryChart(props: {
       domainEnd={trendDomainEnd(props.series.domainEnd, props.trend)}
       pastDay={props.day}
       trend={props.trend ?? undefined}
-      trendScaleNote={forecastScaleNoteText(props.city) ?? undefined}
       pointLabel={chartPointLabelFor(props.city.levels)}
       ariaLabel={HISTORY_TITLE}
       idleValueText={summaryText(props.series)}
@@ -352,7 +351,7 @@ function HistoryCaption(props: { city: City; series: HistorySeries; selection: P
         data-testid="history-summary"
         aria-live="polite"
       >
-        {formatHistorySummary(extremes)}
+        {summaryText(props.series)}
       </p>
       <SourceLine city={props.city} />
     </>

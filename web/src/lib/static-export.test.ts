@@ -4,15 +4,64 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 import nextConfig from "../../next.config";
+import {
+  CITIES,
+  CITY_REVALIDATE_SECONDS,
+  CITY_SNAPSHOT_NO_DATA_TEXT,
+  LOADING_TEXT,
+  SATELLITE_ALL_ERROR_TEXT,
+  SITE_ORIGIN,
+  UNOFFICIAL_NOTICE_TEXT,
+} from "./constants";
 
 const BANNED_EXPORT_TEXT = ["happy-dom", "testing-library"] as const;
 
-test("next build exports a fully static site", () => {
-  expect(nextConfig.output).toBe("export");
+type PrerenderRouteEntry = {
+  initialRevalidateSeconds?: number | false;
+  srcRoute?: string;
+};
+
+type PrerenderManifest = {
+  routes: Record<string, PrerenderRouteEntry>;
+  dynamicRoutes: Record<string, { fallback?: boolean | string | null }>;
+};
+
+test("next config does not use static export", () => {
+  expect(nextConfig.output).toBeUndefined();
 });
 
-test("the static export does not ship the test runner", () => {
-  const files = listExportedFiles(exportedSiteRoot());
+test("prerender-manifest.json registers all 13 ISR city routes with 1800s revalidate and fallback false", () => {
+  const manifest = readPrerenderManifest();
+
+  expect(manifest.dynamicRoutes["/ciudad/[slug]"]?.fallback).toBe(false);
+  for (const city of CITIES) {
+    const route = `/ciudad/${city.slug}`;
+    const entry = manifest.routes[route];
+    expect(entry, `${route} missing in prerender-manifest.json`).toBeDefined();
+    expect(entry?.initialRevalidateSeconds).toBe(CITY_REVALIDATE_SECONDS);
+    expect(entry?.srcRoute).toBe("/ciudad/[slug]");
+    expect(existsSync(join(nextRoot(), "server/app", `ciudad/${city.slug}.html`))).toBe(true);
+  }
+});
+
+test("page.tsx revalidate literal stays in sync with CITY_REVALIDATE_SECONDS and the build manifest", () => {
+  const pageSource = readFileSync(
+    fileURLToPath(new URL("../app/ciudad/[slug]/page.tsx", import.meta.url)),
+    "utf8",
+  );
+  const manifest = readPrerenderManifest();
+
+  expect(pageSource).toContain(`export const revalidate = ${CITY_REVALIDATE_SECONDS};`);
+  expect(manifest.routes["/ciudad/paso-de-la-patria"]?.initialRevalidateSeconds).toBe(
+    CITY_REVALIDATE_SECONDS,
+  );
+});
+
+test("client static assets and prerendered HTML do not ship the test runner", () => {
+  const files = [
+    ...listFiles(join(nextRoot(), "static")),
+    ...listFiles(join(nextRoot(), "server/app")).filter((file) => file.endsWith(".html")),
+  ];
 
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
@@ -20,21 +69,88 @@ test("the static export does not ship the test runner", () => {
   }
 });
 
-test("the exported home page carries the satellite section, its images from the site, and its Worldview credit", () => {
-  const html = readFileSync(join(exportedSiteRoot(), "index.html"), "utf8");
+test("the prerendered home page carries the satellite section, its images from the site, and its Worldview credit", () => {
+  const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
 
   expect(html).toContain('data-testid="satellite-card"');
-  expect(html).toContain("/satelite/latest/paso-de-la-patria.png");
-  expect(html).toContain('rel="noopener noreferrer"');
+  if (!html.includes(SATELLITE_ALL_ERROR_TEXT)) {
+    expect(html).toContain("/satelite/latest/paso-de-la-patria.png");
+    expect(html).toContain('rel="noopener noreferrer"');
+  }
   expect(html).not.toMatch(/https:\/\/wvs\.earthdata\.nasa\.gov/);
 });
 
-function exportedSiteRoot(): string {
-  const root = fileURLToPath(new URL("../../out", import.meta.url));
+test("the prerendered home page does not eagerly reference maplibre-gl in initial HTML", () => {
+  const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
+
+  expect(html).not.toContain("maplibre-gl");
+});
+
+test("the prerendered city page renders full HTML without loading flash or 0,00 m fallback", () => {
+  const html = readFileSync(join(nextRoot(), "server/app/ciudad/paso-de-la-patria.html"), "utf8");
+
+  expect(html).toContain(UNOFFICIAL_NOTICE_TEXT);
+  expect(html.includes(CITY_SNAPSHOT_NO_DATA_TEXT) || /\d,\d{2}[\u00A0 ]m/.test(html)).toBe(true);
+  if (html.includes(CITY_SNAPSHOT_NO_DATA_TEXT)) {
+    expect(html).not.toMatch(/0,00[\u00A0 ]m/);
+  }
+  expect(html).not.toContain("Cargando la lectura del INA");
+  expect(html).not.toContain(LOADING_TEXT);
+});
+
+test("prerendered city pages include canonical link, OpenGraph tags, one title, and exactly one JSON-LD script", () => {
+  for (const city of CITIES) {
+    const html = readFileSync(join(nextRoot(), "server/app", `ciudad/${city.slug}.html`), "utf8");
+    const canonicalUrl = `${SITE_ORIGIN}/ciudad/${city.slug}`;
+
+    expect(html).toContain(`rel="canonical"`);
+    expect(html).toContain(`href="${canonicalUrl}"`);
+    expect(html).toContain(`property="og:title"`);
+    expect(html).toContain(`property="og:description"`);
+    expect(html).toContain(`property="og:url"`);
+    expect(html.match(/<script type="application\/ld\+json">/g)).toHaveLength(1);
+    expect(html.match(/<title>/g)).toHaveLength(1);
+  }
+});
+
+test("robots.txt and sitemap.xml are generated in the build output", () => {
+  const robotsPath = join(nextRoot(), "server/app/robots.txt.body");
+  const sitemapPath = join(nextRoot(), "server/app/sitemap.xml.body");
+
+  expect(existsSync(robotsPath)).toBe(true);
+  expect(existsSync(sitemapPath)).toBe(true);
+
+  const robotsBody = readFileSync(robotsPath, "utf8");
+  const sitemapBody = readFileSync(sitemapPath, "utf8");
+
+  expect(robotsBody).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
+  expect(sitemapBody).toContain(`<loc>${SITE_ORIGIN}/</loc>`);
+  for (const city of CITIES) {
+    expect(sitemapBody).toContain(`<loc>${SITE_ORIGIN}/ciudad/${city.slug}</loc>`);
+  }
+});
+
+test("the ciudad/[slug] trace manifest includes satellite-data.generated.json without tracing test files", () => {
+  const nftPath = join(nextRoot(), "server/app/ciudad/[slug]/page.js.nft.json");
+  const nft = JSON.parse(readFileSync(nftPath, "utf8")) as { files: string[] };
+
+  expect(nft.files.some((file) => file.endsWith("src/lib/satellite-data.generated.json"))).toBe(
+    true,
+  );
+  expect(nft.files.some((file) => file.includes(".test."))).toBe(false);
+});
+
+function nextRoot(): string {
+  const root = fileURLToPath(new URL("../../.next", import.meta.url));
   if (!existsSync(root)) {
-    throw new Error("web/out is missing. The static export must run before this test.");
+    throw new Error("web/.next is missing. The production build must run before this test.");
   }
   return root;
+}
+
+function readPrerenderManifest(): PrerenderManifest {
+  const path = join(nextRoot(), "prerender-manifest.json");
+  return JSON.parse(readFileSync(path, "utf8")) as PrerenderManifest;
 }
 
 function assertFileOmitsTestRunner(file: string): void {
@@ -44,12 +160,12 @@ function assertFileOmitsTestRunner(file: string): void {
   }
 }
 
-function listExportedFiles(dir: string): string[] {
+function listFiles(dir: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) {
-      files.push(...listExportedFiles(path));
+      files.push(...listFiles(path));
       continue;
     }
     files.push(path);

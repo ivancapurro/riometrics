@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { upstreamGaugeOf } from "../lib/cities";
 import {
-  LOADING_TEXT,
+  UPSTREAM_LOADING_TEXT,
   UPSTREAM_NOTE_TEXT,
   UPSTREAM_SOURCE_LEAD,
   UPSTREAM_TITLE_LEAD,
@@ -83,7 +83,7 @@ function UpstreamBody({ panel, gauge }: { panel: UpstreamPanel; gauge: UpstreamG
     case "loading":
       return (
         <p className="river-upstream-line" role="status" data-testid="upstream-loading">
-          {LOADING_TEXT}
+          {UPSTREAM_LOADING_TEXT}
         </p>
       );
     case "ready":

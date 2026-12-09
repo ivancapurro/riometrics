@@ -11,6 +11,8 @@ import {
 import { PrefecturaError } from "./errors";
 import {
   formatPrefecturaLine,
+  formatPrefecturaSourceLine,
+  formatPrefecturaTrend,
   isPrefecturaAllowlistedCity,
   isPrefecturaStale,
   parsePrefecturaStationsPayload,
@@ -130,6 +132,7 @@ describe("parsePrefecturaStationsPayload", () => {
       centimeters: 682,
       observedAt: new Date("2026-11-11T21:00:00.000Z"),
       source: PREFECTURA_SOURCE,
+      trend: null,
     });
   });
 
@@ -145,6 +148,7 @@ describe("parsePrefecturaStationsPayload", () => {
       centimeters: 192,
       observedAt: new Date("2026-11-11T03:00:00.000Z"),
       source: PREFECTURA_SOURCE,
+      trend: null,
     });
   });
 
@@ -307,6 +311,108 @@ describe("parsePrefecturaStationsPayload", () => {
     // Act & Assert
     expect(() => parsePrefecturaStationsPayload(emptySource, PASO_SLUG)).toThrow(PrefecturaError);
     expect(() => parsePrefecturaStationsPayload(markupSource, PASO_SLUG)).toThrow(PrefecturaError);
+  });
+
+  test("parses old server payloads missing variation_m and period_h with trend null", () => {
+    // Arrange & Act
+    const reading = requirePasoReading();
+
+    // Assert
+    expect(reading).toMatchObject({
+      centimeters: 698,
+      trend: null,
+    });
+  });
+
+  test("returns trend null when variation_m or period_h is null or only one is present", () => {
+    // Arrange
+    const cases: Record<string, unknown>[] = [
+      { variation_m: null, period_h: null },
+      { variation_m: 0.11, period_h: null },
+      { variation_m: null, period_h: 12 },
+      { variation_m: 0.11 },
+      { period_h: 12 },
+    ];
+
+    for (const entry of cases) {
+      // Act
+      const reading = requirePasoReading(entry);
+
+      // Assert
+      expect(reading).toMatchObject({ centimeters: 698, trend: null });
+    }
+  });
+
+  test("parses positive, negative, and zero variation_m with valid period_h into trend", () => {
+    // Arrange & Act
+    const rising = requirePasoReading({ variation_m: 0.11, period_h: 12 });
+    const falling = requirePasoReading({ variation_m: -0.05, period_h: 2 });
+    const steady = requirePasoReading({ variation_m: 0, period_h: 2 });
+
+    // Assert
+    expect(rising).toMatchObject({ trend: { variationCm: 11, periodHours: 12 } });
+    expect(falling).toMatchObject({ trend: { variationCm: -5, periodHours: 2 } });
+    expect(steady).toMatchObject({ trend: { variationCm: 0, periodHours: 2 } });
+  });
+
+  test("returns trend null without throwing when variation_m or period_h is invalid", () => {
+    // Arrange
+    const invalidEntries: Record<string, unknown>[] = [
+      { variation_m: "0.11", period_h: 12 },
+      { variation_m: Number.NaN, period_h: 12 },
+      { variation_m: Number.POSITIVE_INFINITY, period_h: 12 },
+      { variation_m: 0.123, period_h: 12 },
+      { variation_m: 17.01, period_h: 12 },
+      { variation_m: -17.01, period_h: 12 },
+      { variation_m: 0.11, period_h: 0 },
+      { variation_m: 0.11, period_h: -2 },
+      { variation_m: 0.11, period_h: 2.5 },
+      { variation_m: 0.11, period_h: 169 },
+      { variation_m: 0.11, period_h: "12" },
+    ];
+
+    for (const entry of invalidEntries) {
+      // Act
+      const reading = requirePasoReading(entry);
+
+      // Assert
+      expect(reading).toMatchObject({
+        centimeters: 698,
+        observedAt: new Date("2026-11-11T21:00:00.000Z"),
+        trend: null,
+      });
+    }
+  });
+});
+
+describe("formatPrefecturaTrend & formatPrefecturaSourceLine", () => {
+  test("formats rising, falling, level, and null Prefectura trends with comma decimals and no arrows", () => {
+    // Arrange & Act
+    const rising = formatPrefecturaTrend({ variationCm: 11, periodHours: 12 });
+    const falling = formatPrefecturaTrend({ variationCm: -5, periodHours: 2 });
+    const steady = formatPrefecturaTrend({ variationCm: 0, periodHours: 2 });
+    const missing = formatPrefecturaTrend(null);
+
+    // Assert
+    expect(rising).toBe("Crece 0,11\u00A0m en 12\u00A0h");
+    expect(falling).toBe("Baja 0,05\u00A0m en 2\u00A0h");
+    expect(steady).toBe("Sin cambios en 2\u00A0h");
+    expect(missing).toBeNull();
+    for (const text of [rising, falling, steady]) {
+      expect(text).not.toMatch(/^(CRECE|BAJA)$/);
+      expect(text).not.toMatch(/[↑↓↗↘▲▼]/);
+    }
+  });
+
+  test("formats Prefectura primary source line in ART", () => {
+    // Arrange
+    const reading = requirePasoReading({ observed_at_art: "2026-11-28T12:00:00-03:00" });
+
+    // Act
+    const line = formatPrefecturaSourceLine(reading);
+
+    // Assert
+    expect(line).toBe("Prefectura Naval · 28/11 12:00 (ART)");
   });
 });
 

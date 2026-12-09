@@ -7,16 +7,21 @@ import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
 import type { PastDayPresentation } from "../lib/past-day";
+import type { PrefecturaReading } from "../lib/prefectura";
+import { resolvePrimaryRiverView } from "../lib/primary-reading";
 import { loadingPageView } from "../lib/river-page-view";
 import type { City, FetchLike, RiverPageView } from "../lib/types";
 import { RiverStatusPage } from "./river-status-page";
+import type { PrefecturaPanel } from "./use-prefectura-load";
 
 type RiverLiveProps = {
   city: City;
+  initialView?: RiverPageView;
   fetch?: FetchLike;
   now?: () => Date;
   warn?: (message: string) => void;
   lastReadings?: LastReadingStore;
+  prefectura?: PrefecturaPanel;
   past?: PastDayPresentation | null;
   onReturnToday?: () => void;
   children?: ReactNode;
@@ -24,6 +29,7 @@ type RiverLiveProps = {
 
 type RiverBindings = {
   city: City;
+  initialView?: RiverPageView;
   attempt: number;
   fetch: FetchLike;
   now: () => Date;
@@ -37,15 +43,22 @@ type RiverBindings = {
 export function RiverLive(props: RiverLiveProps) {
   const bindings = {
     city: props.city,
+    initialView: props.initialView,
     fetch: props.fetch ?? browserFetch,
     now: props.now ?? defaultNow,
     warn: props.warn ?? defaultWarn,
     lastReadings: props.lastReadings ?? defaultLastReadings,
   };
   const { view, retry } = useRiverAttempt(bindings);
+  const resolvedView = resolvePrimaryRiverView({
+    inaView: view,
+    prefectura: prefecturaReadingOf(props.prefectura),
+    city: props.city,
+    now: bindings.now(),
+  });
   return (
     <RiverStatusPage
-      view={view}
+      view={resolvedView}
       onRetry={retry}
       past={props.past}
       onReturnToday={props.onReturnToday}
@@ -55,6 +68,10 @@ export function RiverLive(props: RiverLiveProps) {
   );
 }
 
+function prefecturaReadingOf(panel: PrefecturaPanel | undefined): PrefecturaReading | null {
+  return panel?.kind === "ready" ? panel.reading : null;
+}
+
 function useRiverAttempt(
   bindings: Omit<RiverBindings, "attempt" | "setView" | "beginLoad" | "finishLoad">,
 ): {
@@ -62,7 +79,7 @@ function useRiverAttempt(
   retry: () => void;
 } {
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<RiverPageView>(loadingPageView());
+  const [view, setView] = useState<RiverPageView>(() => bindings.initialView ?? loadingPageView());
   const refresh = useRiverRefresh(setAttempt);
   useRiverLoad({ ...bindings, attempt, setView, ...refresh });
   useRiverAutoRefresh(refresh.requestRefresh);
@@ -70,13 +87,25 @@ function useRiverAttempt(
 }
 
 function useRiverLoad(bindings: RiverBindings): void {
-  const { attempt, city, fetch, now, warn, lastReadings, setView, beginLoad, finishLoad } =
-    bindings;
+  const {
+    attempt,
+    city,
+    initialView,
+    fetch,
+    now,
+    warn,
+    lastReadings,
+    setView,
+    beginLoad,
+    finishLoad,
+  } = bindings;
   useEffect(() => {
     const controller = new AbortController();
     beginLoad();
-    // A city change must not keep the previous city's reading under the new title.
-    setView(loadingPageView());
+    if (initialView === undefined) {
+      // A city change without a server snapshot must not keep the previous city's reading.
+      setView(loadingPageView());
+    }
     // React effects cannot be async. runRiverLoad settles every rejection itself.
     void runRiverLoad({
       city,
@@ -94,7 +123,7 @@ function useRiverLoad(bindings: RiverBindings): void {
     return () => {
       controller.abort(attempt);
     };
-  }, [attempt, beginLoad, city, fetch, finishLoad, lastReadings, now, setView, warn]);
+  }, [attempt, beginLoad, city, fetch, finishLoad, initialView, lastReadings, now, setView, warn]);
 }
 
 function startRetry(

@@ -2,14 +2,17 @@ import { describe, expect, test } from "vitest";
 
 import { rawObservation, rawSeries } from "../test/builders";
 import { artCalendarDate, morningAnchor } from "./art-time";
+import { calendarDaysBetween } from "./calendar-date";
 import { MS_PER_HOUR, MS_PER_MINUTE } from "./constants";
-import { buildHistorySeries } from "./history-series";
+import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "./history-series";
 import { parseSeriesText } from "./parse-series";
 import { isStaleReading, readingAgeMs } from "./reading-age";
 import type { SeriesReading } from "./types";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
 const PERIOD_DAYS = 30;
+const SEVEN_DAY_PERIOD = 7;
+const COUNT_BOTH_ENDS = 1;
 const PASO_SERIES_ID = 18;
 
 describe("buildHistorySeries", () => {
@@ -55,6 +58,48 @@ describe("buildHistorySeries", () => {
     });
 
     expect(series.hasGap).toBe(false);
+  });
+
+  test("7 days is today and the 6 previous days, with the same heights as 30 days", () => {
+    const readings = [
+      point("2026-10-15", 200),
+      point("2026-10-16", 400),
+      point("2026-10-17", 410),
+      point("2026-10-22", 510),
+    ];
+    const week = buildHistorySeries({ readings, now: NOW, periodDays: SEVEN_DAY_PERIOD });
+    const month = buildHistorySeries({ readings, now: NOW, periodDays: PERIOD_DAYS });
+
+    expect(week.domainStart).toBe("2026-10-16");
+    expect(week.domainEnd).toBe("2026-10-22");
+    expect(inclusiveDays(week)).toBe(SEVEN_DAY_PERIOD);
+    expect(week.points).toEqual([
+      { date: "2026-10-16", centimeters: 400 },
+      { date: "2026-10-17", centimeters: 410 },
+      { date: "2026-10-22", centimeters: 510 },
+    ]);
+    expect(pointsFrom(month, week.domainStart)).toEqual(week.points);
+  });
+
+  test("a missing day inside 7 days is a gap and does not invent a value", () => {
+    const series = buildHistorySeries({
+      readings: [
+        point("2026-10-18", 400),
+        point("2026-10-19", 410),
+        point("2026-10-21", 430),
+        point("2026-10-22", 440),
+      ],
+      now: NOW,
+      periodDays: SEVEN_DAY_PERIOD,
+    });
+
+    expect(series.points.map((item) => item.date)).toEqual([
+      "2026-10-18",
+      "2026-10-19",
+      "2026-10-21",
+      "2026-10-22",
+    ]);
+    expect(series.hasGap).toBe(true);
   });
 
   test("the 30-day window drops the day before it", () => {
@@ -163,6 +208,14 @@ describe("buildHistorySeries", () => {
     expect(series.points).toEqual([{ date: "2026-10-22", centimeters: 510 }]);
   });
 });
+
+function inclusiveDays(series: HistorySeries): number {
+  return calendarDaysBetween(series.domainEnd, series.domainStart) + COUNT_BOTH_ENDS;
+}
+
+function pointsFrom(series: HistorySeries, start: string): readonly HistoryPoint[] {
+  return series.points.filter((item) => item.date >= start);
+}
 
 function point(date: string, centimeters: number, observedAtUtc?: string): SeriesReading {
   return {

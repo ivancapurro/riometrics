@@ -1,0 +1,17 @@
+# 019 Mapa de estaciones: decisiones
+
+## Avanzar, con esta licencia (Ivan, 28/11/2026 21:20 ART)
+
+El banner del issue #113: aprobado, sin arrancar. Se avanza con la licencia CC BY 4.0 y la atribución «Datos: INA». El alcance y los criterios de aceptación de PO de esa misma hora también están aprobados. El stop sigue. Arranca cuando Ivan diga que se retoma y elija la herramienta.
+
+El pedido original es de las 20:43 ART del mismo día: sumar el mapa si es legal y sin pagar.
+
+## Mapa base y paso a Ready (Ivan, 01/12/2026 23:49 ART y 02/12/2026 00:28 ART)
+
+- **01/12/2026 23:49 ART**: Ivan aprueba el pase a `Ready` del issue #113. Las 10 estaciones pertenecen solo al mapa (no se agregan a `CITIES`).
+- **02/12/2026 00:28 ART**: Ivan aprueba **OpenFreeMap (instancia pública) + MapLibre GL, estilo Positron**, cargado en diferido (`IntersectionObserver` + `import()` dinámico), con proxy en `riometrics-server` (`GET /api/ina/stations`).
+- **02/12/2026 (cierre de puntos de implementación)**: `levels: null` con lectura vigente usa tono normal y `UPSTREAM_NO_LEVELS_TEXT`; sin entrada en `MobileNav`; lista plana en el orden de la allowlist.
+
+## Costo
+
+$0. Sin `tile.openstreetmap.org` en producción fuera de su política, y sin Esri World Imagery. Eso lo dice el relevamiento del issue, no una decisión aparte.

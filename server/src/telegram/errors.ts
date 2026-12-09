@@ -21,3 +21,10 @@ export class AlertConfigError extends Error {
     this.name = "AlertConfigError";
   }
 }
+
+export class StateConflictError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super("Alert state was updated by another run", options);
+    this.name = "StateConflictError";
+  }
+}

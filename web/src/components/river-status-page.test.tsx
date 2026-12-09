@@ -3,8 +3,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test } from "vitest";
+import { MS_PER_HOUR, PREFECTURA_SOURCE, PREFECTURA_STALE_AFTER_HOURS } from "../lib/constants";
 import type { PastDayPresentation } from "../lib/past-day";
-import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
+import type { PrefecturaReading } from "../lib/prefectura";
+import {
+  buildPrefecturaPageView,
+  buildRiverPageView,
+  loadingPageView,
+  unavailablePageView,
+} from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
 import type { ReadingPageView, RiverPageView } from "../lib/types";
 import { msAfterMorning, pageInput, reading, requireCity } from "../test/builders";
@@ -237,6 +244,151 @@ test("separates past-day heading and morning note with a space in the DOM", () =
   expect(screen.getByTestId("past-day-date-line").textContent).toBe(
     "miércoles 11/11/2026 lectura de la mañana",
   );
+});
+
+test("INA primary renders river-source after river-status, keeps morning and INA trend, hides prefectura-trend, and shows prefectura-line", () => {
+  // Arrange
+  const view = requireReading(
+    buildRiverPageView(
+      pageInput({
+        reading: reading({
+          height: "6,45",
+          calendarDate: "2026-11-28",
+          observedAtUtc: "2026-11-28T11:00:00.000Z",
+        }),
+        trendBase: reading({ height: "6,35", calendarDate: "2026-11-27" }),
+        now: new Date("2026-11-28T14:00:00.000Z"),
+      }),
+    ),
+  );
+
+  // Act
+  render(statusPage(view, null, prefecturaLine()));
+
+  // Assert
+  const status = screen.getByTestId("river-status");
+  const source = screen.getByTestId("river-source");
+  expect(source.textContent).toBe("INA · 28/11 08:00 (ART)");
+  expect(status.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.querySelector(".river-morning")).not.toBeNull();
+  expect(screen.getByTestId("river-trend").textContent).toBe("Subió 10\u00A0cm desde el 27/11");
+  expect(screen.queryByTestId("prefectura-trend")).toBeNull();
+  expect(screen.getByTestId("prefectura-line").textContent).toBe("Prefectura: sin dato");
+});
+
+function prefecturaReading(overrides: Partial<PrefecturaReading> = {}): PrefecturaReading {
+  return {
+    centimeters: 655,
+    observedAt: new Date("2026-11-28T15:00:00.000Z"),
+    source: PREFECTURA_SOURCE,
+    trend: { variationCm: 11, periodHours: 12 },
+    ...overrides,
+  };
+}
+
+test("Prefectura primary renders height, alert status, source, prefectura trend, INA trend, and hides morning and separate prefectura-line", () => {
+  // Arrange
+  const view = buildPrefecturaPageView({
+    reading: prefecturaReading(),
+    city: requireCity("paso-de-la-patria"),
+    now: new Date("2026-11-28T16:00:00.000Z"),
+    inaTrendLine: "Subió 10\u00A0cm desde el 27/11",
+  });
+
+  // Act
+  render(statusPage(view, null, prefecturaLine()));
+
+  // Assert
+  expect(screen.getByTestId("river-height").textContent).toBe("6,55\u00A0m");
+  const status = screen.getByTestId("river-status");
+  expect(status.textContent).toBe("Sobre nivel de alerta");
+  expect(status.getAttribute("data-status")).toBe("alert");
+  const source = screen.getByTestId("river-source");
+  expect(source.textContent).toBe("Prefectura Naval · 28/11 12:00 (ART)");
+  expect(status.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.querySelector(".river-morning")).toBeNull();
+  expect(screen.queryByTestId("prefectura-line")).toBeNull();
+  const prefecturaTrend = screen.getByTestId("prefectura-trend");
+  expect(prefecturaTrend.textContent).toBe("Crece 0,11\u00A0m en 12\u00A0h");
+  expect(prefecturaTrend.textContent).not.toMatch(/[↑↓↗↘▲▼]/);
+  expect(screen.getByTestId("river-trend").textContent).toBe("Subió 10\u00A0cm desde el 27/11");
+});
+
+test("Prefectura primary with null trend omits prefectura-trend while rendering height, status, and source", () => {
+  // Arrange
+  const view = buildPrefecturaPageView({
+    reading: prefecturaReading({ trend: null }),
+    city: requireCity("paso-de-la-patria"),
+    now: new Date("2026-11-28T16:00:00.000Z"),
+    inaTrendLine: null,
+  });
+
+  // Act
+  render(statusPage(view, null, prefecturaLine()));
+
+  // Assert
+  expect(screen.getByTestId("river-height").textContent).toBe("6,55\u00A0m");
+  expect(screen.getByTestId("river-status").textContent).toBe("Sobre nivel de alerta");
+  expect(screen.getByTestId("river-source").textContent).toBe(
+    "Prefectura Naval · 28/11 12:00 (ART)",
+  );
+  expect(screen.queryByTestId("prefectura-trend")).toBeNull();
+});
+
+test("Prefectura primary shows stale-warning above height when older than 34 hours and omits it at <= 34 hours", () => {
+  // Arrange
+  const baseReading = prefecturaReading({ trend: null });
+  const observedAt = baseReading.observedAt;
+  const staleView = buildPrefecturaPageView({
+    reading: baseReading,
+    city: requireCity("paso-de-la-patria"),
+    now: new Date(observedAt.getTime() + PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR + 1),
+    inaTrendLine: null,
+  });
+  const freshView = buildPrefecturaPageView({
+    reading: baseReading,
+    city: requireCity("paso-de-la-patria"),
+    now: new Date(observedAt.getTime() + PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR),
+    inaTrendLine: null,
+  });
+
+  // Act & Assert
+  const { rerender } = render(statusPage(staleView, null));
+  const warning = screen.getByTestId("stale-warning");
+  const height = screen.getByTestId("river-height");
+  expect(warning.textContent).toBe(formatStaleWarning("2026-11-28"));
+  expect(warning.compareDocumentPosition(height) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  rerender(statusPage(freshView, null));
+  expect(screen.queryByTestId("stale-warning")).toBeNull();
+});
+
+test("past-day mode hides river-source, prefectura-trend, and prefectura-line, and Volver a hoy restores them", () => {
+  // Arrange
+  const view = buildPrefecturaPageView({
+    reading: prefecturaReading(),
+    city: requireCity("paso-de-la-patria"),
+    now: new Date("2026-11-28T16:00:00.000Z"),
+    inaTrendLine: null,
+  });
+
+  // Act
+  const { rerender } = render(statusPage(view, null, prefecturaLine()));
+  expect(screen.getByTestId("river-source")).toBeTruthy();
+  expect(screen.getByTestId("prefectura-trend")).toBeTruthy();
+
+  rerender(statusPage(view, PAST_DAY, prefecturaLine()));
+
+  // Assert
+  expect(screen.queryByTestId("river-source")).toBeNull();
+  expect(screen.queryByTestId("prefectura-trend")).toBeNull();
+  expect(screen.queryByTestId("prefectura-line")).toBeNull();
+
+  rerender(statusPage(view, null, prefecturaLine()));
+  expect(screen.getByTestId("river-source").textContent).toBe(
+    "Prefectura Naval · 28/11 12:00 (ART)",
+  );
+  expect(screen.getByTestId("prefectura-trend").textContent).toBe("Crece 0,11\u00A0m en 12\u00A0h");
 });
 
 function statusPage(view: RiverPageView, past: PastDayPresentation | null, children?: ReactNode) {

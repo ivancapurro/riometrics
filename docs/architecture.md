@@ -1,6 +1,6 @@
 # Arquitectura
 
-riometrics es el export estático de `web/`. `web/next.config.ts` tiene `output: "export"`. `next build` escribe el sitio en `web/out`. La única ruta de la app es `/` (`web/src/app/page.tsx`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
+riometrics es la app Next.js App Router de `web/`. `web/next.config.ts` no usa `output: "export"`: `next build` genera el build ISR en `web/.next`. Las rutas son `/` (`web/src/app/page.tsx`, estática) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, ISR con `revalidate = 1800` para las 13 ciudades de `CITIES` y `dynamicParams = false`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
 
 ## Lectura del INA
 
@@ -51,9 +51,14 @@ Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la
 
 ## Prefectura
 
-La línea de Prefectura corre en el navegador para las ciudades de la lista permitida con estación de Prefectura. Hace un único GET a `https://riometrics-server.vercel.app/api/prefectura/stations` de forma independiente del INA, con un timeout de 8 s, y elige la estación de la ciudad actual.
+La carga de Prefectura corre en el navegador para las ciudades de la lista permitida con estación de Prefectura. Hace un único GET a `https://riometrics-server.vercel.app/api/prefectura/stations` de forma independiente del INA, con un timeout de 8 s, y elige la estación de la ciudad actual. Cada estación expone además `variation_m` y `period_h` (`number | null`) de forma aditiva y retrocompatible para la tendencia.
 
-Si la ciudad está en la lista permitida pero no viene en `stations`, o si ocurre cualquier fallo (red, timeout, CORS, HTTP o formato inválido), la línea degrada a `Prefectura: sin dato` sin romper la lectura del INA ni el resto de la página. Si la ciudad no está en la lista permitida, no se muestra la línea ni se hace el pedido. Si el dato tiene más de 34 h de antigüedad, la línea muestra `Prefectura: dato viejo (DD/MM)`. La altura de Prefectura es solo informativa: el color y el estado de alerta dependen únicamente del INA.
+La lectura principal entre INA y Prefectura la decide la regla de selección: gana la más nueva, y ante una diferencia menor a 3 h gana el INA (con 3 h o más de ventaja gana Prefectura). Cuando Prefectura es principal (también si el INA no tiene lectura o falla sin última lectura guardada), la altura, el color, el estado de alerta y el aviso `Dato viejo` (> 34 h) salen de Prefectura, debajo del estado se muestra `Prefectura Naval · DD/MM HH:MM`, se muestra la tendencia de Prefectura (`Crece/Baja X,XX m en N h` o `Sin cambios en N h`) si ambos campos son válidos, se mantiene la tendencia diaria del INA cuando existe y se oculta la línea aparte de Prefectura. Cuando el INA es principal, debajo del estado se muestra `INA · DD/MM HH:MM` (o `INA · DD/MM`), la línea aparte muestra Prefectura (`Prefectura: dato viejo (DD/MM)` si supera 34 h) y si ocurre cualquier fallo (ciudad ausente en `stations`, red, timeout, CORS, HTTP o formato inválido) degrada a `Prefectura: sin dato` sin romper la lectura del INA ni agregar avisos extra. Si la ciudad no está en la lista permitida, no se muestra la línea ni se hace el pedido. El gráfico diario sigue siendo solo del INA. Debajo de ese gráfico, las ciudades de la lista permitida muestran otro bloque titulado `Prefectura Naval, lecturas puntuales`, con selector de `7 días` o `30 días`. Lo alimenta `GET /api/prefectura/history`, no comparte eje ni serie con el INA y degrada a `Sin historial de Prefectura por ahora.` si falla.
+
+## Mapa de estaciones del INA
+
+`riometrics-server` expone `GET /api/ina/stations`, que consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas, y responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). En `web/`, la sección «Cómo viene el río arriba» consulta ese endpoint y carga MapLibre GL con el estilo Positron de OpenFreeMap en diferido (`IntersectionObserver` + `import()` dinámico), manteniendo siempre debajo la lista accesible en texto como fallback.
+
 
 ## Avisos por Telegram
 
@@ -61,7 +66,7 @@ El cron vive en el proyecto de Vercel `riometrics-server` (directorio `server/`)
 
 El endpoint exige `Authorization: Bearer` con `CRON_SECRET`, comparado en tiempo constante. Otro método responde 405. Las respuestas llevan `Cache-Control: no-store`.
 
-Cada corrida lee la serie 18 del INA con una copia del parser de `web/src/lib` en `server/src/ina`. La página no cambia. Si el INA no publicó una lectura nueva, no sale aviso. Si Telegram responde mal, la corrida responde 5xx y no escribe estado: primero se publica, después se guarda.
+Cada corrida lee la serie 18 del INA con una copia del parser de `web/src/lib` en `server/src/ina`. La página no cambia. Si el INA no publicó una lectura nueva, no sale aviso. Primero se guarda el estado y después se publica (at-most-once): si falla el guardado en Blob responde 502 sin llamar a Telegram y se reintenta en la próxima corrida; si falla Telegram responde 502 con el estado ya guardado para no duplicar avisos. Para evitar duplicados si se superponen dos corridas, la escritura en Blob es condicional (`ifMatch` con el ETag leído, o `allowOverwrite: false` en la primera escritura). Ante un conflicto de ETag, la corrida perdedora frena sin publicar, loguea un aviso y responde 200 con lo enviado hasta ese momento.
 
 El estado es un solo JSON en un Vercel Blob privado (`access: private`). El store está vinculado solo a `riometrics-server`, no al proyecto de la página. El adaptador está en `server/src/telegram/blob-state-store.ts`; los tests usan uno en memoria. Se escribe solo cuando el estado cambia.
 
@@ -92,15 +97,17 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 - render de texto, no de HTML
 - el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
-- el contenido es el export estático
+- el contenido es estático o prerenderizado por ISR (13 ciudades cada 30 min son ~18.720 invocaciones/mes, ~1,9 % del cupo de 1 M en Hobby; el riesgo real es el límite de 1 M de requests al CDN)
 - `connect-src` tiene tres orígenes: `https://alerta.ina.gob.ar`, `https://api.open-meteo.com` y `https://riometrics-server.vercel.app`
 - `form-action 'none'` y `object-src 'none'`
 
 El backlog es una meta CSP con hashes por página, generados en un paso de postbuild. Este deploy no lo hace. La CSP no se abre para el Toolbar.
 
-## Sin Neon ni ingest
+## Historial de Prefectura, Neon e ingest
 
-La página no usa base de datos ni ingest. Ese código se borró en el PR #23, merge `736838a`. El proyecto de Neon queda dormido fuera del repo. Solo Ivan puede borrarlo, desde la consola de Neon.
+- **Base de datos:** Neon Free sin medio de pago cargado, tabla `prefectura_readings` con clave primaria `(station_slug, observed_at)` y retención de 12 meses podada en cada ingesta desde `server/db/migrations/0001_prefectura_readings.sql`.
+- **Ingesta privada:** `server/api/prefectura/ingest.ts` corre cada 2 h con Vercel Schedule `prefectura-ingest`, expresión `0 */2 * * *` en `America/Argentina/Buenos_Aires`, jitter 15 y trigger `schedule/v1beta` en `gru1`. Lee `PREFECTURA_DB_WRITE_URL` en cada request, valida fail-closed e inserta con `ON CONFLICT DO NOTHING`.
+- **Lectura pública:** `GET /api/prefectura/history` en `server/api/prefectura/history.ts` valida `station` contra `PREFECTURA_STATION_ALLOWLIST` y `days` en `7` o `30`. Consulta con parámetros usando `PREFECTURA_DB_READ_URL` y responde con `Cache-Control: public, s-maxage=600, stale-while-revalidate=600` y CORS acotado a `ALLOWED_ORIGINS`.
 
 ## Dominio
 

@@ -1,12 +1,17 @@
+import { artCalendarDate, formatArtClock } from "./art-time";
 import { formatDayMonth } from "./calendar-date";
 import {
+  ART_MIDNIGHT_CLOCK,
   EMPTY_READINGS_TEXT,
   INA_READING_NOTE_TAIL,
+  INA_SOURCE_LABEL,
   INA_UNAVAILABLE_TEXT,
   LAST_KNOWN_NOTICE_TEXT,
   LOADING_TEXT,
   MORNING_READING_LEAD,
   RETRY_LABEL,
+  SOURCE_LINE_ART_MARKER,
+  SOURCE_LINE_SEPARATOR,
 } from "./constants";
 import { formatHeightBandView, stationSlugForHeightBand } from "./height-band";
 import {
@@ -15,14 +20,21 @@ import {
   parseHeightCentimeters,
 } from "./height-centimeters";
 import type { LastReading } from "./last-reading";
+import {
+  formatPrefecturaSourceLine,
+  formatPrefecturaTrend,
+  isPrefecturaStale,
+  type PrefecturaReading,
+} from "./prefectura";
 import { formatReadingAge, isStaleReading, morningReadingAgeMs } from "./reading-age";
-import { readingTimePhrase } from "./reading-time";
+import { clockStampOf, readingAnchor, readingTimePhrase } from "./reading-time";
 import { formatReferenceLevelsLine } from "./reference-levels";
 import { riverStatus } from "./river-status";
 import { formatStaleWarning } from "./stale-warning";
 import { formatTrend } from "./trend";
 import type {
   BuildRiverPageInput,
+  City,
   CityLevels,
   EmptyPageView,
   LoadingPageView,
@@ -99,6 +111,8 @@ function readingView(input: ReadingInput): ReadingPageView {
   const ageMs = morningReadingAgeMs(input.reading, input.now);
   return {
     kind: "reading",
+    primarySource: "ina",
+    observedAt: readingAnchor(input.reading),
     heightLabel: formatHeightMeters(centimeters),
     heightBand: formatHeightBandView(
       input.stationSlug,
@@ -107,14 +121,64 @@ function readingView(input: ReadingInput): ReadingPageView {
       isStaleReading(ageMs),
     ),
     status: riverStatus(centimeters, input.levels),
+    sourceLine: formatInaSourceLine(input.reading),
     morningReadingLine: morningLine(input.reading, ageMs),
     trendLine: trendOf(input, centimeters),
+    prefecturaTrendLine: null,
     referenceLevelsLine: input.referenceLevelsLine,
     verificationLine: input.verificationLine,
     staleWarning: isStaleReading(ageMs) ? formatStaleWarning(input.reading.calendarDate) : null,
     notice: null,
     clockSkewMs: ageMs < 0 ? -ageMs : null,
   };
+}
+
+export type BuildPrefecturaPageInput = {
+  reading: PrefecturaReading;
+  city: City;
+  now: Date;
+  inaTrendLine: string | null;
+};
+
+export function buildPrefecturaPageView(input: BuildPrefecturaPageInput): ReadingPageView {
+  const { reading, city, now } = input;
+  const calendarDate = artCalendarDate(reading.observedAt);
+  const stale = isPrefecturaStale(reading.observedAt, now);
+  return {
+    kind: "reading",
+    primarySource: "prefectura",
+    observedAt: reading.observedAt,
+    heightLabel: formatHeightMeters(reading.centimeters),
+    heightBand: formatHeightBandView(
+      stationSlugForHeightBand(city.slug),
+      reading.centimeters,
+      calendarDate,
+      stale,
+    ),
+    status: riverStatus(reading.centimeters, city.levels),
+    sourceLine: formatPrefecturaSourceLine(reading),
+    morningReadingLine: null,
+    trendLine: input.inaTrendLine,
+    prefecturaTrendLine: formatPrefecturaTrend(reading.trend),
+    referenceLevelsLine: formatReferenceLevelsLine(city.levels),
+    verificationLine: null,
+    staleWarning: stale ? formatStaleWarning(calendarDate) : null,
+    notice: null,
+    clockSkewMs: null,
+  };
+}
+
+export function formatInaTimestamp(observedAt: Date): string {
+  const dayMonth = formatDayMonth(artCalendarDate(observedAt));
+  const clock = formatArtClock(observedAt);
+  return clock === ART_MIDNIGHT_CLOCK ? dayMonth : `${dayMonth} ${clock}`;
+}
+
+function formatInaSourceLine(reading: MorningReading): string {
+  const dayMonth = formatDayMonth(reading.calendarDate);
+  const stamp = clockStampOf(reading);
+  const when = stamp === null ? dayMonth : `${formatInaTimestamp(stamp)} ${SOURCE_LINE_ART_MARKER}`;
+  return `${INA_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${when}`;
 }
 
 export function lastKnownPageView(

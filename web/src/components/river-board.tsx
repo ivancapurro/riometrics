@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { EnsoCardView } from "../lib/enso-copy";
+import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
 import { EnsoCard } from "./enso-card";
 import { PastDayHeight } from "./past-day-height";
@@ -11,11 +12,15 @@ import { RiverForecast } from "./river-forecast";
 import { RiverHistory } from "./river-history";
 import { RiverLive } from "./river-live";
 import { RiverPrefectura } from "./river-prefectura";
+import { RiverPrefecturaHistory } from "./river-prefectura-history";
+import { RiverStationsMap } from "./river-stations-map";
 import { RiverUpstream } from "./river-upstream";
 import { useAppliedPastDay } from "./use-applied-past-day";
+import { usePrefecturaLoad } from "./use-prefectura-load";
 
 export type RiverBoardProps = {
   city: City;
+  snapshot?: CitySnapshot;
   enso?: EnsoCardView | null;
   fetch?: FetchLike;
   now?: () => Date;
@@ -28,23 +33,27 @@ export function RiverBoard(props: RiverBoardProps) {
   const [forecast, setForecast] = useState<ForecastRun | null>(null);
   const applied = useAppliedPastDay();
   useReportedDay(applied.selection.day, props.onDayChange);
+  const prefectura = usePrefecturaLoad({
+    city: props.city,
+    fetch: props.fetch,
+    now: props.now,
+    timeoutMs: props.timeoutMs,
+    initial: props.snapshot?.prefectura,
+  });
   return (
     <>
       <div className="river-stack">
         <RiverLive
           city={props.city}
+          initialView={props.snapshot?.view}
           fetch={props.fetch}
           now={props.now}
           warn={props.warn}
+          prefectura={prefectura}
           past={applied.shown}
           onReturnToday={applied.onReturnToday}
         >
-          <RiverPrefectura
-            city={props.city}
-            fetch={props.fetch}
-            now={props.now}
-            timeoutMs={props.timeoutMs}
-          />
+          <RiverPrefectura panel={prefectura} />
         </RiverLive>
         <PastDayHeight
           city={props.city}
@@ -71,6 +80,12 @@ export function RiverBoard(props: RiverBoardProps) {
           timeoutMs={props.timeoutMs}
           forecast={forecast}
         />
+        <RiverPrefecturaHistory
+          city={props.city}
+          fetch={props.fetch}
+          now={props.now}
+          timeoutMs={props.timeoutMs}
+        />
         <RiverForecast
           city={props.city}
           fetch={props.fetch}
@@ -79,6 +94,12 @@ export function RiverBoard(props: RiverBoardProps) {
           onRun={setForecast}
         />
       </div>
+      <RiverStationsMap
+        city={props.city}
+        fetch={props.fetch}
+        now={props.now}
+        timeoutMs={props.timeoutMs}
+      />
       <RiverComparison
         city={props.city}
         day={applied.selection.day}

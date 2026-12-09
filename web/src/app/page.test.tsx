@@ -11,6 +11,7 @@ import {
   LOADING_TEXT,
   MS_PER_HOUR,
   RETRY_LABEL,
+  SITE_ORIGIN,
   STALE_WARNING_LEAD,
   STATUS_EVACUATION_TEXT,
   VERIFICATION_LABEL,
@@ -25,7 +26,7 @@ import {
   requireCity,
   succeededVerification,
 } from "../test/builders";
-import RootLayout, { viewport } from "./layout";
+import RootLayout, { metadata as rootMetadata, viewport } from "./layout";
 import HomePage from "./page";
 
 vi.mock("next/font/local", () => ({
@@ -96,6 +97,14 @@ function visibleText(html: string): string {
 
 test("the viewport uses the device width at scale 1", () => {
   expect(viewport).toMatchObject({ width: "device-width", initialScale: 1 });
+});
+
+test("the root metadata sets metadataBase and canonical / with the existing description", () => {
+  expect(rootMetadata.metadataBase?.toString()).toBe(`${SITE_ORIGIN}/`);
+  expect(rootMetadata.alternates?.canonical).toBe("/");
+  expect(rootMetadata.description).toBe(
+    "Altura de los ríos del Litoral, estado frente a los niveles del INA y antigüedad de la lectura.",
+  );
 });
 
 test("the display font is self-hosted with next/font, from files in the repo", () => {

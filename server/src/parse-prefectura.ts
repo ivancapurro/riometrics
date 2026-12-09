@@ -3,12 +3,15 @@ import {
   HEIGHT_MAX_METERS,
   HEIGHT_MIN_METERS,
   HISTORIC_STATION_ID,
+  PERIOD_MAX_HOURS,
+  PERIOD_MIN_HOURS,
   PORT_NAME,
+  PREFECTURA_MONTH_MAP,
   PREFECTURA_STATION_ALLOWLIST,
   PREFECTURA_STATIONS_MAX_ROWS,
   RIVER_NAME,
   SOURCE_ATTRIBUTION,
-  SPANISH_MONTH_MAP,
+  VARIATION_MAX_ABS_METERS,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
 import type {
@@ -33,7 +36,7 @@ const PASO_SPEC: PrefecturaStationSpec = {
   prefecturaId: HISTORIC_STATION_ID,
 };
 
-function matchesStationRow(rowHtml: string, spec: PrefecturaStationSpec): boolean {
+export function matchesStationRow(rowHtml: string, spec: PrefecturaStationSpec): boolean {
   const portMatch = rowHtml.match(/<th[^>]*data-label="Puerto:"[^>]*>([\s\S]*?)<\/th>/i);
   const riverMatch = rowHtml.match(/<td[^>]*data-label="Río:"[^>]*>([\s\S]*?)<\/td>/i);
   const historicMatch = rowHtml.match(/<a\b[^>]*href="([^"]*)"/i);
@@ -70,14 +73,14 @@ function findPasoRow(html: string): string {
   return matches[0] as string;
 }
 
-function assertStationsRowCount(rowCount: number): void {
+export function assertStationsRowCount(rowCount: number): void {
   if (rowCount <= PREFECTURA_STATIONS_MAX_ROWS) {
     return;
   }
   throw new PrefecturaParseError(`Prefectura table exceeds ${PREFECTURA_STATIONS_MAX_ROWS} rows`);
 }
 
-function extractAllRows(html: string): string[] {
+export function extractAllRows(html: string): string[] {
   const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
   const rows: string[] = [];
   for (const match of html.matchAll(rowRegex)) {
@@ -86,6 +89,52 @@ function extractAllRows(html: string): string[] {
     }
   }
   return rows;
+}
+
+type RowTrend = {
+  variation_m: number | null;
+  period_h: number | null;
+};
+
+export function parseVariationMeters(rowHtml: string): number | null {
+  const match = rowHtml.match(/<td[^>]*data-label="Variacion"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    return null;
+  }
+  const raw = match[1].trim();
+  if (!/^-?\d+(?:\.\d{1,2})?$/.test(raw)) {
+    return null;
+  }
+  const variation = Number(raw);
+  if (Math.abs(variation) > VARIATION_MAX_ABS_METERS) {
+    return null;
+  }
+  return Object.is(variation, -0) ? 0 : variation;
+}
+
+function parsePeriodHours(rowHtml: string): number | null {
+  const match = rowHtml.match(/<td[^>]*data-label="Periodo"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    return null;
+  }
+  const raw = match[1].trim();
+  if (!/^[1-9]\d*$/.test(raw)) {
+    return null;
+  }
+  const hours = Number(raw);
+  if (hours < PERIOD_MIN_HOURS || hours > PERIOD_MAX_HOURS) {
+    return null;
+  }
+  return hours;
+}
+
+function extractRowTrend(rowHtml: string): RowTrend {
+  const variation_m = parseVariationMeters(rowHtml);
+  const period_h = parsePeriodHours(rowHtml);
+  if (variation_m === null || period_h === null) {
+    return { variation_m: null, period_h: null };
+  }
+  return { variation_m, period_h };
 }
 
 function parseStationRow(
@@ -107,6 +156,7 @@ function parseStationRow(
       height_m,
       observed_at_art,
       prefectura_id: spec.prefecturaId,
+      ...extractRowTrend(rowHtml),
     };
   } catch (error) {
     if (error instanceof PrefecturaParseError) {
@@ -116,19 +166,14 @@ function parseStationRow(
   }
 }
 
-function extractRowHeight(rowHtml: string): number {
-  const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
-  if (!match?.[1]) {
-    throw new PrefecturaParseError("Missing Ultimo Registro field");
-  }
-
-  const raw = match[1].trim();
+export function parseHeightText(raw: string): number {
+  const trimmed = raw.trim();
   const decimalRegex = /^-?\d+(?:\.\d+)?$/;
-  if (!decimalRegex.test(raw)) {
-    throw new PrefecturaParseError(`Invalid height decimal format: "${raw}"`);
+  if (!decimalRegex.test(trimmed)) {
+    throw new PrefecturaParseError(`Invalid height decimal format: "${trimmed}"`);
   }
 
-  const height = Number(raw);
+  const height = Number(trimmed);
   if (!Number.isFinite(height) || height < HEIGHT_MIN_METERS || height > HEIGHT_MAX_METERS) {
     throw new PrefecturaParseError(
       `Height ${height} out of range [${HEIGHT_MIN_METERS}, ${HEIGHT_MAX_METERS}]`,
@@ -136,6 +181,15 @@ function extractRowHeight(rowHtml: string): number {
   }
 
   return height;
+}
+
+function extractRowHeight(rowHtml: string): number {
+  const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    throw new PrefecturaParseError("Missing Ultimo Registro field");
+  }
+
+  return parseHeightText(match[1]);
 }
 
 function validateCalendarDateTime(components: DateTimeComponents): void {
@@ -157,13 +211,8 @@ function validateCalendarDateTime(components: DateTimeComponents): void {
   }
 }
 
-function extractRowObservedAt(rowHtml: string): string {
-  const match = rowHtml.match(/<td[^>]*data-label="Fecha Hora:"[^>]*>([\s\S]*?)<\/td>/i);
-  if (!match?.[1]) {
-    throw new PrefecturaParseError("Missing Fecha Hora field");
-  }
-
-  const text = match[1].replace(/<[^>]*>/g, "").trim();
+export function parseObservedAtText(raw: string): string {
+  const text = raw.replace(/<[^>]*>/g, "").trim();
   const dateTimeRegex = /^(\d{2})\/([A-Z]{3})\/(\d{2})\s*-\s*(\d{2})(\d{2})$/;
   const parts = text.match(dateTimeRegex);
   if (!parts) {
@@ -175,9 +224,9 @@ function extractRowObservedAt(rowHtml: string): string {
     throw new PrefecturaParseError("Date/time parts missing");
   }
 
-  const monthNum = SPANISH_MONTH_MAP[monthStr];
+  const monthNum = PREFECTURA_MONTH_MAP[monthStr];
   if (!monthNum) {
-    throw new PrefecturaParseError(`Unknown Spanish month: "${monthStr}"`);
+    throw new PrefecturaParseError(`Unknown month: "${monthStr}"`);
   }
 
   const year = 2000 + Number(yearStr);
@@ -189,6 +238,15 @@ function extractRowObservedAt(rowHtml: string): string {
   validateCalendarDateTime({ year, month, day, hour, minute });
 
   return `${year}-${monthNum}-${dayStr}T${hourStr}:${minStr}:00${ART_TIMEZONE_OFFSET}`;
+}
+
+function extractRowObservedAt(rowHtml: string): string {
+  const match = rowHtml.match(/<td[^>]*data-label="Fecha Hora:"[^>]*>([\s\S]*?)<\/td>/i);
+  if (!match?.[1]) {
+    throw new PrefecturaParseError("Missing Fecha Hora field");
+  }
+
+  return parseObservedAtText(match[1]);
 }
 
 export function parsePrefecturaHtml(html: string): PrefecturaReading {

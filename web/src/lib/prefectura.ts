@@ -8,22 +8,40 @@ import {
   PREFECTURA_API_ORIGIN,
   PREFECTURA_API_PATH,
   PREFECTURA_LEAD,
+  PREFECTURA_PERIOD_MAX_HOURS,
+  PREFECTURA_PERIOD_MIN_HOURS,
+  PREFECTURA_PRIMARY_SOURCE_LABEL,
   PREFECTURA_SOURCE,
   PREFECTURA_STALE_AFTER_HOURS,
   PREFECTURA_STALE_LEAD,
   PREFECTURA_STATION_IDS,
+  PREFECTURA_TREND_FALL_TEXT,
+  PREFECTURA_TREND_HOUR_UNIT,
+  PREFECTURA_TREND_LEVEL_TEXT,
+  PREFECTURA_TREND_RISE_TEXT,
+  PREFECTURA_TREND_SPAN_LEAD,
+  PREFECTURA_VARIATION_MAX_ABS_METERS,
+  SOURCE_LINE_ART_MARKER,
+  SOURCE_LINE_SEPARATOR,
 } from "./constants";
 import { PrefecturaError } from "./errors";
 import { formatHeightMeters } from "./height-centimeters";
+import { formatNumberUnit } from "./number-unit";
 import { toUtcIso } from "./utc-instant";
 
 const ART_OFFSET_SUFFIX = "-03:00";
 const FLOAT_EPSILON = 1e-9;
 
+export type PrefecturaTrend = {
+  variationCm: number;
+  periodHours: number;
+};
+
 export type PrefecturaReading = {
   centimeters: number;
   observedAt: Date;
   source: string;
+  trend: PrefecturaTrend | null;
 };
 
 export function prefecturaApiUrl(origin: string = PREFECTURA_API_ORIGIN): string {
@@ -66,7 +84,8 @@ function parsePrefecturaStationEntry(entry: unknown, expectedStationId: string):
   }
   const centimeters = parseHeightMeters(entry.height_m);
   const observedAt = parseObservedAtArt(entry.observed_at_art);
-  return { centimeters, observedAt, source: PREFECTURA_SOURCE };
+  const trend = parseOptionalTrend(entry);
+  return { centimeters, observedAt, source: PREFECTURA_SOURCE, trend };
 }
 
 export function isPrefecturaStale(observedAt: Date, now: Date): boolean {
@@ -83,7 +102,55 @@ export function formatPrefecturaLine(reading: PrefecturaReading, now: Date): str
   return `${PREFECTURA_LEAD} ${height} · ${stamp} (ART) · Fuente: ${reading.source}`;
 }
 
-function parseHeightMeters(value: unknown): number {
+export function formatPrefecturaSourceLine(reading: PrefecturaReading): string {
+  const stamp = formatArtStamp(reading.observedAt);
+  return `${PREFECTURA_PRIMARY_SOURCE_LABEL}${SOURCE_LINE_SEPARATOR}${stamp} ${SOURCE_LINE_ART_MARKER}`;
+}
+
+export function formatPrefecturaTrend(trend: PrefecturaTrend | null): string | null {
+  if (trend === null) {
+    return null;
+  }
+  const span = `${PREFECTURA_TREND_SPAN_LEAD} ${formatNumberUnit(trend.periodHours, PREFECTURA_TREND_HOUR_UNIT)}`;
+  if (trend.variationCm === 0) {
+    return `${PREFECTURA_TREND_LEVEL_TEXT} ${span}`;
+  }
+  const direction = trend.variationCm > 0 ? PREFECTURA_TREND_RISE_TEXT : PREFECTURA_TREND_FALL_TEXT;
+  const amount = formatHeightMeters(Math.abs(trend.variationCm));
+  return `${direction} ${amount} ${span}`;
+}
+
+function parseOptionalTrend(entry: Record<string, unknown>): PrefecturaTrend | null {
+  const variationCm = parseVariationCm(entry.variation_m);
+  const periodHours = parsePeriodHours(entry.period_h);
+  if (variationCm === null || periodHours === null) {
+    return null;
+  }
+  return { variationCm, periodHours };
+}
+
+function parseVariationCm(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null;
+  }
+  if (Math.abs(value) > PREFECTURA_VARIATION_MAX_ABS_METERS || !hasMaxTwoDecimals(value)) {
+    return null;
+  }
+  const cm = Math.round(value * CENTIMETERS_PER_METER);
+  return Object.is(cm, -0) ? 0 : cm;
+}
+
+function parsePeriodHours(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    return null;
+  }
+  if (value < PREFECTURA_PERIOD_MIN_HOURS || value > PREFECTURA_PERIOD_MAX_HOURS) {
+    return null;
+  }
+  return value;
+}
+
+export function parseHeightMeters(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new PrefecturaError("Prefectura height_m must be a finite number");
   }
@@ -103,7 +170,7 @@ function hasMaxTwoDecimals(value: number): boolean {
   return Math.abs(value - rounded) < FLOAT_EPSILON;
 }
 
-function parseObservedAtArt(value: unknown): Date {
+export function parseObservedAtArt(value: unknown): Date {
   if (typeof value !== "string" || !value.endsWith(ART_OFFSET_SUFFIX)) {
     throw new PrefecturaError("Prefectura observed_at_art must end with -03:00");
   }
@@ -114,13 +181,13 @@ function parseObservedAtArt(value: unknown): Date {
   return new Date(utcIso);
 }
 
-function parseSource(value: unknown): string {
+export function parseSource(value: unknown): string {
   if (value !== PREFECTURA_SOURCE) {
     throw new PrefecturaError(`Prefectura source must be "${PREFECTURA_SOURCE}"`);
   }
   return value;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

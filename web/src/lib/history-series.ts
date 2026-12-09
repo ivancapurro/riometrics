@@ -53,7 +53,17 @@ export function buildHistorySeries(input: HistorySeriesInput): HistorySeries {
 
 function historyDomain(now: Date, periodDays: number): HistoryDomain {
   const end = artCalendarDate(now);
-  return { start: shiftCalendarDate(end, -periodDays), end };
+  return { start: shiftCalendarDate(end, -lookbackDays(periodDays)), end };
+}
+
+const SEVEN_ART_DAYS = 7;
+const INCLUDED_TODAY = 1;
+
+function lookbackDays(periodDays: number): number {
+  if (periodDays === SEVEN_ART_DAYS) {
+    return periodDays - INCLUDED_TODAY;
+  }
+  return periodDays;
 }
 
 function pointsInDomain(readings: readonly SeriesReading[], domain: HistoryDomain): HistoryPoint[] {

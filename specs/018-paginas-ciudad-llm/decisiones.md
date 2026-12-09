@@ -1,0 +1,26 @@
+# 018 Páginas para LLMs: decisiones
+
+## Parte 1 sí, partes 2 no (Ivan, 23/11/2026 21:09 ART)
+
+Textual en #106: «Apruebo la Parte 1 de Riometrics para LLMs (descubribilidad), post-MVP después de #33». El mismo párrafo dice que 2a y 2b (MCP / app de ChatGPT) no están aprobadas.
+
+## GO a ISR (Architect, 23/11/2026 21:12 ART)
+
+Condiciones vinculantes, copiadas en `spec.md`. No hay cron de rebuild ni store del último valor. El issue no pega un comentario aparte: lo dice el body.
+
+## Merge
+
+Solo con OK de Ivan fijado al SHA del head. El deploy pide un OK aparte, también fijado al SHA. Eso coincide con `AGENTS.md` y no es una regla nueva.
+
+## PR 1: loader del snapshot (Product Owner y Tech Lead, 02/12/2026 03:29 ART; arranque aprobado por Ivan el 01/12/2026)
+
+1. **Fuente principal (#110).** Fetch en paralelo de INA y Prefectura y selección con `resolvePrimaryRiverView` / `selectPrimarySource` (Prefectura gana si tiene >= 3 h más reciente o si INA falla / no tiene datos; con < 3 h gana INA).
+2. **Tendencia con Prefectura (#111).** Se reutiliza `buildPrefecturaPageView`: tendencia propia válida de Prefectura más la línea de tendencia del INA si respondió; si el INA falló, solo la de Prefectura (nunca inventada).
+3. **Copy de lectura vieja.** Se mantiene «Dato viejo» (`formatStaleWarning`) con los umbrales vigentes (40 h INA, 34 h Prefectura). No se agrega «Atrasado».
+4. **Marcador `(ART)`.** `formatInaSourceLine` y `formatPrefecturaSourceLine` agregan ` (ART)` cuando la línea incluye hora (`INA · DD/MM HH:MM (ART)` y `Prefectura Naval · DD/MM HH:MM (ART)`), manteniendo «Prefectura Naval». Si el INA solo tiene fecha, no lleva marcador. Aplica también a `/`.
+5. **Línea separada de Prefectura.** Cuando gana INA, el snapshot incluye la línea de `loadPrefectura` igual que `/` (lectura lista o «Prefectura: sin dato», y `null` sin estación); cuando gana Prefectura, es `null`.
+6. **Copy «sin dato» y timeout del INA.** El fallback de build sin lecturas usa «Sin dato». El INA conserva el reintento único de red existente, con 8 s por intento (`SERVER_FETCH_TIMEOUT_MS`).
+
+## Lo que no está decidido
+
+Incluir o no `llms.txt`. Ver `Preguntas abiertas`.

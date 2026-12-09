@@ -1,18 +1,38 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  BLOB_PUT_ERROR,
+  createAfterLoadStore,
+  createFailingSaveStore,
+} from "../test/telegram-stores.js";
+import {
+  ENTRY_EVACUATION_PHRASE,
+  EXIT_EVACUATION_TO_NORMAL_PHRASE,
+  EXIT_TO_ALERT_PHRASE,
+  EXIT_TO_NORMAL_PHRASE,
+} from "./constants.js";
 import { decideAlerts } from "./decide-alerts.js";
 import { TelegramSendError } from "./errors.js";
 import { createMemoryStateStore } from "./memory-state-store.js";
 import {
   type AlertDelivery,
   deliverAlerts,
+  type RunTelegramResult,
   readingMarkerAt,
   runTelegramAlerts,
 } from "./run-telegram-alerts.js";
-import type { DailyReading, TelegramAlertState } from "./types.js";
+import type { AlertStateStore, DailyReading, TelegramAlertState } from "./types.js";
 
 const SIGNAL = new AbortController().signal;
 const NOW = new Date("2026-10-28T17:00:00.000Z");
 const READING: DailyReading = { calendarDate: "2026-10-28", centimeters: 650 };
+const CORRECTION_PREFIX = "Corrección:";
+const TREND_CHANGE_PREFIX = "Cambió la tendencia:";
+const OVERLAP_CONFLICT_LOG = "Telegram alert run skipped: state updated by another run";
+const FIRST_RUN_READING: DailyReading = { calendarDate: "2026-10-28", centimeters: 774 };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const PREVIOUS: TelegramAlertState = {
   version: 1,
@@ -35,14 +55,143 @@ const BATCH: readonly AlertDelivery[] = [
   { key: "trend", text: "three" },
 ];
 
+const ENTRY_ALERT_PREVIOUS = createState({
+  latestReading: { calendarDate: "2026-10-27", centimeters: 650 },
+  lastNotice: { kind: "entry-alert", calendarDate: "2026-10-27", centimeters: 650 },
+});
+
+const SAME_DAY_EVACUATION_PREVIOUS = createState({
+  latestReading: { calendarDate: "2026-10-28", centimeters: 705 },
+  lastNotice: { kind: "entry-evacuation", calendarDate: "2026-10-28", centimeters: 705 },
+});
+
+const CORRECTION_AND_EVACUATION_RUN1: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 640 },
+  { calendarDate: "2026-10-28", centimeters: 730 },
+];
+
+const CORRECTION_AND_EVACUATION_RUN2: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 640 },
+  { calendarDate: "2026-10-28", centimeters: 740 },
+];
+
+const SAME_DAY_CORRECTION_RUN1: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 710 },
+  { calendarDate: "2026-10-28", centimeters: 660 },
+];
+
+const SAME_DAY_CORRECTION_RUN2: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 710 },
+  { calendarDate: "2026-10-28", centimeters: 670 },
+];
+
+const ENTRY_ALERT_FALLING_PREVIOUS = createState({
+  latestReading: { calendarDate: "2026-10-27", centimeters: 650 },
+  establishedTrend: "rise",
+  pendingTrend: { direction: "fall", count: 1 },
+  lastNotice: { kind: "entry-alert", calendarDate: "2026-10-27", centimeters: 650 },
+});
+
+const CORRECTION_AND_TREND_READINGS: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 640 },
+  { calendarDate: "2026-10-28", centimeters: 635 },
+];
+
+const ENTRY_EVACUATION_PREVIOUS = createState({
+  latestReading: { calendarDate: "2026-10-27", centimeters: 705 },
+  lastNotice: { kind: "entry-evacuation", calendarDate: "2026-10-27", centimeters: 705 },
+});
+
+const CORRECTION_EVAC_TO_ALERT_THEN_NORMAL: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 660 },
+  { calendarDate: "2026-10-28", centimeters: 640 },
+];
+
+const EXIT_TO_NORMAL_PREVIOUS = createState({
+  latestReading: { calendarDate: "2026-10-27", centimeters: 640 },
+  lastNotice: { kind: "exit-to-normal", calendarDate: "2026-10-27", centimeters: 640 },
+});
+
+const CORRECTION_NORMAL_TO_ALERT_THEN_NORMAL: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 660 },
+  { calendarDate: "2026-10-28", centimeters: 635 },
+];
+
+function createState(overrides: Partial<TelegramAlertState>): TelegramAlertState {
+  return { ...PREVIOUS, ...overrides };
+}
+
+function recordTo(messages: string[]): (text: string) => Promise<void> {
+  return async (text) => {
+    messages.push(text);
+  };
+}
+
+function createLoadBarrier(parties: number): () => Promise<void> {
+  let arrived = 0;
+  let release: (() => void) | null = null;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return async () => {
+    arrived += 1;
+    if (arrived === parties) {
+      release?.();
+    }
+    await ready;
+  };
+}
+
+async function expectSingleDeliveryOnOverlap(
+  initial: TelegramAlertState | null,
+  reading: DailyReading,
+): Promise<void> {
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const inner = createMemoryStateStore(initial);
+  const store = createAfterLoadStore(inner, createLoadBarrier(2));
+  const readings: readonly DailyReading[] = [reading];
+  const expected = decideAlerts({ previous: initial, readings, today: "2026-10-28" });
+  const sent: string[] = [];
+
+  const results = await Promise.all([
+    runAlertsOnce({ store, readings, send: recordTo(sent) }),
+    runAlertsOnce({ store, readings, send: recordTo(sent) }),
+  ]);
+
+  expect(sent).toHaveLength(1);
+  expect(results.map((result) => result.sent).sort((left, right) => left - right)).toEqual([0, 1]);
+  expect(warnSpy).toHaveBeenCalledTimes(1);
+  expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  expect(inner.read()).toEqual({
+    ...expected.next,
+    delivered: { readingAt: readingMarkerAt(reading), keys: [...expected.messageKeys] },
+  });
+}
+
+async function runAlertsOnce(input: {
+  store: AlertStateStore;
+  readings: readonly DailyReading[];
+  send: (text: string) => Promise<void>;
+}): Promise<RunTelegramResult> {
+  return await runTelegramAlerts({
+    store: input.store,
+    fetchIna: async () => input.readings,
+    send: input.send,
+    now: () => NOW,
+    signal: SIGNAL,
+  });
+}
+
 describe("deliverAlerts", () => {
-  test("retries only the messages after the one that failed", async () => {
+  test("does not resend a message that failed after save and sends only remaining messages", async () => {
     const store = createMemoryStateStore(PREVIOUS);
+    const initial = await store.load(SIGNAL);
     const first: string[] = [];
     await expect(
       deliverAlerts({
         messages: BATCH,
-        previous: PREVIOUS,
+        previous: initial.state,
+        version: initial.version,
         next: NEXT,
         reading: READING,
         signal: SIGNAL,
@@ -56,50 +205,59 @@ describe("deliverAlerts", () => {
       }),
     ).rejects.toBeInstanceOf(TelegramSendError);
 
+    const saved = await store.load(SIGNAL);
+    expect(first).toEqual(["one", "two"]);
+    expect(saved.state?.delivered?.keys).toEqual(["correction", "entry-alert"]);
+
     const second: string[] = [];
-    const saved = store.read();
     await deliverAlerts({
       messages: BATCH,
-      previous: saved,
+      previous: saved.state,
+      version: saved.version,
       next: NEXT,
       reading: READING,
       signal: SIGNAL,
       store,
-      send: async (text) => {
-        second.push(text);
-      },
+      send: recordTo(second),
     });
 
-    expect(first).toEqual(["one", "two"]);
-    expect(second).toEqual(["two", "three"]);
+    expect(second).toEqual(["three"]);
   });
 
-  test("stops when the marker put fails after the first send", async () => {
-    const sent: string[] = [];
-    const store = {
-      async load() {
-        return PREVIOUS;
-      },
-      async save() {
-        throw new Error("blob put failed");
-      },
-    };
+  test("blocks send when saving the marker fails and sends the full batch on retry", async () => {
+    const store = createFailingSaveStore({ initial: PREVIOUS, failOnCall: 1 });
+    const initial = await store.load(SIGNAL);
+    const firstSent: string[] = [];
 
     await expect(
       deliverAlerts({
         messages: BATCH,
-        previous: PREVIOUS,
+        previous: initial.state,
+        version: initial.version,
         next: NEXT,
         reading: READING,
         signal: SIGNAL,
         store,
-        send: async (text) => {
-          sent.push(text);
-        },
+        send: recordTo(firstSent),
       }),
-    ).rejects.toThrow("blob put failed");
+    ).rejects.toThrow(BLOB_PUT_ERROR);
 
-    expect(sent).toEqual(["one"]);
+    expect(firstSent).toEqual([]);
+
+    const reloaded = await store.load(SIGNAL);
+    const secondSent: string[] = [];
+    await deliverAlerts({
+      messages: BATCH,
+      previous: reloaded.state,
+      version: reloaded.version,
+      next: NEXT,
+      reading: READING,
+      signal: SIGNAL,
+      store,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondSent).toEqual(["one", "two", "three"]);
   });
 });
 
@@ -110,14 +268,10 @@ describe("runTelegramAlerts", () => {
     const store = createMemoryStateStore(null);
     const sent: string[] = [];
 
-    await runTelegramAlerts({
+    await runAlertsOnce({
       store,
-      fetchIna: async () => readings,
-      send: async (text) => {
-        sent.push(text);
-      },
-      now: () => NOW,
-      signal: SIGNAL,
+      readings,
+      send: recordTo(sent),
     });
 
     const saved = store.read();
@@ -130,5 +284,264 @@ describe("runTelegramAlerts", () => {
       readingAt: readingMarkerAt(readings[0] ?? READING),
       keys: [...decision.messageKeys],
     });
+  });
+
+  test("does not repeat correction and sends crossing once after crossing save fails and INA updates cm", async () => {
+    const store = createFailingSaveStore({ initial: ENTRY_ALERT_PREVIOUS, failOnCall: 2 });
+    const firstSent: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: CORRECTION_AND_EVACUATION_RUN1,
+        send: recordTo(firstSent),
+      }),
+    ).rejects.toThrow(BLOB_PUT_ERROR);
+
+    expect(firstSent).toHaveLength(1);
+    expect(firstSent[0]).toContain(CORRECTION_PREFIX);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: CORRECTION_AND_EVACUATION_RUN2,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 1 });
+    expect(secondSent).toHaveLength(1);
+    expect(secondSent[0]).toContain(ENTRY_EVACUATION_PHRASE);
+    expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("does not repeat correction and sends crossing once after correction send fails and INA updates cm", async () => {
+    const store = createMemoryStateStore(ENTRY_ALERT_PREVIOUS);
+    const firstAttempted: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: CORRECTION_AND_EVACUATION_RUN1,
+        send: async (text) => {
+          firstAttempted.push(text);
+          throw new TelegramSendError(500);
+        },
+      }),
+    ).rejects.toBeInstanceOf(TelegramSendError);
+
+    expect(firstAttempted).toHaveLength(1);
+    expect(firstAttempted[0]).toContain(CORRECTION_PREFIX);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: CORRECTION_AND_EVACUATION_RUN2,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 1 });
+    expect(secondSent).toHaveLength(1);
+    expect(secondSent[0]).toContain(ENTRY_EVACUATION_PHRASE);
+    expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("does not repeat correction or crossing after crossing send fails post-save and INA updates cm", async () => {
+    const store = createMemoryStateStore(ENTRY_ALERT_PREVIOUS);
+    const firstAttempted: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: CORRECTION_AND_EVACUATION_RUN1,
+        send: async (text) => {
+          firstAttempted.push(text);
+          if (firstAttempted.length === 2) {
+            throw new TelegramSendError(500);
+          }
+        },
+      }),
+    ).rejects.toBeInstanceOf(TelegramSendError);
+
+    expect(firstAttempted).toHaveLength(2);
+    expect(firstAttempted[0]).toContain(CORRECTION_PREFIX);
+    expect(firstAttempted[1]).toContain(ENTRY_EVACUATION_PHRASE);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: CORRECTION_AND_EVACUATION_RUN2,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 0 });
+    expect(secondSent).toEqual([]);
+  });
+
+  test("does not repeat same-day correction and sends exit-to-alert once after crossing save fails and INA updates cm", async () => {
+    const store = createFailingSaveStore({ initial: SAME_DAY_EVACUATION_PREVIOUS, failOnCall: 2 });
+    const firstSent: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: SAME_DAY_CORRECTION_RUN1,
+        send: recordTo(firstSent),
+      }),
+    ).rejects.toThrow(BLOB_PUT_ERROR);
+
+    expect(firstSent).toHaveLength(1);
+    expect(firstSent[0]).toContain(CORRECTION_PREFIX);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: SAME_DAY_CORRECTION_RUN2,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 1 });
+    expect(secondSent).toHaveLength(1);
+    expect(secondSent[0]).toContain(EXIT_TO_ALERT_PHRASE);
+    expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("preserves corrected baseline so retry sends trend instead of spurious exit-to-normal", async () => {
+    const store = createFailingSaveStore({ initial: ENTRY_ALERT_FALLING_PREVIOUS, failOnCall: 2 });
+    const firstSent: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: CORRECTION_AND_TREND_READINGS,
+        send: recordTo(firstSent),
+      }),
+    ).rejects.toThrow(BLOB_PUT_ERROR);
+
+    expect(firstSent).toHaveLength(1);
+    expect(firstSent[0]).toContain(CORRECTION_PREFIX);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: CORRECTION_AND_TREND_READINGS,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 1 });
+    expect(secondSent).toHaveLength(1);
+    expect(secondSent[0]).toContain(TREND_CHANGE_PREFIX);
+    expect(secondSent[0]).not.toContain(EXIT_TO_NORMAL_PHRASE);
+    expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("preserves corrected baseline so retry sends exit-to-normal instead of exit-evacuation-to-normal", async () => {
+    const store = createFailingSaveStore({ initial: ENTRY_EVACUATION_PREVIOUS, failOnCall: 2 });
+    const firstSent: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: CORRECTION_EVAC_TO_ALERT_THEN_NORMAL,
+        send: recordTo(firstSent),
+      }),
+    ).rejects.toThrow(BLOB_PUT_ERROR);
+
+    expect(firstSent).toHaveLength(1);
+    expect(firstSent[0]).toContain(CORRECTION_PREFIX);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: CORRECTION_EVAC_TO_ALERT_THEN_NORMAL,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 1 });
+    expect(secondSent).toHaveLength(1);
+    expect(secondSent[0]).toContain(EXIT_TO_NORMAL_PHRASE);
+    expect(secondSent[0]).not.toContain(EXIT_EVACUATION_TO_NORMAL_PHRASE);
+    expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("preserves corrected baseline so retry still sends exit-to-normal when prior normal was revised up to alert", async () => {
+    const store = createFailingSaveStore({ initial: EXIT_TO_NORMAL_PREVIOUS, failOnCall: 2 });
+    const firstSent: string[] = [];
+
+    await expect(
+      runAlertsOnce({
+        store,
+        readings: CORRECTION_NORMAL_TO_ALERT_THEN_NORMAL,
+        send: recordTo(firstSent),
+      }),
+    ).rejects.toThrow(BLOB_PUT_ERROR);
+
+    expect(firstSent).toHaveLength(1);
+    expect(firstSent[0]).toContain(CORRECTION_PREFIX);
+
+    const secondSent: string[] = [];
+    const secondResult = await runAlertsOnce({
+      store,
+      readings: CORRECTION_NORMAL_TO_ALERT_THEN_NORMAL,
+      send: recordTo(secondSent),
+    });
+
+    expect(secondResult).toEqual({ sent: 1 });
+    expect(secondSent).toHaveLength(1);
+    expect(secondSent[0]).toContain(EXIT_TO_NORMAL_PHRASE);
+    expect(secondSent[0]).not.toContain(CORRECTION_PREFIX);
+  });
+
+  test("overlapping runs on an existing-state crossing send once in total and the loser logs and returns sent 0", async () => {
+    await expectSingleDeliveryOnOverlap(PREVIOUS, READING);
+  });
+
+  test("overlapping first-ever runs with null state send once in total and the loser logs and returns sent 0", async () => {
+    await expectSingleDeliveryOnOverlap(null, FIRST_RUN_READING);
+  });
+
+  test("returns partial sent count and skips remaining messages when another run updates state mid-batch", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const store = createMemoryStateStore(ENTRY_ALERT_PREVIOUS);
+    const sent: string[] = [];
+
+    const result = await runAlertsOnce({
+      store,
+      readings: CORRECTION_AND_EVACUATION_RUN1,
+      send: async (text) => {
+        sent.push(text);
+        const current = await store.load(SIGNAL);
+        if (current.state !== null) {
+          await store.save({
+            state: current.state,
+            expectedVersion: current.version,
+            signal: SIGNAL,
+          });
+        }
+      },
+    });
+
+    expect(result).toEqual({ sent: 1 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(CORRECTION_PREFIX);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  });
+
+  test("logs and returns sent 0 when an overlapping quiet-day idle save conflicts", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const inner = createMemoryStateStore(PREVIOUS);
+    const store = createAfterLoadStore(inner, createLoadBarrier(2));
+    const readings: readonly DailyReading[] = [{ calendarDate: "2026-10-28", centimeters: 640 }];
+    const sent: string[] = [];
+
+    const results = await Promise.all([
+      runAlertsOnce({ store, readings, send: recordTo(sent) }),
+      runAlertsOnce({ store, readings, send: recordTo(sent) }),
+    ]);
+
+    expect(results).toEqual([{ sent: 0 }, { sent: 0 }]);
+    expect(sent).toEqual([]);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
   });
 });

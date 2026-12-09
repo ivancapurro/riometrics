@@ -47,10 +47,8 @@ export function decideAlerts(input: DecideAlertsInput): DecideAlertsResult {
   if (input.previous === null) {
     return publish(null, firstRun(readings, latest, input.today));
   }
-  return publish(
-    input.previous,
-    nextRun(runContext({ previous: input.previous, readings, latest, today: input.today })),
-  );
+  const context = runContext({ previous: input.previous, readings, latest, today: input.today });
+  return publish(input.previous, nextRun(context), context);
 }
 
 function firstRun(readings: readonly DailyReading[], latest: DailyReading, today: string): Draft {
@@ -207,13 +205,37 @@ function correctionOnly(context: RunContext): Draft {
   };
 }
 
-function publish(previous: TelegramAlertState | null, draft: Draft): DecideAlertsResult {
+function publish(
+  previous: TelegramAlertState | null,
+  draft: Draft,
+  context: RunContext | null = null,
+): DecideAlertsResult {
   return {
     messages: draft.messages.map((message) => message.text),
     messageKeys: draft.messages.map((message) => message.key),
+    messageCheckpoints: messageCheckpoints(draft.messages, context),
     next: draft.next,
     changed: fingerprint(previous) !== fingerprint(draft.next),
   };
+}
+
+function messageCheckpoints(
+  messages: readonly AlertMessage[],
+  context: RunContext | null,
+): readonly (TelegramAlertState | null)[] {
+  const first = messages[0];
+  if (context === null || messages.length < 2 || first?.key !== "correction") {
+    return messages.map(() => null);
+  }
+  return [correctionCheckpoint(context), ...messages.slice(1).map(() => null)];
+}
+
+function correctionCheckpoint(context: RunContext): TelegramAlertState {
+  const latestReading =
+    context.latest.calendarDate > context.previous.latestReading.calendarDate
+      ? baselineReading(context)
+      : context.previous.latestReading;
+  return { ...context.previous, latestReading, lastNotice: null };
 }
 
 function runContext(input: Omit<RunContext, "correction">): RunContext {
@@ -349,12 +371,15 @@ function noticeOf(kind: NoticeKind, reading: DailyReading): StoredNotice {
 }
 
 function baselineCentimeters(context: RunContext): number {
+  return baselineReading(context).centimeters;
+}
+
+function baselineReading(context: RunContext): DailyReading {
   const stored = context.previous.latestReading;
   if (levelOf(context.latest.centimeters) !== "normal") {
-    return stored.centimeters;
+    return stored;
   }
-  const corrected = correctedStoredReading(context.correction, stored);
-  return corrected?.centimeters ?? stored.centimeters;
+  return correctedStoredReading(context.correction, stored) ?? stored;
 }
 
 function correctedStoredReading(

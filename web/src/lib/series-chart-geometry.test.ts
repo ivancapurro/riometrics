@@ -242,6 +242,21 @@ describe("y axis ticks", () => {
 });
 
 describe("x axis ticks", () => {
+  test("a 7-day axis stays inside today and the 6 previous days when the trend runs past today", () => {
+    const start = "2026-10-16";
+    const today = "2026-10-22";
+    const plot = buildSeriesPlot({
+      ...trendInput(trendDays(15)),
+      domainStart: start,
+    });
+    const dates = plot.xLabels.map((label) => label.key);
+
+    expect(dates.every((date) => date >= start && date <= today)).toBe(true);
+    expect(dates[0]).toBe(start);
+    expect(dates.at(-1)).toBe(today);
+    expect(xLabels(plot)).toEqual(["16/10", "22/10"]);
+  });
+
   test("30 days get one tick per week", () => {
     const plot = buildSeriesPlot(plotInput({ domainStart: "2026-09-22" }));
 
@@ -403,8 +418,6 @@ function plotInput(overrides: Partial<SeriesPlotInput> = {}): SeriesPlotInput {
   };
 }
 
-const TREND_LABEL = "Tendencia del INA (Corrientes), emitida el 22/10";
-
 function trendDay(date: string): ChartBandPoint {
   return { date, lowerCm: 400, meanCm: 450, upperCm: 500 };
 }
@@ -417,7 +430,7 @@ function trendInput(days: readonly ChartBandPoint[]): SeriesPlotInput {
       { date: "2026-10-22", value: 410 },
     ],
     domainEnd: last?.date ?? "2026-10-22",
-    trend: { todayDate: "2026-10-22", points: days, label: TREND_LABEL },
+    trend: { todayDate: "2026-10-22", points: days },
   });
 }
 

@@ -27,8 +27,25 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export const INA_ORIGIN = "https://alerta.ina.gob.ar";
 export const OPEN_METEO_ORIGIN = "https://api.open-meteo.com";
+export const OPENFREEMAP_ORIGIN = "https://tiles.openfreemap.org";
+export const OPENFREEMAP_POSITRON_STYLE_URL = `${OPENFREEMAP_ORIGIN}/styles/positron`;
 export const PREFECTURA_API_ORIGIN = "https://riometrics-server.vercel.app";
 export const PREFECTURA_API_PATH = "/api/prefectura/stations";
+export const INA_STATIONS_API_PATH = "/api/ina/stations";
+export const INA_STATIONS_TIMEOUT_SECONDS = 12;
+export const INA_STATIONS_TIMEOUT_MS = INA_STATIONS_TIMEOUT_SECONDS * MS_PER_SECOND;
+export const STATIONS_MAP_TITLE = "Cómo viene el río arriba";
+export const STATIONS_MAP_NO_DATA_TEXT = "Sin dato";
+export const STATIONS_MAP_STALE_TEXT = "Dato viejo";
+export const STATIONS_MAP_UNAVAILABLE_TEXT = "Sin dato del INA para el mapa de estaciones.";
+export const STATIONS_MAP_TREND_UP_LABEL = "Sube";
+export const STATIONS_MAP_TREND_DOWN_LABEL = "Baja";
+export const STATIONS_MAP_TREND_STEADY_LABEL = "Estacionado";
+export const STATIONS_MAP_TREND_NO_DATA_MARK = "--";
+export const STATIONS_MAP_FOOTER_TEXT =
+  "Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.";
+export const STATIONS_MAP_INA_LINK_URL = `${INA_ORIGIN}/`;
+export const STATIONS_MAP_ATTRIBUTION = "Datos: INA (CC BY 4.0)";
 export const PREFECTURA_STATION_IDS: Readonly<Record<string, string>> = {
   "paso-de-la-patria": "120",
   corrientes: "130",
@@ -47,10 +64,41 @@ export const PREFECTURA_STATION_IDS: Readonly<Record<string, string>> = {
 export const PREFECTURA_TIMEOUT_SECONDS = 8;
 export const PREFECTURA_TIMEOUT_MS = PREFECTURA_TIMEOUT_SECONDS * MS_PER_SECOND;
 export const PREFECTURA_STALE_AFTER_HOURS = 34;
+export const PRIMARY_SOURCE_TIE_HOURS = 3;
+export const INA_SOURCE_LABEL = "INA";
+export const PREFECTURA_PRIMARY_SOURCE_LABEL = "Prefectura Naval";
+export const SOURCE_LINE_SEPARATOR = " · ";
+export const SOURCE_LINE_ART_MARKER = "(ART)";
+export const SITE_ORIGIN = "https://riometrics.vercel.app";
+export const SERVER_FETCH_TIMEOUT_MS = 8_000;
+export const CITY_REVALIDATE_SECONDS = 1800;
+export const UNOFFICIAL_NOTICE_TEXT = "No es una alerta oficial.";
+export const CITY_OFFICIAL_REFERRAL_TEXT =
+  "Ante una emergencia, seguí las indicaciones de Defensa Civil y de tu Municipio.";
+export const CITY_SNAPSHOT_NO_DATA_TEXT = "Sin dato";
+export const NEXT_BUILD_PHASE = "phase-production-build";
+export const PREFECTURA_VARIATION_MAX_ABS_METERS = LEVEL_MAX_METERS - LEVEL_MIN_METERS;
+export const PREFECTURA_PERIOD_MIN_HOURS = 1;
+export const PREFECTURA_PERIOD_MAX_HOURS = 168;
+export const PREFECTURA_TREND_RISE_TEXT = "Crece";
+export const PREFECTURA_TREND_FALL_TEXT = "Baja";
+export const PREFECTURA_TREND_LEVEL_TEXT = "Sin cambios";
+export const PREFECTURA_TREND_SPAN_LEAD = "en";
+export const PREFECTURA_TREND_HOUR_UNIT = "h";
 export const PREFECTURA_SOURCE = "Prefectura Naval Argentina";
 export const PREFECTURA_LEAD = "Prefectura:";
 export const PREFECTURA_STALE_LEAD = "Prefectura: dato viejo";
 export const PREFECTURA_UNAVAILABLE_TEXT = "Prefectura: sin dato";
+export const PREFECTURA_HISTORY_API_PATH = "/api/prefectura/history";
+export const PREFECTURA_HISTORY_DAYS = [7, 30] as const;
+export type PrefecturaHistoryDays = (typeof PREFECTURA_HISTORY_DAYS)[number];
+export const PREFECTURA_HISTORY_DEFAULT_DAYS: PrefecturaHistoryDays = 7;
+export const PREFECTURA_HISTORY_GAP_HOURS = 6;
+export const PREFECTURA_HISTORY_MIN_POINTS = 2;
+export const PREFECTURA_HISTORY_TITLE = "Prefectura Naval, lecturas puntuales";
+export const PREFECTURA_HISTORY_UNAVAILABLE_TEXT = "Sin historial de Prefectura por ahora.";
+export const PREFECTURA_HISTORY_TOO_FEW_TEXT =
+  "Todavía hay pocas lecturas de Prefectura para graficar.";
 export const OPEN_METEO_FORECAST_PATH = "/v1/forecast";
 export const OPEN_METEO_HOME_URL = "https://open-meteo.com/";
 export const OPEN_METEO_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
@@ -65,7 +113,7 @@ export const PAST_DAY_FETCH_EXTRA_DAYS = 1;
 
 /** Longest history window. One request covers every period; the client slices it. */
 export const HISTORY_LOOKBACK_DAYS = 365;
-export const HISTORY_PERIOD_DAYS = [30, 90, 365] as const;
+export const HISTORY_PERIOD_DAYS = [7, 30, 90, 365] as const;
 export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
 /** Provisional default (P-1.1). Change this constant to open on another period. */
 export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;
@@ -90,7 +138,6 @@ export const FORECAST_NOT_PUBLISHED_TEXT = "El INA no publica una tendencia para
 export const FORECAST_LOADING_TEXT = "Cargando la tendencia del INA.";
 export const FORECAST_ERROR_TEXT = "No se pudo leer la tendencia del INA.";
 export const FORECAST_REPORT_LINK_TEXT = "Leer el informe diario del INA";
-export const TREND_NOTE_LEAD = "Tendencia: INA (Inst. Nacional del Agua), estación";
 export const TREND_SHOW_TEXT = "Mostrar tendencia";
 export const TREND_HIDE_TEXT = "Ocultar tendencia";
 
@@ -102,6 +149,7 @@ const BYTES_PER_KIBIBYTE = 1024;
 const KIBIBYTES_PER_MEBIBYTE = 1024;
 /** 2 MiB, the same INA body cap pinned for the server client. */
 export const INA_MAX_BYTES = 2 * KIBIBYTES_PER_MEBIBYTE * BYTES_PER_KIBIBYTE;
+export const SERVER_FETCH_MAX_BYTES = INA_MAX_BYTES;
 
 export const BRAND_NAME = "Riometrics";
 export const CITY_HEADLINE_LEAD = "Altura del río en";
@@ -156,6 +204,7 @@ export const TREND_FALL_TEXT = "Bajó";
 export const TREND_LEVEL_TEXT = "Igual desde el";
 
 export const UPSTREAM_TITLE_LEAD = "Río arriba:";
+export const UPSTREAM_LOADING_TEXT = "Cargando la lectura río arriba…";
 export const UPSTREAM_NOTE_TEXT =
   "Lo que pasa río arriba llega acá después. Cuánto tarda depende del caudal; no hay un dato oficial.";
 export const UPSTREAM_NO_LEVELS_TEXT = "sin niveles de referencia";

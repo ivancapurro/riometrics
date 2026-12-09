@@ -13,6 +13,9 @@ export const CACHE_MAX_AGE_SECONDS = 600;
 
 export const HEIGHT_MIN_METERS = -2;
 export const HEIGHT_MAX_METERS = 15;
+export const VARIATION_MAX_ABS_METERS = HEIGHT_MAX_METERS - HEIGHT_MIN_METERS;
+export const PERIOD_MIN_HOURS = 1;
+export const PERIOD_MAX_HOURS = 168;
 
 export const SOURCE_ATTRIBUTION = "Prefectura Naval Argentina";
 export const ERROR_MESSAGE_BAD_GATEWAY = "Prefectura no responde.";
@@ -104,19 +107,32 @@ export const PREFECTURA_STATION_ALLOWLIST: Readonly<Record<string, PrefecturaSta
   },
 };
 
-export const SPANISH_MONTH_MAP: Readonly<Record<string, string>> = {
+export const PREFECTURA_MONTH_MAP: Readonly<Record<string, string>> = {
   ENE: "01",
+  JAN: "01",
   FEB: "02",
   MAR: "03",
   ABR: "04",
+  APR: "04",
   MAY: "05",
   JUN: "06",
   JUL: "07",
   AGO: "08",
+  AUG: "08",
   SEP: "09",
   OCT: "10",
   NOV: "11",
   DIC: "12",
+  DEC: "12",
 };
 
 export const ART_TIMEZONE_OFFSET = "-03:00";
+
+export const INGEST_MAX_FUTURE_SKEW_MS = 15 * 60 * 1000;
+export const HISTORY_ALLOWED_DAYS = [7, 30] as const;
+export const HISTORY_DEFAULT_DAYS = 7;
+export const HISTORY_CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidate=600";
+
+export const ERROR_MESSAGE_DB_CONFIG = "Prefectura history database is not configured.";
+export const ERROR_MESSAGE_DB_UNAVAILABLE = "Prefectura history database is unavailable.";
+export const ERROR_MESSAGE_BAD_QUERY = "Invalid query parameters.";

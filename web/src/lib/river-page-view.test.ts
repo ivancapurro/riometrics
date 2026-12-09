@@ -63,6 +63,40 @@ describe("buildRiverPageView", () => {
     );
   });
 
+  test("sets INA sourceLine with clock hour, primarySource ina, and null prefecturaTrendLine", () => {
+    // Arrange
+    const input = pageInput({
+      reading: reading({ observedAtUtc: "2026-10-22T15:00:00.000Z" }),
+      now: new Date("2026-10-22T18:00:00.000Z"),
+    });
+
+    // Act
+    const view = asReading(buildRiverPageView(input));
+
+    // Assert
+    expect(view).toMatchObject({
+      primarySource: "ina",
+      sourceLine: "INA · 22/10 12:00 (ART)",
+      prefecturaTrendLine: null,
+    });
+  });
+
+  test("sets INA sourceLine without hour when reading has no real clock stamp and keeps morningReadingLine", () => {
+    // Arrange
+    const input = pageInput();
+
+    // Act
+    const view = asReading(buildRiverPageView(input));
+
+    // Assert
+    expect(view).toMatchObject({
+      primarySource: "ina",
+      sourceLine: "INA · 22/10",
+      prefecturaTrendLine: null,
+      morningReadingLine: `Medido el 22/10 por la mañana, hace ~16\u00A0h ${INA_READING_NOTE_TAIL}`,
+    });
+  });
+
   test("says the river rose 12 cm since the previous day", () => {
     const view = asReading(buildRiverPageView(pageInput({ trendBase: PREVIOUS })));
 

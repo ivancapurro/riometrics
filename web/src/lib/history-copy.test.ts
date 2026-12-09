@@ -36,7 +36,9 @@ describe("history copy", () => {
     expect(HISTORY_TITLE).toBe("Altura y tendencia");
   });
 
-  test("the period buttons say 30, 90, and 365 días", () => {
+  test("the period buttons say 7, 30, 90, and 365 días", () => {
+    expect([...HISTORY_PERIOD_DAYS]).toEqual([7, 30, 90, 365]);
+    expect(formatHistoryPeriodLabel(7)).toBe("7\u00A0días");
     expect(formatHistoryPeriodLabel(30)).toBe("30\u00A0días");
     expect(formatHistoryPeriodLabel(90)).toBe("90\u00A0días");
     expect(formatHistoryPeriodLabel(365)).toBe("365\u00A0días");

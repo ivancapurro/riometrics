@@ -74,6 +74,12 @@ describe("loadPrefectura", () => {
     expect(result).toEqual({
       kind: "ready",
       line: "Prefectura: 6,98\u00A0m · 11/11 18:00 (ART) · Fuente: Prefectura Naval Argentina",
+      reading: {
+        centimeters: 698,
+        observedAt: new Date("2026-11-11T21:00:00.000Z"),
+        source: "Prefectura Naval Argentina",
+        trend: null,
+      },
     });
     expect(capturedUrl).toBe("https://riometrics-server.vercel.app/api/prefectura/stations");
     expect(capturedInit?.credentials).toBe("omit");
@@ -169,14 +175,15 @@ describe("loadPrefectura", () => {
     vi.useFakeTimers();
     const fetch: FetchLike = async (_url, init) => await hang(init?.signal);
     let settled: unknown;
-    const pending = loadPrefectura({
-      city: pasoDeLaPatria(),
-      fetch,
-      now: FIXED_NOW,
-    }).then((value) => {
+    const pending = (async () => {
+      const value = await loadPrefectura({
+        city: pasoDeLaPatria(),
+        fetch,
+        now: FIXED_NOW,
+      });
       settled = value;
       return value;
-    });
+    })();
 
     try {
       // Act
@@ -303,6 +310,12 @@ describe("loadPrefectura", () => {
     expect(result).toEqual({
       kind: "ready",
       line: "Prefectura: 6,82\u00A0m · 11/11 18:00 (ART) · Fuente: Prefectura Naval Argentina",
+      reading: {
+        centimeters: 682,
+        observedAt: new Date("2026-11-11T21:00:00.000Z"),
+        source: "Prefectura Naval Argentina",
+        trend: null,
+      },
     });
   });
 
@@ -383,6 +396,12 @@ describe("loadPrefectura", () => {
     expect(result).toEqual({
       kind: "ready",
       line: "Prefectura: dato viejo (09/11)",
+      reading: {
+        centimeters: 682,
+        observedAt: new Date("2026-11-09T21:00:00.000Z"),
+        source: "Prefectura Naval Argentina",
+        trend: null,
+      },
     });
   });
 });
@@ -428,6 +447,12 @@ describe("runPrefecturaLoad", () => {
     expect(onView).toHaveBeenCalledWith({
       kind: "ready",
       line: "Prefectura: 6,98\u00A0m · 11/11 18:00 (ART) · Fuente: Prefectura Naval Argentina",
+      reading: {
+        centimeters: 698,
+        observedAt: new Date("2026-11-11T21:00:00.000Z"),
+        source: "Prefectura Naval Argentina",
+        trend: null,
+      },
     });
   });
 });

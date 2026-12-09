@@ -12,19 +12,27 @@ export type CitySelection = {
 };
 
 /** The server and the first client render show the default city; the URL and storage decide after mount. */
-export function useCitySelection(): CitySelection {
-  const [city, setCity] = useState<City>(defaultCity);
-  const [resolved, setResolved] = useState(false);
+export function useCitySelection(fixedCity?: City): CitySelection {
+  const [city, setCity] = useState<City>(() => fixedCity ?? defaultCity());
+  const [resolved, setResolved] = useState(() => fixedCity !== undefined);
   useEffect(() => {
+    if (fixedCity !== undefined) {
+      return;
+    }
     const store = browserCityStore();
     setCity(startingCity({ search: window.location.search, stored: readLastCity(store) }));
     setResolved(true);
-  }, []);
+  }, [fixedCity]);
   return {
-    city,
-    resolved,
+    city: fixedCity ?? city,
+    resolved: fixedCity !== undefined ? true : resolved,
     choose: (slug) => {
       const next = findCity(slug) ?? defaultCity();
+      if (fixedCity !== undefined) {
+        rememberCity(browserCityStore(), next.slug);
+        window.location.assign(`/ciudad/${next.slug}`);
+        return;
+      }
       setCity(next);
       replaceCityInUrl(next);
       rememberCity(browserCityStore(), next.slug);

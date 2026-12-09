@@ -3,24 +3,17 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { artCalendarDate } from "../lib/art-time";
-import { formatDayMonth } from "../lib/calendar-date";
-import { findCity } from "../lib/cities";
 import {
-  ART_OFFSET_MINUTES,
+  EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
-  MS_PER_HOUR,
-  MS_PER_MINUTE,
   PREFECTURA_SOURCE,
-  PREFECTURA_STALE_AFTER_HOURS,
-  PREFECTURA_STALE_LEAD,
-  PREFECTURA_STATION_IDS,
   PREFECTURA_UNAVAILABLE_TEXT,
+  STATUS_ALERT_TEXT,
   STATUS_BELOW_TEXT,
   STATUS_EVACUATION_TEXT,
 } from "../lib/constants";
-import type { City, FetchLike } from "../lib/types";
-import { cityFactory, rawObservation, rawSeries } from "../test/builders";
+import type { FetchLike } from "../lib/types";
+import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
 import { RiverPrefectura } from "./river-prefectura";
@@ -29,13 +22,26 @@ const NOW = new Date("2026-10-22T18:00:00.000Z");
 const now = () => NOW;
 const warn = () => undefined;
 const SHORT_TIMEOUT_MS = 25;
-const STALE_OVERSHOOT_MS = MS_PER_MINUTE;
-const ART_OFFSET_SUFFIX = "-03:00";
-const ISO_SECOND_LENGTH = 19;
 
 const MAIN_INA_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
 ]);
+
+const PREFECTURA_WITHIN_TIE_JSON = JSON.stringify({
+  stations: {
+    "paso-de-la-patria": {
+      height_m: 6.98,
+      observed_at_art: "2026-10-22T08:00:00-03:00",
+      prefectura_id: "120",
+    },
+    corrientes: {
+      height_m: 6.82,
+      observed_at_art: "2026-10-22T08:00:00-03:00",
+      prefectura_id: "130",
+    },
+  },
+  source: PREFECTURA_SOURCE,
+});
 
 const PREFECTURA_VALID_JSON = JSON.stringify({
   stations: {
@@ -50,24 +56,8 @@ const PREFECTURA_VALID_JSON = JSON.stringify({
       prefectura_id: "130",
     },
   },
-  source: "Prefectura Naval Argentina",
+  source: PREFECTURA_SOURCE,
 });
-
-function pasoDeLaPatria(): City {
-  const city = findCity("paso-de-la-patria");
-  if (city === null) {
-    throw new Error("Paso de la Patria must exist in catalog");
-  }
-  return city;
-}
-
-function corrientes(): City {
-  const city = findCity("corrientes");
-  if (city === null) {
-    throw new Error("Corrientes must exist in catalog");
-  }
-  return city;
-}
 
 function comesBefore(first: Element, second: Element): boolean {
   return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -76,23 +66,13 @@ function comesBefore(first: Element, second: Element): boolean {
 function pasoBoard(fetch: FetchLike) {
   return (
     <RiverBoard
-      city={pasoDeLaPatria()}
+      city={requireCity("paso-de-la-patria")}
       fetch={fetch}
       now={now}
       warn={warn}
       timeoutMs={SHORT_TIMEOUT_MS}
     />
   );
-}
-
-function readingOlderThanStaleLimit(clock: Date): Date {
-  const ageMs = PREFECTURA_STALE_AFTER_HOURS * MS_PER_HOUR + STALE_OVERSHOOT_MS;
-  return new Date(clock.getTime() - ageMs);
-}
-
-function observedAtArt(instant: Date): string {
-  const shifted = new Date(instant.getTime() - ART_OFFSET_MINUTES * MS_PER_MINUTE);
-  return `${shifted.toISOString().slice(0, ISO_SECOND_LENGTH)}${ART_OFFSET_SUFFIX}`;
 }
 
 beforeEach(() => {
@@ -105,10 +85,10 @@ afterEach(() => {
 });
 
 describe("RiverPrefectura isolation with RiverBoard", () => {
-  test("when both INA and Prefectura succeed, both lines render in order", async () => {
+  test("when both INA and Prefectura succeed within 3 h, INA wins and separate prefectura-line renders underneath", async () => {
     const fetch: FetchLike = async (url) => {
-      if (typeof url === "string" && url.includes("/api/prefectura")) {
-        return new Response(PREFECTURA_VALID_JSON, {
+      if (url.includes("/api/prefectura")) {
+        return new Response(PREFECTURA_WITHIN_TIE_JSON, {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -116,15 +96,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       return new Response(MAIN_INA_BODY, { status: 200 });
     };
 
-    render(
-      <RiverBoard
-        city={pasoDeLaPatria()}
-        fetch={fetch}
-        now={now}
-        warn={warn}
-        timeoutMs={SHORT_TIMEOUT_MS}
-      />,
-    );
+    render(pasoBoard(fetch));
 
     const height = await screen.findByTestId("river-height");
     expect(height.textContent).toContain("7,77");
@@ -132,9 +104,91 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
 
     const prefecturaLine = await screen.findByTestId("prefectura-line");
     expect(prefecturaLine.textContent).toBe(
-      "Prefectura: 6,98\u00A0m · 22/10 15:00 (ART) · Fuente: Prefectura Naval Argentina",
+      "Prefectura: 6,98\u00A0m · 22/10 08:00 (ART) · Fuente: Prefectura Naval Argentina",
     );
     expect(comesBefore(height, prefecturaLine)).toBe(true);
+  });
+
+  test("when Prefectura is >= 3 h newer than INA, Prefectura becomes primary with trend and hides prefectura-line", async () => {
+    // Arrange
+    const inaBody = rawSeries([
+      rawObservation({ timestart: "2026-11-28T11:00:00.000Z", valorText: "6.45" }),
+    ]);
+    const prefecturaJson = JSON.stringify({
+      stations: {
+        "paso-de-la-patria": {
+          height_m: 6.55,
+          observed_at_art: "2026-11-28T12:00:00-03:00",
+          prefectura_id: "120",
+          variation_m: 0.11,
+          period_h: 12,
+        },
+      },
+      source: PREFECTURA_SOURCE,
+    });
+    const fetch: FetchLike = async (url) => {
+      if (url.includes("/api/prefectura")) {
+        return new Response(prefecturaJson, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(inaBody, { status: 200 });
+    };
+
+    // Act
+    render(
+      <RiverBoard
+        city={requireCity("paso-de-la-patria")}
+        fetch={fetch}
+        now={() => new Date("2026-11-28T16:00:00.000Z")}
+        warn={warn}
+        timeoutMs={SHORT_TIMEOUT_MS}
+      />,
+    );
+
+    // Assert
+    const source = await screen.findByTestId("river-source");
+    expect(source.textContent).toBe("Prefectura Naval · 28/11 12:00 (ART)");
+    expect(screen.getByTestId("river-height").textContent).toBe("6,55\u00A0m");
+    expect(screen.getByTestId("river-status").textContent).toBe(STATUS_ALERT_TEXT);
+    expect(screen.getByTestId("prefectura-trend").textContent).toBe(
+      "Crece 0,11\u00A0m en 12\u00A0h",
+    );
+    expect(screen.queryByTestId("prefectura-line")).toBeNull();
+  });
+
+  test("when Prefectura omits the city (S/E), INA wins silently and prefectura-line shows sin dato", async () => {
+    // Arrange
+    const sePrefecturaJson = JSON.stringify({
+      stations: {
+        corrientes: {
+          height_m: 6.82,
+          observed_at_art: "2026-10-22T15:00:00-03:00",
+          prefectura_id: "130",
+        },
+      },
+      source: PREFECTURA_SOURCE,
+    });
+    const fetch: FetchLike = async (url) => {
+      if (url.includes("/api/prefectura")) {
+        return new Response(sePrefecturaJson, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(MAIN_INA_BODY, { status: 200 });
+    };
+
+    // Act
+    render(pasoBoard(fetch));
+
+    // Assert
+    const height = await screen.findByTestId("river-height");
+    expect(height.textContent).toContain("7,77");
+    expect(screen.queryByTestId("last-known-notice")).toBeNull();
+    const prefecturaLine = await screen.findByTestId("prefectura-line");
+    expect(prefecturaLine.textContent).toBe(PREFECTURA_UNAVAILABLE_TEXT);
   });
 
   test.each<[string, (url: string, init?: RequestInit) => Response | Promise<Response>]>([
@@ -165,7 +219,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     "when %s, INA renders 7,77 m, status stays, and prefectura shows sin dato underneath",
     async (_description, prefecturaFetch) => {
       const fetch: FetchLike = async (url, init) => {
-        if (typeof url === "string" && url.includes("/api/prefectura")) {
+        if (url.includes("/api/prefectura")) {
           return await prefecturaFetch(url, init);
         }
         return new Response(MAIN_INA_BODY, { status: 200 });
@@ -189,7 +243,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     // Arrange
     vi.useFakeTimers();
     const fetch: FetchLike = async (url, init) => {
-      if (typeof url === "string" && url.includes("/api/prefectura")) {
+      if (url.includes("/api/prefectura")) {
         return await hang(init?.signal);
       }
       return new Response(MAIN_INA_BODY, { status: 200 });
@@ -218,14 +272,16 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
   test("when Prefectura is still pending, INA height and status already render and prefectura-line is absent", async () => {
     // Arrange
     const fetch: FetchLike = async (url, init) => {
-      if (typeof url === "string" && url.includes("/api/prefectura")) {
+      if (url.includes("/api/prefectura")) {
         return await hang(init?.signal);
       }
       return new Response(MAIN_INA_BODY, { status: 200 });
     };
 
     // Act
-    render(<RiverBoard city={pasoDeLaPatria()} fetch={fetch} now={now} warn={warn} />);
+    render(
+      <RiverBoard city={requireCity("paso-de-la-patria")} fetch={fetch} now={now} warn={warn} />,
+    );
 
     // Assert
     const height = await screen.findByTestId("river-height");
@@ -234,9 +290,10 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     expect(screen.queryByTestId("prefectura-line")).toBeNull();
   });
 
-  test("when INA fails, INA unavailable is shown and prefectura reading is displayed separately (P-8.1 (a))", async () => {
+  test("when INA fails with no last-known and Prefectura is valid, Prefectura renders as primary and hides ina-unavailable and prefectura-line", async () => {
+    // Arrange
     const fetch: FetchLike = async (url) => {
-      if (typeof url === "string" && url.includes("/api/prefectura")) {
+      if (url.includes("/api/prefectura")) {
         return new Response(PREFECTURA_VALID_JSON, {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -245,46 +302,75 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       throw new TypeError("INA offline");
     };
 
-    render(
-      <RiverBoard
-        city={pasoDeLaPatria()}
-        fetch={fetch}
-        now={now}
-        warn={warn}
-        timeoutMs={SHORT_TIMEOUT_MS}
-      />,
-    );
+    // Act
+    render(pasoBoard(fetch));
 
-    const inaUnavailable = await screen.findByTestId("ina-unavailable");
-    expect(inaUnavailable.textContent).toBe(INA_UNAVAILABLE_TEXT);
-    expect(screen.queryByTestId("river-height")).toBeNull();
-
-    const prefecturaLine = await screen.findByTestId("prefectura-line");
-    expect(prefecturaLine.textContent).toContain("6,98");
-    expect(prefecturaLine.textContent).toBe(
-      "Prefectura: 6,98\u00A0m · 22/10 15:00 (ART) · Fuente: Prefectura Naval Argentina",
+    // Assert
+    const height = await screen.findByTestId("river-height");
+    expect(height.textContent).toBe("6,98\u00A0m");
+    expect(screen.getByTestId("river-source").textContent).toBe(
+      "Prefectura Naval · 22/10 15:00 (ART)",
     );
-    expect(comesBefore(inaUnavailable, prefecturaLine)).toBe(true);
+    expect(screen.getByTestId("river-status").textContent).toBe(STATUS_ALERT_TEXT);
+    expect(screen.queryByTestId("ina-unavailable")).toBeNull();
+    expect(screen.queryByTestId("prefectura-line")).toBeNull();
   });
 
-  test("alert colour comes only from INA: a high Prefectura height does not change a below-alert INA status", async () => {
+  test("when both INA and Prefectura fail, ina-unavailable and Prefectura sin dato render", async () => {
+    // Arrange
+    const fetch: FetchLike = async () => {
+      throw new TypeError("offline");
+    };
+
+    // Act
+    render(pasoBoard(fetch));
+
+    // Assert
+    const inaUnavailable = await screen.findByTestId("ina-unavailable");
+    expect(inaUnavailable.textContent).toBe(INA_UNAVAILABLE_TEXT);
+    const prefecturaLine = await screen.findByTestId("prefectura-line");
+    expect(prefecturaLine.textContent).toBe(PREFECTURA_UNAVAILABLE_TEXT);
+  });
+
+  test("when both INA and Prefectura have no readings, empty-readings is shown", async () => {
+    // Arrange
+    const emptyPrefecturaJson = JSON.stringify({ stations: {}, source: PREFECTURA_SOURCE });
+    const fetch: FetchLike = async (url) => {
+      if (url.includes("/api/prefectura")) {
+        return new Response(emptyPrefecturaJson, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("[]", { status: 200 });
+    };
+
+    // Act
+    render(pasoBoard(fetch));
+
+    // Assert
+    const empty = await screen.findByTestId("empty-readings");
+    expect(empty.textContent).toBe(EMPTY_READINGS_TEXT);
+  });
+
+  test("when Prefectura is < 3 h newer than INA, alert status comes from INA and prefectura-line is shown", async () => {
     // Arrange
     const belowAlertInaBody = rawSeries([
       rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "6.00" }),
     ]);
-    const highPrefecturaJson = JSON.stringify({
+    const highPrefecturaWithinTie = JSON.stringify({
       stations: {
         "paso-de-la-patria": {
           height_m: 14,
-          observed_at_art: "2026-10-22T15:00:00-03:00",
+          observed_at_art: "2026-10-22T08:00:00-03:00",
           prefectura_id: "120",
         },
       },
-      source: "Prefectura Naval Argentina",
+      source: PREFECTURA_SOURCE,
     });
     const fetch: FetchLike = async (url) => {
-      if (typeof url === "string" && url.includes("/api/prefectura/stations")) {
-        return new Response(highPrefecturaJson, {
+      if (url.includes("/api/prefectura/stations")) {
+        return new Response(highPrefecturaWithinTie, {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -293,15 +379,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     };
 
     // Act
-    render(
-      <RiverBoard
-        city={pasoDeLaPatria()}
-        fetch={fetch}
-        now={now}
-        warn={warn}
-        timeoutMs={SHORT_TIMEOUT_MS}
-      />,
-    );
+    render(pasoBoard(fetch));
 
     // Assert
     const height = await screen.findByTestId("river-height");
@@ -312,11 +390,46 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
     const prefecturaLine = await screen.findByTestId("prefectura-line");
     expect(prefecturaLine.textContent).toContain("14,00");
     expect(prefecturaLine.className).toBe("river-prefectura");
-    expect(prefecturaLine.className).not.toMatch(/alerta|evacuac/i);
   });
 
-  test("for an allowlisted city like Corrientes, both INA and Prefectura lines render in order", async () => {
-    const corrientesCity = corrientes();
+  test("when Prefectura is >= 3 h newer than INA, alert status comes from Prefectura and prefectura-line is hidden", async () => {
+    // Arrange
+    const belowAlertInaBody = rawSeries([
+      rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "6.00" }),
+    ]);
+    const highPrefecturaNewer = JSON.stringify({
+      stations: {
+        "paso-de-la-patria": {
+          height_m: 14,
+          observed_at_art: "2026-10-22T15:00:00-03:00",
+          prefectura_id: "120",
+        },
+      },
+      source: PREFECTURA_SOURCE,
+    });
+    const fetch: FetchLike = async (url) => {
+      if (url.includes("/api/prefectura/stations")) {
+        return new Response(highPrefecturaNewer, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(belowAlertInaBody, { status: 200 });
+    };
+
+    // Act
+    render(pasoBoard(fetch));
+
+    // Assert
+    const source = await screen.findByTestId("river-source");
+    expect(source.textContent).toBe("Prefectura Naval · 22/10 15:00 (ART)");
+    expect(screen.getByTestId("river-height").textContent).toBe("14,00\u00A0m");
+    expect(screen.getByTestId("river-status").textContent).toBe(STATUS_EVACUATION_TEXT);
+    expect(screen.queryByTestId("prefectura-line")).toBeNull();
+  });
+
+  test("for an allowlisted city like Corrientes within 3 h, both INA and Prefectura lines render in order", async () => {
+    const corrientesCity = requireCity("corrientes");
     const corrientesInaBody = rawSeries([
       rawObservation({
         seriesId: corrientesCity.seriesId,
@@ -325,8 +438,8 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       }),
     ]);
     const fetch: FetchLike = async (url) => {
-      if (typeof url === "string" && url.includes("/api/prefectura")) {
-        return new Response(PREFECTURA_VALID_JSON, {
+      if (url.includes("/api/prefectura")) {
+        return new Response(PREFECTURA_WITHIN_TIE_JSON, {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -349,7 +462,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
 
     const prefecturaLine = await screen.findByTestId("prefectura-line");
     expect(prefecturaLine.textContent).toBe(
-      "Prefectura: 6,82\u00A0m · 22/10 15:00 (ART) · Fuente: Prefectura Naval Argentina",
+      "Prefectura: 6,82\u00A0m · 22/10 08:00 (ART) · Fuente: Prefectura Naval Argentina",
     );
     expect(comesBefore(height, prefecturaLine)).toBe(true);
   });
@@ -365,7 +478,7 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
       }),
     ]);
     const fetch: FetchLike = async (url) => {
-      if (typeof url === "string" && url.includes("/api/prefectura")) {
+      if (url.includes("/api/prefectura")) {
         prefecturaCallSpy();
         return new Response(PREFECTURA_VALID_JSON, { status: 200 });
       }
@@ -389,111 +502,42 @@ describe("RiverPrefectura isolation with RiverBoard", () => {
   });
 });
 
-describe("RiverPrefectura standalone component", () => {
-  test("returns null for non-allowlisted city immediately without calling fetch", () => {
-    const fetch = vi.fn();
-    const nonAllowlistedCity = cityFactory({ slug: "ciudad-sin-prefectura" });
-    const { container } = render(
-      <RiverPrefectura city={nonAllowlistedCity} fetch={fetch} now={now} />,
-    );
-
-    expect(container.firstChild).toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  test("a reading older than 34 hours renders the stale Prefectura copy", async () => {
+describe("RiverPrefectura presentational component", () => {
+  test("renders prefectura-line when panel is ready or unavailable", () => {
     // Arrange
-    const observedAt = readingOlderThanStaleLimit(NOW);
-    const payload = JSON.stringify({
-      stations: {
-        "paso-de-la-patria": {
-          height_m: 6.98,
-          observed_at_art: observedAtArt(observedAt),
-          prefectura_id: PREFECTURA_STATION_IDS["paso-de-la-patria"],
-        },
+    const readyPanel = {
+      kind: "ready" as const,
+      line: "Prefectura: 6,98\u00A0m · 22/10 08:00 (ART) · Fuente: Prefectura Naval Argentina",
+      reading: {
+        centimeters: 698,
+        observedAt: new Date("2026-10-22T11:00:00.000Z"),
+        source: PREFECTURA_SOURCE,
+        trend: null,
       },
-      source: PREFECTURA_SOURCE,
-    });
-    const fetch: FetchLike = async () =>
-      new Response(payload, {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-
-    // Act
-    render(<RiverPrefectura city={pasoDeLaPatria()} fetch={fetch} now={now} />);
-
-    // Assert
-    const line = await screen.findByTestId("prefectura-line");
-    const dayMonth = formatDayMonth(artCalendarDate(observedAt));
-    expect(line.textContent).toBe(`${PREFECTURA_STALE_LEAD} (${dayMonth})`);
-  });
-
-  test("when city switches from Paso de la Patria to non-allowlisted city, line disappears immediately on first render", async () => {
-    // Arrange
-    const fetch: FetchLike = async () =>
-      new Response(PREFECTURA_VALID_JSON, {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    const nonAllowlistedCity = cityFactory({ slug: "ciudad-sin-prefectura" });
-    const { rerender } = render(
-      <RiverPrefectura city={pasoDeLaPatria()} fetch={fetch} now={now} />,
-    );
-    const line = await screen.findByTestId("prefectura-line");
-    expect(line.textContent).toContain("6,98");
-
-    // Act
-    rerender(<RiverPrefectura city={nonAllowlistedCity} fetch={fetch} now={now} />);
-
-    // Assert
-    expect(screen.queryByTestId("prefectura-line")).toBeNull();
-  });
-
-  test("when city switches from Paso de la Patria to Corrientes, Paso's line disappears immediately on first render until Corrientes settles", async () => {
-    // Arrange
-    let fetchCount = 0;
-    let resolveCorrientes!: (resp: Response) => void;
-    const deferredPromise = new Promise<Response>((resolve) => {
-      resolveCorrientes = resolve;
-    });
-
-    const fetch: FetchLike = async (url) => {
-      const urlString = String(url);
-      if (urlString.includes("/api/prefectura")) {
-        fetchCount += 1;
-        if (fetchCount === 1) {
-          return new Response(PREFECTURA_VALID_JSON, {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          });
-        }
-        return await deferredPromise;
-      }
-      return new Response(MAIN_INA_BODY, { status: 200 });
+    };
+    const unavailablePanel = {
+      kind: "unavailable" as const,
+      line: PREFECTURA_UNAVAILABLE_TEXT,
     };
 
-    const { rerender } = render(
-      <RiverPrefectura city={pasoDeLaPatria()} fetch={fetch} now={now} />,
-    );
-    const initialLine = await screen.findByTestId("prefectura-line");
-    expect(initialLine.textContent).toContain("6,98");
+    // Act
+    const { rerender } = render(<RiverPrefectura panel={readyPanel} />);
 
-    // Act: rerender with Corrientes
-    rerender(<RiverPrefectura city={corrientes()} fetch={fetch} now={now} />);
+    // Assert
+    expect(screen.getByTestId("prefectura-line").textContent).toBe(readyPanel.line);
 
-    // Assert: immediately on first render of city switch, no line is shown (0 frame flash!)
-    expect(screen.queryByTestId("prefectura-line")).toBeNull();
+    rerender(<RiverPrefectura panel={unavailablePanel} />);
+    expect(screen.getByTestId("prefectura-line").textContent).toBe(PREFECTURA_UNAVAILABLE_TEXT);
+  });
 
-    // Settle Corrientes
-    resolveCorrientes(
-      new Response(PREFECTURA_VALID_JSON, {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-    );
+  test("returns null when panel is loading or none", () => {
+    // Arrange & Act
+    const { container, rerender } = render(<RiverPrefectura panel={{ kind: "loading" }} />);
 
-    const corrientesLine = await screen.findByTestId("prefectura-line");
-    expect(corrientesLine.textContent).toContain("6,82");
+    // Assert
+    expect(container.firstChild).toBeNull();
+
+    rerender(<RiverPrefectura panel={{ kind: "none" }} />);
+    expect(container.firstChild).toBeNull();
   });
 });

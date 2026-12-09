@@ -30,20 +30,25 @@ const EVACUATION_HEIGHT_CM = 700;
 const SUMMARY_30 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 4,00\u00A0m el 22/09.";
 const SUMMARY_90 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 2,00\u00A0m el 21/09.";
 const SUMMARY_365 = "En este período: máximo 5,50\u00A0m el 10/10; mínimo 1,50\u00A0m el 01/07.";
-
-const CORRIENTES_BODY = rawSeries([
-  rawObservation({
-    timestart: "2026-10-22T09:00:00.000Z",
-    valorText: "5.10",
-    seriesId: requireCity("corrientes").seriesId,
-  }),
-]);
+const SUMMARY_WEEK_30 =
+  "En este período: máximo 7,00\u00A0m el 18/10; mínimo 3,00\u00A0m el 14/10.";
+const SUMMARY_WEEK_7 = "En este período: máximo 7,00\u00A0m el 18/10; mínimo 4,20\u00A0m el 17/10.";
+const PERIOD_BUTTON_DAYS = [7, 30, 90, 365] as const;
 
 const PERIOD_BODY = seriesBody([
   { date: "2026-07-01", meters: "1.50" },
   { date: "2026-09-21", meters: "2.00" },
   { date: "2026-09-22", meters: "4.00" },
   { date: "2026-10-10", meters: "5.50" },
+  { date: "2026-10-22", meters: "5.10" },
+]);
+
+const WEEK_BODY = seriesBody([
+  { date: "2026-10-14", meters: "3.00" },
+  { date: "2026-10-15", meters: "4.10" },
+  { date: "2026-10-16", meters: "6.50" },
+  { date: "2026-10-17", meters: "4.20" },
+  { date: "2026-10-18", meters: "7.00" },
   { date: "2026-10-22", meters: "5.10" },
 ]);
 
@@ -76,9 +81,8 @@ test("a forecast from today on draws the trend band, its label, and today's line
   );
   await screen.findByTestId("history-summary");
 
-  expect(screen.getByTestId("series-trend-label").textContent).toBe(
-    "Tendencia: INA (Inst. Nacional del Agua), estación Corrientes, publicada el 30/10",
-  );
+  expect(screen.queryByTestId("series-trend-label")).toBeNull();
+  expect(screen.queryByTestId("series-scale-note")).toBeNull();
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("series-trend-today")).toBeTruthy();
 });
@@ -99,56 +103,6 @@ test("passing a past day marks that date on the chart while keeping Hoy on today
 
   expect(screen.queryByTestId("series-past-day-label")).toBeNull();
   expect(screen.getByTestId("series-today-label").textContent).toBe("Hoy");
-});
-
-test("Paso's trend says it is Corrientes's scale, right under the trend label", async () => {
-  render(
-    <RiverHistory
-      city={cityFactory()}
-      fetch={okFetch(PERIOD_BODY)}
-      now={now}
-      forecast={forecastRun()}
-    />,
-  );
-  await screen.findByTestId("history-summary");
-
-  expect(screen.getByTestId("series-scale-note").textContent).toContain(
-    "la tendencia es de la escala de Corrientes, no de Paso de la Patria.",
-  );
-  expect(screen.getByTestId("series-trend-label").nextElementSibling).toBe(
-    screen.getByTestId("series-scale-note"),
-  );
-});
-
-test("Corrientes's own trend has no scale note", async () => {
-  render(
-    <RiverHistory
-      city={requireCity("corrientes")}
-      fetch={okFetch(CORRIENTES_BODY)}
-      now={now}
-      forecast={forecastRun()}
-    />,
-  );
-  await screen.findByTestId("history-summary");
-
-  expect(screen.getByTestId("series-trend-label").textContent).toContain("estación Corrientes");
-  expect(screen.queryByTestId("series-scale-note")).toBeNull();
-});
-
-test("hiding the trend hides its scale note too", async () => {
-  render(
-    <RiverHistory
-      city={cityFactory()}
-      fetch={okFetch(PERIOD_BODY)}
-      now={now}
-      forecast={forecastRun()}
-    />,
-  );
-  await screen.findByTestId("history-summary");
-
-  fireEvent.click(screen.getByTestId("trend-toggle"));
-
-  expect(screen.queryByTestId("series-scale-note")).toBeNull();
 });
 
 test("a city the INA gives no trend draws no band, even when a forecast run is passed", async () => {
@@ -232,6 +186,96 @@ test("without a forecast the chart is the same as before the trend", async () =>
 
   expect(screen.queryByTestId("series-trend-band")).toBeNull();
   expect(screen.queryByTestId("series-trend-label")).toBeNull();
+});
+
+test("visible trend keeps only the past-period summary in history-summary and idleValueText", async () => {
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  const summary = await screen.findByTestId("history-summary");
+
+  expect(summary.textContent).toBe(SUMMARY_30);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(SUMMARY_30);
+});
+
+test("toggling trend visibility keeps the past-period summary unchanged", async () => {
+  render(
+    <RiverHistory
+      city={cityFactory()}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      forecast={forecastRun()}
+    />,
+  );
+  const summary = await screen.findByTestId("history-summary");
+
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(summary.textContent).toBe(SUMMARY_30);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(SUMMARY_30);
+
+  fireEvent.click(screen.getByTestId("trend-toggle"));
+
+  expect(summary.textContent).toBe(SUMMARY_30);
+});
+
+test("without a forecast only the past-period summary is shown", async () => {
+  render(
+    <RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} forecast={null} />,
+  );
+  const summary = await screen.findByTestId("history-summary");
+
+  expect(summary.textContent).toBe(SUMMARY_30);
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(SUMMARY_30);
+});
+
+test("the period buttons run 7, 30, 90, and 365 días, and the chart opens on 30", async () => {
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} />);
+  await screen.findByTestId("history-summary");
+
+  expect(periodLabels()).toEqual(PERIOD_BUTTON_DAYS.map((days) => formatHistoryPeriodLabel(days)));
+  expect(periodButton(HISTORY_DEFAULT_PERIOD_DAYS).getAttribute("aria-pressed")).toBe("true");
+  expect(periodButton(7).getAttribute("aria-pressed")).toBe("false");
+});
+
+test("choosing 7 days slices the loaded series and does not request the INA again", async () => {
+  const seen: string[] = [];
+  const fetch: FetchLike = async (url) => {
+    seen.push(url);
+    return new Response(WEEK_BODY, { status: 200 });
+  };
+  render(<RiverHistory city={cityFactory()} fetch={fetch} now={now} />);
+  await screen.findByTestId("history-summary");
+
+  fireEvent.click(periodButton(7));
+
+  expect(seen).toHaveLength(1);
+  expect(new URL(seen[0] ?? "").searchParams.get("timestart")).toBe("2025-10-22");
+  expect(screen.getByTestId("history-summary").textContent).toBe(SUMMARY_WEEK_7);
+  expect(periodButton(7).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByTestId("series-segment")).toHaveLength(1);
+  expect(screen.getByTestId("history-gap").textContent).toBe(HISTORY_GAP_TEXT);
+  expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("3");
+  expect(screen.getByTestId("series-level-650")).toBeTruthy();
+  expect(screen.getByTestId("series-level-700")).toBeTruthy();
+});
+
+test("switching from 30 days to 7 and back leaves the 30-day chart unchanged", async () => {
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(WEEK_BODY)} now={now} />);
+  await screen.findByTestId("history-summary");
+  const opened = screen.getByTestId("river-history").textContent;
+
+  fireEvent.click(periodButton(7));
+  fireEvent.click(periodButton(30));
+
+  expect(screen.getByTestId("river-history").textContent).toBe(opened);
+  expect(screen.getByTestId("history-summary").textContent).toBe(SUMMARY_WEEK_30);
+  expect(periodButton(30).getAttribute("aria-pressed")).toBe("true");
 });
 
 test("choosing 90 days recalculates the summary for those 90 days", async () => {
@@ -425,6 +469,13 @@ function periodButton(days: number): HTMLElement {
     throw new Error(`missing period button ${label}`);
   }
   return button;
+}
+
+function periodLabels(): string[] {
+  return screen
+    .getAllByRole("button")
+    .map((button) => button.textContent ?? "")
+    .filter((label) => label.endsWith("días"));
 }
 
 function seriesBody(rows: readonly { date: string; meters: string }[]): string {

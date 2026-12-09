@@ -1,14 +1,25 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-import { INA_ORIGIN, OPEN_METEO_ORIGIN, PREFECTURA_API_ORIGIN } from "./constants";
+import {
+  CITIES,
+  INA_ORIGIN,
+  OPEN_METEO_ORIGIN,
+  OPENFREEMAP_ORIGIN,
+  PREFECTURA_API_ORIGIN,
+} from "./constants";
+
+const EXPECTED_CITY_COUNT = 13;
+const CITY_QUERY_KEY = "ciudad";
 
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self'",
-  `connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN}`,
+  `img-src 'self' ${OPENFREEMAP_ORIGIN}`,
+  "worker-src 'self' blob:",
+  `connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN} ${OPENFREEMAP_ORIGIN}`,
   "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -23,7 +34,11 @@ test("vercel.json pins the CSP and Referrer-Policy", () => {
     { key: "Referrer-Policy", value: "no-referrer" },
     { key: "X-Content-Type-Options", value: "nosniff" },
   ]);
-  expect(CSP).toContain(`connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN}`);
+  expect(CSP).toContain(
+    `connect-src ${INA_ORIGIN} ${OPEN_METEO_ORIGIN} ${PREFECTURA_API_ORIGIN} ${OPENFREEMAP_ORIGIN}`,
+  );
+  expect(CSP).toContain(`img-src 'self' ${OPENFREEMAP_ORIGIN}`);
+  expect(CSP).toContain("worker-src 'self' blob:");
   expect(CSP).toContain("style-src 'self'");
   expect(CSP).not.toContain("style-src 'self' 'unsafe-inline'");
   expect(CSP).not.toContain("*");
@@ -32,28 +47,64 @@ test("vercel.json pins the CSP and Referrer-Policy", () => {
 
 test("vercel.json keeps Git auto-deploy off and only known keys", () => {
   const parsed = readVercelJson();
-  expect(Object.keys(parsed).sort()).toEqual(["git", "headers"]);
+  expect(Object.keys(parsed).sort()).toEqual(["git", "headers", "redirects"]);
   expect(parsed.git).toEqual({ deploymentEnabled: false });
+});
+
+test("vercel.json redirects /?ciudad=<slug> to /ciudad/<slug> only for CITIES", () => {
+  const parsed = readVercelJson();
+  const expected = CITIES.map((city) => buildCityRedirectRule(city.slug));
+
+  expect(expected).toHaveLength(EXPECTED_CITY_COUNT);
+  expect(parsed.redirects).toEqual(expected);
+});
+
+test("no Next.js middleware file exists in web/", () => {
+  expect(existsSync(fromHere("../middleware.ts"))).toBe(false);
+  expect(existsSync(fromHere("../../middleware.ts"))).toBe(false);
 });
 
 type GitDeployment = {
   deploymentEnabled: boolean;
 };
 
-type VercelJson = Record<string, unknown> & {
-  git: GitDeployment;
+type QueryHasCondition = {
+  type: "query";
+  key: string;
+  value: string;
 };
 
+type CityRedirectRule = {
+  source: "/";
+  has: [QueryHasCondition];
+  destination: string;
+  permanent: true;
+};
+
+type VercelJson = Record<string, unknown> & {
+  git: GitDeployment;
+  redirects?: unknown;
+};
+
+function buildCityRedirectRule(slug: string): CityRedirectRule {
+  return {
+    source: "/",
+    has: [{ type: "query", key: CITY_QUERY_KEY, value: slug }],
+    destination: `/ciudad/${slug}?${CITY_QUERY_KEY}=`,
+    permanent: true,
+  };
+}
+
 function readVercelJson(): VercelJson {
-  const parsed: unknown = JSON.parse(readFileSync(vercelJsonPath(), "utf8"));
+  const parsed: unknown = JSON.parse(readFileSync(fromHere("../../vercel.json"), "utf8"));
   if (!isVercelJson(parsed)) {
     throw new Error("vercel.json must be an object with a git deployment setting");
   }
   return parsed;
 }
 
-function vercelJsonPath(): string {
-  return fileURLToPath(new URL("../../vercel.json", import.meta.url));
+function fromHere(relativePath: string): string {
+  return fileURLToPath(new URL(relativePath, import.meta.url));
 }
 
 function isVercelJson(value: unknown): value is VercelJson {
