@@ -23,7 +23,7 @@ export type UsePrefecturaLoadInput = {
 };
 
 function keepsServerPanel(seed: PrefecturaPanel, next: PrefecturaLoadResult): boolean {
-  if (next.kind !== "unavailable") {
+  if (next.kind !== "unavailable" || next.gauges !== undefined) {
     return false;
   }
   switch (seed.kind) {
@@ -76,7 +76,7 @@ export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPane
       signal: controller.signal,
       onView: (panel) => {
         if (keepsServerPanel(seed, panel)) {
-          // A failed browser refresh must not discard the server reading or its gauges.
+          // A failed browser refresh has no gauges. A parsed payload replaces the seed.
           return;
         }
         setState({ citySlug: city.slug, panel });
