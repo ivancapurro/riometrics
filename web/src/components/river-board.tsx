@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { EnsoCardView } from "../lib/enso-copy";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
+import { upstreamStationsFor } from "../lib/upstream-stations";
 import { EnsoCard } from "./enso-card";
 import { PastDayHeight } from "./past-day-height";
 import { RiverComparison } from "./river-comparison";
@@ -16,7 +17,7 @@ import { RiverPrefecturaHistory } from "./river-prefectura-history";
 import { RiverStationsMap } from "./river-stations-map";
 import { RiverUpstream } from "./river-upstream";
 import { useAppliedPastDay } from "./use-applied-past-day";
-import { usePrefecturaLoad } from "./use-prefectura-load";
+import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
 
 export type RiverBoardProps = {
   city: City;
@@ -79,6 +80,7 @@ export function RiverBoard(props: RiverBoardProps) {
           now={props.now}
           timeoutMs={props.timeoutMs}
           forecast={forecast}
+          upstream={upstreamOf(prefectura, props.city.slug)}
         />
         <RiverPrefecturaHistory
           city={props.city}
@@ -109,6 +111,13 @@ export function RiverBoard(props: RiverBoardProps) {
       />
     </>
   );
+}
+
+function upstreamOf(panel: PrefecturaPanel, citySlug: string) {
+  if (panel.kind !== "ready" || panel.gauges === undefined) {
+    return [];
+  }
+  return upstreamStationsFor(citySlug, panel.gauges);
 }
 
 function useReportedDay(day: string | null, onDayChange?: (day: string | null) => void): void {

@@ -16,7 +16,10 @@ import {
 import { PrefecturaParseError } from "./errors.js";
 import { parseHeightCentimeters } from "./ina/height-centimeters.js";
 import type { DailyReading } from "./ina/types.js";
+import { PREFECTURA_GAUGE_CATALOG } from "./prefectura-gauges.js";
 import type {
+  PrefecturaEstado,
+  PrefecturaGaugeReading,
   PrefecturaReading,
   PrefecturaStationReading,
   PrefecturaStationSpec,
@@ -99,6 +102,22 @@ type RowTrend = {
   variation_m: number | null;
   period_h: number | null;
 };
+
+const REGEX_METACHARACTERS = /[.*+?^${}()|[\]\\]/g;
+
+export function parseEstadoText(raw: string): PrefecturaEstado | null {
+  const upper = raw.toUpperCase();
+  if (upper.includes("CRECE")) {
+    return "CRECE";
+  }
+  if (upper.includes("BAJA")) {
+    return "BAJA";
+  }
+  if (upper.includes("ESTAC")) {
+    return "ESTACIONARIO";
+  }
+  return null;
+}
 
 export function parseVariationMeters(rowHtml: string): number | null {
   const match = rowHtml.match(/<td[^>]*data-label="Variacion"[^>]*>([\s\S]*?)<\/td>/i);
@@ -301,6 +320,79 @@ export function parsePrefecturaStationsHtml(html: string): PrefecturaStationsRes
 
   return {
     stations,
+    gauges: parseGaugeMap(rows),
     source: SOURCE_ATTRIBUTION,
   };
+}
+
+function parseGaugeMap(rows: readonly string[]): Record<string, PrefecturaGaugeReading> {
+  const gauges: Record<string, PrefecturaGaugeReading> = {};
+  for (const spec of PREFECTURA_GAUGE_CATALOG) {
+    const reading = parseGaugeReading(rows, spec);
+    if (reading !== null) {
+      gauges[spec.slug] = reading;
+    }
+  }
+  return gauges;
+}
+
+function parseGaugeReading(
+  rows: readonly string[],
+  spec: PrefecturaStationSpec,
+): PrefecturaGaugeReading | null {
+  const rowHtml = singleMatchingRow(rows, spec);
+  if (rowHtml === null) {
+    return null;
+  }
+  const estado = estadoOf(rowHtml);
+  if (estado === null) {
+    return null;
+  }
+  return {
+    estado,
+    variation_m: parseVariationMeters(rowHtml),
+    observed_at_art: observedAtOrNull(rowHtml),
+  };
+}
+
+function singleMatchingRow(rows: readonly string[], spec: PrefecturaStationSpec): string | null {
+  const matching = rows.filter((row) => matchesStationRow(row, spec));
+  if (matching.length !== 1) {
+    return null;
+  }
+  return matching[0] ?? null;
+}
+
+function estadoOf(rowHtml: string): PrefecturaEstado | null {
+  const raw = labeledCell(rowHtml, "Estado:");
+  if (raw === null) {
+    return null;
+  }
+  return parseEstadoText(raw);
+}
+
+function observedAtOrNull(rowHtml: string): string | null {
+  const raw = labeledCell(rowHtml, "Fecha Hora:");
+  if (raw === null) {
+    return null;
+  }
+  try {
+    return parseObservedAtText(raw);
+  } catch (error) {
+    if (error instanceof PrefecturaParseError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function labeledCell(rowHtml: string, label: string): string | null {
+  const escaped = label.replace(REGEX_METACHARACTERS, "\\$&");
+  const pattern = new RegExp(`<td[^>]*data-label="${escaped}"[^>]*>([\\s\\S]*?)<\\/td>`, "i");
+  const match = rowHtml.match(pattern);
+  if (!match?.[1]) {
+    return null;
+  }
+  const text = match[1].replace(/<[^>]*>/g, "").trim();
+  return text.length === 0 ? null : text;
 }

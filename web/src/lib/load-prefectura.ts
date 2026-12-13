@@ -9,11 +9,13 @@ import {
 } from "./prefectura";
 import { decodeUtf8, readCappedBytes } from "./read-capped-body";
 import type { City, FetchLike } from "./types";
+import { parseUpstreamGauges, type UpstreamGaugeReading } from "./upstream-stations";
 
 export type PrefecturaReady = {
   kind: "ready";
   line: string;
   reading: PrefecturaReading;
+  gauges?: Readonly<Record<string, UpstreamGaugeReading>>;
 };
 
 export type PrefecturaUnavailable = {
@@ -103,7 +105,20 @@ function parsePayload(
   if (reading === null) {
     return { kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT };
   }
-  return { kind: "ready", line: formatPrefecturaLine(reading, now), reading };
+  return readyReading(reading, parsed, now);
+}
+
+function readyReading(reading: PrefecturaReading, parsed: unknown, now: Date): PrefecturaReady {
+  const ready: PrefecturaReady = {
+    kind: "ready",
+    line: formatPrefecturaLine(reading, now),
+    reading,
+  };
+  const gauges = parseUpstreamGauges(parsed);
+  if (Object.keys(gauges).length === 0) {
+    return ready;
+  }
+  return { ...ready, gauges };
 }
 
 function parseJson(text: string): unknown {

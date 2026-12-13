@@ -428,6 +428,49 @@ describe("runPrefecturaLoad", () => {
     expect(onView).not.toHaveBeenCalled();
   });
 
+  test("attaches parsed upstream gauges without changing the city reading", async () => {
+    // Arrange
+    const body = JSON.parse(validJsonBody()) as {
+      gauges?: Record<string, unknown>;
+    };
+    body.gauges = {
+      iguazu: {
+        estado: "ESTACIONARIO",
+        variation_m: 0,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+      },
+      bouvier: { estado: "S/E.", variation_m: null, observed_at_art: null },
+    };
+    const fetch: FetchLike = async () =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    // Act
+    const result = await loadPrefectura({
+      city: pasoDeLaPatria(),
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
+    expect(result).toMatchObject({
+      kind: "ready",
+      reading: { centimeters: 698 },
+      gauges: {
+        iguazu: {
+          estado: "ESTACIONARIO",
+          variationM: 0,
+          observedAt: new Date("2026-11-11T21:00:00.000Z"),
+        },
+      },
+    });
+    if (result.kind === "ready") {
+      expect(result.gauges?.bouvier).toBeUndefined();
+    }
+  });
+
   test("publishes ready result when fetch succeeds", async () => {
     // Arrange
     const onView = vi.fn();

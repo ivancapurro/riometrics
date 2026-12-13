@@ -4,6 +4,7 @@ import {
   assertStationsRowCount,
   extractAllRows,
   matchesStationRow,
+  parseEstadoText,
   parseHeightText,
   parseObservedAtText,
   parseVariationMeters,
@@ -22,17 +23,7 @@ function parseTrend(rowHtml: string): PrefecturaTrend | null {
   if (!raw) {
     return null;
   }
-  const upper = raw.toUpperCase();
-  if (upper.includes("CRECE")) {
-    return "CRECE";
-  }
-  if (upper.includes("BAJA")) {
-    return "BAJA";
-  }
-  if (upper.includes("ESTAC")) {
-    return "ESTACIONARIO";
-  }
-  return null;
+  return parseEstadoText(raw);
 }
 
 function parseOptionalLevel(rowHtml: string, labelPattern: string): number | null {
