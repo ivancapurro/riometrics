@@ -114,10 +114,18 @@ export function RiverBoard(props: RiverBoardProps) {
 }
 
 function upstreamOf(panel: PrefecturaPanel, citySlug: string) {
-  if (panel.kind !== "ready" || panel.gauges === undefined) {
-    return [];
+  switch (panel.kind) {
+    case "loading":
+    case "none":
+      return [];
+    case "ready":
+    case "unavailable":
+      return panel.gauges === undefined ? [] : upstreamStationsFor(citySlug, panel.gauges);
+    default: {
+      const exhaustive: never = panel;
+      return exhaustive;
+    }
   }
-  return upstreamStationsFor(citySlug, panel.gauges);
 }
 
 function useReportedDay(day: string | null, onDayChange?: (day: string | null) => void): void {

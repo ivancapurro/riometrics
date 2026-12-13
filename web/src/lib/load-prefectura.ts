@@ -21,6 +21,7 @@ export type PrefecturaReady = {
 export type PrefecturaUnavailable = {
   kind: "unavailable";
   line: string;
+  gauges?: Readonly<Record<string, UpstreamGaugeReading>>;
 };
 
 export type PrefecturaNone = {
@@ -101,24 +102,22 @@ function parsePayload(
   now: Date,
 ): PrefecturaReady | PrefecturaUnavailable {
   const parsed: unknown = parseJson(text);
+  const gauges = parseUpstreamGauges(parsed);
   const reading = parsePrefecturaStationsPayload(parsed, citySlug);
   if (reading === null) {
-    return { kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT };
+    return withGauges({ kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT }, gauges);
   }
-  return readyReading(reading, parsed, now);
+  return withGauges({ kind: "ready", line: formatPrefecturaLine(reading, now), reading }, gauges);
 }
 
-function readyReading(reading: PrefecturaReading, parsed: unknown, now: Date): PrefecturaReady {
-  const ready: PrefecturaReady = {
-    kind: "ready",
-    line: formatPrefecturaLine(reading, now),
-    reading,
-  };
-  const gauges = parseUpstreamGauges(parsed);
+function withGauges<T extends PrefecturaReady | PrefecturaUnavailable>(
+  result: T,
+  gauges: Readonly<Record<string, UpstreamGaugeReading>>,
+): T {
   if (Object.keys(gauges).length === 0) {
-    return ready;
+    return result;
   }
-  return { ...ready, gauges };
+  return { ...result, gauges };
 }
 
 function parseJson(text: string): unknown {

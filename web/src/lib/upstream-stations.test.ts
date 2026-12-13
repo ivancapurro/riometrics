@@ -44,20 +44,20 @@ describe("upstream station lists", () => {
       arrow: "up",
       arrowLabel: "sube",
       variationLabel: `+0,20${NBSP}m`,
-      timeLabel: "12:00",
+      timeLabel: "11/11 12:00",
     });
     expect(stations[1]).toMatchObject({
       arrow: "steady",
       arrowLabel: "quieto",
       variationLabel: `0,00${NBSP}m`,
-      timeLabel: "18:00",
+      timeLabel: "11/11 18:00",
     });
     expect(stations[2]).toMatchObject({
       arrow: "down",
       arrowLabel: "baja",
       variationLabel: `-0,01${NBSP}m`,
     });
-    expect(upstreamMeta(stations[0] ?? fail("Andresito"))).toBe(`+0,20${NBSP}m · 12:00`);
+    expect(upstreamMeta(stations[0] ?? fail("Andresito"))).toBe(`+0,20${NBSP}m · 11/11 12:00`);
   });
 });
 

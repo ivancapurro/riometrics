@@ -1,4 +1,4 @@
-import { formatArtClock } from "./art-time";
+import { formatArtStamp } from "./art-time";
 import {
   CENTIMETERS_PER_METER,
   PREFECTURA_VARIATION_MAX_ABS_METERS,
@@ -164,7 +164,7 @@ function stationView(item: UpstreamStationRef, gauge: UpstreamGaugeReading): Ups
     arrow: arrow.arrow,
     arrowLabel: arrow.label,
     variationLabel: variationLabel(gauge.variationM),
-    timeLabel: gauge.observedAt === null ? null : formatArtClock(gauge.observedAt),
+    timeLabel: gauge.observedAt === null ? null : formatArtStamp(gauge.observedAt),
   };
 }
 
