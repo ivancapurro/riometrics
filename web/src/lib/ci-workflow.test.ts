@@ -22,6 +22,12 @@ const FORBIDDEN_TRIGGERS = [
 const SECRET_ACCESS_DOT = /secrets\.([A-Z0-9_]+)/g;
 const SECRET_ACCESS_BRACKETS = /secrets\[['"]([^'"]+)['"]\]/g;
 
+const DEFAULT_ALLOWED_PERMISSIONS: readonly string[] = ["contents: read"];
+const WORKFLOW_ALLOWED_PERMISSIONS: Record<string, readonly string[]> = {
+  "ina-sin-dato.yml": ["contents: read", "issues: write"],
+  "codeql.yml": ["contents: read", "security-events: write", "actions: read"],
+};
+
 const workflows = loadWorkflows();
 
 test("finds the CI workflows under .github/workflows", () => {
@@ -29,12 +35,10 @@ test("finds the CI workflows under .github/workflows", () => {
 });
 
 describe.each(workflows)("$name", (workflow) => {
-  test("grants only read access, except ina-sin-dato.yml may write issues", () => {
+  test("grants only read access, except ina-sin-dato.yml may write issues and codeql.yml may write security-events and read actions", () => {
     const permissions = topLevelPermissions(workflow.text);
     const allowedPermissions =
-      workflow.name === "ina-sin-dato.yml"
-        ? ["contents: read", "issues: write"]
-        : ["contents: read"];
+      WORKFLOW_ALLOWED_PERMISSIONS[workflow.name] ?? DEFAULT_ALLOWED_PERMISSIONS;
 
     expect(permissions).toContain("contents: read");
     expect(permissions.filter((entry) => !allowedPermissions.includes(entry))).toEqual([]);
