@@ -14,10 +14,12 @@ import {
   RAIN_TITLE,
   SATELLITE_TITLE,
   SOURCES_TITLE,
+  UPSTREAM_STRIP_TITLE,
   UPSTREAM_TITLE_LEAD,
 } from "../lib/constants";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City } from "../lib/types";
+import { upstreamStationSlugs } from "../lib/upstream-stations";
 import { comparisonHeading } from "../lib/year-comparison-copy";
 
 const ESCAPE_KEY = "Escape";
@@ -195,6 +197,7 @@ function scrollBehavior(): ScrollBehavior {
 
 function buildNavItems(props: MobileNavProps): MobileNavItem[] {
   return [
+    ...stripNavItem(props),
     { id: "lectura-actual", label: LECTURA_ACTUAL_LABEL },
     { id: "river-history-title", label: HISTORY_TITLE },
     ...upstreamNavItem(props),
@@ -207,6 +210,13 @@ function buildNavItems(props: MobileNavProps): MobileNavItem[] {
     ...(props.hasEnso ? [{ id: "enso-card-title", label: EL_NINO_NAV_LABEL }] : []),
     { id: "sources-title", label: SOURCES_TITLE },
   ];
+}
+
+function stripNavItem(props: MobileNavProps): MobileNavItem[] {
+  if (upstreamStationSlugs(props.city.slug).length === 0) {
+    return [];
+  }
+  return [{ id: "upstream-strip-title", label: UPSTREAM_STRIP_TITLE }];
 }
 
 function upstreamNavItem(props: MobileNavProps): MobileNavItem[] {

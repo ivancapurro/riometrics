@@ -20,6 +20,7 @@ import {
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
 import { RiverUpstream } from "./river-upstream";
+import { UpstreamStrip } from "./upstream-strip";
 
 const NBSP = "\u00A0";
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -207,7 +208,7 @@ test("one Prefectura reading is not enough to draw the chart", async () => {
   expect(screen.queryByTestId("upstream-station-chart")).toBeNull();
 });
 
-test("upstream stations sit in the Río arriba card, with a text equivalent for each arrow", async () => {
+test("Aguas arriba is not inside Río arriba, and the strip still lists stations toward the city", async () => {
   const stations = upstreamStationsFor("paso-de-la-patria", {
     andresito: {
       estado: "CRECE",
@@ -225,19 +226,14 @@ test("upstream stations sit in the Río arriba card, with a text equivalent for 
       observedAt: new Date("2026-11-11T21:00:00.000Z"),
     },
   });
-  render(
-    <RiverUpstream
-      city={requireCity(PASO_SLUG)}
-      stations={stations}
-      fetch={okFetch(itatiTwoDays())}
-      now={now}
-    />,
-  );
+  render(<RiverUpstream city={requireCity(PASO_SLUG)} fetch={okFetch(itatiTwoDays())} now={now} />);
 
-  const strip = await screen.findByTestId("upstream-strip");
+  expect(screen.queryByTestId("upstream-strip")).toBeNull();
+  cleanup();
+  render(<UpstreamStrip stations={stations} />);
+  const strip = screen.getByTestId("upstream-strip");
   const text = strip.textContent ?? "";
-  expect(strip.closest("[data-testid='river-upstream']")).toBeTruthy();
-  expect(strip.closest(".series-chart-plot")).toBeNull();
+  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(text.indexOf("Andresito")).toBeLessThan(text.indexOf("Iguazú"));
   expect(text.indexOf("Iguazú")).toBeLessThan(text.indexOf("Itatí"));
   expect(text).toContain("sube");

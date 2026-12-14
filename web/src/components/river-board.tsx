@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { upstreamGaugeOf } from "../lib/cities";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
 import { upstreamStationsFor } from "../lib/upstream-stations";
@@ -15,6 +14,7 @@ import { RiverPrefectura } from "./river-prefectura";
 import { RiverPrefecturaHistory } from "./river-prefectura-history";
 import { RiverStationsMap } from "./river-stations-map";
 import { RiverUpstream } from "./river-upstream";
+import { UpstreamStrip } from "./upstream-strip";
 import { useAppliedPastDay } from "./use-applied-past-day";
 import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
 
@@ -40,9 +40,9 @@ export function RiverBoard(props: RiverBoardProps) {
     initial: props.snapshot?.prefectura,
   });
   const stations = upstreamOf(prefectura, props.city.slug);
-  const historyStations = upstreamGaugeOf(props.city) === null ? stations : [];
   return (
     <>
+      <UpstreamStrip stations={stations} />
       <div className="river-columns">
         <RiverLive
           city={props.city}
@@ -64,11 +64,9 @@ export function RiverBoard(props: RiverBoardProps) {
             now={props.now}
             timeoutMs={props.timeoutMs}
             forecast={forecast}
-            upstream={historyStations}
           />
           <RiverUpstream
             city={props.city}
-            stations={stations}
             fetch={props.fetch}
             now={props.now}
             timeoutMs={props.timeoutMs}

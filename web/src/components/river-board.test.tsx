@@ -193,6 +193,16 @@ test("RiverBoard reports the selected past day and null after Volver a hoy", asy
   expect(onDayChange).toHaveBeenLastCalledWith(null);
 });
 
+function onlyStrip(): HTMLElement {
+  const strips = screen.getAllByTestId("upstream-strip");
+  expect(strips).toHaveLength(1);
+  const strip = strips[0];
+  if (strip === undefined) {
+    throw new Error("missing Aguas arriba");
+  }
+  return strip;
+}
+
 function comesBefore(first: Element, second: Element): boolean {
   return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
@@ -381,7 +391,7 @@ test("with Prefectura-primary snapshot, keeps Prefectura height and label when b
 test.each([
   ["formosa", "pilcomayo", "Pilcomayo"],
   ["santo-tome", "el-soberbio", "El Soberbio"],
-])("%s keeps Aguas arriba on the height chart", (slug, gaugeSlug, name) => {
+])("%s shows Aguas arriba once, above the height and off the chart", (slug, gaugeSlug, name) => {
   const city = requireCity(slug);
   const pending = deferredResponse();
   render(
@@ -394,13 +404,15 @@ test.each([
     />,
   );
 
-  const strip = screen.getByTestId("upstream-strip");
-  expect(strip.closest("[data-testid='river-history']")).toBeTruthy();
-  expect(screen.queryByTestId("river-upstream")).toBeNull();
+  const strip = onlyStrip();
+  const height = screen.getByTestId("river-height");
+  expect(comesBefore(strip, height)).toBe(true);
+  expect(strip.closest("[data-testid='river-history']")).toBeNull();
+  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(strip.textContent).toContain(name);
 });
 
-test("a city with Río arriba does not repeat Aguas arriba on the height chart", () => {
+test("a city with Río arriba shows Aguas arriba once, above the height", () => {
   const city = requireCity("paso-de-la-patria");
   const pending = deferredResponse();
   render(
@@ -413,10 +425,11 @@ test("a city with Río arriba does not repeat Aguas arriba on the height chart",
     />,
   );
 
-  const strips = screen.getAllByTestId("upstream-strip");
-  expect(strips).toHaveLength(1);
-  expect(strips[0]?.closest("[data-testid='river-upstream']")).toBeTruthy();
-  expect(strips[0]?.closest("[data-testid='river-history']")).toBeNull();
+  const strip = onlyStrip();
+  const height = screen.getByTestId("river-height");
+  expect(comesBefore(strip, height)).toBe(true);
+  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
+  expect(strip.closest("[data-testid='river-history']")).toBeNull();
 });
 
 function snapshotWithGauge(city: CitySnapshot["city"], gaugeSlug: string): CitySnapshot {
