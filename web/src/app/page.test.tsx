@@ -125,6 +125,26 @@ test("the layout clips horizontal overflow for a phone", () => {
   expect(css).not.toContain("min-width: 32");
 });
 
+function mediaBlock(css: string, header: string): string {
+  const start = css.indexOf(header);
+  expect(start, header).toBeGreaterThanOrEqual(0);
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  for (let index = open; index < css.length; index += 1) {
+    const char = css[index];
+    if (char === "{") {
+      depth += 1;
+    }
+    if (char === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return css.slice(open + 1, index);
+      }
+    }
+  }
+  throw new Error(`unclosed ${header}`);
+}
+
 function cssDeclarations(css: string, selector: string): string {
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
   const declarations = rules
@@ -181,6 +201,24 @@ test("from 64 rem the data cards sit beside the trend block and the reading colu
   expect(cssDeclarations(css, ".river-flow")).toContain("align-self: start");
   expect(forecast).not.toContain("grid-column");
   expect(forecast).not.toContain("grid-row");
+});
+
+test("phones place Aguas arriba chips in two columns and the desktop row stays a wrap", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  const phones = mediaBlock(css, "@media (max-width: 63.99rem)");
+  const list = cssDeclarations(phones, ".upstream-strip-list");
+
+  expect(list).toContain("display: grid");
+  expect(list).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+  expect(list).toContain("grid-auto-flow: row");
+  expect(cssDeclarations(phones, ".upstream-chip")).toContain("min-width: 0");
+  expect(cssDeclarations(phones, ".upstream-chip")).toContain("flex-wrap: wrap");
+  expect(cssDeclarations(phones, ".upstream-chip .upstream-name")).toContain(
+    "overflow-wrap: break-word",
+  );
+  expect(cssDeclarations(css, ".upstream-strip-list")).toContain("display: flex");
+  expect(cssDeclarations(css, ".upstream-strip-list")).toContain("flex-wrap: wrap");
+  expect(mediaBlock(css, "@media (min-width: 64rem)")).not.toContain(".upstream-strip-list");
 });
 
 test("keyboard focus is visible and motion is opt-in", () => {

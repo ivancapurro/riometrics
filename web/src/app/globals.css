@@ -1285,6 +1285,24 @@ a:focus-visible,
   border: 0;
 }
 
+@media (max-width: 63.99rem) {
+  .upstream-strip-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
+  .upstream-chip {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .upstream-chip .upstream-name,
+  .upstream-chip .upstream-meta {
+    overflow-wrap: break-word;
+  }
+}
+
 .series-chart-canvas {
   position: relative;
   width: 100%;
