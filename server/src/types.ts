@@ -21,8 +21,17 @@ export type PrefecturaStationReading = {
   period_h: number | null;
 };
 
+export type PrefecturaEstado = "CRECE" | "BAJA" | "ESTACIONARIO";
+
+export type PrefecturaGaugeReading = {
+  estado: PrefecturaEstado;
+  variation_m: number | null;
+  observed_at_art: string | null;
+};
+
 export type PrefecturaStationsResponse = {
   stations: Record<string, PrefecturaStationReading>;
+  gauges: Record<string, PrefecturaGaugeReading>;
   source: typeof SOURCE_ATTRIBUTION;
 };
 

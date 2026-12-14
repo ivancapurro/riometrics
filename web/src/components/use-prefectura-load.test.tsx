@@ -68,6 +68,9 @@ function HookHarness({
     <div>
       <span data-testid="panel-kind">{panel.kind}</span>
       {"line" in panel ? <span data-testid="panel-line">{panel.line}</span> : null}
+      {"gauges" in panel && panel.gauges !== undefined ? (
+        <span data-testid="panel-gauges">{Object.keys(panel.gauges).join(",")}</span>
+      ) : null}
     </div>
   );
 }
@@ -214,6 +217,73 @@ describe("usePrefecturaLoad", () => {
     // Assert
     expect(screen.getByTestId("panel-kind").textContent).toBe("ready");
     expect(screen.getByTestId("panel-line").textContent).toBe(seeded.line);
+  });
+
+  test("keeps seeded upstream gauges when the client refresh fails", async () => {
+    // Arrange
+    const fetch: FetchLike = async () => new Response("error", { status: 500 });
+    const seeded: PrefecturaLoadResult = {
+      kind: "unavailable",
+      line: "Prefectura: sin dato",
+      gauges: {
+        iguazu: {
+          estado: "CRECE",
+          variationM: 0.2,
+          observedAt: new Date("2026-11-11T15:00:00.000Z"),
+        },
+      },
+    };
+
+    // Act
+    render(<HookHarness city={requireCity("corrientes")} fetch={fetch} initial={seeded} />);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Assert
+    expect(screen.getByTestId("panel-kind").textContent).toBe("unavailable");
+    expect(screen.getByTestId("panel-gauges").textContent).toBe("iguazu");
+  });
+
+  test("replaces seeded gauges when a later payload brings new ones", async () => {
+    // Arrange
+    const fetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          stations: {
+            "paso-de-la-patria": {
+              height_m: 6.98,
+              observed_at_art: "2026-11-11T18:00:00-03:00",
+              prefectura_id: "120",
+            },
+          },
+          gauges: {
+            itati: {
+              estado: "BAJA",
+              variation_m: -0.01,
+              observed_at_art: "2026-11-11T18:00:00-03:00",
+            },
+          },
+          source: PREFECTURA_SOURCE,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    const seeded: PrefecturaLoadResult = {
+      kind: "unavailable",
+      line: "Prefectura: sin dato",
+      gauges: {
+        iguazu: {
+          estado: "CRECE",
+          variationM: 0.2,
+          observedAt: new Date("2026-11-11T15:00:00.000Z"),
+        },
+      },
+    };
+
+    // Act
+    render(<HookHarness city={requireCity("corrientes")} fetch={fetch} initial={seeded} />);
+
+    // Assert
+    expect((await screen.findByTestId("panel-gauges")).textContent).toBe("itati");
   });
 
   test("non-allowlisted city stays none without calling fetch even when initial is provided", () => {

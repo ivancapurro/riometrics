@@ -9,16 +9,19 @@ import {
 } from "./prefectura";
 import { decodeUtf8, readCappedBytes } from "./read-capped-body";
 import type { City, FetchLike } from "./types";
+import { parseUpstreamGauges, type UpstreamGaugeReading } from "./upstream-stations";
 
 export type PrefecturaReady = {
   kind: "ready";
   line: string;
   reading: PrefecturaReading;
+  gauges?: Readonly<Record<string, UpstreamGaugeReading>>;
 };
 
 export type PrefecturaUnavailable = {
   kind: "unavailable";
   line: string;
+  gauges?: Readonly<Record<string, UpstreamGaugeReading>>;
 };
 
 export type PrefecturaNone = {
@@ -99,11 +102,22 @@ function parsePayload(
   now: Date,
 ): PrefecturaReady | PrefecturaUnavailable {
   const parsed: unknown = parseJson(text);
+  const gauges = parseUpstreamGauges(parsed);
   const reading = parsePrefecturaStationsPayload(parsed, citySlug);
   if (reading === null) {
-    return { kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT };
+    return withGauges({ kind: "unavailable", line: PREFECTURA_UNAVAILABLE_TEXT }, gauges);
   }
-  return { kind: "ready", line: formatPrefecturaLine(reading, now), reading };
+  return withGauges({ kind: "ready", line: formatPrefecturaLine(reading, now), reading }, gauges);
+}
+
+function withGauges<T extends PrefecturaReady | PrefecturaUnavailable>(
+  result: T,
+  gauges: Readonly<Record<string, UpstreamGaugeReading>>,
+): T {
+  if (Object.keys(gauges).length === 0) {
+    return result;
+  }
+  return { ...result, gauges };
 }
 
 function parseJson(text: string): unknown {

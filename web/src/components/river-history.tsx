@@ -34,7 +34,11 @@ import {
   trendToggleLabel,
 } from "../lib/trend-visibility";
 import type { City, CityLevels, FetchLike, ForecastRun, SeriesReading } from "../lib/types";
+import type { UpstreamStationView } from "../lib/upstream-stations";
 import { SeriesChart } from "./series-chart";
+import { UpstreamStrip } from "./upstream-strip";
+
+const NO_UPSTREAM: readonly UpstreamStationView[] = [];
 
 type HistoryView = HistoryLoadResult | { kind: "loading" };
 
@@ -54,6 +58,7 @@ export type RiverHistoryProps = {
   now?: () => Date;
   timeoutMs?: number;
   forecast?: ForecastRun | null;
+  upstream?: readonly UpstreamStationView[];
 };
 
 export function RiverHistory(props: RiverHistoryProps) {
@@ -86,6 +91,7 @@ export function RiverHistory(props: RiverHistoryProps) {
         now={now}
         forecast={props.forecast ?? null}
         trendControl={trendControl}
+        upstream={props.upstream ?? NO_UPSTREAM}
       />
     </section>
   );
@@ -152,6 +158,7 @@ type HistoryBodyProps = {
   now: () => Date;
   forecast: ForecastRun | null;
   trendControl: TrendControl;
+  upstream: readonly UpstreamStationView[];
 };
 
 function HistoryBody(props: HistoryBodyProps) {
@@ -210,6 +217,7 @@ function HistoryReady(props: {
   now: () => Date;
   forecast: ForecastRun | null;
   trendControl: TrendControl;
+  upstream: readonly UpstreamStationView[];
 }) {
   const now = props.now();
   const series = buildHistorySeries({
@@ -231,6 +239,7 @@ function HistoryReady(props: {
       onPeriod={props.onPeriod}
       trend={trendFor(props.forecast, now, props.city)}
       trendControl={props.trendControl}
+      upstream={props.upstream}
     />
   );
 }
@@ -270,6 +279,7 @@ function HistoryPlot(props: {
   onPeriod: (days: HistoryPeriodDays) => void;
   trend: ChartTrend | null;
   trendControl: TrendControl;
+  upstream: readonly UpstreamStationView[];
 }) {
   const selection = usePointSelection(props.series.points);
   if (props.series.extremes === null) {
@@ -286,6 +296,7 @@ function HistoryPlot(props: {
         series={props.series}
         selection={selection}
         trend={activeTrend}
+        upstream={props.upstream}
       />
       <HistoryCaption city={props.city} series={props.series} selection={selection} />
     </>
@@ -316,6 +327,7 @@ function HistoryChart(props: {
   series: HistorySeries;
   selection: PointSelection;
   trend: ChartTrend | null;
+  upstream: readonly UpstreamStationView[];
 }) {
   return (
     <SeriesChart
@@ -332,6 +344,7 @@ function HistoryChart(props: {
       describedBy="history-summary"
       selectedDate={props.selection.selectedDate}
       onSelectDate={props.selection.onSelectDate}
+      plotHeader={<UpstreamStrip stations={props.upstream} />}
     />
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "../lib/history-copy";
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
+import { upstreamStationsFor } from "../lib/upstream-stations";
 import { cityFactory, forecastRun, rawObservation, rawSeries, requireCity } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
@@ -456,6 +457,53 @@ test("Reintentar shows the loading sentence until the next response", async () =
   expect((await screen.findByTestId("history-loading")).textContent).toBe(HISTORY_LOADING_TEXT);
   expect(screen.queryByTestId("history-error")).toBeNull();
   expect(screen.queryByTestId("retry-history")).toBeNull();
+});
+
+test("upstream stations sit inside the chart with a text equivalent for each arrow", async () => {
+  const upstream = upstreamStationsFor("paso-de-la-patria", {
+    andresito: {
+      estado: "CRECE",
+      variationM: 0.2,
+      observedAt: new Date("2026-11-11T15:00:00.000Z"),
+    },
+    iguazu: {
+      estado: "ESTACIONARIO",
+      variationM: 0,
+      observedAt: new Date("2026-11-11T21:00:00.000Z"),
+    },
+    itati: {
+      estado: "BAJA",
+      variationM: -0.01,
+      observedAt: new Date("2026-11-11T21:00:00.000Z"),
+    },
+  });
+  render(
+    <RiverHistory
+      city={requireCity("paso-de-la-patria")}
+      fetch={okFetch(PERIOD_BODY)}
+      now={now}
+      upstream={upstream}
+    />,
+  );
+
+  const strip = await screen.findByTestId("upstream-strip");
+  const text = strip.textContent ?? "";
+  expect(strip.closest(".series-chart-plot")).toBeTruthy();
+  expect(text.indexOf("Andresito")).toBeLessThan(text.indexOf("Iguazú"));
+  expect(text.indexOf("Iguazú")).toBeLessThan(text.indexOf("Itatí"));
+  expect(text).toContain("sube");
+  expect(text).toContain("quieto");
+  expect(text).toContain("baja");
+  expect(text).not.toContain("Posadas");
+  expect(text).toContain("Fuente: Prefectura Naval Argentina");
+  expect(strip.querySelector(".upstream-arrow-up")?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("the chart has no upstream strip when no stations are passed", async () => {
+  render(<RiverHistory city={cityFactory()} fetch={okFetch(PERIOD_BODY)} now={now} />);
+
+  await screen.findByTestId("history-summary");
+  expect(screen.queryByTestId("upstream-strip")).toBeNull();
 });
 
 function okFetch(body: string): FetchLike {

@@ -1,7 +1,7 @@
 import type { SOURCE_ATTRIBUTION } from "../constants.js";
-import type { FetchLike } from "../types.js";
+import type { FetchLike, PrefecturaEstado } from "../types.js";
 
-export type PrefecturaTrend = "CRECE" | "BAJA" | "ESTACIONARIO";
+export type PrefecturaTrend = PrefecturaEstado;
 
 export type PrefecturaHistoryDays = 7 | 30;
 

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 import {
   AXIS_FONT_SIZE,
@@ -50,6 +50,7 @@ export type SeriesChartProps = {
   describedBy?: string;
   selectedDate: string | null;
   onSelectDate: (date: string) => void;
+  plotHeader?: ReactNode;
 };
 
 export function SeriesChart(props: SeriesChartProps) {
@@ -65,9 +66,11 @@ export function SeriesChart(props: SeriesChartProps) {
 
 function MeasuredChart({ chart }: { chart: SeriesChartProps }) {
   const { ref, width } = useElementWidth();
-  const plot = buildSeriesPlot({ ...chart, width });
+  const { plotHeader, ...plotInput } = chart;
+  const plot = buildSeriesPlot({ ...plotInput, width });
   return (
     <div className="series-chart-plot">
+      {plotHeader}
       <div className="series-chart-canvas" ref={ref}>
         <ChartSvg plot={plot} chart={chart} />
         <ChartKeyboard plot={plot} chart={chart} />

@@ -350,6 +350,51 @@ describe("loadPrefectura", () => {
     });
   });
 
+  test("keeps upstream gauges when the selected city is missing from stations", async () => {
+    // Arrange
+    const fetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          stations: {
+            "paso-de-la-patria": {
+              height_m: 6.98,
+              observed_at_art: "2026-11-11T18:00:00-03:00",
+              prefectura_id: "120",
+            },
+          },
+          gauges: {
+            iguazu: {
+              estado: "CRECE",
+              variation_m: 0.2,
+              observed_at_art: "2026-11-11T12:00:00-03:00",
+            },
+          },
+          source: "Prefectura Naval Argentina",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    // Act
+    const result = await loadPrefectura({
+      city: corrientes(),
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
+    expect(result).toMatchObject({
+      kind: "unavailable",
+      line: PREFECTURA_UNAVAILABLE_TEXT,
+      gauges: {
+        iguazu: {
+          estado: "CRECE",
+          variationM: 0.2,
+          observedAt: new Date("2026-11-11T15:00:00.000Z"),
+        },
+      },
+    });
+  });
+
   test("returns none for cities outside the allowlist without calling fetch", async () => {
     // Arrange
     const fetch = vi.fn();
@@ -426,6 +471,49 @@ describe("runPrefecturaLoad", () => {
 
     // Assert
     expect(onView).not.toHaveBeenCalled();
+  });
+
+  test("attaches parsed upstream gauges without changing the city reading", async () => {
+    // Arrange
+    const body = JSON.parse(validJsonBody()) as {
+      gauges?: Record<string, unknown>;
+    };
+    body.gauges = {
+      iguazu: {
+        estado: "ESTACIONARIO",
+        variation_m: 0,
+        observed_at_art: "2026-11-11T18:00:00-03:00",
+      },
+      bouvier: { estado: "S/E.", variation_m: null, observed_at_art: null },
+    };
+    const fetch: FetchLike = async () =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    // Act
+    const result = await loadPrefectura({
+      city: pasoDeLaPatria(),
+      fetch,
+      now: FIXED_NOW,
+    });
+
+    // Assert
+    expect(result).toMatchObject({
+      kind: "ready",
+      reading: { centimeters: 698 },
+      gauges: {
+        iguazu: {
+          estado: "ESTACIONARIO",
+          variationM: 0,
+          observedAt: new Date("2026-11-11T21:00:00.000Z"),
+        },
+      },
+    });
+    if (result.kind === "ready") {
+      expect(result.gauges?.bouvier).toBeUndefined();
+    }
   });
 
   test("publishes ready result when fetch succeeds", async () => {

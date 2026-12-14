@@ -22,6 +22,25 @@ export type UsePrefecturaLoadInput = {
   initial?: PrefecturaLoadResult;
 };
 
+function keepsServerPanel(seed: PrefecturaPanel, next: PrefecturaLoadResult): boolean {
+  if (next.kind !== "unavailable" || next.gauges !== undefined) {
+    return false;
+  }
+  switch (seed.kind) {
+    case "ready":
+      return true;
+    case "unavailable":
+      return seed.gauges !== undefined;
+    case "loading":
+    case "none":
+      return false;
+    default: {
+      const exhaustive: never = seed;
+      return exhaustive;
+    }
+  }
+}
+
 function initialPanel(citySlug: string, initial?: PrefecturaLoadResult): PrefecturaPanel {
   if (!isPrefecturaAllowlistedCity(citySlug)) {
     return { kind: "none" };
@@ -56,8 +75,8 @@ export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPane
       timeoutMs,
       signal: controller.signal,
       onView: (panel) => {
-        if (panel.kind === "unavailable" && seed.kind === "ready") {
-          // A failed browser refresh must not discard the server reading.
+        if (keepsServerPanel(seed, panel)) {
+          // A failed browser refresh has no gauges. A parsed payload replaces the seed.
           return;
         }
         setState({ citySlug: city.slug, panel });

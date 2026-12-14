@@ -119,6 +119,12 @@ export type HistoryPeriodDays = (typeof HISTORY_PERIOD_DAYS)[number];
 export const HISTORY_DEFAULT_PERIOD_DAYS: HistoryPeriodDays = 30;
 
 export const HISTORY_TITLE = "Altura y tendencia";
+export const UPSTREAM_STRIP_TITLE = "Aguas arriba";
+export const UPSTREAM_STRIP_HINT = "De más lejos hacia acá";
+export const UPSTREAM_ARROW_UP_LABEL = "sube";
+export const UPSTREAM_ARROW_DOWN_LABEL = "baja";
+export const UPSTREAM_ARROW_STEADY_LABEL = "quieto";
+export const UPSTREAM_SOURCE_LINE = `Fuente: ${PREFECTURA_SOURCE}`;
 export const HISTORY_LOADING_TEXT = "Cargando el historial del INA.";
 export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.";
 export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
