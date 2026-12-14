@@ -159,15 +159,15 @@ test("the logo scales from its own clamp token and the sources footer spans both
   expect(cssDeclarations(css, ".sources")).toContain("grid-column: 1 / -1");
 });
 
-test("from 64 rem the reading and the forecast sit beside the chart, and text is capped at 55ch", () => {
+test("from 64 rem the height spans the top and text is capped at 55ch", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
   expect(css).toContain("@media (min-width: 64rem)");
-  expect(css).toContain("grid-row: 4 / span 2");
+  expect(css).toContain("grid-template-columns: subgrid");
   expect(css).toContain("--measure: 55ch");
 });
 
-test("from 64 rem the forecast stays beside the chart and the reading column cannot collapse", () => {
+test("from 64 rem the data cards sit beside the trend block and the reading column cannot collapse", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   const forecast = cssDeclarations(css, ".river-forecast");
 
@@ -175,8 +175,9 @@ test("from 64 rem the forecast stays beside the chart and the reading column can
   expect(cssDeclarations(css, ".river-page")).toContain(
     "minmax(var(--reading-column-min), 1fr) minmax(0, var(--chart-column))",
   );
-  expect(cssDeclarations(css, ".river-stack")).toContain("grid-column: 1");
-  expect(cssDeclarations(css, ".river-side")).toContain("grid-column: 2");
+  expect(cssDeclarations(css, ".river")).toContain("grid-column: 1 / -1");
+  expect(cssDeclarations(css, ".river-follow")).toContain("grid-column: 1");
+  expect(cssDeclarations(css, ".river-flow")).toContain("grid-column: 2");
   expect(forecast).not.toContain("grid-column");
   expect(forecast).not.toContain("grid-row");
 });
@@ -373,11 +374,11 @@ test("the El Niño card uses the same card box as the river upstream card", () =
   );
 });
 
-test("from 64 rem the El Niño card sits in the reading column, not across the chart", () => {
+test("from 64 rem the El Niño card spans both columns with the other closing sections", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-  expect(cssDeclarations(css, ".river-stack")).toContain("grid-column: 1");
-  expect(cssDeclarations(css, ".enso-card")).not.toContain("grid-column");
+  expect(cssDeclarations(css, ".river-follow")).toContain("grid-column: 1");
+  expect(cssDeclarations(css, ".enso-card")).toContain("grid-column: 1 / -1");
 });
 
 test("the satellite card uses the same card box and title as the El Niño card", () => {

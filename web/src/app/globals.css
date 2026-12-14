@@ -838,12 +838,6 @@ a:focus-visible,
   line-height: 1.2;
 }
 
-.river-stack > .river-upstream {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
 .river-upstream .river-upstream-title,
 .river-upstream .river-stale {
   margin: 0;
@@ -1879,7 +1873,45 @@ a:focus-visible,
   }
 }
 
-/* Desktop: the reading sits beside the chart and its trend forecast, so the two columns end at about the same height. */
+.river-columns {
+  min-width: 0;
+}
+
+.river-flow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: var(--space-lg);
+  border: 1px solid var(--color-frame);
+  border-top: 4px solid var(--color-ink);
+  border-radius: var(--radius);
+  background: var(--color-sheet);
+  box-shadow: var(--card-shadow);
+}
+
+.river-flow > .river-history,
+.river-flow > .river-upstream {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.river-flow > .river-upstream {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  border-top: 1px solid var(--color-grid);
+}
+
+.river-follow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Desktop: the height spans the top. The data cards and the trend block share the next row. */
 @media (min-width: 64rem) {
   .river-page {
     max-width: var(--page-max-wide);
@@ -1899,6 +1931,7 @@ a:focus-visible,
   .city-heading,
   .rain-forecast,
   .satellite-card,
+  .enso-card,
   .sources {
     grid-column: 1 / -1;
   }
@@ -1910,29 +1943,32 @@ a:focus-visible,
     padding-top: 0;
   }
 
-  .river-stack {
+  .river-columns {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: stretch;
+  }
+
+  .river {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .river-follow {
     grid-column: 1;
-    grid-row: 4 / span 2;
-    align-self: stretch;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
+    grid-row: 2;
   }
 
-  .river-stack > :last-child {
-    flex: 1 1 auto;
+  .river-follow > :first-child {
+    margin-top: 0;
   }
 
-  .river-side {
+  .river-flow {
     grid-column: 2;
-    grid-row: 4 / span 2;
+    grid-row: 2;
     align-self: stretch;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .river-history {
     margin-top: 0;
   }
 
@@ -1949,12 +1985,10 @@ a:focus-visible,
 
   .river-stations-map {
     grid-column: 1 / -1;
-    grid-row: 6;
   }
 
   .river-comparison {
     grid-column: 1 / -1;
-    grid-row: 7;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     column-gap: var(--space-2xl);
@@ -2276,10 +2310,4 @@ a:focus-visible,
   padding: var(--space-sm) 0 0;
   border-bottom: 0;
   border-top: 1px solid var(--color-grid);
-}
-
-@media (min-width: 64rem) {
-  .river-stack > .river-upstream {
-    flex: 0 1 auto;
-  }
 }

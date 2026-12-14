@@ -8,7 +8,7 @@ import {
   PLOT_PAD_LEFT,
   PREFECTURA_AXIS_FONT_SIZE,
 } from "../lib/prefectura-history-geometry";
-import { AXIS_FONT_SIZE, LEVEL_LABEL_FONT_SIZE } from "../lib/series-chart-geometry";
+import { LEVEL_LABEL_FONT_SIZE } from "../lib/series-chart-geometry";
 import { useElementWidth } from "./use-element-width";
 
 const DOT_RADIUS = 3;
@@ -123,7 +123,7 @@ export function PrefecturaHistoryChart({
             x={tick.x}
             y={plot.height - X_TICK_BOTTOM_PAD}
             textAnchor={tick.anchor}
-            fontSize={AXIS_FONT_SIZE}
+            fontSize={PREFECTURA_AXIS_FONT_SIZE}
           >
             {tick.label}
           </text>

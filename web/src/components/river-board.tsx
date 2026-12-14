@@ -3,11 +3,9 @@
 import { useEffect, useState } from "react";
 
 import { upstreamGaugeOf } from "../lib/cities";
-import type { EnsoCardView } from "../lib/enso-copy";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
 import { upstreamStationsFor } from "../lib/upstream-stations";
-import { EnsoCard } from "./enso-card";
 import { PastDayHeight } from "./past-day-height";
 import { RiverComparison } from "./river-comparison";
 import { RiverForecast } from "./river-forecast";
@@ -23,7 +21,6 @@ import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
 export type RiverBoardProps = {
   city: City;
   snapshot?: CitySnapshot;
-  enso?: EnsoCardView | null;
   fetch?: FetchLike;
   now?: () => Date;
   onDayChange?: (day: string | null) => void;
@@ -46,7 +43,7 @@ export function RiverBoard(props: RiverBoardProps) {
   const historyStations = upstreamGaugeOf(props.city) === null ? stations : [];
   return (
     <>
-      <div className="river-stack">
+      <div className="river-columns">
         <RiverLive
           city={props.city}
           initialView={props.snapshot?.view}
@@ -59,46 +56,47 @@ export function RiverBoard(props: RiverBoardProps) {
         >
           <RiverPrefectura panel={prefectura} />
         </RiverLive>
-        <PastDayHeight
-          city={props.city}
-          fetch={props.fetch}
-          now={props.now}
-          timeoutMs={props.timeoutMs}
-          selection={applied.selection}
-          onPresentation={applied.onPresentation}
-        />
-        <EnsoCard card={props.enso ?? null} />
-        <RiverUpstream
-          city={props.city}
-          stations={stations}
-          fetch={props.fetch}
-          now={props.now}
-          timeoutMs={props.timeoutMs}
-        />
-      </div>
-      <div className="river-side">
-        <RiverHistory
-          city={props.city}
-          day={applied.selection.day}
-          fetch={props.fetch}
-          now={props.now}
-          timeoutMs={props.timeoutMs}
-          forecast={forecast}
-          upstream={historyStations}
-        />
-        <RiverPrefecturaHistory
-          city={props.city}
-          fetch={props.fetch}
-          now={props.now}
-          timeoutMs={props.timeoutMs}
-        />
-        <RiverForecast
-          city={props.city}
-          fetch={props.fetch}
-          now={props.now}
-          timeoutMs={props.timeoutMs}
-          onRun={setForecast}
-        />
+        <div className="river-flow">
+          <RiverHistory
+            city={props.city}
+            day={applied.selection.day}
+            fetch={props.fetch}
+            now={props.now}
+            timeoutMs={props.timeoutMs}
+            forecast={forecast}
+            upstream={historyStations}
+          />
+          <RiverUpstream
+            city={props.city}
+            stations={stations}
+            fetch={props.fetch}
+            now={props.now}
+            timeoutMs={props.timeoutMs}
+          />
+        </div>
+        <div className="river-follow">
+          <PastDayHeight
+            city={props.city}
+            fetch={props.fetch}
+            now={props.now}
+            timeoutMs={props.timeoutMs}
+            selection={applied.selection}
+            onPresentation={applied.onPresentation}
+          />
+          <RiverPrefecturaHistory
+            city={props.city}
+            fetch={props.fetch}
+            now={props.now}
+            timeoutMs={props.timeoutMs}
+          />
+          <RiverForecast
+            city={props.city}
+            fetch={props.fetch}
+            now={props.now}
+            timeoutMs={props.timeoutMs}
+            onRun={setForecast}
+          />
+        </div>
       </div>
       <RiverStationsMap
         city={props.city}

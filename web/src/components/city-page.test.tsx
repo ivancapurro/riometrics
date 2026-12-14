@@ -159,29 +159,29 @@ const EL_NINO_CARD = {
   sourceLine: "Dato de NOAA (EE. UU.), actualizado el 8/10.",
 };
 
-test("the El Niño card sits between the river board and the sources footer", () => {
+test("the El Niño card sits after the satellite card and before the sources footer", () => {
   const html = renderToStaticMarkup(
     <CityPage enso={EL_NINO_CARD} satelliteManifest={satelliteDataFixture} />,
   );
 
   expect(html.indexOf('data-testid="enso-card"')).toBeGreaterThan(
-    html.indexOf('class="city-title"'),
+    html.indexOf('data-testid="satellite-card"'),
   );
   expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
     html.indexOf('<section class="sources"'),
   );
 });
 
-test("the satellite card sits between the El Niño card and the sources footer", () => {
+test("the satellite card sits between the rain forecast and the El Niño card", () => {
   const html = renderToStaticMarkup(
     <CityPage enso={EL_NINO_CARD} satelliteManifest={satelliteDataFixture} />,
   );
 
-  expect(html.indexOf('data-testid="enso-card"')).toBeLessThan(
+  expect(html.indexOf('data-testid="rain-forecast"')).toBeLessThan(
     html.indexOf('data-testid="satellite-card"'),
   );
   expect(html.indexOf('data-testid="satellite-card"')).toBeLessThan(
-    html.indexOf('<section class="sources"'),
+    html.indexOf('data-testid="enso-card"'),
   );
 });
 
@@ -349,7 +349,7 @@ function readingByCityFetch(url: string): Response {
 }
 
 function expectSingleBoardShowing(input: { heading: string; height: string }): void {
-  expect(document.querySelectorAll(".river-stack")).toHaveLength(1);
+  expect(document.querySelectorAll(".river-columns")).toHaveLength(1);
   const heights = screen.getAllByTestId("river-height");
   expect(heights).toHaveLength(1);
   expect(heights[0]?.textContent).toContain(input.height);
