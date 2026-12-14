@@ -67,6 +67,7 @@ export function RiverBoard(props: RiverBoardProps) {
         <EnsoCard card={props.enso ?? null} />
         <RiverUpstream
           city={props.city}
+          stations={upstreamOf(prefectura, props.city.slug)}
           fetch={props.fetch}
           now={props.now}
           timeoutMs={props.timeoutMs}
@@ -80,7 +81,6 @@ export function RiverBoard(props: RiverBoardProps) {
           now={props.now}
           timeoutMs={props.timeoutMs}
           forecast={forecast}
-          upstream={upstreamOf(prefectura, props.city.slug)}
         />
         <RiverPrefecturaHistory
           city={props.city}

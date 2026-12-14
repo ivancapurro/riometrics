@@ -1,13 +1,14 @@
 import { describe, expect, test, vi } from "vitest";
 import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
 import { hang } from "../test/fetch-stubs";
-import { upstreamGaugeOf } from "./cities";
+import { upstreamGaugeOf, upstreamHistoryCity } from "./cities";
 import { CITIES } from "./constants";
 import {
   loadUpstreamGauge,
   runUpstreamGauge,
   type UpstreamLoadResult,
 } from "./load-upstream-gauge";
+import { isPrefecturaAllowlistedCity } from "./prefectura";
 import type { FetchLike, SeriesReading, UpstreamGauge } from "./types";
 import { buildUpstreamReadingView } from "./upstream-gauge-view";
 
@@ -49,6 +50,33 @@ describe("the upstream table", () => {
     });
   });
 
+  test.each([
+    ["santa-fe", "goya"],
+    ["parana", "goya"],
+    ["rosario", "parana"],
+    ["goya", "corrientes"],
+    ["corrientes", "paso-de-la-patria"],
+    ["barranqueras", "paso-de-la-patria"],
+    ["paso-de-los-libres", "santo-tome"],
+    ["concordia", "paso-de-los-libres"],
+    ["concepcion-del-uruguay", "concordia"],
+    ["gualeguaychu", "concepcion-del-uruguay"],
+    ["paso-de-la-patria", null],
+    ["formosa", null],
+    ["santo-tome", null],
+  ])("%s charts Prefectura history for %s", (slug, station) => {
+    expect(upstreamHistoryCity(requireCity(slug))?.slug ?? null).toBe(station);
+  });
+
+  test("every chartable upstream station is on the Prefectura history list", () => {
+    for (const city of CITIES) {
+      const station = upstreamHistoryCity(city);
+      if (station !== null) {
+        expect(isPrefecturaAllowlistedCity(station.slug)).toBe(true);
+      }
+    }
+  });
+
   test("Paso de la Patria reads Itatí with the levels INA publishes for series 17", () => {
     expect(upstreamGaugeOf(requireCity("paso-de-la-patria"))).toEqual({
       seriesId: 17,
@@ -71,6 +99,13 @@ describe("buildUpstreamReadingView", () => {
       `6,50${NBSP}m · Medido el 22/10 · Subió 30${NBSP}cm desde el 21/10 · Debajo del nivel de alerta`,
     );
     expect(view.staleWarning).toBeNull();
+    expect(view.trendArrow).toBe("up");
+  });
+
+  test("a fall is down, a flat reading is steady, and a missing base has no arrow", () => {
+    expect(arrowOf(620, 650)).toBe("down");
+    expect(arrowOf(650, 650)).toBe("steady");
+    expect(arrowOf(650, null)).toBeNull();
   });
 
   test("says sin niveles de referencia and shows no status when the gauge publishes no levels", () => {
@@ -202,6 +237,15 @@ function itati(): UpstreamGauge {
     throw new Error("Paso de la Patria must have an upstream gauge");
   }
   return gauge;
+}
+
+function arrowOf(latestCm: number, previousCm: number | null) {
+  return buildUpstreamReadingView({
+    gauge: itati(),
+    latest: reading("2026-10-22", latestCm),
+    trendBase: previousCm === null ? null : reading("2026-10-21", previousCm),
+    now: NOW,
+  }).trendArrow;
 }
 
 function reading(calendarDate: string, centimeters: number): SeriesReading {

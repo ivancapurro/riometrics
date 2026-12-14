@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
-import { upstreamGaugeOf } from "../lib/cities";
+import { upstreamGaugeOf, upstreamHistoryCity } from "../lib/cities";
 import {
+  UPSTREAM_ARROW_DOWN_LABEL,
+  UPSTREAM_ARROW_STEADY_LABEL,
+  UPSTREAM_ARROW_UP_LABEL,
   UPSTREAM_LOADING_TEXT,
   UPSTREAM_NOTE_TEXT,
   UPSTREAM_SOURCE_LEAD,
@@ -11,7 +14,22 @@ import {
   UPSTREAM_UNAVAILABLE_LEAD,
 } from "../lib/constants";
 import { runUpstreamGauge, type UpstreamLoadResult } from "../lib/load-upstream-gauge";
-import type { City, FetchLike, UpstreamGauge, UpstreamReadingView } from "../lib/types";
+import type {
+  City,
+  FetchLike,
+  UpstreamGauge,
+  UpstreamReadingView,
+  UpstreamTrendArrow,
+} from "../lib/types";
+import type { UpstreamStationView } from "../lib/upstream-stations";
+import { UpstreamStationChart } from "./upstream-station-chart";
+import { UpstreamArrowMark, UpstreamStrip } from "./upstream-strip";
+
+const TREND_LABEL: Record<UpstreamTrendArrow, string> = {
+  up: UPSTREAM_ARROW_UP_LABEL,
+  down: UPSTREAM_ARROW_DOWN_LABEL,
+  steady: UPSTREAM_ARROW_STEADY_LABEL,
+};
 
 type UpstreamPanel = UpstreamLoadResult | { kind: "loading" };
 
@@ -24,6 +42,7 @@ type UpstreamBindings = {
 
 export type RiverUpstreamProps = {
   city: City;
+  stations?: readonly UpstreamStationView[];
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -46,10 +65,15 @@ export function RiverUpstream(props: RiverUpstreamProps) {
       aria-labelledby="river-upstream-title"
       data-testid="river-upstream"
     >
-      <h2 id="river-upstream-title" className="river-upstream-title">
-        {`${UPSTREAM_TITLE_LEAD} ${gauge.name}`}
-      </h2>
+      <UpstreamHeader gauge={gauge} panel={panel} />
       <UpstreamBody panel={panel} gauge={gauge} />
+      <UpstreamStationChart
+        station={upstreamHistoryCity(props.city)}
+        fetch={props.fetch}
+        now={props.now}
+        timeoutMs={props.timeoutMs}
+      />
+      <UpstreamStrip stations={props.stations ?? []} />
       <p className="river-upstream-note">{UPSTREAM_NOTE_TEXT}</p>
       <p className="river-upstream-source">{`${UPSTREAM_SOURCE_LEAD} ${gauge.name}.`}</p>
     </section>
@@ -76,6 +100,33 @@ function useUpstreamLoad(bindings: UpstreamBindings): UpstreamPanel {
     };
   }, [city, fetch, now, timeoutMs]);
   return panel;
+}
+
+function UpstreamHeader({ gauge, panel }: { gauge: UpstreamGauge; panel: UpstreamPanel }) {
+  return (
+    <div className="river-upstream-header">
+      <h2 id="river-upstream-title" className="river-upstream-title">
+        {`${UPSTREAM_TITLE_LEAD} ${gauge.name}`}
+      </h2>
+      <UpstreamTrend panel={panel} />
+    </div>
+  );
+}
+
+function UpstreamTrend({ panel }: { panel: UpstreamPanel }) {
+  if (panel.kind !== "ready" || panel.view.trendArrow === null) {
+    return null;
+  }
+  return <UpstreamTrendBadge arrow={panel.view.trendArrow} />;
+}
+
+function UpstreamTrendBadge({ arrow }: { arrow: UpstreamTrendArrow }) {
+  return (
+    <p className="upstream-trend" data-testid="upstream-trend">
+      <UpstreamArrowMark arrow={arrow} />
+      <span>{TREND_LABEL[arrow]}</span>
+    </p>
+  );
 }
 
 function UpstreamBody({ panel, gauge }: { panel: UpstreamPanel; gauge: UpstreamGauge }) {

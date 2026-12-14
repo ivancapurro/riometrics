@@ -41,7 +41,7 @@ function UpstreamChip({ station }: { station: UpstreamStationView }) {
   const meta = upstreamMeta(station);
   return (
     <li className="upstream-chip" data-testid={`upstream-${station.slug}`}>
-      <ArrowMark arrow={station.arrow} />
+      <UpstreamArrowMark arrow={station.arrow} />
       <span className="upstream-name">{station.name}</span>
       <span className="upstream-clip">{station.arrowLabel}</span>
       {meta === null ? null : <span className="upstream-meta">{meta}</span>}
@@ -49,7 +49,7 @@ function UpstreamChip({ station }: { station: UpstreamStationView }) {
   );
 }
 
-function ArrowMark({ arrow }: { arrow: UpstreamArrow }) {
+export function UpstreamArrowMark({ arrow }: { arrow: UpstreamArrow }) {
   return (
     <svg
       className={`upstream-arrow upstream-arrow-${arrow}`}

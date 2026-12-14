@@ -12,16 +12,22 @@ const Y_LABEL_X = 2;
 const Y_LABEL_DY = 4;
 const X_TICK_BOTTOM_PAD = 6;
 
+const DEFAULT_CHART_TEST_ID = "prefectura-history-chart";
+
 export type PrefecturaHistoryChartProps = {
   series: PrefecturaHistorySeries;
   days: PrefecturaHistoryDays;
   now: () => Date;
+  ariaLabel?: string;
+  testId?: string;
 };
 
 export function PrefecturaHistoryChart({
   series,
   days,
   now,
+  ariaLabel,
+  testId,
 }: PrefecturaHistoryChartProps): ReactElement | null {
   const { ref, width } = useElementWidth();
   const plot = buildPrefecturaPlot({
@@ -33,12 +39,16 @@ export function PrefecturaHistoryChart({
   });
 
   return (
-    <div className="prefectura-history-chart" ref={ref} data-testid="prefectura-history-chart">
+    <div
+      className="prefectura-history-chart"
+      ref={ref}
+      data-testid={testId ?? DEFAULT_CHART_TEST_ID}
+    >
       <svg
         viewBox={`0 0 ${plot.width} ${plot.height}`}
         width="100%"
         role="img"
-        aria-label={`Lecturas de Prefectura Naval (${days} días)`}
+        aria-label={ariaLabel ?? `Lecturas de Prefectura Naval (${days} días)`}
       >
         {plot.yMarks.map((mark) => (
           <g key={mark.label}>

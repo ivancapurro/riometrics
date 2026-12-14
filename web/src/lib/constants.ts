@@ -217,6 +217,9 @@ export const UPSTREAM_NO_LEVELS_TEXT = "sin niveles de referencia";
 export const UPSTREAM_UNAVAILABLE_LEAD = "Sin dato del INA para";
 export const UPSTREAM_SOURCE_LEAD = `Fuente: ${siglaLabel("INA")}, escala`;
 export const UPSTREAM_LINE_SEPARATOR = " · ";
+export const UPSTREAM_CHART_TITLE = "Lecturas de Prefectura";
+export const UPSTREAM_CHART_LOADING_TEXT = "Cargando historial de Prefectura…";
+export const UPSTREAM_CHART_EMPTY_TEXT = "Sin datos";
 
 export const NOAA_ENSO_DISCUSSION_URL =
   "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml";
