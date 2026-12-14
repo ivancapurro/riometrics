@@ -19,7 +19,6 @@ import {
 } from "../lib/constants";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City } from "../lib/types";
-import { upstreamStationSlugs } from "../lib/upstream-stations";
 import { comparisonHeading } from "../lib/year-comparison-copy";
 
 const ESCAPE_KEY = "Escape";
@@ -45,6 +44,7 @@ export type MobileNavProps = {
   day: string | null;
   hasEnso: boolean;
   hasSatellite: boolean;
+  hasUpstreamStrip: boolean;
   now?: () => Date;
 };
 
@@ -213,7 +213,7 @@ function buildNavItems(props: MobileNavProps): MobileNavItem[] {
 }
 
 function stripNavItem(props: MobileNavProps): MobileNavItem[] {
-  if (upstreamStationSlugs(props.city.slug).length === 0) {
+  if (!props.hasUpstreamStrip) {
     return [];
   }
   return [{ id: "upstream-strip-title", label: UPSTREAM_STRIP_TITLE }];

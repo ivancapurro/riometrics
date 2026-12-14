@@ -4,7 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vitest";
 import { findCity } from "../lib/cities";
-import { rawObservation, rawSeries } from "../test/builders";
+import type { CitySnapshot } from "../lib/load-city-snapshot";
+import { buildRiverPageView } from "../lib/river-page-view";
+import type { UpstreamGaugeReading } from "../lib/upstream-stations";
+import { pageInput, rawObservation, rawSeries, requireCity } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { satelliteDataFixture } from "../test/satellite-fixture";
 import { CityPage } from "./city-page";
@@ -322,6 +325,67 @@ test("picking a secciones item closes the menu and scrolls to the section", asyn
   expect(scrollIntoView.mock.instances).toContain(target);
   scrollIntoView.mockRestore();
 });
+
+test("Aguas arriba leads Secciones only when the strip is rendered", async () => {
+  const pending = deferredResponse();
+  vi.stubGlobal("fetch", async () => pending.promise);
+  const formosa = requireCity("formosa");
+
+  const withoutReadings = render(
+    <CityPage
+      enso={null}
+      satelliteManifest={satelliteDataFixture}
+      fixedCity={formosa}
+      snapshot={formosaSnapshot(null)}
+    />,
+  );
+  fireEvent.click(screen.getByTestId("mobile-nav-toggle"));
+  expect(screen.getByTestId("mobile-nav-panel").textContent).not.toContain("Aguas arriba");
+  expect(screen.queryByTestId("upstream-strip")).toBeNull();
+  expect(firstSectionLink().textContent).toBe("Lectura actual");
+  withoutReadings.unmount();
+
+  render(
+    <CityPage
+      enso={null}
+      satelliteManifest={satelliteDataFixture}
+      fixedCity={formosa}
+      snapshot={formosaSnapshot("pilcomayo")}
+    />,
+  );
+  fireEvent.click(screen.getByTestId("mobile-nav-toggle"));
+  await waitFor(() => {
+    expect(firstSectionLink().textContent).toBe("Aguas arriba");
+  });
+  expect(screen.getAllByTestId("upstream-strip")).toHaveLength(1);
+});
+
+function formosaSnapshot(gaugeSlug: string | null): CitySnapshot {
+  const city = requireCity("formosa");
+  const gauge: UpstreamGaugeReading = {
+    estado: "CRECE",
+    variationM: 0.1,
+    observedAt: null,
+  };
+  return {
+    city,
+    view: buildRiverPageView(pageInput({ verification: null })),
+    prefecturaLine: null,
+    prefectura: {
+      kind: "unavailable",
+      line: "Prefectura: sin dato",
+      gauges: gaugeSlug === null ? {} : { [gaugeSlug]: gauge },
+    },
+  };
+}
+
+function firstSectionLink(): HTMLElement {
+  const link = screen.getByTestId("mobile-nav-panel").querySelector("a");
+  if (link === null) {
+    throw new Error("missing secciones link");
+  }
+  return link;
+}
 
 function expectMobileNavTogglesAndDismisses(): void {
   const toggle = screen.getByTestId("mobile-nav-toggle");

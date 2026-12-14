@@ -24,6 +24,7 @@ export type RiverBoardProps = {
   fetch?: FetchLike;
   now?: () => Date;
   onDayChange?: (day: string | null) => void;
+  onUpstreamStrip?: (shown: boolean) => void;
   warn?: (message: string) => void;
   timeoutMs?: number;
 };
@@ -40,6 +41,7 @@ export function RiverBoard(props: RiverBoardProps) {
     initial: props.snapshot?.prefectura,
   });
   const stations = upstreamOf(prefectura, props.city.slug);
+  useReportedStrip(stations.length > 0, props.onUpstreamStrip);
   return (
     <>
       <UpstreamStrip stations={stations} />
@@ -133,4 +135,11 @@ function useReportedDay(day: string | null, onDayChange?: (day: string | null) =
     onDayChange?.(day);
   }, [day, onDayChange]);
   useEffect(() => () => onDayChange?.(null), [onDayChange]);
+}
+
+function useReportedStrip(shown: boolean, onChange?: (shown: boolean) => void): void {
+  useEffect(() => {
+    onChange?.(shown);
+  }, [shown, onChange]);
+  useEffect(() => () => onChange?.(false), [onChange]);
 }
