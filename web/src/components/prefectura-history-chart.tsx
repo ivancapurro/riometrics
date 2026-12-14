@@ -3,7 +3,11 @@
 import type { ReactElement } from "react";
 import type { PrefecturaHistoryDays } from "../lib/constants";
 import type { PrefecturaHistorySeries } from "../lib/prefectura-history";
-import { buildPrefecturaPlot, PLOT_PAD_LEFT } from "../lib/prefectura-history-geometry";
+import {
+  buildPrefecturaPlot,
+  PLOT_PAD_LEFT,
+  PREFECTURA_AXIS_FONT_SIZE,
+} from "../lib/prefectura-history-geometry";
 import { AXIS_FONT_SIZE, LEVEL_LABEL_FONT_SIZE } from "../lib/series-chart-geometry";
 import { useElementWidth } from "./use-element-width";
 
@@ -51,7 +55,7 @@ export function PrefecturaHistoryChart({
         aria-label={ariaLabel ?? `Lecturas de Prefectura Naval (${days} días)`}
       >
         {plot.yMarks.map((mark) => (
-          <g key={mark.label}>
+          <g key={`${mark.label}-${mark.y}`}>
             <line
               className="prefectura-history-grid"
               x1={PLOT_PAD_LEFT}
@@ -63,7 +67,7 @@ export function PrefecturaHistoryChart({
               className="prefectura-history-axis-label"
               x={Y_LABEL_X}
               y={mark.y + Y_LABEL_DY}
-              fontSize={AXIS_FONT_SIZE}
+              fontSize={PREFECTURA_AXIS_FONT_SIZE}
             >
               {mark.label}
             </text>

@@ -2192,6 +2192,7 @@ a:focus-visible,
   width: 100%;
   height: auto;
   max-width: 100%;
+  overflow: visible;
 }
 
 .prefectura-history-grid {
@@ -2201,7 +2202,7 @@ a:focus-visible,
 
 .prefectura-history-axis-label {
   fill: var(--color-muted);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .prefectura-history-line {

@@ -3,6 +3,7 @@ import type { PrefecturaHistoryPoint } from "./prefectura-history";
 import {
   buildPrefecturaPlot,
   PLOT_PAD_LEFT,
+  PREFECTURA_AXIS_FONT_SIZE,
   type PrefecturaPlotTick,
 } from "./prefectura-history-geometry";
 import { AXIS_FONT_SIZE, LEVEL_LABEL_CHAR_EM } from "./series-chart-geometry";
@@ -231,6 +232,22 @@ describe("buildPrefecturaPlot", () => {
     for (const tick of plot.xTicks) {
       expect(tick.x).toBeGreaterThanOrEqual(PLOT_PAD_LEFT);
       expect(tick.x).toBeLessThanOrEqual(plot.plotRight);
+    }
+  });
+
+  test("the uppermost y label stays the high end of the scale at narrow and wide widths", () => {
+    const points = [
+      buildPoint("2026-12-07T15:00:00.000Z", 554),
+      buildPoint("2026-12-13T15:00:00.000Z", 548),
+    ];
+    const levels = { alertCm: 520, evacuationCm: 570 };
+    const now = new Date("2026-12-14T15:00:00.000Z");
+
+    for (const width of [314, 429]) {
+      const plot = buildPrefecturaPlot({ points, levels, days: 7, now, width });
+      const byHeight = [...plot.yMarks].sort((a, b) => a.y - b.y);
+      expect(byHeight.map((mark) => mark.label)).toEqual(["5,9 m", "5,5 m", "5,0 m"]);
+      expect(byHeight[0]?.y).toBeGreaterThanOrEqual(PREFECTURA_AXIS_FONT_SIZE);
     }
   });
 
