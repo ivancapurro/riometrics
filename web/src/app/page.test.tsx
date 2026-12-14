@@ -178,6 +178,7 @@ test("from 64 rem the data cards sit beside the trend block and the reading colu
   expect(cssDeclarations(css, ".river")).toContain("grid-column: 1 / -1");
   expect(cssDeclarations(css, ".river-follow")).toContain("grid-column: 1");
   expect(cssDeclarations(css, ".river-flow")).toContain("grid-column: 2");
+  expect(cssDeclarations(css, ".river-flow")).toContain("align-self: start");
   expect(forecast).not.toContain("grid-column");
   expect(forecast).not.toContain("grid-row");
 });
