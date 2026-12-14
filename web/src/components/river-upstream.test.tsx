@@ -1,13 +1,8 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import {
-  PREFECTURA_HISTORY_API_PATH,
-  PREFECTURA_SOURCE,
-  UPSTREAM_CHART_EMPTY_TEXT,
-  UPSTREAM_NOTE_TEXT,
-} from "../lib/constants";
+import { PREFECTURA_HISTORY_API_PATH, UPSTREAM_NOTE_TEXT } from "../lib/constants";
 import type { FetchLike } from "../lib/types";
 import { upstreamStationsFor } from "../lib/upstream-stations";
 import {
@@ -129,7 +124,7 @@ test.each([
   expect(seen.some((url) => url.includes(ITATI_SERIES_PATH))).toBe(false);
 });
 
-test("Itatí shows the rise arrow and Sin datos, without asking Prefectura for a history", async () => {
+test("Itatí shows the rise arrow and does not ask Prefectura for a history", async () => {
   const seen: string[] = [];
   const fetch: FetchLike = async (url) => {
     seen.push(String(url));
@@ -140,72 +135,26 @@ test("Itatí shows the rise arrow and Sin datos, without asking Prefectura for a
   const trend = await screen.findByTestId("upstream-trend");
   expect(trend.textContent).toContain("sube");
   expect(trend.querySelector(".upstream-arrow-up")?.getAttribute("aria-hidden")).toBe("true");
-  expect(screen.getByTestId("upstream-chart-empty").textContent).toBe(UPSTREAM_CHART_EMPTY_TEXT);
-  expect(screen.queryByRole("button", { name: "7 días" })).toBeNull();
   expect(seen.some((url) => url.includes(PREFECTURA_HISTORY_API_PATH))).toBe(false);
 });
 
-test("Santa Fe charts Goya's Prefectura readings, with alert and evacuation lines", async () => {
-  const requests: string[] = [];
-  render(<RiverUpstream city={requireCity("santa-fe")} fetch={goyaFetch(requests)} now={now} />);
-
-  const chart = await screen.findByTestId("upstream-station-chart");
-  expect(chart.textContent).toContain("Alerta");
-  expect(chart.textContent).toContain("Evacuación");
-  expect(screen.getByRole("img").getAttribute("aria-label")).toContain("Goya");
-  expect(screen.getByTestId("upstream-trend").textContent).toContain("sube");
-  expect(requests.some((url) => url.includes("station=goya") && url.includes("days=7"))).toBe(true);
-
-  fireEvent.click(screen.getByRole("button", { name: "30 días" }));
-
-  expect(await screen.findByTestId("upstream-station-chart")).toBeTruthy();
-  expect(requests.some((url) => url.includes("station=goya") && url.includes("days=30"))).toBe(
-    true,
-  );
-});
-
-test("a Prefectura series without alert or evacuation levels draws neither line", async () => {
+test("the Río arriba card renders no Prefectura chart", async () => {
+  const seen: string[] = [];
   const fetch: FetchLike = async (url) => {
-    if (String(url).includes(PREFECTURA_HISTORY_API_PATH)) {
-      return new Response(goyaHistory(7, { alert: null, evacuation: null }), { status: 200 });
-    }
+    seen.push(String(url));
     return new Response(goyaSeries(), { status: 200 });
   };
   render(<RiverUpstream city={requireCity("santa-fe")} fetch={fetch} now={now} />);
 
-  const chart = await screen.findByTestId("upstream-station-chart");
-  expect(chart.textContent).not.toContain("Alerta");
-  expect(chart.textContent).not.toContain("Evacuación");
-});
-
-test("when Goya's history fails the reading stays and the chart says Sin datos", async () => {
-  const fetch: FetchLike = async (url) => {
-    if (String(url).includes(PREFECTURA_HISTORY_API_PATH)) {
-      return new Response("no", { status: 500 });
-    }
-    return new Response(goyaSeries(), { status: 200 });
-  };
-  render(<RiverUpstream city={requireCity("santa-fe")} fetch={fetch} now={now} />);
-
-  expect(await screen.findByRole("heading", { name: "Río arriba: Goya" })).toBeTruthy();
+  const card = await screen.findByTestId("river-upstream");
+  expect(screen.getByRole("heading", { name: "Río arriba: Goya" })).toBeTruthy();
   expect((await screen.findByTestId("upstream-reading")).textContent).toContain(`5,48${NBSP}m`);
-  expect(screen.getByTestId("upstream-chart-empty").textContent).toBe(UPSTREAM_CHART_EMPTY_TEXT);
+  expect(card.textContent).toContain(UPSTREAM_NOTE_TEXT);
+  expect(screen.getByTestId("upstream-trend").textContent).toContain("sube");
+  expect(card.querySelector(".upstream-chart")).toBeNull();
   expect(screen.queryByTestId("upstream-station-chart")).toBeNull();
-});
-
-test("one Prefectura reading is not enough to draw the chart", async () => {
-  const fetch: FetchLike = async (url) => {
-    if (String(url).includes(PREFECTURA_HISTORY_API_PATH)) {
-      return new Response(goyaHistory(7, { alert: 5.2, evacuation: 5.7 }, 1), { status: 200 });
-    }
-    return new Response(goyaSeries(), { status: 200 });
-  };
-  render(<RiverUpstream city={requireCity("santa-fe")} fetch={fetch} now={now} />);
-
-  expect((await screen.findByTestId("upstream-chart-empty")).textContent).toBe(
-    UPSTREAM_CHART_EMPTY_TEXT,
-  );
-  expect(screen.queryByTestId("upstream-station-chart")).toBeNull();
+  expect(screen.queryByTestId("upstream-chart-empty")).toBeNull();
+  expect(seen.some((url) => url.includes(PREFECTURA_HISTORY_API_PATH))).toBe(false);
 });
 
 test("Aguas arriba is not inside Río arriba, and the strip still lists stations toward the city", async () => {
@@ -244,58 +193,11 @@ test("Aguas arriba is not inside Río arriba, and the strip still lists stations
   expect(strip.querySelector(".upstream-arrow-up")?.getAttribute("aria-hidden")).toBe("true");
 });
 
-const GOYA_PREFECTURA_ID = "170";
-
-type HistoryLevels = {
-  alert: number | null;
-  evacuation: number | null;
-};
-
-function goyaFetch(requests: string[]): FetchLike {
-  return async (url) => {
-    const href = String(url);
-    requests.push(href);
-    if (href.includes(PREFECTURA_HISTORY_API_PATH)) {
-      const days = href.includes("days=30") ? 30 : 7;
-      return new Response(goyaHistory(days), { status: 200 });
-    }
-    return new Response(goyaSeries(), { status: 200 });
-  };
-}
-
 function goyaSeries(): string {
   return rawSeries([
     rawObservation({ seriesId: 23, timestart: "2026-10-21T03:00:00.000Z", valorText: "5.40" }),
     rawObservation({ seriesId: 23, timestart: "2026-10-22T03:00:00.000Z", valorText: "5.48" }),
   ]);
-}
-
-function goyaHistory(
-  days: 7 | 30,
-  levels: HistoryLevels = { alert: 5.2, evacuation: 5.7 },
-  points = 2,
-): string {
-  const readings = [
-    {
-      observed_at_art: "2026-10-21T09:00:00-03:00",
-      height_m: 5.4,
-      alert_level_m: levels.alert,
-      evacuation_level_m: levels.evacuation,
-    },
-    {
-      observed_at_art: "2026-10-22T09:00:00-03:00",
-      height_m: 5.48,
-      alert_level_m: levels.alert,
-      evacuation_level_m: levels.evacuation,
-    },
-  ].slice(0, points);
-  return JSON.stringify({
-    station: "goya",
-    prefectura_id: GOYA_PREFECTURA_ID,
-    days,
-    source: PREFECTURA_SOURCE,
-    readings,
-  });
 }
 
 function itatiTwoDays(valorText = "6.50"): string {

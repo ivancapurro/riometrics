@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
-import { upstreamGaugeOf, upstreamHistoryCity } from "../lib/cities";
+import { upstreamGaugeOf } from "../lib/cities";
 import {
   UPSTREAM_ARROW_DOWN_LABEL,
   UPSTREAM_ARROW_STEADY_LABEL,
@@ -21,7 +21,6 @@ import type {
   UpstreamReadingView,
   UpstreamTrendArrow,
 } from "../lib/types";
-import { UpstreamStationChart } from "./upstream-station-chart";
 import { UpstreamArrowMark } from "./upstream-strip";
 
 const TREND_LABEL: Record<UpstreamTrendArrow, string> = {
@@ -65,12 +64,6 @@ export function RiverUpstream(props: RiverUpstreamProps) {
     >
       <UpstreamHeader gauge={gauge} panel={panel} />
       <UpstreamBody panel={panel} gauge={gauge} />
-      <UpstreamStationChart
-        station={upstreamHistoryCity(props.city)}
-        fetch={props.fetch}
-        now={props.now}
-        timeoutMs={props.timeoutMs}
-      />
       <p className="river-upstream-note">{UPSTREAM_NOTE_TEXT}</p>
       <p className="river-upstream-source">{`${UPSTREAM_SOURCE_LEAD} ${gauge.name}.`}</p>
     </section>
