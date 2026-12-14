@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { findCity } from "../lib/cities";
 import {
+  PREFECTURA_HISTORY_PARTIAL_LEAD,
   PREFECTURA_HISTORY_TITLE,
   PREFECTURA_HISTORY_TOO_FEW_TEXT,
   PREFECTURA_HISTORY_UNAVAILABLE_TEXT,
@@ -256,6 +257,62 @@ test("shows stale notice reusing PREFECTURA_STALE_LEAD when last reading is > 34
   // Assert
   expect(await screen.findByTestId("prefectura-history-chart")).toBeTruthy();
   expect(screen.getByText(`${PREFECTURA_STALE_LEAD} (10/11)`)).toBeTruthy();
+});
+
+test("names the first reading when Prefectura covers fewer days than selected, and stays quiet when it reaches that day", async () => {
+  const partial: FetchLike = async () =>
+    new Response(
+      historyPayload([
+        {
+          observed_at_art: "2026-11-10T09:00:00-03:00",
+          height_m: 3.1,
+          alert_level_m: null,
+          evacuation_level_m: null,
+        },
+        {
+          observed_at_art: "2026-11-11T12:00:00-03:00",
+          height_m: 3.2,
+          alert_level_m: null,
+          evacuation_level_m: null,
+        },
+      ]),
+    );
+
+  render(
+    <RiverPrefecturaHistory city={requireCatalogCity("corrientes")} fetch={partial} now={now} />,
+  );
+
+  expect(await screen.findByTestId("prefectura-history-partial")).toHaveProperty(
+    "textContent",
+    `${PREFECTURA_HISTORY_PARTIAL_LEAD} 10/11`,
+  );
+
+  cleanup();
+
+  const covered: FetchLike = async () =>
+    new Response(
+      historyPayload([
+        {
+          observed_at_art: "2026-11-04T08:00:00-03:00",
+          height_m: 3.0,
+          alert_level_m: null,
+          evacuation_level_m: null,
+        },
+        {
+          observed_at_art: "2026-11-11T12:00:00-03:00",
+          height_m: 3.2,
+          alert_level_m: null,
+          evacuation_level_m: null,
+        },
+      ]),
+    );
+
+  render(
+    <RiverPrefecturaHistory city={requireCatalogCity("corrientes")} fetch={covered} now={now} />,
+  );
+
+  await screen.findByTestId("prefectura-history-chart");
+  expect(screen.queryByTestId("prefectura-history-partial")).toBeNull();
 });
 
 test("degrades to 'Sin historial de Prefectura por ahora.' on fetch, HTTP, or shape error", async () => {

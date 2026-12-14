@@ -10,11 +10,13 @@ import {
   FORECAST_TITLE,
   HISTORY_TITLE,
   PAST_DAY_DATE_LABEL,
+  PREFECTURA_HISTORY_TITLE,
   RAIN_TITLE,
   SATELLITE_TITLE,
   SOURCES_TITLE,
   UPSTREAM_TITLE_LEAD,
 } from "../lib/constants";
+import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City } from "../lib/types";
 import { comparisonHeading } from "../lib/year-comparison-copy";
 
@@ -193,26 +195,33 @@ function scrollBehavior(): ScrollBehavior {
 
 function buildNavItems(props: MobileNavProps): MobileNavItem[] {
   return [
-    ...readingNavItems(props),
+    { id: "lectura-actual", label: LECTURA_ACTUAL_LABEL },
     { id: "river-history-title", label: HISTORY_TITLE },
+    ...upstreamNavItem(props),
+    { id: "past-day-label", label: PAST_DAY_DATE_LABEL },
+    ...prefecturaNavItem(props),
     { id: "river-forecast-title", label: FORECAST_TITLE },
     ...comparisonNavItems(props),
     { id: "rain-forecast-title", label: RAIN_TITLE },
     ...(props.hasSatellite ? [{ id: "satellite-card-title", label: SATELLITE_TITLE }] : []),
+    ...(props.hasEnso ? [{ id: "enso-card-title", label: EL_NINO_NAV_LABEL }] : []),
     { id: "sources-title", label: SOURCES_TITLE },
   ];
 }
 
-function readingNavItems(props: MobileNavProps): MobileNavItem[] {
+function upstreamNavItem(props: MobileNavProps): MobileNavItem[] {
   const upstream = upstreamGaugeOf(props.city);
-  return [
-    { id: "lectura-actual", label: LECTURA_ACTUAL_LABEL },
-    { id: "past-day-label", label: PAST_DAY_DATE_LABEL },
-    ...(props.hasEnso ? [{ id: "enso-card-title", label: EL_NINO_NAV_LABEL }] : []),
-    ...(upstream !== null
-      ? [{ id: "river-upstream-title", label: `${UPSTREAM_TITLE_LEAD} ${upstream.name}` }]
-      : []),
-  ];
+  if (upstream === null) {
+    return [];
+  }
+  return [{ id: "river-upstream-title", label: `${UPSTREAM_TITLE_LEAD} ${upstream.name}` }];
+}
+
+function prefecturaNavItem(props: MobileNavProps): MobileNavItem[] {
+  if (!isPrefecturaAllowlistedCity(props.city.slug)) {
+    return [];
+  }
+  return [{ id: "prefectura-history-title", label: PREFECTURA_HISTORY_TITLE }];
 }
 
 function comparisonNavItems(props: MobileNavProps): MobileNavItem[] {

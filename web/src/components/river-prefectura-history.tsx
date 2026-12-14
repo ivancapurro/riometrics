@@ -5,9 +5,11 @@ import { artCalendarDate } from "../lib/art-time";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { formatDayMonth } from "../lib/calendar-date";
 import {
+  MS_PER_DAY,
   PREFECTURA_HISTORY_DAYS,
   PREFECTURA_HISTORY_DEFAULT_DAYS,
   PREFECTURA_HISTORY_MIN_POINTS,
+  PREFECTURA_HISTORY_PARTIAL_LEAD,
   PREFECTURA_HISTORY_TITLE,
   PREFECTURA_HISTORY_TOO_FEW_TEXT,
   PREFECTURA_HISTORY_UNAVAILABLE_TEXT,
@@ -19,6 +21,7 @@ import {
   runPrefecturaHistoryLoad,
 } from "../lib/load-prefectura-history";
 import { isPrefecturaAllowlistedCity, isPrefecturaStale } from "../lib/prefectura";
+import type { PrefecturaHistoryPoint } from "../lib/prefectura-history";
 import type { City, FetchLike } from "../lib/types";
 import { PrefecturaHistoryChart } from "./prefectura-history-chart";
 
@@ -137,6 +140,7 @@ function ReadyPrefecturaHistory({
 }): ReactElement {
   const latest = view.series.points[view.series.points.length - 1];
   const stale = latest ? isPrefecturaStale(latest.observedAt, now()) : false;
+  const partial = partialRangeNotice(view.series.points, days, now());
   return (
     <>
       {stale && latest && (
@@ -144,7 +148,29 @@ function ReadyPrefecturaHistory({
           {`${PREFECTURA_STALE_LEAD} (${formatDayMonth(artCalendarDate(latest.observedAt))})`}
         </p>
       )}
+      {partial === null ? null : (
+        <p className="prefectura-history-partial" data-testid="prefectura-history-partial">
+          {partial}
+        </p>
+      )}
       <PrefecturaHistoryChart series={view.series} days={days} now={now} />
     </>
   );
+}
+
+function partialRangeNotice(
+  points: readonly PrefecturaHistoryPoint[],
+  days: PrefecturaHistoryDays,
+  now: Date,
+): string | null {
+  const earliest = points[0];
+  if (earliest === undefined) {
+    return null;
+  }
+  const windowStart = artCalendarDate(new Date(now.getTime() - days * MS_PER_DAY));
+  const firstDay = artCalendarDate(earliest.observedAt);
+  if (firstDay <= windowStart) {
+    return null;
+  }
+  return `${PREFECTURA_HISTORY_PARTIAL_LEAD} ${formatDayMonth(firstDay)}`;
 }

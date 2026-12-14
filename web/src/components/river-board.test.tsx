@@ -15,7 +15,6 @@ import {
   PREFECTURA_SOURCE,
   RETRY_LABEL,
 } from "../lib/constants";
-import type { EnsoCardView } from "../lib/enso-copy";
 import { calibradosUrl } from "../lib/ina-urls";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { buildPrefecturaPageView, buildRiverPageView } from "../lib/river-page-view";
@@ -34,12 +33,6 @@ const HISTORY_START = "2025-10-22";
 const MAIN_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
 ]);
-const ENSO_CARD: EnsoCardView = {
-  title: "El Niño: está activo",
-  paragraphs: ["El océano Pacífico está más caliente que lo normal."],
-  sourceLine: "Dato de NOAA (EE. UU.), actualizado el 8/10.",
-};
-
 beforeEach(() => {
   window.localStorage.clear();
 });
@@ -102,11 +95,10 @@ test("when the forecast fails the height and the history stay as they are", asyn
   expect(before).toContain("7,77");
 });
 
-test("the El Niño card sits right under the height, before Río arriba and the chart", async () => {
+test("the trend and upstream block sits under the height and before a past day", async () => {
   render(
     <RiverBoard
-      city={cityFactory()}
-      enso={ENSO_CARD}
+      city={requireCity("paso-de-la-patria")}
       fetch={splitFetch(okHistoryFetch())}
       now={now}
       warn={warn}
@@ -115,13 +107,20 @@ test("the El Niño card sits right under the height, before Río arriba and the 
   );
 
   const height = await screen.findByTestId("river-height");
-  const card = screen.getByTestId("enso-card");
-  const upstream = screen.getByTestId("river-upstream");
+  const flow = document.querySelector(".river-flow");
   const history = screen.getByTestId("river-history");
+  const upstream = screen.getByTestId("river-upstream");
+  const past = screen.getByTestId("past-day");
+  const forecast = screen.getByTestId("river-forecast");
 
-  expect(comesBefore(height, card)).toBe(true);
-  expect(comesBefore(card, upstream)).toBe(true);
-  expect(comesBefore(upstream, history)).toBe(true);
+  if (flow === null) {
+    throw new Error("missing trend block");
+  }
+  expect(flow.contains(history)).toBe(true);
+  expect(flow.contains(upstream)).toBe(true);
+  expect(comesBefore(height, flow)).toBe(true);
+  expect(comesBefore(flow, past)).toBe(true);
+  expect(comesBefore(past, forecast)).toBe(true);
 });
 
 test("when the main reading also fails the page says INA no responde and draws no axes", async () => {

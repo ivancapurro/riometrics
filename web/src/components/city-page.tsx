@@ -48,26 +48,21 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
           key={`river-${city.slug}`}
           city={city}
           snapshot={snapshot}
-          enso={enso}
           onDayChange={setSelectedDay}
         />
       ) : (
-        <AwaitingCity enso={enso} />
+        <AwaitingCity />
       )}
       <RainForecast />
       <SatelliteCard view={satelliteView} />
+      <EnsoCard card={enso} />
       <SourcesFooter lines={pageSourceLines(city, enso, satelliteManifest)} />
     </>
   );
 }
 
-function AwaitingCity({ enso }: { enso: EnsoCardView | null }) {
-  return (
-    <>
-      <RiverStatusPage view={loadingPageView()} onRetry={() => undefined} />
-      <EnsoCard card={enso} />
-    </>
-  );
+function AwaitingCity() {
+  return <RiverStatusPage view={loadingPageView()} onRetry={() => undefined} />;
 }
 
 function CityHeading({ city, notice }: { city: City; notice?: ReactNode }) {

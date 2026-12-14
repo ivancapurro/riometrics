@@ -6,7 +6,7 @@ import {
   PREFECTURA_AXIS_FONT_SIZE,
   type PrefecturaPlotTick,
 } from "./prefectura-history-geometry";
-import { AXIS_FONT_SIZE, LEVEL_LABEL_CHAR_EM } from "./series-chart-geometry";
+import { LEVEL_LABEL_CHAR_EM } from "./series-chart-geometry";
 
 const NOW = new Date("2026-11-11T15:00:00.000Z");
 const DOT_DIAMETER_PX = 6;
@@ -347,7 +347,10 @@ describe("buildPrefecturaPlot", () => {
       expect(new Set(labels).size).toBe(labels.length);
 
       if (spanHours >= 96) {
-        expect(plot.xTicks).toHaveLength(5);
+        expect(plot.xTicks.length).toBeGreaterThanOrEqual(2);
+        if (width >= 640) {
+          expect(plot.xTicks).toHaveLength(5);
+        }
         for (const label of labels) {
           expect(label).toMatch(/^\d{2}\/\d{2}$/);
         }
@@ -376,7 +379,7 @@ describe("buildPrefecturaPlot", () => {
 });
 
 function tickBounds(tick: PrefecturaPlotTick): { left: number; right: number } {
-  const width = tick.label.length * AXIS_FONT_SIZE * LEVEL_LABEL_CHAR_EM;
+  const width = tick.label.length * PREFECTURA_AXIS_FONT_SIZE * LEVEL_LABEL_CHAR_EM;
   if (tick.anchor === "start") {
     return { left: tick.x, right: tick.x + width };
   }

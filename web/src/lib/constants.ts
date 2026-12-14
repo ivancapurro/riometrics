@@ -99,6 +99,7 @@ export const PREFECTURA_HISTORY_TITLE = "Prefectura Naval, lecturas puntuales";
 export const PREFECTURA_HISTORY_UNAVAILABLE_TEXT = "Sin historial de Prefectura por ahora.";
 export const PREFECTURA_HISTORY_TOO_FEW_TEXT =
   "Todavía hay pocas lecturas de Prefectura para graficar.";
+export const PREFECTURA_HISTORY_PARTIAL_LEAD = "Hay datos solo desde el";
 export const OPEN_METEO_FORECAST_PATH = "/v1/forecast";
 export const OPEN_METEO_HOME_URL = "https://open-meteo.com/";
 export const OPEN_METEO_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
