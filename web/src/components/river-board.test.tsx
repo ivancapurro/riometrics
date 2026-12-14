@@ -20,6 +20,7 @@ import { calibradosUrl } from "../lib/ina-urls";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { buildPrefecturaPageView, buildRiverPageView } from "../lib/river-page-view";
 import type { FetchLike } from "../lib/types";
+import type { UpstreamGaugeReading } from "../lib/upstream-stations";
 import { cityFactory, pageInput, rawObservation, rawSeries, requireCity } from "../test/builders";
 import { deferredResponse, hang } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
@@ -377,3 +378,62 @@ test("with Prefectura-primary snapshot, keeps Prefectura height and label when b
   expect(screen.getByTestId("river-source").textContent).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
   expect(screen.queryByTestId("prefectura-line")).toBeNull();
 });
+
+test.each([
+  ["formosa", "pilcomayo", "Pilcomayo"],
+  ["santo-tome", "el-soberbio", "El Soberbio"],
+])("%s keeps Aguas arriba on the height chart", (slug, gaugeSlug, name) => {
+  const city = requireCity(slug);
+  const pending = deferredResponse();
+  render(
+    <RiverBoard
+      city={city}
+      snapshot={snapshotWithGauge(city, gaugeSlug)}
+      fetch={async () => pending.promise}
+      now={now}
+      warn={warn}
+    />,
+  );
+
+  const strip = screen.getByTestId("upstream-strip");
+  expect(strip.closest("[data-testid='river-history']")).toBeTruthy();
+  expect(screen.queryByTestId("river-upstream")).toBeNull();
+  expect(strip.textContent).toContain(name);
+});
+
+test("a city with Río arriba does not repeat Aguas arriba on the height chart", () => {
+  const city = requireCity("paso-de-la-patria");
+  const pending = deferredResponse();
+  render(
+    <RiverBoard
+      city={city}
+      snapshot={snapshotWithGauge(city, "itati")}
+      fetch={async () => pending.promise}
+      now={now}
+      warn={warn}
+    />,
+  );
+
+  const strips = screen.getAllByTestId("upstream-strip");
+  expect(strips).toHaveLength(1);
+  expect(strips[0]?.closest("[data-testid='river-upstream']")).toBeTruthy();
+  expect(strips[0]?.closest("[data-testid='river-history']")).toBeNull();
+});
+
+function snapshotWithGauge(city: CitySnapshot["city"], gaugeSlug: string): CitySnapshot {
+  const gauge: UpstreamGaugeReading = {
+    estado: "CRECE",
+    variationM: 0.1,
+    observedAt: null,
+  };
+  return {
+    city,
+    view: buildRiverPageView(pageInput({ verification: null })),
+    prefecturaLine: null,
+    prefectura: {
+      kind: "unavailable",
+      line: "Prefectura: sin dato",
+      gauges: { [gaugeSlug]: gauge },
+    },
+  };
+}
