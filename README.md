@@ -47,3 +47,11 @@ npm run test:export
 `npm test` no necesita build. `npm run test:export` lee `web/.next` y falla si no existe: antes corre `npm run build`. El job `web` de CI corre `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm run test:export`, en ese orden.
 
 En las ciudades con estación de Prefectura Naval Argentina, la página consulta además `/api/prefectura/stations` en `riometrics-server`: si la lectura de Prefectura es al menos 3 h más nueva que la del INA (o el INA no tiene dato), pasa a ser la lectura principal con su fuente, estado y tendencia («Crece/Baja … en N h»); si no, el INA sigue como principal y Prefectura aparece en una línea aparte debajo. El gráfico diario sigue siendo solo del INA. Debajo, la sección «Cómo viene el río arriba» consulta `GET /api/ina/stations` en `riometrics-server` y muestra el mapa de las 10 estaciones río arriba (MapLibre GL + OpenFreeMap Positron en diferido) junto a una lista accesible en texto.
+
+## Revisión de PRs
+
+- Tech Lead revisa cada PR.
+- Tester lo prueba una vez, cuando el PR está listo para revisión.
+- Tienen que pasar los checks de CI del repo: lint, typecheck, tests, build y `npm audit` (en `web` y `server`), `gitleaks`, y CodeQL (`.github/workflows/codeql.yml`).
+- CodeRabbit revisa solo cuando alguien comenta `@coderabbitai review` en el PR.
+- Bugbot ya no se usa.
