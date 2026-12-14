@@ -95,7 +95,7 @@ test("when the forecast fails the height and the history stay as they are", asyn
   expect(before).toContain("7,77");
 });
 
-test("the trend and upstream block sits under the height and before a past day", async () => {
+test("the day picker sits under the height and before the trend, with no Río arriba card", async () => {
   render(
     <RiverBoard
       city={requireCity("paso-de-la-patria")}
@@ -109,17 +109,20 @@ test("the trend and upstream block sits under the height and before a past day",
   const height = await screen.findByTestId("river-height");
   const flow = document.querySelector(".river-flow");
   const history = screen.getByTestId("river-history");
-  const upstream = screen.getByTestId("river-upstream");
   const past = screen.getByTestId("past-day");
   const forecast = screen.getByTestId("river-forecast");
 
   if (flow === null) {
     throw new Error("missing trend block");
   }
+  expect(screen.queryByTestId("river-upstream")).toBeNull();
+  expect(document.body.textContent).not.toContain("Río arriba");
+  expect(document.body.textContent).not.toContain("Lo que pasa río arriba");
+  expect(comesBefore(height, past)).toBe(true);
+  expect(comesBefore(past, history)).toBe(true);
   expect(flow.contains(history)).toBe(true);
-  expect(flow.contains(upstream)).toBe(true);
-  expect(comesBefore(height, flow)).toBe(true);
-  expect(comesBefore(flow, past)).toBe(true);
+  expect(flow.contains(past)).toBe(false);
+  expect(height.closest(".river")?.contains(past)).toBe(false);
   expect(comesBefore(past, forecast)).toBe(true);
 });
 
@@ -408,11 +411,10 @@ test.each([
   const height = screen.getByTestId("river-height");
   expect(comesBefore(strip, height)).toBe(true);
   expect(strip.closest("[data-testid='river-history']")).toBeNull();
-  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(strip.textContent).toContain(name);
 });
 
-test("a city with Río arriba shows Aguas arriba once, above the height", () => {
+test("Paso de la Patria shows Aguas arriba once, above the height", () => {
   const city = requireCity("paso-de-la-patria");
   const pending = deferredResponse();
   render(
@@ -428,8 +430,8 @@ test("a city with Río arriba shows Aguas arriba once, above the height", () => 
   const strip = onlyStrip();
   const height = screen.getByTestId("river-height");
   expect(comesBefore(strip, height)).toBe(true);
-  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(strip.closest("[data-testid='river-history']")).toBeNull();
+  expect(screen.queryByTestId("river-upstream")).toBeNull();
 });
 
 function snapshotWithGauge(city: CitySnapshot["city"], gaugeSlug: string): CitySnapshot {
