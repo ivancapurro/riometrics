@@ -34,9 +34,7 @@ import {
   trendToggleLabel,
 } from "../lib/trend-visibility";
 import type { City, CityLevels, FetchLike, ForecastRun, SeriesReading } from "../lib/types";
-import type { UpstreamStationView } from "../lib/upstream-stations";
 import { SeriesChart } from "./series-chart";
-import { UpstreamStrip } from "./upstream-strip";
 
 type HistoryView = HistoryLoadResult | { kind: "loading" };
 
@@ -56,7 +54,6 @@ export type RiverHistoryProps = {
   now?: () => Date;
   timeoutMs?: number;
   forecast?: ForecastRun | null;
-  upstream?: readonly UpstreamStationView[];
 };
 
 export function RiverHistory(props: RiverHistoryProps) {
@@ -79,7 +76,6 @@ export function RiverHistory(props: RiverHistoryProps) {
       <h2 id="river-history-title" className="river-history-title">
         {HISTORY_TITLE}
       </h2>
-      <UpstreamStrip stations={props.upstream ?? []} />
       <HistoryBody
         city={props.city}
         day={props.day ?? null}

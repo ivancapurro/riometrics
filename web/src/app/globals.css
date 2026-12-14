@@ -109,6 +109,7 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
+#upstream-strip-title,
 #lectura-actual,
 #past-day-label,
 #enso-card-title,
@@ -1943,12 +1944,21 @@ a:focus-visible,
     padding-top: 0;
   }
 
+  .river-page > .upstream-strip {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
   .river-columns {
     grid-column: 1 / -1;
     grid-row: 4;
     display: grid;
     grid-template-columns: subgrid;
     align-items: stretch;
+  }
+
+  .river-page:has(> .upstream-strip) .river-columns {
+    grid-row: 5;
   }
 
   .river {
@@ -2310,11 +2320,4 @@ a:focus-visible,
 .upstream-chart .history-periods {
   margin: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.river-upstream .upstream-strip {
-  margin: 0;
-  padding: var(--space-sm) 0 0;
-  border-bottom: 0;
-  border-top: 1px solid var(--color-grid);
 }

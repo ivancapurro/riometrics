@@ -14,6 +14,7 @@ import {
   RAIN_TITLE,
   SATELLITE_TITLE,
   SOURCES_TITLE,
+  UPSTREAM_STRIP_TITLE,
   UPSTREAM_TITLE_LEAD,
 } from "../lib/constants";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
@@ -43,6 +44,7 @@ export type MobileNavProps = {
   day: string | null;
   hasEnso: boolean;
   hasSatellite: boolean;
+  hasUpstreamStrip: boolean;
   now?: () => Date;
 };
 
@@ -195,6 +197,7 @@ function scrollBehavior(): ScrollBehavior {
 
 function buildNavItems(props: MobileNavProps): MobileNavItem[] {
   return [
+    ...stripNavItem(props),
     { id: "lectura-actual", label: LECTURA_ACTUAL_LABEL },
     { id: "river-history-title", label: HISTORY_TITLE },
     ...upstreamNavItem(props),
@@ -207,6 +210,13 @@ function buildNavItems(props: MobileNavProps): MobileNavItem[] {
     ...(props.hasEnso ? [{ id: "enso-card-title", label: EL_NINO_NAV_LABEL }] : []),
     { id: "sources-title", label: SOURCES_TITLE },
   ];
+}
+
+function stripNavItem(props: MobileNavProps): MobileNavItem[] {
+  if (!props.hasUpstreamStrip) {
+    return [];
+  }
+  return [{ id: "upstream-strip-title", label: UPSTREAM_STRIP_TITLE }];
 }
 
 function upstreamNavItem(props: MobileNavProps): MobileNavItem[] {

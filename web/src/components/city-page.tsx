@@ -31,6 +31,7 @@ export type CityPageProps = {
 export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityPageProps) {
   const { city, resolved, choose } = useCitySelection(fixedCity);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [hasUpstreamStrip, setHasUpstreamStrip] = useState(false);
   const satelliteView = satelliteViewFor(city, satelliteManifest);
   return (
     <>
@@ -40,6 +41,7 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
         day={selectedDay}
         hasEnso={enso !== null}
         hasSatellite={satelliteView !== null}
+        hasUpstreamStrip={hasUpstreamStrip}
       />
       <CitySelect selected={city} onChoose={choose} />
       <CityHeading city={city} notice={fixedCity !== undefined ? <CityNotice /> : undefined} />
@@ -49,6 +51,7 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
           city={city}
           snapshot={snapshot}
           onDayChange={setSelectedDay}
+          onUpstreamStrip={setHasUpstreamStrip}
         />
       ) : (
         <AwaitingCity />

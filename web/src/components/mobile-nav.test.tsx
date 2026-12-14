@@ -32,7 +32,14 @@ test("with today's ART date selected the comparison link still reads Hoy contra 
 
 function renderMobileNav(day: string | null): void {
   render(
-    <MobileNav city={cityFactory()} day={day} hasEnso={false} hasSatellite={false} now={NOW} />,
+    <MobileNav
+      city={cityFactory()}
+      day={day}
+      hasEnso={false}
+      hasSatellite={false}
+      hasUpstreamStrip={false}
+      now={NOW}
+    />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Ir a una sección" }));
 }

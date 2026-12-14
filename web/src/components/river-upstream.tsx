@@ -21,9 +21,8 @@ import type {
   UpstreamReadingView,
   UpstreamTrendArrow,
 } from "../lib/types";
-import type { UpstreamStationView } from "../lib/upstream-stations";
 import { UpstreamStationChart } from "./upstream-station-chart";
-import { UpstreamArrowMark, UpstreamStrip } from "./upstream-strip";
+import { UpstreamArrowMark } from "./upstream-strip";
 
 const TREND_LABEL: Record<UpstreamTrendArrow, string> = {
   up: UPSTREAM_ARROW_UP_LABEL,
@@ -42,7 +41,6 @@ type UpstreamBindings = {
 
 export type RiverUpstreamProps = {
   city: City;
-  stations?: readonly UpstreamStationView[];
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -73,7 +71,6 @@ export function RiverUpstream(props: RiverUpstreamProps) {
         now={props.now}
         timeoutMs={props.timeoutMs}
       />
-      <UpstreamStrip stations={props.stations ?? []} />
       <p className="river-upstream-note">{UPSTREAM_NOTE_TEXT}</p>
       <p className="river-upstream-source">{`${UPSTREAM_SOURCE_LEAD} ${gauge.name}.`}</p>
     </section>
