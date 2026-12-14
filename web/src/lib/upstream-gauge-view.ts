@@ -9,7 +9,12 @@ import { formatHeightMeters } from "./height-centimeters";
 import { isStaleReading, readingAgeMs } from "./reading-age";
 import { riverStatus } from "./river-status";
 import { formatTrend } from "./trend";
-import type { SeriesReading, UpstreamGauge, UpstreamReadingView } from "./types";
+import type {
+  SeriesReading,
+  UpstreamGauge,
+  UpstreamReadingView,
+  UpstreamTrendArrow,
+} from "./types";
 
 export type UpstreamReadingInput = {
   gauge: UpstreamGauge;
@@ -23,7 +28,25 @@ export function buildUpstreamReadingView(input: UpstreamReadingInput): UpstreamR
   return {
     readingLine: readingLine(input),
     staleWarning: isStaleReading(ageMs) ? staleWarningLine(input.latest.calendarDate) : null,
+    trendArrow: trendArrow(input.latest, input.trendBase),
   };
+}
+
+function trendArrow(
+  latest: SeriesReading,
+  trendBase: SeriesReading | null,
+): UpstreamTrendArrow | null {
+  if (trendBase === null) {
+    return null;
+  }
+  const delta = latest.centimeters - trendBase.centimeters;
+  if (delta > 0) {
+    return "up";
+  }
+  if (delta < 0) {
+    return "down";
+  }
+  return "steady";
 }
 
 function readingLine(input: UpstreamReadingInput): string {

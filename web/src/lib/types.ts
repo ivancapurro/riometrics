@@ -124,9 +124,12 @@ export type UnavailablePageView = {
   retryLabel: string;
 };
 
+export type UpstreamTrendArrow = "up" | "down" | "steady";
+
 export type UpstreamReadingView = {
   readingLine: string;
   staleWarning: string | null;
+  trendArrow: UpstreamTrendArrow | null;
 };
 
 export type RiverContentView = ReadingPageView | EmptyPageView | UnavailablePageView;

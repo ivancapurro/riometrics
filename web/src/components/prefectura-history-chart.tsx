@@ -3,7 +3,11 @@
 import type { ReactElement } from "react";
 import type { PrefecturaHistoryDays } from "../lib/constants";
 import type { PrefecturaHistorySeries } from "../lib/prefectura-history";
-import { buildPrefecturaPlot, PLOT_PAD_LEFT } from "../lib/prefectura-history-geometry";
+import {
+  buildPrefecturaPlot,
+  PLOT_PAD_LEFT,
+  PREFECTURA_AXIS_FONT_SIZE,
+} from "../lib/prefectura-history-geometry";
 import { AXIS_FONT_SIZE, LEVEL_LABEL_FONT_SIZE } from "../lib/series-chart-geometry";
 import { useElementWidth } from "./use-element-width";
 
@@ -12,16 +16,22 @@ const Y_LABEL_X = 2;
 const Y_LABEL_DY = 4;
 const X_TICK_BOTTOM_PAD = 6;
 
+const DEFAULT_CHART_TEST_ID = "prefectura-history-chart";
+
 export type PrefecturaHistoryChartProps = {
   series: PrefecturaHistorySeries;
   days: PrefecturaHistoryDays;
   now: () => Date;
+  ariaLabel?: string;
+  testId?: string;
 };
 
 export function PrefecturaHistoryChart({
   series,
   days,
   now,
+  ariaLabel,
+  testId,
 }: PrefecturaHistoryChartProps): ReactElement | null {
   const { ref, width } = useElementWidth();
   const plot = buildPrefecturaPlot({
@@ -33,15 +43,19 @@ export function PrefecturaHistoryChart({
   });
 
   return (
-    <div className="prefectura-history-chart" ref={ref} data-testid="prefectura-history-chart">
+    <div
+      className="prefectura-history-chart"
+      ref={ref}
+      data-testid={testId ?? DEFAULT_CHART_TEST_ID}
+    >
       <svg
         viewBox={`0 0 ${plot.width} ${plot.height}`}
         width="100%"
         role="img"
-        aria-label={`Lecturas de Prefectura Naval (${days} días)`}
+        aria-label={ariaLabel ?? `Lecturas de Prefectura Naval (${days} días)`}
       >
         {plot.yMarks.map((mark) => (
-          <g key={mark.label}>
+          <g key={`${mark.label}-${mark.y}`}>
             <line
               className="prefectura-history-grid"
               x1={PLOT_PAD_LEFT}
@@ -53,7 +67,7 @@ export function PrefecturaHistoryChart({
               className="prefectura-history-axis-label"
               x={Y_LABEL_X}
               y={mark.y + Y_LABEL_DY}
-              fontSize={AXIS_FONT_SIZE}
+              fontSize={PREFECTURA_AXIS_FONT_SIZE}
             >
               {mark.label}
             </text>

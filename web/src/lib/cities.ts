@@ -25,6 +25,15 @@ export function upstreamGaugeOf(city: City): UpstreamGauge | null {
   return ref;
 }
 
+/** Upstream catalog city. A gauge outside the catalog has no Prefectura history station. */
+export function upstreamHistoryCity(city: City): City | null {
+  const ref = city.upstream;
+  if (ref === null || !("slug" in ref)) {
+    return null;
+  }
+  return findCity(ref.slug);
+}
+
 function gaugeOfCatalogCity(slug: string): UpstreamGauge {
   const city = findCity(slug);
   if (city === null) {

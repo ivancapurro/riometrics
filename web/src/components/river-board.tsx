@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { upstreamGaugeOf } from "../lib/cities";
 import type { EnsoCardView } from "../lib/enso-copy";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
@@ -41,6 +42,8 @@ export function RiverBoard(props: RiverBoardProps) {
     timeoutMs: props.timeoutMs,
     initial: props.snapshot?.prefectura,
   });
+  const stations = upstreamOf(prefectura, props.city.slug);
+  const historyStations = upstreamGaugeOf(props.city) === null ? stations : [];
   return (
     <>
       <div className="river-stack">
@@ -67,6 +70,7 @@ export function RiverBoard(props: RiverBoardProps) {
         <EnsoCard card={props.enso ?? null} />
         <RiverUpstream
           city={props.city}
+          stations={stations}
           fetch={props.fetch}
           now={props.now}
           timeoutMs={props.timeoutMs}
@@ -80,7 +84,7 @@ export function RiverBoard(props: RiverBoardProps) {
           now={props.now}
           timeoutMs={props.timeoutMs}
           forecast={forecast}
-          upstream={upstreamOf(prefectura, props.city.slug)}
+          upstream={historyStations}
         />
         <RiverPrefecturaHistory
           city={props.city}

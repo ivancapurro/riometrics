@@ -21,9 +21,11 @@ const MAX_WIDTH = 640;
 const HEIGHT_RATIO = 0.62;
 const MIN_HEIGHT = 180;
 const MAX_HEIGHT = 260;
-const PAD_TOP = 14;
+const PAD_TOP = 20;
 const PAD_BOTTOM = 24;
-export const PLOT_PAD_LEFT = 34;
+export const PLOT_PAD_LEFT = 46;
+/** CSS pixels. Large enough that a 9 keeps its tail when a wide chart is scaled down. */
+export const PREFECTURA_AXIS_FONT_SIZE = 16;
 const PLOT_PAD_RIGHT = 10;
 const LEVEL_LABEL_AIR = 6;
 const LEVEL_LABEL_TEXT_SHIFT = 4;
@@ -205,8 +207,12 @@ function buildYMarks(
   const midCm = (minCm + maxCm) / 2;
   return [minCm, midCm, maxCm].map((cm) => ({
     y: toY(cm),
-    label: `${(cm / CENTIMETERS_PER_METER).toFixed(1).replace(".", ",")} m`,
+    label: formatAxisMeters(cm),
   }));
+}
+
+function formatAxisMeters(cm: number): string {
+  return `${(cm / CENTIMETERS_PER_METER).toFixed(1).replace(".", ",")} m`;
 }
 
 function buildPlotPoints(
