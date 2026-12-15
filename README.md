@@ -54,4 +54,4 @@ En las ciudades con estación de Prefectura Naval Argentina, la página consulta
 - Tester lo prueba una vez, cuando el PR está listo para revisión.
 - Tienen que pasar los checks de CI del repo: lint, typecheck, tests, build y `npm audit` (en `web` y `server`), `gitleaks`, y CodeQL (`.github/workflows/codeql.yml`).
 - CodeRabbit revisa solo cuando alguien comenta `@coderabbitai review` en el PR.
-- Bugbot ya no se usa.
+- Los PRs se revisan con gitleaks en CI, alertas de Dependabot y el chequeo agy en WSL; sin Cursor Security Reviewer ni Bugbot.
