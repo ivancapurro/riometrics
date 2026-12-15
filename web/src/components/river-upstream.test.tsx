@@ -157,22 +157,31 @@ test("the Río arriba card renders no Prefectura chart", async () => {
   expect(seen.some((url) => url.includes(PREFECTURA_HISTORY_API_PATH))).toBe(false);
 });
 
-test("Aguas arriba is not inside Río arriba, and the strip still lists stations toward the city", async () => {
+test("Aguas arriba is not inside Río arriba, and each chip shows height, trend, and time toward the city", async () => {
   const stations = upstreamStationsFor("paso-de-la-patria", {
     andresito: {
+      heightM: 3.3,
       estado: "CRECE",
       variationM: 0.2,
       observedAt: new Date("2026-11-11T15:00:00.000Z"),
     },
     iguazu: {
+      heightM: 25.1,
       estado: "ESTACIONARIO",
       variationM: 0,
       observedAt: new Date("2026-11-11T21:00:00.000Z"),
     },
+    ituzaingo: {
+      heightM: 3.42,
+      estado: "ESTACIONARIO",
+      variationM: null,
+      observedAt: new Date("2026-11-11T15:00:00.000Z"),
+    },
     itati: {
+      heightM: null,
       estado: "BAJA",
-      variationM: -0.01,
-      observedAt: new Date("2026-11-11T21:00:00.000Z"),
+      variationM: null,
+      observedAt: null,
     },
   });
   render(<RiverUpstream city={requireCity(PASO_SLUG)} fetch={okFetch(itatiTwoDays())} now={now} />);
@@ -185,6 +194,26 @@ test("Aguas arriba is not inside Río arriba, and the strip still lists stations
   expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(text.indexOf("Andresito")).toBeLessThan(text.indexOf("Iguazú"));
   expect(text.indexOf("Iguazú")).toBeLessThan(text.indexOf("Itatí"));
+  expect(screen.getByTestId("upstream-andresito").textContent).toContain(`3,30${NBSP}m`);
+  expect(screen.getByTestId("upstream-andresito").textContent).toContain(`sube +0,20${NBSP}m`);
+  expect(screen.getByTestId("upstream-iguazu").textContent).toContain(`25,10${NBSP}m`);
+  expect(
+    screen.getByTestId("upstream-ituzaingo").querySelector(".upstream-state")?.textContent,
+  ).toBe("quieto");
+  expect(screen.getByTestId("upstream-ituzaingo").querySelector(".upstream-sep")?.textContent).toBe(
+    "·",
+  );
+  expect(screen.getByTestId("upstream-ituzaingo").querySelector("time")?.textContent).toBe(
+    "11/11 12:00",
+  );
+  expect(screen.getByTestId("upstream-itati").querySelector(".upstream-height")).toBeNull();
+  expect(screen.getByTestId("upstream-itati").querySelector(".upstream-state")?.textContent).toBe(
+    "baja",
+  );
+  expect(screen.getByTestId("upstream-itati").querySelector(".upstream-sep")).toBeNull();
+  expect(
+    screen.getByTestId("upstream-andresito").querySelector("time")?.getAttribute("datetime"),
+  ).toBe("2026-11-11T15:00:00.000Z");
   expect(text).toContain("sube");
   expect(text).toContain("quieto");
   expect(text).toContain("baja");

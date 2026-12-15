@@ -364,6 +364,7 @@ describe("loadPrefectura", () => {
           },
           gauges: {
             iguazu: {
+              height_m: 25.1,
               estado: "CRECE",
               variation_m: 0.2,
               observed_at_art: "2026-11-11T12:00:00-03:00",
@@ -387,6 +388,7 @@ describe("loadPrefectura", () => {
       line: PREFECTURA_UNAVAILABLE_TEXT,
       gauges: {
         iguazu: {
+          heightM: 25.1,
           estado: "CRECE",
           variationM: 0.2,
           observedAt: new Date("2026-11-11T15:00:00.000Z"),

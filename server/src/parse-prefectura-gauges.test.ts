@@ -17,7 +17,7 @@ type EstadoRow = {
 };
 
 describe("Prefectura upstream gauges", () => {
-  test("reads Estado, variation, and time for Paso de la Patria's upstream ports from the fixture", () => {
+  test("reads height, Estado, variation, and time for upstream ports from the fixture", () => {
     // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
 
@@ -27,35 +27,42 @@ describe("Prefectura upstream gauges", () => {
     // Assert
     expect(stations["paso-de-la-patria"]?.height_m).toBe(6.98);
     expect(gauges.andresito).toEqual({
+      height_m: 3.3,
       estado: "CRECE",
       variation_m: 0.2,
       observed_at_art: "2026-11-11T12:00:00-03:00",
     });
     expect(gauges.iguazu).toEqual({
+      height_m: 25.1,
       estado: "ESTACIONARIO",
       variation_m: 0,
       observed_at_art: "2026-11-11T18:00:00-03:00",
     });
     expect(gauges.posadas).toEqual({
+      height_m: 10.14,
       estado: "ESTACIONARIO",
       variation_m: 0,
       observed_at_art: "2026-11-11T12:00:00-03:00",
     });
     expect(gauges.ituzaingo).toEqual({
+      height_m: 3.42,
       estado: "BAJA",
       variation_m: -0.04,
       observed_at_art: "2026-11-11T12:00:00-03:00",
     });
     expect(gauges["ita-ibate"]).toEqual({
+      height_m: 5.68,
       estado: "ESTACIONARIO",
       variation_m: 0,
       observed_at_art: "2026-11-11T12:00:00-03:00",
     });
     expect(gauges.itati).toEqual({
+      height_m: 7.21,
       estado: "BAJA",
       variation_m: -0.01,
       observed_at_art: "2026-11-11T18:00:00-03:00",
     });
+    expect(gauges["salto-grande"]?.height_m).toBe(34.45);
     expect(gauges.bouvier).toBeUndefined();
     expect(gauges.iguazu).toBeDefined();
   });
@@ -80,13 +87,14 @@ describe("Prefectura upstream gauges", () => {
 
     // Assert
     expect(gauges.iguazu).toEqual({
+      height_m: 25.1,
       estado: "CRECE",
       variation_m: 0.6,
       observed_at_art: "2026-12-11T12:00:00-03:00",
     });
   });
 
-  test("omits a gauge with S/E, a duplicated row, or a variation that is not a number", () => {
+  test("omits a gauge with S/E or a duplicated row and nulls unparseable variation, date, or height", () => {
     // Arrange
     const andresito = estadoRow({
       port: "ANDRESITO",
@@ -118,6 +126,24 @@ describe("Prefectura upstream gauges", () => {
           estado: "ALERTA BAJA",
           variation: "-",
           dateTime: "no es una fecha",
+        }) +
+        estadoRow({
+          port: "POSADAS",
+          river: "PARANA",
+          stationId: "80",
+          height: "S/E",
+          estado: "CRECE",
+          variation: "0.05",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        estadoRow({
+          port: "ITUZAINGO",
+          river: "PARANA",
+          stationId: "90",
+          height: "99.00",
+          estado: "BAJA",
+          variation: "-0.02",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
         }),
     );
 
@@ -128,10 +154,18 @@ describe("Prefectura upstream gauges", () => {
     expect(gauges.andresito).toBeUndefined();
     expect(gauges.bouvier).toBeUndefined();
     expect(gauges.itati).toEqual({
+      height_m: 6.26,
       estado: "BAJA",
       variation_m: null,
       observed_at_art: null,
     });
+    expect(gauges.posadas).toEqual({
+      height_m: null,
+      estado: "CRECE",
+      variation_m: 0.05,
+      observed_at_art: "2026-12-11T12:00:00-03:00",
+    });
+    expect(gauges.ituzaingo?.height_m).toBeNull();
   });
 });
 

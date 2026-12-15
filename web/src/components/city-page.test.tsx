@@ -363,6 +363,7 @@ test("Aguas arriba leads Secciones only when the strip is rendered", async () =>
 function formosaSnapshot(gaugeSlug: string | null): CitySnapshot {
   const city = requireCity("formosa");
   const gauge: UpstreamGaugeReading = {
+    heightM: 2.77,
     estado: "CRECE",
     variationM: 0.1,
     observedAt: null,

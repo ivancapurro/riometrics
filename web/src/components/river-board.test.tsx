@@ -434,6 +434,7 @@ test("a city with Río arriba shows Aguas arriba once, above the height", () => 
 
 function snapshotWithGauge(city: CitySnapshot["city"], gaugeSlug: string): CitySnapshot {
   const gauge: UpstreamGaugeReading = {
+    heightM: 4.5,
     estado: "CRECE",
     variationM: 0.1,
     observedAt: null,

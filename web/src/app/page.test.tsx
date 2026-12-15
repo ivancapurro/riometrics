@@ -212,10 +212,16 @@ test("phones place Aguas arriba chips in two columns and the desktop row stays a
   expect(list).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   expect(list).toContain("grid-auto-flow: row");
   expect(cssDeclarations(phones, ".upstream-chip")).toContain("min-width: 0");
-  expect(cssDeclarations(phones, ".upstream-chip")).toContain("flex-wrap: wrap");
-  expect(cssDeclarations(phones, ".upstream-chip .upstream-name")).toContain(
-    "overflow-wrap: break-word",
+  expect(cssDeclarations(css, ".upstream-chip-head")).toContain("flex-wrap: wrap");
+  expect(cssDeclarations(css, ".upstream-chip-trend")).toContain("flex-wrap: wrap");
+  expect(cssDeclarations(css, ".upstream-chip-trend")).toContain("margin-block-start: auto");
+  expect(cssDeclarations(css, ".upstream-name")).toContain("overflow-wrap: break-word");
+  expect(cssDeclarations(css, ".upstream-height")).toContain("overflow-wrap: normal");
+  expect(cssDeclarations(css, ".upstream-strip")).toContain(
+    "container: upstream-strip / inline-size",
   );
+  expect(css).toContain("@container upstream-strip (inline-size < 19.5rem)");
+  expect(css).toContain("@container upstream-chip (inline-size < 8.2rem)");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("display: flex");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("flex-wrap: wrap");
   expect(mediaBlock(css, "@media (min-width: 64rem)")).not.toContain(".upstream-strip-list");

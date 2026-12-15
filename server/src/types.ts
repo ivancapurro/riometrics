@@ -24,6 +24,7 @@ export type PrefecturaStationReading = {
 export type PrefecturaEstado = "CRECE" | "BAJA" | "ESTACIONARIO";
 
 export type PrefecturaGaugeReading = {
+  height_m: number | null;
   estado: PrefecturaEstado;
   variation_m: number | null;
   observed_at_art: string | null;
