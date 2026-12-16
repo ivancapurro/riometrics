@@ -106,6 +106,11 @@ type RowTrend = {
 
 const REGEX_METACHARACTERS = /[.*+?^${}()|[\]\\]/g;
 const DECIMAL_TWO_PLACES = /^-?\d+(?:\.\d{1,2})?$/;
+const HEIGHT_CELL_LABEL = "Ultimo Registro:";
+const HEIGHT_CELL_PATTERN = new RegExp(
+  `<td[^>]*data-label="${HEIGHT_CELL_LABEL.replace(REGEX_METACHARACTERS, "\\$&")}"[^>]*>([\\s\\S]*?)<\\/td>`,
+  "i",
+);
 
 export function parseEstadoText(raw: string): PrefecturaEstado | null {
   const upper = raw.toUpperCase();
@@ -209,7 +214,7 @@ export function parseHeightText(raw: string): number {
 }
 
 function extractRowHeightText(rowHtml: string): string {
-  const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
+  const match = rowHtml.match(HEIGHT_CELL_PATTERN);
   if (!match?.[1]) {
     throw new PrefecturaParseError("Missing Ultimo Registro field");
   }
@@ -359,7 +364,7 @@ function parseGaugeReading(
 }
 
 function parseGaugeHeightMeters(rowHtml: string): number | null {
-  const raw = labeledCell(rowHtml, "Ultimo Registro:");
+  const raw = labeledCell(rowHtml, HEIGHT_CELL_LABEL);
   if (raw === null || !DECIMAL_TWO_PLACES.test(raw)) {
     return null;
   }

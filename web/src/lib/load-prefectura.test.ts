@@ -507,6 +507,7 @@ describe("runPrefecturaLoad", () => {
       reading: { centimeters: 698 },
       gauges: {
         iguazu: {
+          heightM: null,
           estado: "ESTACIONARIO",
           variationM: 0,
           observedAt: new Date("2026-11-11T21:00:00.000Z"),

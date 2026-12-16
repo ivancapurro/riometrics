@@ -212,6 +212,9 @@ test("phones place upstream chips in two columns and the desktop row stays a wra
   expect(list).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   expect(list).toContain("grid-auto-flow: row");
   expect(cssDeclarations(phones, ".upstream-chip")).toContain("min-width: 0");
+  expect(cssDeclarations(phones, ".upstream-chip")).toContain(
+    "container: upstream-chip / inline-size",
+  );
   expect(cssDeclarations(css, ".upstream-chip-head")).toContain("flex-wrap: wrap");
   expect(cssDeclarations(css, ".upstream-chip-trend")).toContain("flex-wrap: wrap");
   expect(cssDeclarations(css, ".upstream-chip-trend")).toContain("margin-block-start: auto");
@@ -220,8 +223,13 @@ test("phones place upstream chips in two columns and the desktop row stays a wra
   expect(cssDeclarations(css, ".upstream-strip")).toContain(
     "container: upstream-strip / inline-size",
   );
-  expect(css).toContain("@container upstream-strip (inline-size < 19.5rem)");
-  expect(css).toContain("@container upstream-chip (inline-size < 8.2rem)");
+  const narrowStrip = mediaBlock(css, "@container upstream-strip (inline-size < 19.5rem)");
+  expect(cssDeclarations(narrowStrip, ".upstream-strip-list")).toContain(
+    "grid-template-columns: minmax(0, 1fr)",
+  );
+  const narrowChip = mediaBlock(css, "@container upstream-chip (inline-size < 10.5rem)");
+  expect(cssDeclarations(narrowChip, ".upstream-chip-trend")).toContain("flex-direction: column");
+  expect(cssDeclarations(narrowChip, ".upstream-sep")).toContain("display: none");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("display: flex");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("flex-wrap: wrap");
   expect(mediaBlock(css, "@media (min-width: 64rem)")).not.toContain(".upstream-strip-list");

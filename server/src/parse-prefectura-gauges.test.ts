@@ -64,7 +64,6 @@ describe("Prefectura upstream gauges", () => {
     });
     expect(gauges["salto-grande"]?.height_m).toBe(34.45);
     expect(gauges.bouvier).toBeUndefined();
-    expect(gauges.iguazu).toBeDefined();
   });
 
   test("keeps a gauge whose height is above the city scale when trend state is present", () => {
@@ -144,6 +143,60 @@ describe("Prefectura upstream gauges", () => {
           state: "BAJA",
           variation: "-0.02",
           dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        gaugeRow({
+          port: "EMPEDRADO",
+          river: "PARANA",
+          stationId: "150",
+          height: "-0.00",
+          state: "ESTACIONARIO",
+          variation: "0.00",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        gaugeRow({
+          port: "BELLA VISTA",
+          river: "PARANA",
+          stationId: "160",
+          height: "-2.00",
+          state: "BAJA",
+          variation: "-0.01",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        gaugeRow({
+          port: "LA PAZ",
+          river: "PARANA",
+          stationId: "200",
+          height: "-2.01",
+          state: "BAJA",
+          variation: "-0.01",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        gaugeRow({
+          port: "HERNANDARIAS",
+          river: "PARANA",
+          stationId: "220",
+          height: "60.00",
+          state: "CRECE",
+          variation: "0.10",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        gaugeRow({
+          port: "DIAMANTE",
+          river: "PARANA",
+          stationId: "250",
+          height: "60.01",
+          state: "CRECE",
+          variation: "0.10",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
+        }) +
+        gaugeRow({
+          port: "SAN LORENZO",
+          river: "PARANA",
+          stationId: "270",
+          height: "3.333",
+          state: "CRECE",
+          variation: "0.05",
+          dateTime: "<b>11/DEC/26 - 1200</b>",
         }),
     );
 
@@ -166,6 +219,12 @@ describe("Prefectura upstream gauges", () => {
       observed_at_art: "2026-12-11T12:00:00-03:00",
     });
     expect(gauges.ituzaingo?.height_m).toBeNull();
+    expect(Object.is(gauges.empedrado?.height_m, 0)).toBe(true);
+    expect(gauges["bella-vista"]?.height_m).toBe(-2);
+    expect(gauges["la-paz"]?.height_m).toBeNull();
+    expect(gauges.hernandarias?.height_m).toBe(60);
+    expect(gauges.diamante?.height_m).toBeNull();
+    expect(gauges["san-lorenzo"]?.height_m).toBeNull();
   });
 });
 

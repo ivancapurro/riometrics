@@ -41,6 +41,12 @@ describe("upstream station lists", () => {
         variationM: 0,
         observedAt: EVENING_ART,
       },
+      posadas: {
+        heightM: 0,
+        estado: "ESTACIONARIO" as const,
+        variationM: 0,
+        observedAt: null,
+      },
       itati: {
         heightM: null,
         estado: "BAJA" as const,
@@ -53,7 +59,12 @@ describe("upstream station lists", () => {
     const stations = upstreamStationsFor("paso-de-la-patria", gauges);
 
     // Assert
-    expect(stations.map((station) => station.name)).toEqual(["Andresito", "Iguazú", "Itatí"]);
+    expect(stations.map((station) => station.name)).toEqual([
+      "Andresito",
+      "Iguazú",
+      "Posadas",
+      "Itatí",
+    ]);
     expect(stations[0]).toMatchObject({
       heightLabel: `3,30${NBSP}m`,
       arrow: "up",
@@ -71,6 +82,14 @@ describe("upstream station lists", () => {
       observedAtIso: EVENING_ART.toISOString(),
     });
     expect(stations[2]).toMatchObject({
+      heightLabel: `0,00${NBSP}m`,
+      arrow: "steady",
+      arrowLabel: "quieto",
+      variationLabel: `0,00${NBSP}m`,
+      timeLabel: null,
+      observedAtIso: null,
+    });
+    expect(stations[3]).toMatchObject({
       heightLabel: null,
       arrow: "down",
       arrowLabel: "baja",
@@ -104,6 +123,19 @@ describe("parseUpstreamGauges", () => {
           variation_m: "invalid",
           observed_at_art: "invalid-date",
         },
+        posadas: {
+          estado: "ESTACIONARIO",
+          variation_m: 0,
+          observed_at_art: "2026-11-11T12:00:00-03:00",
+        },
+        ituzaingo: gaugeWithHeight(null),
+        "ita-ibate": gaugeWithHeight(Number("-0")),
+        corrientes: gaugeWithHeight(-2),
+        barranqueras: gaugeWithHeight(60),
+        goya: gaugeWithHeight(-2.01),
+        esquina: gaugeWithHeight(60.01),
+        "la-paz": gaugeWithHeight(3.333),
+        parana: gaugeWithHeight("3.3"),
       },
     };
 
@@ -126,6 +158,15 @@ describe("parseUpstreamGauges", () => {
       variationM: null,
       observedAt: null,
     });
+    expect(gauges.posadas?.heightM).toBeNull();
+    expect(gauges.ituzaingo?.heightM).toBeNull();
+    expect(Object.is(gauges["ita-ibate"]?.heightM, 0)).toBe(true);
+    expect(gauges.corrientes?.heightM).toBe(-2);
+    expect(gauges.barranqueras?.heightM).toBe(60);
+    expect(gauges.goya?.heightM).toBeNull();
+    expect(gauges.esquina?.heightM).toBeNull();
+    expect(gauges["la-paz"]?.heightM).toBeNull();
+    expect(gauges.parana?.heightM).toBeNull();
   });
 
   test("returns no gauges when the payload has none", () => {
@@ -137,3 +178,12 @@ describe("parseUpstreamGauges", () => {
     expect(UPSTREAM_SOURCE_LINE).toBe("Fuente: Prefectura Naval Argentina");
   });
 });
+
+function gaugeWithHeight(heightM: unknown): Record<string, unknown> {
+  return {
+    height_m: heightM,
+    estado: "CRECE",
+    variation_m: 0.05,
+    observed_at_art: "2026-11-11T12:00:00-03:00",
+  };
+}

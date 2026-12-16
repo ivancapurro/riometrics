@@ -40,7 +40,7 @@ type UpstreamStationRef = {
 };
 
 const ESTADOS: readonly UpstreamEstado[] = ["CRECE", "BAJA", "ESTACIONARIO"];
-const VARIATION_EPSILON = 1e-9;
+const FLOAT_EPSILON = 1e-9;
 const POSITIVE_SIGN = "+";
 
 /** Farthest upstream first, so the list reads toward the selected city. */
@@ -248,7 +248,7 @@ function parseVariation(value: unknown): number | null {
 
 function hasMaxTwoDecimals(value: number): boolean {
   const restored = Math.round(value * CENTIMETERS_PER_METER) / CENTIMETERS_PER_METER;
-  return Math.abs(value - restored) < VARIATION_EPSILON;
+  return Math.abs(value - restored) < FLOAT_EPSILON;
 }
 
 function parseObserved(value: unknown): Date | null {
