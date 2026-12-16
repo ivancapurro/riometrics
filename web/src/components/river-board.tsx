@@ -13,7 +13,6 @@ import { RiverLive } from "./river-live";
 import { RiverPrefectura } from "./river-prefectura";
 import { RiverPrefecturaHistory } from "./river-prefectura-history";
 import { RiverStationsMap } from "./river-stations-map";
-import { RiverUpstream } from "./river-upstream";
 import { UpstreamStrip } from "./upstream-strip";
 import { useAppliedPastDay } from "./use-applied-past-day";
 import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
@@ -58,6 +57,14 @@ export function RiverBoard(props: RiverBoardProps) {
         >
           <RiverPrefectura panel={prefectura} />
         </RiverLive>
+        <PastDayHeight
+          city={props.city}
+          fetch={props.fetch}
+          now={props.now}
+          timeoutMs={props.timeoutMs}
+          selection={applied.selection}
+          onPresentation={applied.onPresentation}
+        />
         <div className="river-flow">
           <RiverHistory
             city={props.city}
@@ -67,22 +74,8 @@ export function RiverBoard(props: RiverBoardProps) {
             timeoutMs={props.timeoutMs}
             forecast={forecast}
           />
-          <RiverUpstream
-            city={props.city}
-            fetch={props.fetch}
-            now={props.now}
-            timeoutMs={props.timeoutMs}
-          />
         </div>
         <div className="river-follow">
-          <PastDayHeight
-            city={props.city}
-            fetch={props.fetch}
-            now={props.now}
-            timeoutMs={props.timeoutMs}
-            selection={applied.selection}
-            onPresentation={applied.onPresentation}
-          />
           <RiverPrefecturaHistory
             city={props.city}
             fetch={props.fetch}

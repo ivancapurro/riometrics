@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { cityFactory } from "../test/builders";
+import { cityFactory, requireCity } from "../test/builders";
 import { MobileNav } from "./mobile-nav";
 
 const NOW = () => new Date("2026-10-22T18:00:00Z");
@@ -28,6 +28,24 @@ test("with today's ART date selected the comparison link still reads Hoy contra 
   renderMobileNav("2026-10-22");
 
   expect(comparisonLink().textContent).toBe("Hoy contra otros años");
+});
+
+test("Secciones offers a specific day before the trend and has no Río arriba link", () => {
+  render(
+    <MobileNav
+      city={requireCity("paso-de-la-patria")}
+      day={null}
+      hasEnso={false}
+      hasSatellite={false}
+      hasUpstreamStrip={true}
+      now={NOW}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Ir a una sección" }));
+
+  const text = screen.getByTestId("mobile-nav-panel").textContent ?? "";
+  expect(text).not.toContain("Río arriba");
+  expect(text.indexOf("Altura de un día")).toBeLessThan(text.indexOf("Altura y tendencia"));
 });
 
 function renderMobileNav(day: string | null): void {

@@ -221,6 +221,17 @@ test("phones place Aguas arriba chips in two columns and the desktop row stays a
   expect(mediaBlock(css, "@media (min-width: 64rem)")).not.toContain(".upstream-strip-list");
 });
 
+test("from 64 rem the day picker spans under the height and the columns do not stretch", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  const desktop = mediaBlock(css, "@media (min-width: 64rem)");
+
+  expect(cssDeclarations(desktop, ".river-past-day")).toContain("grid-column: 1 / -1");
+  expect(cssDeclarations(desktop, ".river-columns")).toContain("align-items: start");
+  expect(cssDeclarations(desktop, ".river-flow")).toContain("grid-column: 2");
+  expect(cssDeclarations(desktop, ".river-follow")).toContain("grid-column: 1");
+  expect(desktop).not.toContain(".river-upstream");
+});
+
 test("keyboard focus is visible and motion is opt-in", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
@@ -400,17 +411,12 @@ test("with NOAA's pages the home page shows the El Niño card between the board 
   expect(html).toContain("NOAA: la agencia de clima de Estados Unidos");
 });
 
-test("the El Niño card uses the same card box as the river upstream card", () => {
+test("the El Niño card keeps a bordered sheet, a bold title and a muted source", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-  expect(cssDeclarations(css, ".enso-card")).toContain(cssDeclarations(css, ".river-upstream"));
   expect(cssDeclarations(css, ".enso-card")).toContain("border: 1px solid var(--color-frame)");
-  expect(cssDeclarations(css, ".enso-card-title")).toContain(
-    cssDeclarations(css, ".river-upstream-title"),
-  );
-  expect(cssDeclarations(css, ".enso-card-source")).toContain(
-    cssDeclarations(css, ".river-upstream-source"),
-  );
+  expect(cssDeclarations(css, ".enso-card-title")).toContain("font-weight: 700");
+  expect(cssDeclarations(css, ".enso-card-source")).toContain("color: var(--color-muted)");
 });
 
 test("from 64 rem the El Niño card spans both columns with the other closing sections", () => {

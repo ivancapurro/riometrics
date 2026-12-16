@@ -1,4 +1,3 @@
-import { siglaLabel } from "./siglas";
 import type { City } from "./types";
 
 export const CENTIMETERS_PER_METER = 100;
@@ -210,13 +209,7 @@ export const TREND_RISE_TEXT = "Subió";
 export const TREND_FALL_TEXT = "Bajó";
 export const TREND_LEVEL_TEXT = "Igual desde el";
 
-export const UPSTREAM_TITLE_LEAD = "Río arriba:";
-export const UPSTREAM_LOADING_TEXT = "Cargando la lectura río arriba…";
-export const UPSTREAM_NOTE_TEXT =
-  "Lo que pasa río arriba llega acá después. Cuánto tarda depende del caudal; no hay un dato oficial.";
 export const UPSTREAM_NO_LEVELS_TEXT = "sin niveles de referencia";
-export const UPSTREAM_UNAVAILABLE_LEAD = "Sin dato del INA para";
-export const UPSTREAM_SOURCE_LEAD = `Fuente: ${siglaLabel("INA")}, escala`;
 export const UPSTREAM_LINE_SEPARATOR = " · ";
 
 export const NOAA_ENSO_DISCUSSION_URL =
@@ -292,8 +285,6 @@ export const CITIES: readonly City[] = [
       stationName: "Corrientes",
       horizonDays: 14,
     },
-    // Itatí (serie 17) is not a catalog city. Its levels come from /a5/obs/puntual/estaciones.
-    upstream: { seriesId: 17, name: "Itatí", levels: { alertCm: 680, evacuationCm: 750 } },
   },
   {
     slug: "corrientes",
@@ -308,7 +299,6 @@ export const CITIES: readonly City[] = [
       stationName: "Corrientes",
       horizonDays: 14,
     },
-    upstream: { slug: "paso-de-la-patria" },
   },
   {
     slug: "barranqueras",
@@ -323,7 +313,6 @@ export const CITIES: readonly City[] = [
       stationName: "Barranqueras",
       horizonDays: 14,
     },
-    upstream: { slug: "paso-de-la-patria" },
   },
   {
     slug: "goya",
@@ -333,7 +322,6 @@ export const CITIES: readonly City[] = [
     seriesId: 23,
     levels: { alertCm: 520, evacuationCm: 570 },
     forecast: { format: "tabprono-central", stationId: 23, stationName: "Goya", horizonDays: 14 },
-    upstream: { slug: "corrientes" },
   },
   {
     slug: "parana",
@@ -343,7 +331,6 @@ export const CITIES: readonly City[] = [
     seriesId: 29,
     levels: { alertCm: 470, evacuationCm: 500 },
     forecast: { format: "tabprono-central", stationId: 29, stationName: "Paraná", horizonDays: 14 },
-    upstream: { slug: "goya" },
   },
   {
     slug: "santa-fe",
@@ -358,7 +345,6 @@ export const CITIES: readonly City[] = [
       stationName: "Santa Fe",
       horizonDays: 14,
     },
-    upstream: { slug: "goya" },
   },
   {
     slug: "rosario",
@@ -373,7 +359,6 @@ export const CITIES: readonly City[] = [
       stationName: "Rosario",
       horizonDays: 14,
     },
-    upstream: { slug: "parana" },
   },
   {
     slug: "formosa",
@@ -388,7 +373,6 @@ export const CITIES: readonly City[] = [
       stationName: "Formosa",
       horizonDays: 8,
     },
-    upstream: null,
   },
   {
     slug: "santo-tome",
@@ -398,7 +382,6 @@ export const CITIES: readonly City[] = [
     seriesId: 68,
     levels: { alertCm: 1150, evacuationCm: 1250 },
     forecast: null,
-    upstream: null,
   },
   {
     slug: "paso-de-los-libres",
@@ -408,7 +391,6 @@ export const CITIES: readonly City[] = [
     seriesId: 72,
     levels: { alertCm: 750, evacuationCm: 850 },
     forecast: null,
-    upstream: { slug: "santo-tome" },
   },
   {
     slug: "concordia",
@@ -418,7 +400,6 @@ export const CITIES: readonly City[] = [
     seriesId: 79,
     levels: { alertCm: 1100, evacuationCm: 1250 },
     forecast: null,
-    upstream: { slug: "paso-de-los-libres" },
   },
   {
     slug: "concepcion-del-uruguay",
@@ -428,7 +409,6 @@ export const CITIES: readonly City[] = [
     seriesId: 81,
     levels: { alertCm: 530, evacuationCm: 630 },
     forecast: null,
-    upstream: { slug: "concordia" },
   },
   {
     slug: "gualeguaychu",
@@ -438,6 +418,5 @@ export const CITIES: readonly City[] = [
     seriesId: 99,
     levels: { alertCm: 350, evacuationCm: 380 },
     forecast: null,
-    upstream: { slug: "concepcion-del-uruguay" },
   },
 ];
