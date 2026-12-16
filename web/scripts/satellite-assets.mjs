@@ -3,17 +3,45 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
+import { fromUrl } from "geotiff";
+import jpeg from "jpeg-js";
+import proj4 from "proj4";
 
 const require = createRequire(import.meta.url);
 const satelliteLayouts = require("../src/lib/satellite-layouts.json");
 
-export const SATELLITE_LAYER = "MODIS_Terra_CorrectedReflectance_TrueColor";
 export const SATELLITE_IMAGE_WIDTH = 712;
 export const SATELLITE_IMAGE_HEIGHT = 488;
 export const SATELLITE_CLOUD_SAMPLE_WIDTH = 128;
 export const SATELLITE_CLOUD_SAMPLE_HEIGHT = 88;
 export const SATELLITE_TIMEOUT_MS = 15_000;
+const COG_TIMEOUT_MS = 20_000;
+const LATEST_LOOKBACK_DAYS = 90;
+const SCENE_ATTEMPT_LIMIT = 6;
+const NORMAL_HEIGHT_BAND_CM = 15;
+const OVERVIEW_METERS = 80;
+const JPEG_QUALITY = 80;
+const JPEG_QUALITY_FLOOR = 50;
+const JPEG_BYTE_LIMIT = 250_000;
+const EARTH_SEARCH_URL = "https://earth-search.aws.element84.com/v1/search";
+const SENTINEL_COLLECTION = "sentinel-2-l2a";
+const SEARCH_PAGE_LIMIT = 3;
 export const SATELLITE_WHITE_PIXEL_THRESHOLD = 0.25;
+export const SCENE_CLOUD_COVER_LIMIT = 40;
+export const CROP_NODATA_LIMIT = 0.05;
+export const SCL_CLOUD_LIMIT = 0.05;
+const SCL_CLOUD_SHADOW = 3;
+const SCL_CLOUD_MEDIUM = 8;
+const SCL_CLOUD_HIGH = 9;
+const SCL_THIN_CIRRUS = 10;
+const SCL_CLOUD_CLASSES = new Set([
+  SCL_CLOUD_SHADOW,
+  SCL_CLOUD_MEDIUM,
+  SCL_CLOUD_HIGH,
+  SCL_THIN_CIRRUS,
+]);
+const CROP_SAMPLE_COLUMNS = 4;
+const CROP_SAMPLE_ROWS = 4;
 export const SATELLITE_NORMAL_START_YEAR = 2015;
 export const SATELLITE_NORMAL_END_YEAR = 2025;
 export const SATELLITE_NORMAL_MONTHS = 12;
@@ -49,27 +77,6 @@ export function getManifestPath() {
 
 export function getPublicSatellitePath(imagePath) {
   return join(PUBLIC_ROOT, imagePath.replace(/^\//, ""));
-}
-
-export function worldviewPageUrl(bbox, dateIso) {
-  const url = new URL("https://worldview.earthdata.nasa.gov/");
-  url.searchParams.set("v", `${bbox.west},${bbox.south},${bbox.east},${bbox.north}`);
-  url.searchParams.set("l", SATELLITE_LAYER);
-  url.searchParams.set("t", `${dateIso}T15:00:00Z`);
-  return url.toString();
-}
-
-export function worldviewSnapshotUrl(bbox, dateIso, format = "image/png") {
-  const url = new URL("https://wvs.earthdata.nasa.gov/api/v1/snapshot");
-  url.searchParams.set("REQUEST", "GetSnapshot");
-  url.searchParams.set("LAYERS", SATELLITE_LAYER);
-  url.searchParams.set("CRS", "EPSG:4326");
-  url.searchParams.set("BBOX", `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`);
-  url.searchParams.set("FORMAT", format);
-  url.searchParams.set("WIDTH", String(SATELLITE_IMAGE_WIDTH));
-  url.searchParams.set("HEIGHT", String(SATELLITE_IMAGE_HEIGHT));
-  url.searchParams.set("TIME", dateIso);
-  return url.toString();
 }
 
 export function formatDate(dateIso) {
@@ -130,6 +137,177 @@ export function cloudFractionFromPixels(pixels) {
     }
   }
   return white / (pixels.length / 3);
+}
+
+export function nodataFractionFromPixels(pixels) {
+  let empty = 0;
+  for (let index = 0; index < pixels.length; index += 3) {
+    if (pixels[index] === 0 && pixels[index + 1] === 0 && pixels[index + 2] === 0) {
+      empty += 1;
+    }
+  }
+  return empty / (pixels.length / 3);
+}
+
+export function assessRgbPixels(pixels) {
+  const cloudFraction = cloudFractionFromPixels(pixels);
+  const nodataFraction = nodataFractionFromPixels(pixels);
+  return {
+    cloudFraction,
+    nodataFraction,
+    reason: cropRejectionReason(nodataFraction, cloudFraction),
+  };
+}
+
+export function assessSclPixels(pixels) {
+  let cloud = 0;
+  for (let index = 0; index < pixels.length; index += 1) {
+    if (SCL_CLOUD_CLASSES.has(pixels[index])) {
+      cloud += 1;
+    }
+  }
+  const cloudFraction = pixels.length === 0 ? 1 : cloud / pixels.length;
+  return {
+    cloudFraction,
+    reason: cloudFraction > SCL_CLOUD_LIMIT ? "cloud" : null,
+  };
+}
+
+function cropRejectionReason(nodataFraction, cloudFraction) {
+  if (nodataFraction > CROP_NODATA_LIMIT) {
+    return "nodata";
+  }
+  if (cloudFraction > SATELLITE_WHITE_PIXEL_THRESHOLD) {
+    return "cloud";
+  }
+  return null;
+}
+
+export function listCoveringAcquisitions(items, bbox) {
+  const points = cropSamplePoints(bbox);
+  const covering = [];
+  for (const acquisition of groupAcquisitions(items)) {
+    const tiles = tilesCoveringPoints(acquisition.tiles, points);
+    if (tiles === null) {
+      continue;
+    }
+    covering.push({
+      datatakeId: acquisition.datatakeId,
+      datetime: acquisition.datetime,
+      tiles,
+    });
+  }
+  return covering;
+}
+
+export function chooseCoveringAcquisition(items, bbox) {
+  return listCoveringAcquisitions(items, bbox)[0] ?? null;
+}
+
+function groupAcquisitions(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const current = groups.get(item.datatakeId) ?? [];
+    current.push(item);
+    groups.set(item.datatakeId, current);
+  }
+  const acquisitions = [];
+  for (const [datatakeId, tiles] of groups) {
+    const datetime = tiles
+      .map((tile) => tile.datetime)
+      .sort()
+      .at(-1);
+    acquisitions.push({ datatakeId, datetime, tiles });
+  }
+  acquisitions.sort((left, right) => {
+    const byTime = right.datetime.localeCompare(left.datetime);
+    if (byTime !== 0) {
+      return byTime;
+    }
+    return left.datatakeId.localeCompare(right.datatakeId);
+  });
+  return acquisitions;
+}
+
+function tilesCoveringPoints(tiles, points) {
+  const used = [];
+  const seen = new Set();
+  for (const point of points) {
+    const tile = tiles.find(
+      (candidate) =>
+        candidate.cloudCover <= SCENE_CLOUD_COVER_LIMIT &&
+        geometryContains(candidate.geometry, point),
+    );
+    if (tile === undefined) {
+      return null;
+    }
+    if (!seen.has(tile.id)) {
+      seen.add(tile.id);
+      used.push(tile);
+    }
+  }
+  used.sort((left, right) => left.id.localeCompare(right.id));
+  return used;
+}
+
+function cropSamplePoints(bbox) {
+  const points = [];
+  for (let row = 0; row < CROP_SAMPLE_ROWS; row += 1) {
+    for (let column = 0; column < CROP_SAMPLE_COLUMNS; column += 1) {
+      const x = (column + 0.5) / CROP_SAMPLE_COLUMNS;
+      const y = (row + 0.5) / CROP_SAMPLE_ROWS;
+      points.push(samplePoint(bbox, x, y));
+    }
+  }
+  const edge = 0.01;
+  for (const x of [edge, 0.5, 1 - edge]) {
+    points.push(samplePoint(bbox, x, edge));
+    points.push(samplePoint(bbox, x, 1 - edge));
+  }
+  points.push(samplePoint(bbox, edge, 0.5));
+  points.push(samplePoint(bbox, 1 - edge, 0.5));
+  return points;
+}
+
+function samplePoint(bbox, x, y) {
+  const west = Number(bbox.west);
+  const east = Number(bbox.east);
+  const south = Number(bbox.south);
+  const north = Number(bbox.north);
+  return {
+    lon: west + x * (east - west),
+    lat: south + y * (north - south),
+  };
+}
+
+function geometryContains(geometry, point) {
+  if (geometry?.type === "Polygon") {
+    return ringContains(geometry.coordinates[0], point);
+  }
+  if (geometry?.type === "MultiPolygon") {
+    return geometry.coordinates.some((polygon) => ringContains(polygon[0], point));
+  }
+  return false;
+}
+
+function ringContains(ring, point) {
+  let inside = false;
+  for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index++) {
+    const currentPoint = ring[index];
+    const previousPoint = ring[previous];
+    const crossesLatitude = currentPoint[1] > point.lat !== previousPoint[1] > point.lat;
+    if (!crossesLatitude) {
+      continue;
+    }
+    const longitude =
+      ((previousPoint[0] - currentPoint[0]) * (point.lat - currentPoint[1])) /
+        (previousPoint[1] - currentPoint[1]) +
+      currentPoint[0];
+    if (point.lon < longitude) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
 export function cloudFractionFromImageBytes(imageBytes) {
@@ -193,8 +371,7 @@ export function buildNormalCandidates({ heightsByDate, medianCm, month }) {
     if (year < SATELLITE_NORMAL_START_YEAR || year > SATELLITE_NORMAL_END_YEAR) {
       continue;
     }
-    const distance = Math.abs(heightCm / 100 - medianCm / 100);
-    if (distance > 0.15) {
+    if (Math.abs(heightCm - medianCm) > NORMAL_HEIGHT_BAND_CM) {
       continue;
     }
     if (currentMonth === month) {
@@ -205,22 +382,35 @@ export function buildNormalCandidates({ heightsByDate, medianCm, month }) {
   return { sameMonth };
 }
 
+export function rankNormalAcquisitions({ dates, medianCm }) {
+  const inBand = dates.filter(
+    (item) => Math.abs(item.heightCm - medianCm) <= NORMAL_HEIGHT_BAND_CM,
+  );
+  if (inBand.length > 0) {
+    return [...inBand].sort(byNewestDate);
+  }
+  return [...dates].sort(byHeightThenNewest(medianCm));
+}
+
+function byNewestDate(left, right) {
+  return right.dateIso.localeCompare(left.dateIso);
+}
+
+function byHeightThenNewest(medianCm) {
+  return (left, right) => {
+    const distance = Math.abs(left.heightCm - medianCm) - Math.abs(right.heightCm - medianCm);
+    if (distance !== 0) {
+      return distance;
+    }
+    return byNewestDate(left, right);
+  };
+}
+
 export function chooseNormalCandidate(candidates) {
   if (candidates.sameMonth.length > 0) {
     return candidates.sameMonth[0];
   }
   return null;
-}
-
-export function datesForLatestWindow(todayIso, lookbackDays = 10) {
-  const dates = [];
-  const day = new Date(`${todayIso}T00:00:00Z`);
-  for (let offset = 0; offset < lookbackDays; offset += 1) {
-    const current = new Date(day);
-    current.setUTCDate(day.getUTCDate() - offset);
-    dates.push(current.toISOString().slice(0, 10));
-  }
-  return dates;
 }
 
 export async function fetchWithTimeout(url, timeoutMs, init = {}) {
@@ -232,24 +422,6 @@ export async function fetchWithTimeout(url, timeoutMs, init = {}) {
   } finally {
     clearTimeout(timeout);
   }
-}
-
-export async function downloadFile(url, path, timeoutMs = SATELLITE_TIMEOUT_MS) {
-  const response = await fetchWithTimeout(url, timeoutMs);
-  if (!response.ok) {
-    throw new Error(`Download failed with HTTP ${response.status}`);
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, bytes);
-}
-
-export async function fetchBytes(url, timeoutMs = SATELLITE_TIMEOUT_MS) {
-  const response = await fetchWithTimeout(url, timeoutMs);
-  if (!response.ok) {
-    throw new Error(`Download failed with HTTP ${response.status}`);
-  }
-  return Buffer.from(await response.arrayBuffer());
 }
 
 export function decodePngToRgb(bytes) {
@@ -395,6 +567,7 @@ export async function writeManifest(manifest) {
 }
 
 export async function main() {
+  const sceneCache = createSceneCache();
   const todayIso = new Date().toISOString().slice(0, 10);
   const referenceMonth = monthFromDate(todayIso);
   const manifest = {
@@ -429,13 +602,27 @@ export async function main() {
       observedRows.filter((row) => Number(row.date.slice(0, 4)) <= SATELLITE_NORMAL_END_YEAR),
     );
     const medianCm = medians.get(referenceMonth) ?? null;
-    city.latest = await selectLatestReference({ layout, heightsByDate, todayIso });
+    city.latest = await selectLatestReference({
+      layout,
+      heightsByDate,
+      todayIso,
+      cache: sceneCache,
+    });
     city.normals =
       medianCm === null
         ? []
         : [
-            await selectNormalReference({ layout, heightsByDate, month: referenceMonth, medianCm }),
+            await selectNormalReference({
+              layout,
+              heightsByDate,
+              month: referenceMonth,
+              medianCm,
+              cache: sceneCache,
+            }),
           ].filter((entry) => entry !== null);
+    const latestDate = city.latest?.dateIso ?? "none";
+    const normalDate = city.normals[0]?.dateIso ?? "none";
+    console.log(`${layout.slug} latest ${latestDate} normal ${normalDate}`);
 
     nextCities.push(city);
   }
@@ -445,64 +632,554 @@ export async function main() {
   await writeManifest(manifest);
 }
 
-async function selectNormalReference({ layout, heightsByDate, month, medianCm }) {
-  const candidates = buildNormalCandidates({ heightsByDate, month, medianCm });
-  const imagePath = `/satelite/normal/${layout.slug}/${String(month).padStart(2, "0")}.png`;
-  const publicPath = getPublicSatellitePath(imagePath);
-  for (const candidate of candidates.sameMonth) {
-    try {
-      const cloudy = await isCloudySnapshot(layout, candidate.date);
-      if (!cloudy) {
-        await downloadFile(worldviewSnapshotUrl(layout.bbox, candidate.date), publicPath);
-        return {
-          month,
-          medianCm,
-          date: formatDate(candidate.date),
-          dateIso: candidate.date,
-          heightCm: candidate.heightCm,
-          imagePath,
-          worldviewUrl: worldviewPageUrl(layout.bbox, candidate.date),
-        };
-      }
-    } catch {
-      return null;
-    }
+async function selectNormalReference({ layout, heightsByDate, month, medianCm, cache }) {
+  const imagePath = `/satelite/normal/${layout.slug}/${String(month).padStart(2, "0")}.jpg`;
+  const dates = datedAcquisitions(
+    await coveringAcquisitionsForMonth({ layout, month, cache }),
+    heightsByDate,
+  );
+  const ranked = rankNormalAcquisitions({ dates, medianCm });
+  const saved = await writeRankedCrop({
+    layout,
+    ranked,
+    imagePath,
+    cache,
+    month,
+    medianCm,
+  });
+  if (saved !== null || ranked.length === dates.length) {
+    return saved;
   }
-  return null;
+  const tried = new Set(ranked.map((item) => item.dateIso));
+  return await writeRankedCrop({
+    layout,
+    ranked: rankNormalAcquisitions({
+      dates: dates.filter((item) => !tried.has(item.dateIso)),
+      medianCm,
+    }),
+    imagePath,
+    cache,
+    month,
+    medianCm,
+  });
 }
 
-export async function selectLatestReference({ layout, heightsByDate, todayIso }) {
-  const dates = datesForLatestWindow(todayIso, 10);
-  const imagePath = `/satelite/latest/${layout.slug}.png`;
-  const publicPath = getPublicSatellitePath(imagePath);
-  for (const date of dates) {
-    const heightCm = heightsByDate.get(date);
+async function coveringAcquisitionsForMonth({ layout, month, cache }) {
+  const found = [];
+  for (let year = SATELLITE_NORMAL_END_YEAR; year >= SATELLITE_NORMAL_START_YEAR; year -= 1) {
+    const range = monthRange(year, month);
+    const items = await scenesForRange(cache, { bbox: layout.bbox, ...range });
+    found.push(...listCoveringAcquisitions(items, layout.bbox));
+  }
+  return found;
+}
+
+function monthRange(year, month) {
+  const monthText = String(month).padStart(2, "0");
+  const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return { start: `${year}-${monthText}-01`, end };
+}
+
+function datedAcquisitions(acquisitions, heightsByDate) {
+  const byDate = new Map();
+  for (const acquisition of acquisitions) {
+    const dateIso = localArtDateKey(acquisition.datetime);
+    if (byDate.has(dateIso)) {
+      continue;
+    }
+    const heightCm = heightsByDate.get(dateIso);
     if (heightCm === undefined) {
       continue;
     }
+    byDate.set(dateIso, { ...acquisition, dateIso, heightCm });
+  }
+  return [...byDate.values()];
+}
+
+async function writeRankedCrop({ layout, ranked, imagePath, cache, month, medianCm }) {
+  for (const acquisition of ranked.slice(0, SCENE_ATTEMPT_LIMIT)) {
     try {
-      const cloudy = await isCloudySnapshot(layout, date);
-      if (!cloudy) {
-        await downloadFile(worldviewSnapshotUrl(layout.bbox, date), publicPath);
-        return {
-          date: formatDate(date),
-          dateIso: date,
-          heightCm,
-          cloudy,
-          imagePath,
-          worldviewUrl: worldviewPageUrl(layout.bbox, date),
-        };
+      const bytes = await jpegForAcquisition(cache, layout.bbox, acquisition.tiles);
+      if (bytes === null) {
+        continue;
       }
+      const publicPath = getPublicSatellitePath(imagePath);
+      await mkdir(dirname(publicPath), { recursive: true });
+      await writeFile(publicPath, bytes);
+      return {
+        month,
+        medianCm,
+        date: formatDate(acquisition.dateIso),
+        dateIso: acquisition.dateIso,
+        heightCm: acquisition.heightCm,
+        imagePath,
+      };
     } catch (error) {
-      console.warn(`Failed to refresh latest image for ${layout.slug} on ${date}:`, error.message);
+      console.warn(
+        `Sentinel crop failed for ${layout.slug} on ${acquisition.dateIso}:`,
+        errorMessage(error),
+      );
     }
   }
   return null;
 }
 
-async function isCloudySnapshot(layout, dateIso) {
-  const raw = await fetchBytes(worldviewSnapshotUrl(layout.bbox, dateIso));
-  return cloudFractionFromImageBytes(raw) > SATELLITE_WHITE_PIXEL_THRESHOLD;
+export async function selectLatestReference({ layout, heightsByDate, todayIso, cache }) {
+  const sceneCache = cache ?? createSceneCache();
+  const imagePath = `/satelite/latest/${layout.slug}.jpg`;
+  try {
+    const items = await scenesForRange(sceneCache, {
+      bbox: layout.bbox,
+      start: isoDaysBefore(todayIso, LATEST_LOOKBACK_DAYS),
+      end: todayIso,
+    });
+    return await firstUsableScene({
+      layout,
+      items,
+      imagePath,
+      cache: sceneCache,
+      describe(acquisition) {
+        const dateIso = localArtDateKey(acquisition.datetime);
+        const heightCm = heightsByDate.get(dateIso);
+        if (heightCm === undefined) {
+          return null;
+        }
+        return {
+          date: formatDate(dateIso),
+          dateIso,
+          heightCm,
+          cloudy: false,
+        };
+      },
+    });
+  } catch (error) {
+    console.warn(`Failed to refresh latest image for ${layout.slug}:`, errorMessage(error));
+    return null;
+  }
+}
+
+function createSceneCache() {
+  return { searches: new Map(), crops: new Map() };
+}
+
+function isoDaysBefore(todayIso, days) {
+  const day = new Date(`${todayIso}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - days);
+  return day.toISOString().slice(0, 10);
+}
+
+function errorMessage(error) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+async function scenesForRange(cache, range) {
+  const { bbox, start, end } = range;
+  const key = [bbox.west, bbox.south, bbox.east, bbox.north, start, end].join("|");
+  const existing = cache.searches.get(key);
+  if (existing !== undefined) {
+    return await existing;
+  }
+  const pending = searchSentinelScenes(bbox, start, end).catch((error) => {
+    console.warn(`Sentinel search failed for ${start}/${end}:`, errorMessage(error));
+    return [];
+  });
+  cache.searches.set(key, pending);
+  return await pending;
+}
+
+async function searchSentinelScenes(bbox, start, end) {
+  const original = searchBody(bbox, start, end);
+  let url = EARTH_SEARCH_URL;
+  let body = original;
+  const features = [];
+  for (let page = 0; page < SEARCH_PAGE_LIMIT; page += 1) {
+    const response = await fetchWithTimeout(url, SATELLITE_TIMEOUT_MS, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(`Earth Search failed with HTTP ${response.status}`);
+    }
+    const payload = await readSearchPayload(response);
+    features.push(...(payload.features ?? []));
+    const matched = payload.context?.matched ?? features.length;
+    const next = (payload.links ?? []).find((link) => link.rel === "next");
+    if (features.length >= matched || next?.method !== "POST" || next.body === undefined) {
+      break;
+    }
+    url = next.href;
+    body = { ...original, ...next.body };
+  }
+  const items = [];
+  for (const feature of features) {
+    const item = sentinelItemFromFeature(feature);
+    if (item !== null) {
+      items.push(item);
+    }
+  }
+  return items;
+}
+
+async function readSearchPayload(response) {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error(`Earth Search returned a body that is not JSON: ${error.name ?? "Error"}`);
+  }
+}
+
+function searchBody(bbox, start, end) {
+  return {
+    collections: [SENTINEL_COLLECTION],
+    bbox: [Number(bbox.west), Number(bbox.south), Number(bbox.east), Number(bbox.north)],
+    datetime: `${start}T00:00:00Z/${end}T23:59:59Z`,
+    query: { "eo:cloud_cover": { lt: SCENE_CLOUD_COVER_LIMIT } },
+    sortby: [{ field: "properties.datetime", direction: "desc" }],
+    limit: 100,
+  };
+}
+
+function sentinelItemFromFeature(feature) {
+  const properties = feature?.properties;
+  const href = feature?.assets?.visual?.href;
+  const sclHref = feature?.assets?.scl?.href;
+  const cloudCover = properties?.["eo:cloud_cover"];
+  const datatakeId = properties?.["s2:datatake_id"];
+  const epsg = properties?.["proj:epsg"];
+  if (
+    typeof feature?.id !== "string" ||
+    typeof properties?.datetime !== "string" ||
+    typeof href !== "string" ||
+    typeof sclHref !== "string" ||
+    typeof cloudCover !== "number" ||
+    typeof datatakeId !== "string" ||
+    typeof epsg !== "number" ||
+    feature.geometry == null
+  ) {
+    return null;
+  }
+  return {
+    id: feature.id,
+    datetime: properties.datetime,
+    href,
+    sclHref,
+    cloudCover,
+    datatakeId,
+    epsg,
+    geometry: feature.geometry,
+  };
+}
+
+async function firstUsableScene({ layout, items, imagePath, cache, describe }) {
+  const acquisitions = listCoveringAcquisitions(items, layout.bbox).slice(0, SCENE_ATTEMPT_LIMIT);
+  for (const acquisition of acquisitions) {
+    const described = describe(acquisition);
+    if (described === null) {
+      continue;
+    }
+    try {
+      const bytes = await jpegForAcquisition(cache, layout.bbox, acquisition.tiles);
+      if (bytes === null) {
+        continue;
+      }
+      const publicPath = getPublicSatellitePath(imagePath);
+      await mkdir(dirname(publicPath), { recursive: true });
+      await writeFile(publicPath, bytes);
+      return { ...described, imagePath };
+    } catch (error) {
+      console.warn(
+        `Sentinel crop failed for ${layout.slug} on ${acquisition.datetime}:`,
+        errorMessage(error),
+      );
+    }
+  }
+  return null;
+}
+
+async function jpegForAcquisition(cache, bbox, tiles) {
+  const tileIds = tiles.map((tile) => tile.id).sort();
+  const key = [bbox.west, bbox.south, bbox.east, bbox.north, ...tileIds].join("|");
+  const existing = cache.crops.get(key);
+  if (existing !== undefined) {
+    return await existing;
+  }
+  const pending = renderCropJpeg(bbox, tiles);
+  cache.crops.set(key, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    cache.crops.delete(key);
+    throw error;
+  }
+}
+
+async function renderCropJpeg(bbox, tiles) {
+  const ordered = [...tiles].sort((left, right) => left.id.localeCompare(right.id));
+  const colorBands = ordered.map((tile) => ({
+    href: tile.href,
+    epsg: tile.epsg,
+    samples: [0, 1, 2],
+  }));
+  const classBands = ordered.map((tile) => ({ href: tile.sclHref, epsg: tile.epsg, samples: [0] }));
+  const [colorPlacements, classPlacements] = await Promise.all([
+    Promise.all(colorBands.map((band) => readBand(bbox, band))),
+    Promise.all(classBands.map((band) => readBand(bbox, band))),
+  ]);
+  const rgb = new Uint8Array(SATELLITE_IMAGE_WIDTH * SATELLITE_IMAGE_HEIGHT * 3);
+  const scl = new Uint8Array(SATELLITE_IMAGE_WIDTH * SATELLITE_IMAGE_HEIGHT);
+  for (const placement of colorPlacements) {
+    if (placement !== null) {
+      stampRaster(rgb, bbox, placement);
+    }
+  }
+  for (const placement of classPlacements) {
+    if (placement !== null) {
+      stampClass(scl, bbox, placement);
+    }
+  }
+  const pixels = assessRgbPixels(rgb);
+  const cloud = assessSclPixels(scl);
+  const reason = pixels.reason === "nodata" ? "nodata" : (cloud.reason ?? pixels.reason);
+  if (reason !== null) {
+    console.warn(`Rejected Sentinel crop (${reason} ${cloud.cloudFraction.toFixed(2)})`);
+    return null;
+  }
+  return encodeJpeg(rgb);
+}
+
+async function readBand(bbox, band) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), COG_TIMEOUT_MS);
+  try {
+    return await loadBand(bbox, band, controller.signal);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function loadBand(bbox, band, signal) {
+  const tiff = await fromUrl(band.href, {}, signal);
+  const full = await tiff.getImage(0);
+  const overview = await coarsestOverview(tiff, full);
+  const forward = utmForward(band.epsg);
+  const window = overviewWindow({ full, overview }, forward, bbox);
+  if (window === null) {
+    return null;
+  }
+  const raster = await overview.readRasters({
+    window: [window.left, window.top, window.right, window.bottom],
+    samples: band.samples,
+    interleave: true,
+    fillValue: 0,
+    signal,
+  });
+  const origin = full.getOrigin();
+  const resolution = overview.getResolution(full);
+  return {
+    forward,
+    originX: origin[0],
+    originY: origin[1],
+    resX: resolution[0],
+    resY: resolution[1],
+    windowLeft: window.left,
+    windowTop: window.top,
+    raster,
+    rasterWidth: window.right - window.left,
+    rasterHeight: window.bottom - window.top,
+  };
+}
+
+async function coarsestOverview(tiff, full) {
+  const count = await tiff.getImageCount();
+  let chosen = full;
+  let chosenMeters = Math.abs(full.getResolution()[0]);
+  for (let index = 1; index < count; index += 1) {
+    const image = await tiff.getImage(index);
+    const meters = Math.abs(image.getResolution(full)[0]);
+    if (meters <= OVERVIEW_METERS && meters > chosenMeters) {
+      chosen = image;
+      chosenMeters = meters;
+    }
+  }
+  return chosen;
+}
+
+function utmForward(epsg) {
+  const code = Number(epsg);
+  const south = code >= 32700 && code <= 32760;
+  const north = code >= 32600 && code <= 32660;
+  if (!south && !north) {
+    throw new Error(`Unsupported Sentinel CRS EPSG:${code}`);
+  }
+  const zone = code % 100;
+  const hemisphere = south ? " +south" : "";
+  const name = `EPSG:${code}`;
+  proj4.defs(name, `+proj=utm +zone=${zone}${hemisphere} +datum=WGS84 +units=m +no_defs`);
+  return proj4("EPSG:4326", name).forward;
+}
+
+function overviewWindow(images, forward, bbox) {
+  const { full, overview } = images;
+  const origin = full.getOrigin();
+  const resolution = overview.getResolution(full);
+  const projected = projectedExtents(forward, bbox);
+  const pad = 2;
+  const x0 = (projected.minX - origin[0]) / resolution[0];
+  const x1 = (projected.maxX - origin[0]) / resolution[0];
+  const y0 = (projected.maxY - origin[1]) / resolution[1];
+  const y1 = (projected.minY - origin[1]) / resolution[1];
+  const left = Math.floor(Math.min(x0, x1)) - pad;
+  const right = Math.ceil(Math.max(x0, x1)) + pad;
+  const top = Math.floor(Math.min(y0, y1)) - pad;
+  const bottom = Math.ceil(Math.max(y0, y1)) + pad;
+  const width = overview.getWidth();
+  const height = overview.getHeight();
+  const clampedLeft = clamp(left, 0, width);
+  const clampedTop = clamp(top, 0, height);
+  const clampedRight = clamp(right, 0, width);
+  const clampedBottom = clamp(bottom, 0, height);
+  if (clampedRight - clampedLeft < 1 || clampedBottom - clampedTop < 1) {
+    return null;
+  }
+  return {
+    left: clampedLeft,
+    top: clampedTop,
+    right: clampedRight,
+    bottom: clampedBottom,
+  };
+}
+
+function projectedExtents(forward, bbox) {
+  const west = Number(bbox.west);
+  const east = Number(bbox.east);
+  const south = Number(bbox.south);
+  const north = Number(bbox.north);
+  const midLon = (west + east) / 2;
+  const midLat = (south + north) / 2;
+  const samples = [
+    [west, south],
+    [west, north],
+    [east, south],
+    [east, north],
+    [midLon, south],
+    [midLon, north],
+    [west, midLat],
+    [east, midLat],
+  ];
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const sample of samples) {
+    const [mapX, mapY] = forward(sample);
+    minX = Math.min(minX, mapX);
+    maxX = Math.max(maxX, mapX);
+    minY = Math.min(minY, mapY);
+    maxY = Math.max(maxY, mapY);
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+function stampClass(classes, bbox, placement) {
+  const west = Number(bbox.west);
+  const east = Number(bbox.east);
+  const south = Number(bbox.south);
+  const north = Number(bbox.north);
+  for (let y = 0; y < SATELLITE_IMAGE_HEIGHT; y += 1) {
+    const lat = north - ((y + 0.5) / SATELLITE_IMAGE_HEIGHT) * (north - south);
+    for (let x = 0; x < SATELLITE_IMAGE_WIDTH; x += 1) {
+      const index = y * SATELLITE_IMAGE_WIDTH + x;
+      if (classes[index] !== 0) {
+        continue;
+      }
+      const lon = west + ((x + 0.5) / SATELLITE_IMAGE_WIDTH) * (east - west);
+      const value = classAt(placement, lon, lat);
+      if (value > 0) {
+        classes[index] = value;
+      }
+    }
+  }
+}
+
+function classAt(placement, lon, lat) {
+  const [mapX, mapY] = placement.forward([lon, lat]);
+  const pixelX = Math.round((mapX - placement.originX) / placement.resX - placement.windowLeft);
+  const pixelY = Math.round((mapY - placement.originY) / placement.resY - placement.windowTop);
+  if (
+    pixelX < 0 ||
+    pixelY < 0 ||
+    pixelX >= placement.rasterWidth ||
+    pixelY >= placement.rasterHeight
+  ) {
+    return 0;
+  }
+  return placement.raster[pixelY * placement.rasterWidth + pixelX];
+}
+
+function stampRaster(rgb, bbox, placement) {
+  const west = Number(bbox.west);
+  const east = Number(bbox.east);
+  const south = Number(bbox.south);
+  const north = Number(bbox.north);
+  for (let y = 0; y < SATELLITE_IMAGE_HEIGHT; y += 1) {
+    const lat = north - ((y + 0.5) / SATELLITE_IMAGE_HEIGHT) * (north - south);
+    for (let x = 0; x < SATELLITE_IMAGE_WIDTH; x += 1) {
+      const target = (y * SATELLITE_IMAGE_WIDTH + x) * 3;
+      if (rgb[target] !== 0 || rgb[target + 1] !== 0 || rgb[target + 2] !== 0) {
+        continue;
+      }
+      const lon = west + ((x + 0.5) / SATELLITE_IMAGE_WIDTH) * (east - west);
+      copyPixel(rgb, target, { placement, lon, lat });
+    }
+  }
+}
+
+function copyPixel(rgb, target, sample) {
+  const { placement, lon, lat } = sample;
+  const [mapX, mapY] = placement.forward([lon, lat]);
+  const pixelX = Math.round((mapX - placement.originX) / placement.resX - placement.windowLeft);
+  const pixelY = Math.round((mapY - placement.originY) / placement.resY - placement.windowTop);
+  if (
+    pixelX < 0 ||
+    pixelY < 0 ||
+    pixelX >= placement.rasterWidth ||
+    pixelY >= placement.rasterHeight
+  ) {
+    return;
+  }
+  const source = (pixelY * placement.rasterWidth + pixelX) * 3;
+  const red = placement.raster[source];
+  const green = placement.raster[source + 1];
+  const blue = placement.raster[source + 2];
+  if (red === 0 && green === 0 && blue === 0) {
+    return;
+  }
+  rgb[target] = red;
+  rgb[target + 1] = green;
+  rgb[target + 2] = blue;
+}
+
+function encodeJpeg(rgb) {
+  const width = SATELLITE_IMAGE_WIDTH;
+  const height = SATELLITE_IMAGE_HEIGHT;
+  const rgba = new Uint8Array(width * height * 4);
+  for (let index = 0, target = 0; index < rgb.length; index += 3, target += 4) {
+    rgba[target] = rgb[index];
+    rgba[target + 1] = rgb[index + 1];
+    rgba[target + 2] = rgb[index + 2];
+    rgba[target + 3] = 255;
+  }
+  let quality = JPEG_QUALITY;
+  let encoded = jpeg.encode({ data: rgba, width, height }, quality);
+  while (encoded.data.length > JPEG_BYTE_LIMIT && quality > JPEG_QUALITY_FLOOR) {
+    quality -= 10;
+    encoded = jpeg.encode({ data: rgba, width, height }, quality);
+  }
+  return Buffer.from(encoded.data);
 }
 
 function clamp(value, min, max) {

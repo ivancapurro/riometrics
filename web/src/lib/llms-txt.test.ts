@@ -26,7 +26,7 @@ const REQUIRED_SOURCES = [
   siglaLabel("INA"),
   PREFECTURA_SOURCE,
   "NOAA (Climate Prediction Center, ENSO)",
-  "NASA Worldview (GIBS)",
+  "Copernicus Sentinel-2",
   "Open-Meteo",
 ] as const;
 

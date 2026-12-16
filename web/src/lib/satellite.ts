@@ -22,10 +22,10 @@ import type { City } from "./types";
 
 export type SatelliteImageView = {
   date: string;
+  heightText: string;
   title: string;
   summary: string;
   imagePath: string;
-  worldviewUrl: string;
   alt: string;
 };
 
@@ -188,17 +188,17 @@ type ImageInput = {
 
 function satelliteImageView(input: ImageInput): SatelliteImageView | null {
   const { image, title, cityName, placeLine } = input;
-  if (image === null || image.imagePath === undefined || image.worldviewUrl === undefined) {
+  if (image === null || image.imagePath === undefined) {
     return null;
   }
   const heightText = formatHeightMeters(image.heightCm);
   const cloudy = "cloudy" in image && image.cloudy === true;
   return {
     date: image.date,
+    heightText,
     title,
     summary: satelliteSummaryText(image.date, heightText, cloudy),
     imagePath: image.imagePath,
-    worldviewUrl: image.worldviewUrl,
     alt: `${SATELLITE_IMAGE_ALT_LEAD} ${placeLine}, ${image.date}. Altura en ${cityName}: ${heightText}.`,
   };
 }
@@ -216,7 +216,7 @@ export function satelliteFooterText(
   medianText: string,
   seriesId: number,
 ): string {
-  return `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${monthLabel} (${medianText}, 1996–2025). NASA Worldview · ${SATELLITE_SOURCE_LEAD} ${seriesId}.`;
+  return `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${monthLabel} (${medianText}, 1996–2025). Copernicus Sentinel-2 · ${SATELLITE_SOURCE_LEAD} ${seriesId}.`;
 }
 
 function visiblePins(layout: SatelliteLayout): SatelliteMarker[] {

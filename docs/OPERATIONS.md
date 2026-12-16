@@ -76,7 +76,7 @@ Todas las fuentes operan sin API key:
 - **INA** (https://alerta.ina.gob.ar): consultado desde el navegador.
 - **Prefectura:** consultado vía `server/api/prefectura`.
 - **NOAA (El Niño / ENSO):** leído en build.
-- **NASA Worldview:** imágenes satelitales.
+- **Copernicus Sentinel-2:** imágenes satelitales en color real.
 - **Open-Meteo:** lluvia a 7 días (uso no comercial + atribución).
 
 ## Qué NO hacer

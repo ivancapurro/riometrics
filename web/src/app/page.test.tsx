@@ -438,14 +438,27 @@ test("from 64 rem the satellite card spans both columns below the El Niño card"
   expect(cssDeclarations(css, ".satellite-card")).toContain("grid-column: 1 / -1");
 });
 
-test("only the comparison bar takes touch, so the page still scrolls under a finger", () => {
+test("the satellite sides stack on a narrow phone and sit side by side from 40 rem", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-  expect(cssDeclarations(css, ".satellite-bar")).toContain("touch-action: none");
-  expect(css.match(/touch-action/g)?.length).toBe(1);
+  expect(cssDeclarations(css, ".satellite-pair")).toContain("flex-direction: column");
+  expect(css).toContain("@media (min-width: 40rem)");
+  expect(cssDeclarations(css, ".satellite-pair")).toContain("flex-direction: row");
+  expect(cssDeclarations(css, ".satellite-side-height")).toContain(
+    "font-size: clamp(1.85rem, 7vw, 2.75rem)",
+  );
+  expect(cssDeclarations(css, ".satellite-side-date")).toContain(
+    "font-size: clamp(1.35rem, 4.5vw, 1.85rem)",
+  );
 });
 
-test("the comparison keeps the 712 by 488 ratio of the Worldview images", () => {
+test("the satellite card does not capture touch, so the page still scrolls under a finger", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(css).not.toContain("touch-action");
+});
+
+test("each satellite photo keeps the 712 by 488 crop ratio", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
   expect(cssDeclarations(css, ".satellite-frame")).toContain("aspect-ratio: 712 / 488");
