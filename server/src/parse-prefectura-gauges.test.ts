@@ -6,18 +6,18 @@ import {
   loadPrefecturaAlturasFixture,
 } from "./test/builders.js";
 
-type EstadoRow = {
+type GaugeRow = {
   port: string;
   river: string;
   stationId: string;
   height: string;
-  estado: string;
+  state: string;
   variation: string;
   dateTime: string;
 };
 
 describe("Prefectura upstream gauges", () => {
-  test("reads height, Estado, variation, and time for upstream ports from the fixture", () => {
+  test("reads height, trend state, variation, and time for upstream ports from the fixture", () => {
     // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
 
@@ -67,16 +67,16 @@ describe("Prefectura upstream gauges", () => {
     expect(gauges.iguazu).toBeDefined();
   });
 
-  test("keeps a gauge whose height is above the city scale when Estado is present", () => {
+  test("keeps a gauge whose height is above the city scale when trend state is present", () => {
     // Arrange
     const html = buildHtmlDocument(
       buildStationRowHtml() +
-        estadoRow({
+        gaugeRow({
           port: "IGUAZU",
           river: "IGUAZU",
           stationId: "20",
           height: "25.10",
-          estado: "CRECE",
+          state: "CRECE",
           variation: "0.60",
           dateTime: "<b>11/DEC/26 - 1200</b>",
         }),
@@ -94,14 +94,14 @@ describe("Prefectura upstream gauges", () => {
     });
   });
 
-  test("omits a gauge with S/E or a duplicated row and nulls unparseable variation, date, or height", () => {
+  test("omits a gauge with no-reading status or a duplicated row and nulls unparseable variation, date, or height", () => {
     // Arrange
-    const andresito = estadoRow({
+    const andresito = gaugeRow({
       port: "ANDRESITO",
       river: "IGUAZU",
       stationId: "10",
       height: "2.00",
-      estado: "ESTAC.",
+      state: "ESTAC.",
       variation: "-",
       dateTime: "<b>11/DEC/26 - 1200</b>",
     });
@@ -109,39 +109,39 @@ describe("Prefectura upstream gauges", () => {
       buildStationRowHtml() +
         andresito +
         andresito +
-        estadoRow({
+        gaugeRow({
           port: "BOUVIER",
           river: "PARAGUAY",
           stationId: "500",
           height: "S/E",
-          estado: "S/E.",
+          state: "S/E.",
           variation: "-",
           dateTime: "<b>11/DEC/26 - 1200</b>",
         }) +
-        estadoRow({
+        gaugeRow({
           port: "ITATI",
           river: "PARANA",
           stationId: "110",
           height: "6.26",
-          estado: "ALERTA BAJA",
+          state: "ALERTA BAJA",
           variation: "-",
-          dateTime: "no es una fecha",
+          dateTime: "not a date",
         }) +
-        estadoRow({
+        gaugeRow({
           port: "POSADAS",
           river: "PARANA",
           stationId: "80",
           height: "S/E",
-          estado: "CRECE",
+          state: "CRECE",
           variation: "0.05",
           dateTime: "<b>11/DEC/26 - 1200</b>",
         }) +
-        estadoRow({
+        gaugeRow({
           port: "ITUZAINGO",
           river: "PARANA",
           stationId: "90",
           height: "99.00",
-          estado: "BAJA",
+          state: "BAJA",
           variation: "-0.02",
           dateTime: "<b>11/DEC/26 - 1200</b>",
         }),
@@ -169,7 +169,7 @@ describe("Prefectura upstream gauges", () => {
   });
 });
 
-function estadoRow(input: EstadoRow): string {
+function gaugeRow(input: GaugeRow): string {
   return `
     <tr>
       <th data-label="Puerto:">${input.port}</th>
@@ -178,7 +178,7 @@ function estadoRow(input: EstadoRow): string {
       <td data-label="Variacion">${input.variation}</td>
       <td data-label="Periodo">12</td>
       <td data-label="Fecha Hora:">${input.dateTime}</td>
-      <td data-label="Estado:">${input.estado}</td>
+      <td data-label="Estado:">${input.state}</td>
       <td><a href="/alturas/?page=historico&tiempo=7&id=${input.stationId}">Histórico</a></td>
     </tr>
   `;

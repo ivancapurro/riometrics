@@ -154,7 +154,7 @@ function cssDeclarations(css: string, selector: string): string {
   return declarations.join("\n");
 }
 
-test("phones get 44 px touch targets on the picker, the period buttons and Reintentar", () => {
+test("phones get 44 px touch targets on the picker, the period buttons, and the retry button", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
   expect(css).toContain("--touch-target: 2.75rem");
@@ -203,7 +203,7 @@ test("from 64 rem the data cards sit beside the trend block and the reading colu
   expect(forecast).not.toContain("grid-row");
 });
 
-test("phones place Aguas arriba chips in two columns and the desktop row stays a wrap", () => {
+test("phones place upstream chips in two columns and the desktop row stays a wrap", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   const phones = mediaBlock(css, "@media (max-width: 63.99rem)");
   const list = cssDeclarations(phones, ".upstream-strip-list");
@@ -296,7 +296,7 @@ test("loading shows no numbers", () => {
   expect(html).not.toContain(RETRY_LABEL);
 });
 
-test("INA no responde shows no numbers and a retry button", () => {
+test("the unavailable state shows no numbers and renders a retry button", () => {
   const html = renderToStaticMarkup(
     <RiverStatusPage view={unavailablePageView()} onRetry={noop} />,
   );
@@ -309,7 +309,7 @@ test("INA no responde shows no numbers and a retry button", () => {
   expect(html).not.toContain('data-testid="river-height"');
 });
 
-test("sin dato has its own text and never shows 0 m", () => {
+test("the no-data state has its own text and never shows 0 m", () => {
   const view = buildRiverPageView(
     pageInput({ reading: null, now: msAfterMorning(MS_PER_HOUR), verification: null }),
   );

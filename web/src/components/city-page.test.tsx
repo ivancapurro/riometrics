@@ -117,7 +117,7 @@ test("a page fixed to a city leaves the document title to the route metadata", (
   expect(html).not.toContain("<title>");
 });
 
-test("the sources footer lists exactly the siglas that appear elsewhere on the page", async () => {
+test("the sources footer lists exactly the acronyms that appear elsewhere on the page", async () => {
   window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
   vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
 
@@ -244,16 +244,16 @@ test("the page never says its content was updated by hand", () => {
   expect(html).not.toMatch(/actualizad\S* a mano/i);
 });
 
-const REMOVED_CLIMATE_SECTION_TEXTS = [
-  "Perspectiva del clima",
-  "Boletín de Perspectivas",
-  "Ver el aviso de NOAA",
-  "Ver los boletines del INA",
+const REMOVED_CLIMATE_SECTION_TEXTS: ReadonlyArray<readonly [label: string, text: string]> = [
+  ["climate outlook heading", "Perspectiva del clima"],
+  ["outlook bulletin label", "Boletín de Perspectivas"],
+  ["NOAA notice link", "Ver el aviso de NOAA"],
+  ["INA bulletins link", "Ver los boletines del INA"],
 ];
 
 test.each(REMOVED_CLIMATE_SECTION_TEXTS)(
-  "the page never brings back the removed climate outlook section, which shows %s",
-  (text) => {
+  "the page never brings back the removed climate outlook section (%s)",
+  (_label, text) => {
     const html = renderToStaticMarkup(
       <CityPage enso={null} satelliteManifest={satelliteDataFixture} />,
     );
@@ -301,7 +301,7 @@ test("switching city leaves one river board on the page, with no trace of the ci
   expect(keyWarnings(consoleError)).toEqual([]);
 });
 
-test("picking a secciones item closes the menu and scrolls to the section", async () => {
+test("picking a section-navigation item closes the menu and scrolls to the section", async () => {
   window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
   vi.stubGlobal("fetch", async (url: string) => readingByCityFetch(url));
   render(<CityPage enso={null} satelliteManifest={satelliteDataFixture} />);
@@ -326,7 +326,7 @@ test("picking a secciones item closes the menu and scrolls to the section", asyn
   scrollIntoView.mockRestore();
 });
 
-test("Aguas arriba leads Secciones only when the strip is rendered", async () => {
+test("the upstream strip leads the sections menu only when rendered", async () => {
   const pending = deferredResponse();
   vi.stubGlobal("fetch", async () => pending.promise);
   const formosa = requireCity("formosa");

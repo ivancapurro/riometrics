@@ -26,7 +26,7 @@ describe("upstream station lists", () => {
     expect(upstreamStationSlugs("corrientes").at(-1)).toBe("paso-de-la-patria");
   });
 
-  test("maps height, Estado, variation, and clock, and skips a port with no reading", () => {
+  test("maps height, trend state, variation, and clock, and skips a port with no reading", () => {
     // Arrange
     const gauges = {
       andresito: {
@@ -80,7 +80,7 @@ describe("upstream station lists", () => {
 });
 
 describe("parseUpstreamGauges", () => {
-  test("reads gauges from the stations payload, drops rows without Estado, and nulls invalid height_m", () => {
+  test("reads gauges from the stations payload, drops rows without a valid trend state, and nulls invalid height_m", () => {
     // Arrange
     const payload = {
       source: PREFECTURA_SOURCE,
@@ -98,7 +98,12 @@ describe("parseUpstreamGauges", () => {
           observed_at_art: "2026-11-11T12:00:00-03:00",
         },
         bouvier: { height_m: null, estado: "S/E.", variation_m: null, observed_at_art: null },
-        itati: { height_m: 99, estado: "BAJA", variation_m: "no", observed_at_art: "ayer" },
+        itati: {
+          height_m: 99,
+          estado: "BAJA",
+          variation_m: "invalid",
+          observed_at_art: "invalid-date",
+        },
       },
     };
 

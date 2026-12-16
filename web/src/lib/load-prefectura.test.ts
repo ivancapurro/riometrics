@@ -414,7 +414,7 @@ describe("loadPrefectura", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test("returns dato viejo when reading is older than 34 hours", async () => {
+  test("returns the stale-data line when reading is older than 34 hours", async () => {
     // Arrange
     const staleBody = JSON.stringify({
       stations: {
