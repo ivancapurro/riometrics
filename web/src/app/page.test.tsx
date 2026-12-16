@@ -154,7 +154,7 @@ function cssDeclarations(css: string, selector: string): string {
   return declarations.join("\n");
 }
 
-test("phones get 44 px touch targets on the picker, the period buttons and Reintentar", () => {
+test("phones get 44 px touch targets on the picker, the period buttons, and the retry button", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
   expect(css).toContain("--touch-target: 2.75rem");
@@ -203,7 +203,7 @@ test("from 64 rem the data cards sit beside the trend block and the reading colu
   expect(forecast).not.toContain("grid-row");
 });
 
-test("phones place Aguas arriba chips in two columns and the desktop row stays a wrap", () => {
+test("phones place upstream chips in two columns and the desktop row stays a wrap", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   const phones = mediaBlock(css, "@media (max-width: 63.99rem)");
   const list = cssDeclarations(phones, ".upstream-strip-list");
@@ -212,10 +212,24 @@ test("phones place Aguas arriba chips in two columns and the desktop row stays a
   expect(list).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   expect(list).toContain("grid-auto-flow: row");
   expect(cssDeclarations(phones, ".upstream-chip")).toContain("min-width: 0");
-  expect(cssDeclarations(phones, ".upstream-chip")).toContain("flex-wrap: wrap");
-  expect(cssDeclarations(phones, ".upstream-chip .upstream-name")).toContain(
-    "overflow-wrap: break-word",
+  expect(cssDeclarations(phones, ".upstream-chip")).toContain(
+    "container: upstream-chip / inline-size",
   );
+  expect(cssDeclarations(css, ".upstream-chip-head")).toContain("flex-wrap: wrap");
+  expect(cssDeclarations(css, ".upstream-chip-trend")).toContain("flex-wrap: wrap");
+  expect(cssDeclarations(css, ".upstream-chip-trend")).toContain("margin-block-start: auto");
+  expect(cssDeclarations(css, ".upstream-name")).toContain("overflow-wrap: break-word");
+  expect(cssDeclarations(css, ".upstream-height")).toContain("overflow-wrap: normal");
+  expect(cssDeclarations(css, ".upstream-strip")).toContain(
+    "container: upstream-strip / inline-size",
+  );
+  const narrowStrip = mediaBlock(css, "@container upstream-strip (inline-size < 19.5rem)");
+  expect(cssDeclarations(narrowStrip, ".upstream-strip-list")).toContain(
+    "grid-template-columns: minmax(0, 1fr)",
+  );
+  const narrowChip = mediaBlock(css, "@container upstream-chip (inline-size < 10.5rem)");
+  expect(cssDeclarations(narrowChip, ".upstream-chip-trend")).toContain("flex-direction: column");
+  expect(cssDeclarations(narrowChip, ".upstream-sep")).toContain("display: none");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("display: flex");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("flex-wrap: wrap");
   expect(mediaBlock(css, "@media (min-width: 64rem)")).not.toContain(".upstream-strip-list");
@@ -290,7 +304,7 @@ test("loading shows no numbers", () => {
   expect(html).not.toContain(RETRY_LABEL);
 });
 
-test("INA no responde shows no numbers and a retry button", () => {
+test("the unavailable state shows no numbers and renders a retry button", () => {
   const html = renderToStaticMarkup(
     <RiverStatusPage view={unavailablePageView()} onRetry={noop} />,
   );
@@ -303,7 +317,7 @@ test("INA no responde shows no numbers and a retry button", () => {
   expect(html).not.toContain('data-testid="river-height"');
 });
 
-test("sin dato has its own text and never shows 0 m", () => {
+test("the no-data state has its own text and never shows 0 m", () => {
   const view = buildRiverPageView(
     pageInput({ reading: null, now: msAfterMorning(MS_PER_HOUR), verification: null }),
   );

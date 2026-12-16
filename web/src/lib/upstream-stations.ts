@@ -1,11 +1,12 @@
 import { formatArtStamp } from "./art-time";
 import {
   CENTIMETERS_PER_METER,
+  LEVEL_MIN_METERS,
   PREFECTURA_VARIATION_MAX_ABS_METERS,
-  SOURCE_LINE_SEPARATOR,
   UPSTREAM_ARROW_DOWN_LABEL,
   UPSTREAM_ARROW_STEADY_LABEL,
   UPSTREAM_ARROW_UP_LABEL,
+  UPSTREAM_GAUGE_MAX_METERS,
 } from "./constants";
 import { PrefecturaError } from "./errors";
 import { formatHeightMeters } from "./height-centimeters";
@@ -16,6 +17,7 @@ export type UpstreamEstado = "CRECE" | "BAJA" | "ESTACIONARIO";
 export type UpstreamArrow = "up" | "down" | "steady";
 
 export type UpstreamGaugeReading = {
+  heightM: number | null;
   estado: UpstreamEstado;
   variationM: number | null;
   observedAt: Date | null;
@@ -24,10 +26,12 @@ export type UpstreamGaugeReading = {
 export type UpstreamStationView = {
   slug: string;
   name: string;
+  heightLabel: string | null;
   arrow: UpstreamArrow;
   arrowLabel: string;
   variationLabel: string | null;
   timeLabel: string | null;
+  observedAtIso: string | null;
 };
 
 type UpstreamStationRef = {
@@ -36,7 +40,7 @@ type UpstreamStationRef = {
 };
 
 const ESTADOS: readonly UpstreamEstado[] = ["CRECE", "BAJA", "ESTACIONARIO"];
-const VARIATION_EPSILON = 1e-9;
+const FLOAT_EPSILON = 1e-9;
 const POSITIVE_SIGN = "+";
 
 /** Farthest upstream first, so the list reads toward the selected city. */
@@ -161,11 +165,20 @@ function stationView(item: UpstreamStationRef, gauge: UpstreamGaugeReading): Ups
   return {
     slug: item.slug,
     name: item.name,
+    heightLabel: heightLabel(gauge.heightM),
     arrow: arrow.arrow,
     arrowLabel: arrow.label,
     variationLabel: variationLabel(gauge.variationM),
     timeLabel: gauge.observedAt === null ? null : formatArtStamp(gauge.observedAt),
+    observedAtIso: gauge.observedAt === null ? null : gauge.observedAt.toISOString(),
   };
+}
+
+function heightLabel(meters: number | null): string | null {
+  if (meters === null) {
+    return null;
+  }
+  return formatHeightMeters(normalizedCentimeters(meters));
 }
 
 function arrowOf(estado: UpstreamEstado): { arrow: UpstreamArrow; label: string } {
@@ -202,10 +215,21 @@ function parseGaugeEntry(entry: unknown): UpstreamGaugeReading | null {
     return null;
   }
   return {
+    heightM: parseGaugeHeight(entry.height_m),
     estado: entry.estado,
     variationM: parseVariation(entry.variation_m),
     observedAt: parseObserved(entry.observed_at_art),
   };
+}
+
+function parseGaugeHeight(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null;
+  }
+  if (value < LEVEL_MIN_METERS || value > UPSTREAM_GAUGE_MAX_METERS || !hasMaxTwoDecimals(value)) {
+    return null;
+  }
+  return Object.is(value, -0) ? 0 : value;
 }
 
 function isEstado(value: unknown): value is UpstreamEstado {
@@ -224,7 +248,7 @@ function parseVariation(value: unknown): number | null {
 
 function hasMaxTwoDecimals(value: number): boolean {
   const restored = Math.round(value * CENTIMETERS_PER_METER) / CENTIMETERS_PER_METER;
-  return Math.abs(value - restored) < VARIATION_EPSILON;
+  return Math.abs(value - restored) < FLOAT_EPSILON;
 }
 
 function parseObserved(value: unknown): Date | null {
@@ -239,14 +263,4 @@ function parseObserved(value: unknown): Date | null {
     }
     throw error;
   }
-}
-
-export function upstreamMeta(station: UpstreamStationView): string | null {
-  const parts = [station.variationLabel, station.timeLabel].filter(
-    (part): part is string => part !== null,
-  );
-  if (parts.length === 0) {
-    return null;
-  }
-  return parts.join(SOURCE_LINE_SEPARATOR);
 }

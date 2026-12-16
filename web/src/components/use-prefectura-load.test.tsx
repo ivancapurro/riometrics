@@ -227,6 +227,7 @@ describe("usePrefecturaLoad", () => {
       line: "Prefectura: sin dato",
       gauges: {
         iguazu: {
+          heightM: 25.1,
           estado: "CRECE",
           variationM: 0.2,
           observedAt: new Date("2026-11-11T15:00:00.000Z"),
@@ -258,6 +259,7 @@ describe("usePrefecturaLoad", () => {
           },
           gauges: {
             itati: {
+              height_m: 7.21,
               estado: "BAJA",
               variation_m: -0.01,
               observed_at_art: "2026-11-11T18:00:00-03:00",
@@ -272,6 +274,7 @@ describe("usePrefecturaLoad", () => {
       line: "Prefectura: sin dato",
       gauges: {
         iguazu: {
+          heightM: 25.1,
           estado: "CRECE",
           variationM: 0.2,
           observedAt: new Date("2026-11-11T15:00:00.000Z"),

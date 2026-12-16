@@ -364,6 +364,7 @@ describe("loadPrefectura", () => {
           },
           gauges: {
             iguazu: {
+              height_m: 25.1,
               estado: "CRECE",
               variation_m: 0.2,
               observed_at_art: "2026-11-11T12:00:00-03:00",
@@ -387,6 +388,7 @@ describe("loadPrefectura", () => {
       line: PREFECTURA_UNAVAILABLE_TEXT,
       gauges: {
         iguazu: {
+          heightM: 25.1,
           estado: "CRECE",
           variationM: 0.2,
           observedAt: new Date("2026-11-11T15:00:00.000Z"),
@@ -412,7 +414,7 @@ describe("loadPrefectura", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test("returns dato viejo when reading is older than 34 hours", async () => {
+  test("returns the stale-data line when reading is older than 34 hours", async () => {
     // Arrange
     const staleBody = JSON.stringify({
       stations: {
@@ -505,6 +507,7 @@ describe("runPrefecturaLoad", () => {
       reading: { centimeters: 698 },
       gauges: {
         iguazu: {
+          heightM: null,
           estado: "ESTACIONARIO",
           variationM: 0,
           observedAt: new Date("2026-11-11T21:00:00.000Z"),

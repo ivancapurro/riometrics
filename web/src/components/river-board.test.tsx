@@ -47,7 +47,7 @@ test.each([
   ["INA responds HTTP 500", http500Fetch()],
   ["INA changes the JSON shape", changedJsonFetch()],
 ])(
-  "when %s the history error offers Reintentar and the height stays",
+  "when %s the history error offers a retry button and the height stays",
   async (_label, historyFetch) => {
     render(
       <RiverBoard
@@ -123,7 +123,7 @@ test("the trend and upstream block sits under the height and before a past day",
   expect(comesBefore(past, forecast)).toBe(true);
 });
 
-test("when the main reading also fails the page says INA no responde and draws no axes", async () => {
+test("when the main reading also fails the page shows the INA unavailable state and draws no axes", async () => {
   const fetch: FetchLike = async () => {
     throw new TypeError("offline");
   };
@@ -145,7 +145,7 @@ test("when the main reading also fails the page says INA no responde and draws n
   expect(screen.queryByTestId("series-chart")).toBeNull();
 });
 
-test("selecting a past day marks it on the history chart and Volver a hoy clears it", async () => {
+test("selecting a past day marks it on the history chart and returning to today clears it", async () => {
   render(
     <RiverBoard
       city={cityFactory()}
@@ -171,7 +171,7 @@ test("selecting a past day marks it on the history chart and Volver a hoy clears
   expect(PAST_DAY_APPLY_LABEL).toBe("Elegir");
 });
 
-test("RiverBoard reports the selected past day and null after Volver a hoy", async () => {
+test("RiverBoard reports the selected past day and null after returning to today", async () => {
   const onDayChange = vi.fn();
   render(
     <RiverBoard
@@ -241,7 +241,7 @@ function changedJsonFetch(): FetchLike {
   return async () => new Response('{"valor":7.77}', { status: 200 });
 }
 
-test("when /api/prefectura/history fails, the Prefectura history block shows 'Sin historial de Prefectura por ahora.' while INA height and chart remain intact", async () => {
+test("when /api/prefectura/history fails, the Prefectura history block shows the unavailable fallback while INA height and chart remain intact", async () => {
   // Arrange
   const fetch: FetchLike = async (url, init) => {
     if (String(url).includes("/api/prefectura/history")) {
@@ -391,28 +391,31 @@ test("with Prefectura-primary snapshot, keeps Prefectura height and label when b
 test.each([
   ["formosa", "pilcomayo", "Pilcomayo"],
   ["santo-tome", "el-soberbio", "El Soberbio"],
-])("%s shows Aguas arriba once, above the height and off the chart", (slug, gaugeSlug, name) => {
-  const city = requireCity(slug);
-  const pending = deferredResponse();
-  render(
-    <RiverBoard
-      city={city}
-      snapshot={snapshotWithGauge(city, gaugeSlug)}
-      fetch={async () => pending.promise}
-      now={now}
-      warn={warn}
-    />,
-  );
+])(
+  "%s shows the upstream strip once, above the height and off the chart",
+  (slug, gaugeSlug, name) => {
+    const city = requireCity(slug);
+    const pending = deferredResponse();
+    render(
+      <RiverBoard
+        city={city}
+        snapshot={snapshotWithGauge(city, gaugeSlug)}
+        fetch={async () => pending.promise}
+        now={now}
+        warn={warn}
+      />,
+    );
 
-  const strip = onlyStrip();
-  const height = screen.getByTestId("river-height");
-  expect(comesBefore(strip, height)).toBe(true);
-  expect(strip.closest("[data-testid='river-history']")).toBeNull();
-  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
-  expect(strip.textContent).toContain(name);
-});
+    const strip = onlyStrip();
+    const height = screen.getByTestId("river-height");
+    expect(comesBefore(strip, height)).toBe(true);
+    expect(strip.closest("[data-testid='river-history']")).toBeNull();
+    expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
+    expect(strip.textContent).toContain(name);
+  },
+);
 
-test("a city with Río arriba shows Aguas arriba once, above the height", () => {
+test("a city with an upstream card shows the upstream strip once, above the height", () => {
   const city = requireCity("paso-de-la-patria");
   const pending = deferredResponse();
   render(
@@ -434,6 +437,7 @@ test("a city with Río arriba shows Aguas arriba once, above the height", () => 
 
 function snapshotWithGauge(city: CitySnapshot["city"], gaugeSlug: string): CitySnapshot {
   const gauge: UpstreamGaugeReading = {
+    heightM: 4.5,
     estado: "CRECE",
     variationM: 0.1,
     observedAt: null,

@@ -42,7 +42,7 @@ test("the card names Itatí and shows its height, reading date, 24 h trend and s
   expect(screen.getByTestId("river-upstream").textContent).toContain(ITATI_SOURCE);
 });
 
-test("a gauge without levels shows its height with sin niveles de referencia and no status", async () => {
+test("a gauge without levels shows its height with the no-reference-levels note and no status", async () => {
   const city = cityFactory({ upstream: { seriesId: 17, name: "Itatí", levels: null } });
   render(<RiverUpstream city={city} fetch={okFetch(itatiTwoDays())} now={now} />);
 
@@ -53,7 +53,7 @@ test("a gauge without levels shows its height with sin niveles de referencia and
   expect(screen.getByTestId("river-upstream").textContent).not.toContain("nivel de alerta");
 });
 
-test("a gauge reading older than 40 hours says Dato viejo with the reading's day", async () => {
+test("a gauge reading older than 40 hours shows the stale-data warning with the reading's day", async () => {
   const body = rawSeries([
     rawObservation({ seriesId: 17, timestart: "2026-10-20T03:00:00.000Z", valorText: "6.50" }),
   ]);
@@ -138,7 +138,7 @@ test("Itatí shows the rise arrow and does not ask Prefectura for a history", as
   expect(seen.some((url) => url.includes(PREFECTURA_HISTORY_API_PATH))).toBe(false);
 });
 
-test("the Río arriba card renders no Prefectura chart", async () => {
+test("the upstream card renders no Prefectura chart", async () => {
   const seen: string[] = [];
   const fetch: FetchLike = async (url) => {
     seen.push(String(url));
@@ -157,22 +157,31 @@ test("the Río arriba card renders no Prefectura chart", async () => {
   expect(seen.some((url) => url.includes(PREFECTURA_HISTORY_API_PATH))).toBe(false);
 });
 
-test("Aguas arriba is not inside Río arriba, and the strip still lists stations toward the city", async () => {
+test("the upstream strip is outside the upstream card, and each chip shows height, trend, and time toward the city", async () => {
   const stations = upstreamStationsFor("paso-de-la-patria", {
     andresito: {
+      heightM: 3.3,
       estado: "CRECE",
       variationM: 0.2,
       observedAt: new Date("2026-11-11T15:00:00.000Z"),
     },
     iguazu: {
+      heightM: 25.1,
       estado: "ESTACIONARIO",
       variationM: 0,
       observedAt: new Date("2026-11-11T21:00:00.000Z"),
     },
+    ituzaingo: {
+      heightM: 3.42,
+      estado: "ESTACIONARIO",
+      variationM: null,
+      observedAt: new Date("2026-11-11T15:00:00.000Z"),
+    },
     itati: {
+      heightM: null,
       estado: "BAJA",
-      variationM: -0.01,
-      observedAt: new Date("2026-11-11T21:00:00.000Z"),
+      variationM: null,
+      observedAt: null,
     },
   });
   render(<RiverUpstream city={requireCity(PASO_SLUG)} fetch={okFetch(itatiTwoDays())} now={now} />);
@@ -185,6 +194,26 @@ test("Aguas arriba is not inside Río arriba, and the strip still lists stations
   expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(text.indexOf("Andresito")).toBeLessThan(text.indexOf("Iguazú"));
   expect(text.indexOf("Iguazú")).toBeLessThan(text.indexOf("Itatí"));
+  expect(screen.getByTestId("upstream-andresito").textContent).toContain(`3,30${NBSP}m`);
+  expect(screen.getByTestId("upstream-andresito").textContent).toContain(`sube +0,20${NBSP}m`);
+  expect(screen.getByTestId("upstream-iguazu").textContent).toContain(`25,10${NBSP}m`);
+  expect(
+    screen.getByTestId("upstream-ituzaingo").querySelector(".upstream-state")?.textContent,
+  ).toBe("quieto");
+  expect(screen.getByTestId("upstream-ituzaingo").querySelector(".upstream-sep")?.textContent).toBe(
+    "·",
+  );
+  expect(screen.getByTestId("upstream-ituzaingo").querySelector("time")?.textContent).toBe(
+    "11/11 12:00",
+  );
+  expect(screen.getByTestId("upstream-itati").querySelector(".upstream-height")).toBeNull();
+  expect(screen.getByTestId("upstream-itati").querySelector(".upstream-state")?.textContent).toBe(
+    "baja",
+  );
+  expect(screen.getByTestId("upstream-itati").querySelector(".upstream-sep")).toBeNull();
+  expect(
+    screen.getByTestId("upstream-andresito").querySelector("time")?.getAttribute("datetime"),
+  ).toBe("2026-11-11T15:00:00.000Z");
   expect(text).toContain("sube");
   expect(text).toContain("quieto");
   expect(text).toContain("baja");

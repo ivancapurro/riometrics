@@ -1,5 +1,6 @@
 import {
   ART_TIMEZONE_OFFSET,
+  GAUGE_HEIGHT_MAX_METERS,
   HEIGHT_MAX_METERS,
   HEIGHT_MIN_METERS,
   HISTORIC_STATION_ID,
@@ -104,6 +105,12 @@ type RowTrend = {
 };
 
 const REGEX_METACHARACTERS = /[.*+?^${}()|[\]\\]/g;
+const DECIMAL_TWO_PLACES = /^-?\d+(?:\.\d{1,2})?$/;
+const HEIGHT_CELL_LABEL = "Ultimo Registro:";
+const HEIGHT_CELL_PATTERN = new RegExp(
+  `<td[^>]*data-label="${HEIGHT_CELL_LABEL.replace(REGEX_METACHARACTERS, "\\$&")}"[^>]*>([\\s\\S]*?)<\\/td>`,
+  "i",
+);
 
 export function parseEstadoText(raw: string): PrefecturaEstado | null {
   const upper = raw.toUpperCase();
@@ -125,7 +132,7 @@ export function parseVariationMeters(rowHtml: string): number | null {
     return null;
   }
   const raw = match[1].trim();
-  if (!/^-?\d+(?:\.\d{1,2})?$/.test(raw)) {
+  if (!DECIMAL_TWO_PLACES.test(raw)) {
     return null;
   }
   const variation = Number(raw);
@@ -207,7 +214,7 @@ export function parseHeightText(raw: string): number {
 }
 
 function extractRowHeightText(rowHtml: string): string {
-  const match = rowHtml.match(/<td[^>]*data-label="Ultimo Registro:"[^>]*>([\s\S]*?)<\/td>/i);
+  const match = rowHtml.match(HEIGHT_CELL_PATTERN);
   if (!match?.[1]) {
     throw new PrefecturaParseError("Missing Ultimo Registro field");
   }
@@ -349,10 +356,23 @@ function parseGaugeReading(
     return null;
   }
   return {
+    height_m: parseGaugeHeightMeters(rowHtml),
     estado,
     variation_m: parseVariationMeters(rowHtml),
     observed_at_art: observedAtOrNull(rowHtml),
   };
+}
+
+function parseGaugeHeightMeters(rowHtml: string): number | null {
+  const raw = labeledCell(rowHtml, HEIGHT_CELL_LABEL);
+  if (raw === null || !DECIMAL_TWO_PLACES.test(raw)) {
+    return null;
+  }
+  const height = Number(raw);
+  if (!Number.isFinite(height) || height < HEIGHT_MIN_METERS || height > GAUGE_HEIGHT_MAX_METERS) {
+    return null;
+  }
+  return Object.is(height, -0) ? 0 : height;
 }
 
 function singleMatchingRow(rows: readonly string[], spec: PrefecturaStationSpec): string | null {

@@ -13,6 +13,8 @@ export const CACHE_MAX_AGE_SECONDS = 600;
 
 export const HEIGHT_MIN_METERS = -2;
 export const HEIGHT_MAX_METERS = 15;
+/** Upstream gauges include falls and reservoirs (e.g. Iguazú, Salto Grande Arriba) above city scales. */
+export const GAUGE_HEIGHT_MAX_METERS = 60;
 export const VARIATION_MAX_ABS_METERS = HEIGHT_MAX_METERS - HEIGHT_MIN_METERS;
 export const PERIOD_MIN_HOURS = 1;
 export const PERIOD_MAX_HOURS = 168;
