@@ -6,13 +6,18 @@ import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
+  assessRgbPixels,
   buildNormalCandidates,
+  CROP_NODATA_LIMIT,
+  chooseCoveringAcquisition,
   chooseNormalCandidate,
   cloudFractionFromImageBytes,
   cloudFractionFromPixels,
   medianByMonth,
   monthMedian,
+  rankNormalAcquisitions,
   SATELLITE_WHITE_PIXEL_THRESHOLD,
+  SCENE_CLOUD_COVER_LIMIT,
   satelliteSummaryText,
 } from "../../scripts/satellite-assets.mjs";
 
@@ -135,6 +140,198 @@ describe("the normal selection helpers", () => {
   });
 });
 
+const PASO_CROP = { west: -59.1, south: -27.65, east: -58.3, north: -27.1 };
+
+function squareGeometry(west, south, east, north) {
+  return {
+    type: "Polygon",
+    coordinates: [
+      [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ],
+    ],
+  };
+}
+
+function sceneTile(input) {
+  return {
+    id: input.id,
+    datetime: input.datetime,
+    cloudCover: input.cloudCover,
+    datatakeId: input.datatakeId,
+    epsg: 32721,
+    geometry: input.geometry,
+    visualHref: `https://example.test/${input.id}.tif`,
+  };
+}
+
+describe("the scene selection", () => {
+  test("the latest acquisition whose tiles together cover the crop is chosen", () => {
+    const newerPartial = sceneTile({
+      id: "newer-partial",
+      datetime: "2026-12-13T14:00:17.000Z",
+      cloudCover: 5,
+      datatakeId: "newer",
+      geometry: squareGeometry(-58.7, -28.1, -57.9, -27.05),
+    });
+    const west = sceneTile({
+      id: "covering-west",
+      datetime: "2026-11-26T14:10:16.000Z",
+      cloudCover: 9,
+      datatakeId: "covering",
+      geometry: squareGeometry(-60.05, -28.1, -58.7, -27.05),
+    });
+    const east = sceneTile({
+      id: "covering-east",
+      datetime: "2026-11-26T14:10:12.000Z",
+      cloudCover: 15,
+      datatakeId: "covering",
+      geometry: squareGeometry(-58.7, -28.1, -57.9, -27.05),
+    });
+    const outside = sceneTile({
+      id: "covering-outside",
+      datetime: "2026-11-26T14:10:01.000Z",
+      cloudCover: 4,
+      datatakeId: "covering",
+      geometry: squareGeometry(-57.2, -26.2, -56.4, -25.4),
+    });
+
+    const chosen = chooseCoveringAcquisition([east, newerPartial, outside, west], PASO_CROP);
+
+    expect(chosen?.datatakeId).toBe("covering");
+    expect(chosen?.tiles.map((tile) => tile.id)).toEqual(["covering-east", "covering-west"]);
+  });
+
+  test("a covering acquisition is skipped when a tile over the crop is too cloudy", () => {
+    const cloudyWest = sceneTile({
+      id: "cloudy-west",
+      datetime: "2026-11-28T14:10:21.000Z",
+      cloudCover: SCENE_CLOUD_COVER_LIMIT + 1,
+      datatakeId: "cloudy",
+      geometry: squareGeometry(-60.05, -28.1, -58.7, -27.05),
+    });
+    const cloudyEast = sceneTile({
+      id: "cloudy-east",
+      datetime: "2026-11-28T14:10:18.000Z",
+      cloudCover: 10,
+      datatakeId: "cloudy",
+      geometry: squareGeometry(-58.7, -28.1, -57.9, -27.05),
+    });
+    const clearWest = sceneTile({
+      id: "clear-west",
+      datetime: "2026-11-26T14:10:16.000Z",
+      cloudCover: 9,
+      datatakeId: "clear",
+      geometry: squareGeometry(-60.05, -28.1, -58.7, -27.05),
+    });
+    const clearEast = sceneTile({
+      id: "clear-east",
+      datetime: "2026-11-26T14:10:12.000Z",
+      cloudCover: 12,
+      datatakeId: "clear",
+      geometry: squareGeometry(-58.7, -28.1, -57.9, -27.05),
+    });
+
+    const chosen = chooseCoveringAcquisition(
+      [cloudyEast, cloudyWest, clearEast, clearWest],
+      PASO_CROP,
+    );
+
+    expect(chosen?.datatakeId).toBe("clear");
+  });
+
+  test("no acquisition is chosen when none covers the crop", () => {
+    const partial = sceneTile({
+      id: "only-partial",
+      datetime: "2026-11-26T14:10:16.000Z",
+      cloudCover: 1,
+      datatakeId: "partial",
+      geometry: squareGeometry(-58.7, -28.1, -57.9, -27.05),
+    });
+
+    expect(chooseCoveringAcquisition([partial], PASO_CROP)).toBeNull();
+  });
+});
+
+describe("the crop rejection", () => {
+  test("an empty crop is rejected and a clear crop is kept", () => {
+    const empty = new Uint8Array(12);
+    const clear = new Uint8Array([20, 80, 40, 30, 90, 50, 25, 70, 35, 40, 100, 60]);
+
+    expect(assessRgbPixels(empty).reason).toBe("nodata");
+    expect(assessRgbPixels(clear).reason).toBeNull();
+  });
+
+  test("a mostly white crop is rejected as cloud", () => {
+    const pixels = new Uint8Array(12);
+    pixels.set([255, 255, 255, 255, 255, 255, 255, 255, 255, 20, 80, 40]);
+
+    expect(assessRgbPixels(pixels).reason).toBe("cloud");
+    expect(assessRgbPixels(pixels).cloudFraction).toBeGreaterThan(SATELLITE_WHITE_PIXEL_THRESHOLD);
+  });
+
+  test("a few empty pixels do not reject a crop that is otherwise clear", () => {
+    const pixelCount = 40;
+    const pixels = new Uint8Array(pixelCount * 3);
+    for (let index = 0; index < pixelCount; index += 1) {
+      pixels[index * 3] = 24;
+      pixels[index * 3 + 1] = 96;
+      pixels[index * 3 + 2] = 48;
+    }
+    const emptyPixels = Math.floor(pixelCount * CROP_NODATA_LIMIT);
+    for (let index = 0; index < emptyPixels; index += 1) {
+      pixels[index * 3] = 0;
+      pixels[index * 3 + 1] = 0;
+      pixels[index * 3 + 2] = 0;
+    }
+
+    expect(assessRgbPixels(pixels).reason).toBeNull();
+  });
+});
+
+describe("the normal day", () => {
+  test("the newest day inside the usual band wins", () => {
+    const ranked = rankNormalAcquisitions({
+      dates: [
+        { dateIso: "2024-12-02", heightCm: 365 },
+        { dateIso: "2025-12-16", heightCm: 360 },
+        { dateIso: "2025-12-31", heightCm: 352 },
+      ],
+      medianCm: 365,
+    });
+
+    expect(ranked[0]?.dateIso).toBe("2025-12-31");
+  });
+
+  test("the closest day wins when the usual band has no scene", () => {
+    const ranked = rankNormalAcquisitions({
+      dates: [
+        { dateIso: "2024-12-26", heightCm: 274 },
+        { dateIso: "2022-12-02", heightCm: 276 },
+      ],
+      medianCm: 296,
+    });
+
+    expect(ranked[0]?.dateIso).toBe("2022-12-02");
+  });
+
+  test("the newer day wins when two days are equally far from the usual height", () => {
+    const ranked = rankNormalAcquisitions({
+      dates: [
+        { dateIso: "2022-12-02", heightCm: 276 },
+        { dateIso: "2024-12-02", heightCm: 316 },
+      ],
+      medianCm: 296,
+    });
+
+    expect(ranked[0]?.dateIso).toBe("2024-12-02");
+  });
+});
+
 describe("the cloud detector", () => {
   test("a white pixel buffer is cloudy and a colored one is not", () => {
     expect(cloudFractionFromPixels(new Uint8Array([255, 255, 255, 255, 255, 255]))).toBe(1);
@@ -172,7 +369,7 @@ describe("the latest image fallback", () => {
     expect(readdirSync(tempPublicRoot)).toEqual([]);
   });
 
-  test("NASA or INA failures keep the build green and mark the manifest empty", async () => {
+  test("a network failure keeps the build green and marks the manifest empty", async () => {
     const tempRoot = await mkdtemp(join(tmpdir(), "satellite-assets-main-"));
     const tempManifest = join(tempRoot, "satellite-data.generated.json");
     const tempPublicRoot = join(tempRoot, "public");

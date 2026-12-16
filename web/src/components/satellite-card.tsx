@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_TITLE } from "../lib/constants";
-import { type SatelliteImageView, type SatelliteView, satelliteFooterText } from "../lib/satellite";
+import { SATELLITE_TITLE } from "../lib/constants";
+import { type SatelliteView, satelliteFooterText } from "../lib/satellite";
 import { SatelliteCompare, type SatelliteFailures, type SatelliteSide } from "./satellite-compare";
 
 const NO_FAILURES: SatelliteFailures = { latest: false, normal: false };
@@ -49,7 +49,6 @@ function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
     <>
       <p className="satellite-card-lead">{view.lead}</p>
       <SatelliteCompare view={view} failures={failures} onImageError={onImageError} />
-      {visibleImage ? <SatelliteLabels view={view} failures={failures} /> : null}
       {visibleImage ? <SatelliteFooter view={view} /> : null}
     </>
   );
@@ -57,44 +56,6 @@ function SatelliteBody({ view, failures, onImageError }: SatelliteBodyProps) {
 
 function hasVisibleImage(view: SatelliteView, failures: SatelliteFailures): boolean {
   return (view.latest !== null && !failures.latest) || (view.normal !== null && !failures.normal);
-}
-
-function SatelliteLabels({ view, failures }: { view: SatelliteView; failures: SatelliteFailures }) {
-  return (
-    <div className="satellite-labels">
-      <SideLabel side="latest" image={view.latest} failed={failures.latest} />
-      <SideLabel side="normal" image={view.normal} failed={failures.normal} />
-    </div>
-  );
-}
-
-function SideLabel({
-  side,
-  image,
-  failed,
-}: {
-  side: SatelliteSide;
-  image: SatelliteImageView | null;
-  failed: boolean;
-}) {
-  return (
-    <div className={`satellite-label satellite-label-${side}`}>
-      {image === null || failed ? (
-        <p className="satellite-label-summary satellite-label-warning">
-          {SATELLITE_ALL_ERROR_TEXT}
-        </p>
-      ) : (
-        <>
-          <p className="satellite-label-title">{image.title}</p>
-          <p className="satellite-label-summary">
-            <a href={image.worldviewUrl} target="_blank" rel="noopener noreferrer">
-              {image.summary}
-            </a>
-          </p>
-        </>
-      )}
-    </div>
-  );
 }
 
 function SatelliteFooter({ view }: { view: SatelliteView }) {

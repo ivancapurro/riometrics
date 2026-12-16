@@ -7,7 +7,7 @@ export type ImagePercent = {
   y: number;
 };
 
-/** Where a place sits on a Worldview image, in percent from its top-left corner. */
+/** Where a place sits on the satellite crop, in percent from its top-left corner. */
 export function imagePercent(bbox: SatelliteBbox, at: GeoPoint): ImagePercent {
   const west = Number(bbox.west);
   const east = Number(bbox.east);

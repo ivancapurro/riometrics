@@ -254,9 +254,9 @@ export const RAIN_CONSULTED_TAIL = "(ART).";
 
 export const SATELLITE_TITLE = "El río desde el satélite";
 export const SATELLITE_SUBTITLE =
-  "Cómo está el río ahora comparado con un nivel normal para esta época. Mové la barra.";
-export const SATELLITE_LATEST_LABEL = "◀ Última imagen";
-export const SATELLITE_NORMAL_LABEL = "Nivel normal ▶";
+  "Cómo está el río ahora comparado con un nivel normal para esta época.";
+export const SATELLITE_LATEST_LABEL = "Última imagen";
+export const SATELLITE_NORMAL_LABEL = "Nivel normal";
 export const SATELLITE_LABEL_SEPARATOR = " · ";
 export const SATELLITE_RIVER_LABEL = "río Paraná";
 export const SATELLITE_IMAGE_ALT_LEAD = "Imagen de satélite del río Paraná en";
@@ -264,14 +264,10 @@ export const SATELLITE_ALL_ERROR_TEXT = "No hay imagen";
 export const SATELLITE_SOURCE_LEAD = "alturas INA (Inst. Nacional del Agua), serie";
 export const SATELLITE_CLOUD_TEXT = "con nubes";
 export const SATELLITE_SOURCES_LINE =
-  "Imágenes satelitales: NASA Worldview, capa MODIS Terra Corrected Reflectance (True Color). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Alturas: INA (Inst. Nacional del Agua).";
+  "Imágenes satelitales: Copernicus Sentinel-2 en color real (datos modificados de Copernicus Sentinel). Alturas: INA (Inst. Nacional del Agua).";
 export const SATELLITE_IMAGE_WIDTH = 712;
 export const SATELLITE_IMAGE_HEIGHT = 488;
 export const SATELLITE_IMAGE_MAX_BYTES = 250_000;
-export const SATELLITE_SPLIT_MIN_PERCENT = 0;
-export const SATELLITE_SPLIT_MAX_PERCENT = 100;
-export const SATELLITE_SPLIT_START_PERCENT = 50;
-export const SATELLITE_KEY_STEP_PERCENT = 5;
 
 const PARANA = "Río Paraná";
 const PARAGUAY = "Río Paraguay";

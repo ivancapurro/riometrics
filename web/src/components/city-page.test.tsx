@@ -25,7 +25,7 @@ const READING_BY_SERIES_ID = new Map<number, string>([
   [GOYA_SERIES_ID, "1.11"],
 ]);
 const SATELLITE_CREDIT_WORD = "Imágenes";
-const SATELLITE_CREDIT_LINE = "Imágenes satelitales: NASA Worldview";
+const SATELLITE_CREDIT_LINE = "Imágenes satelitales: Copernicus Sentinel-2";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -195,8 +195,8 @@ test("the satellite card and its credit follow the city, and vanish for a city w
 
   await waitFor(() => {
     expect(
-      document.querySelector(".satellite-label-latest .satellite-label-title")?.textContent,
-    ).toBe("◀ Última imagen");
+      document.querySelector(".satellite-side-latest .satellite-side-label")?.textContent,
+    ).toBe("Última imagen");
   });
   expect(screen.getByTestId("sources").textContent).toContain(SATELLITE_CREDIT_LINE);
 

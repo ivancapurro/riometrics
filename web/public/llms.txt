@@ -20,7 +20,7 @@ Riometrics es una herramienta informativa sobre lecturas hidrométricas pública
 - **INA (Inst. Nacional del Agua)**: alturas diarias observadas, niveles de referencia de alerta y evacuación, lecturas río arriba y tendencia oficial publicada en `https://alerta.ina.gob.ar`.
 - **Prefectura Naval Argentina**: lecturas puntuales e historial reciente en ciudades con estación hidrométrica.
 - **NOAA (Climate Prediction Center, ENSO)**: aviso de fase e índice del fenómeno El Niño / La Niña.
-- **NASA Worldview (GIBS)**: imágenes satelitales comparativas (capa MODIS Terra True Color).
+- **Copernicus Sentinel-2**: imágenes satelitales en color real.
 - **Open-Meteo**: pronóstico de lluvia diaria a 7 días (`mm`) para Paso de la Patria.
 
 ## Rutas canónicas

@@ -69,13 +69,12 @@ test("client static assets and prerendered HTML do not ship the test runner", ()
   }
 });
 
-test("the prerendered home page carries the satellite section, its images from the site, and its Worldview credit", () => {
+test("the prerendered home page carries the satellite section and its images from the site", () => {
   const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
 
   expect(html).toContain('data-testid="satellite-card"');
   if (!html.includes(SATELLITE_ALL_ERROR_TEXT)) {
-    expect(html).toContain("/satelite/latest/paso-de-la-patria.png");
-    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("/satelite/latest/paso-de-la-patria.jpg");
   }
   expect(html).not.toMatch(/https:\/\/wvs\.earthdata\.nasa\.gov/);
 });

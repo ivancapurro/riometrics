@@ -62,11 +62,11 @@ describe("the view of a city", () => {
     }
     const normal = normalEntry(city);
 
-    expect(view.lead).toBe(
-      "Cómo está el río ahora comparado con un nivel normal para esta época. Mové la barra.",
-    );
-    expect(view.latest.title).toBe("◀ Última imagen");
-    expect(view.normal.title).toBe("Nivel normal ▶");
+    expect(view.lead).toBe("Cómo está el río ahora comparado con un nivel normal para esta época.");
+    expect(view.latest.title).toBe("Última imagen");
+    expect(view.normal.title).toBe("Nivel normal");
+    expect(view.latest.heightText).toBe(formatHeightMeters(latest.heightCm));
+    expect(view.normal.heightText).toBe(formatHeightMeters(normal.heightCm));
     expect(view.latest.summary).toBe(
       `${view.latest.date} · ${formatHeightMeters(latest.heightCm)}`,
     );
