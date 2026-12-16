@@ -29,6 +29,17 @@ const SEARCH_PAGE_LIMIT = 3;
 export const SATELLITE_WHITE_PIXEL_THRESHOLD = 0.25;
 export const SCENE_CLOUD_COVER_LIMIT = 40;
 export const CROP_NODATA_LIMIT = 0.05;
+export const SCL_CLOUD_LIMIT = 0.05;
+const SCL_CLOUD_SHADOW = 3;
+const SCL_CLOUD_MEDIUM = 8;
+const SCL_CLOUD_HIGH = 9;
+const SCL_THIN_CIRRUS = 10;
+const SCL_CLOUD_CLASSES = new Set([
+  SCL_CLOUD_SHADOW,
+  SCL_CLOUD_MEDIUM,
+  SCL_CLOUD_HIGH,
+  SCL_THIN_CIRRUS,
+]);
 const CROP_SAMPLE_COLUMNS = 4;
 const CROP_SAMPLE_ROWS = 4;
 export const SATELLITE_NORMAL_START_YEAR = 2015;
@@ -145,6 +156,20 @@ export function assessRgbPixels(pixels) {
     cloudFraction,
     nodataFraction,
     reason: cropRejectionReason(nodataFraction, cloudFraction),
+  };
+}
+
+export function assessSclPixels(pixels) {
+  let cloud = 0;
+  for (let index = 0; index < pixels.length; index += 1) {
+    if (SCL_CLOUD_CLASSES.has(pixels[index])) {
+      cloud += 1;
+    }
+  }
+  const cloudFraction = pixels.length === 0 ? 1 : cloud / pixels.length;
+  return {
+    cloudFraction,
+    reason: cloudFraction > SCL_CLOUD_LIMIT ? "cloud" : null,
   };
 }
 
@@ -821,6 +846,7 @@ function searchBody(bbox, start, end) {
 function sentinelItemFromFeature(feature) {
   const properties = feature?.properties;
   const href = feature?.assets?.visual?.href;
+  const sclHref = feature?.assets?.scl?.href;
   const cloudCover = properties?.["eo:cloud_cover"];
   const datatakeId = properties?.["s2:datatake_id"];
   const epsg = properties?.["proj:epsg"];
@@ -828,6 +854,7 @@ function sentinelItemFromFeature(feature) {
     typeof feature?.id !== "string" ||
     typeof properties?.datetime !== "string" ||
     typeof href !== "string" ||
+    typeof sclHref !== "string" ||
     typeof cloudCover !== "number" ||
     typeof datatakeId !== "string" ||
     typeof epsg !== "number" ||
@@ -839,6 +866,7 @@ function sentinelItemFromFeature(feature) {
     id: feature.id,
     datetime: properties.datetime,
     href,
+    sclHref,
     cloudCover,
     datatakeId,
     epsg,
@@ -891,43 +919,60 @@ async function jpegForAcquisition(cache, bbox, tiles) {
 
 async function renderCropJpeg(bbox, tiles) {
   const ordered = [...tiles].sort((left, right) => left.id.localeCompare(right.id));
-  const placements = await Promise.all(ordered.map((tile) => readTile(bbox, tile)));
+  const colorBands = ordered.map((tile) => ({
+    href: tile.href,
+    epsg: tile.epsg,
+    samples: [0, 1, 2],
+  }));
+  const classBands = ordered.map((tile) => ({ href: tile.sclHref, epsg: tile.epsg, samples: [0] }));
+  const [colorPlacements, classPlacements] = await Promise.all([
+    Promise.all(colorBands.map((band) => readBand(bbox, band))),
+    Promise.all(classBands.map((band) => readBand(bbox, band))),
+  ]);
   const rgb = new Uint8Array(SATELLITE_IMAGE_WIDTH * SATELLITE_IMAGE_HEIGHT * 3);
-  for (const placement of placements) {
+  const scl = new Uint8Array(SATELLITE_IMAGE_WIDTH * SATELLITE_IMAGE_HEIGHT);
+  for (const placement of colorPlacements) {
     if (placement !== null) {
       stampRaster(rgb, bbox, placement);
     }
   }
-  const assessment = assessRgbPixels(rgb);
-  if (assessment.reason !== null) {
-    console.warn(`Rejected Sentinel crop (${assessment.reason})`);
+  for (const placement of classPlacements) {
+    if (placement !== null) {
+      stampClass(scl, bbox, placement);
+    }
+  }
+  const pixels = assessRgbPixels(rgb);
+  const cloud = assessSclPixels(scl);
+  const reason = pixels.reason === "nodata" ? "nodata" : (cloud.reason ?? pixels.reason);
+  if (reason !== null) {
+    console.warn(`Rejected Sentinel crop (${reason} ${cloud.cloudFraction.toFixed(2)})`);
     return null;
   }
   return encodeJpeg(rgb);
 }
 
-async function readTile(bbox, tile) {
+async function readBand(bbox, band) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), COG_TIMEOUT_MS);
   try {
-    return await loadTilePlacement(bbox, tile, controller.signal);
+    return await loadBand(bbox, band, controller.signal);
   } finally {
     clearTimeout(timeout);
   }
 }
 
-async function loadTilePlacement(bbox, tile, signal) {
-  const tiff = await fromUrl(tile.href, {}, signal);
+async function loadBand(bbox, band, signal) {
+  const tiff = await fromUrl(band.href, {}, signal);
   const full = await tiff.getImage(0);
   const overview = await coarsestOverview(tiff, full);
-  const forward = utmForward(tile.epsg);
+  const forward = utmForward(band.epsg);
   const window = overviewWindow({ full, overview }, forward, bbox);
   if (window === null) {
     return null;
   }
   const raster = await overview.readRasters({
     window: [window.left, window.top, window.right, window.bottom],
-    samples: [0, 1, 2],
+    samples: band.samples,
     interleave: true,
     fillValue: 0,
     signal,
@@ -1037,6 +1082,42 @@ function projectedExtents(forward, bbox) {
     maxY = Math.max(maxY, mapY);
   }
   return { minX, maxX, minY, maxY };
+}
+
+function stampClass(classes, bbox, placement) {
+  const west = Number(bbox.west);
+  const east = Number(bbox.east);
+  const south = Number(bbox.south);
+  const north = Number(bbox.north);
+  for (let y = 0; y < SATELLITE_IMAGE_HEIGHT; y += 1) {
+    const lat = north - ((y + 0.5) / SATELLITE_IMAGE_HEIGHT) * (north - south);
+    for (let x = 0; x < SATELLITE_IMAGE_WIDTH; x += 1) {
+      const index = y * SATELLITE_IMAGE_WIDTH + x;
+      if (classes[index] !== 0) {
+        continue;
+      }
+      const lon = west + ((x + 0.5) / SATELLITE_IMAGE_WIDTH) * (east - west);
+      const value = classAt(placement, lon, lat);
+      if (value > 0) {
+        classes[index] = value;
+      }
+    }
+  }
+}
+
+function classAt(placement, lon, lat) {
+  const [mapX, mapY] = placement.forward([lon, lat]);
+  const pixelX = Math.round((mapX - placement.originX) / placement.resX - placement.windowLeft);
+  const pixelY = Math.round((mapY - placement.originY) / placement.resY - placement.windowTop);
+  if (
+    pixelX < 0 ||
+    pixelY < 0 ||
+    pixelX >= placement.rasterWidth ||
+    pixelY >= placement.rasterHeight
+  ) {
+    return 0;
+  }
+  return placement.raster[pixelY * placement.rasterWidth + pixelX];
 }
 
 function stampRaster(rgb, bbox, placement) {

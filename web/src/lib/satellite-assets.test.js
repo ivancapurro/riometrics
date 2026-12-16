@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
   assessRgbPixels,
+  assessSclPixels,
   buildNormalCandidates,
   CROP_NODATA_LIMIT,
   chooseCoveringAcquisition,
@@ -18,6 +19,7 @@ import {
   rankNormalAcquisitions,
   SATELLITE_WHITE_PIXEL_THRESHOLD,
   SCENE_CLOUD_COVER_LIMIT,
+  SCL_CLOUD_LIMIT,
   satelliteSummaryText,
 } from "../../scripts/satellite-assets.mjs";
 
@@ -291,7 +293,26 @@ describe("the crop rejection", () => {
 
     expect(assessRgbPixels(pixels).reason).toBeNull();
   });
+
+  test("cloud on the crop is rejected from the SCL classes", () => {
+    const clear = sclCrop(4);
+    const cloudy = sclCrop(6);
+
+    expect(assessSclPixels(clear).reason).toBeNull();
+    expect(assessSclPixels(cloudy).reason).toBe("cloud");
+    expect(assessSclPixels(cloudy).cloudFraction).toBeGreaterThan(SCL_CLOUD_LIMIT);
+  });
 });
+
+function sclCrop(cloudPixels) {
+  const pixels = new Uint8Array(100);
+  pixels.fill(4);
+  const cloudClasses = [3, 8, 9, 10];
+  for (let index = 0; index < cloudPixels; index += 1) {
+    pixels[index] = cloudClasses[index % cloudClasses.length];
+  }
+  return pixels;
+}
 
 describe("the normal day", () => {
   test("the newest day inside the usual band wins", () => {
