@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { PASO_ANNUAL_PEAKS, peakRanking } from "../lib/annual-peaks";
@@ -14,7 +14,7 @@ import {
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
 import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
-import { hang } from "../test/fetch-stubs";
+import { flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverComparison } from "./river-comparison";
 
 const NBSP = "\u00A0";
@@ -394,3 +394,75 @@ function comparisonFetch(days: Record<string, string>, recent: string): FetchLik
     return new Response(recent, { status: 200 });
   };
 }
+
+test("keeps ready comparison rows when a background refresh returns HTTP 500", async () => {
+  // Arrange
+  const city = requireCity("paso-de-la-patria");
+  const delegate = comparisonFetch(
+    { "1983-11-09": dayBody("1983-11-09", "5.10") },
+    recentSeries([{ date: "2026-11-09", meters: "7.00" }]),
+  );
+  let shouldFail = false;
+  const fetch: FetchLike = async (url, init) => {
+    if (shouldFail) {
+      return new Response("error", { status: 500 });
+    }
+    return await delegate(url, init);
+  };
+  const { rerender } = render(
+    <RiverComparison city={city} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `09/11/2026: 7,00${NBSP}m`,
+  );
+  expect(rowText("09/11/1983")).toBe(`09/11/1983: 5,10${NBSP}m`);
+
+  // Act
+  shouldFail = true;
+  rerender(<RiverComparison city={city} fetch={fetch} now={now} refreshTick={1} />);
+  await act(async () => {
+    await flushPendingWork();
+  });
+
+  // Assert
+  expect(screen.getByTestId("comparison-today").textContent).toBe(`09/11/2026: 7,00${NBSP}m`);
+  expect(rowText("09/11/1983")).toBe(`09/11/1983: 5,10${NBSP}m`);
+  expect(screen.queryByText(COMPARISON_UNAVAILABLE_TEXT)).toBeNull();
+});
+
+test("skips fetches on a non-comparison city and reloads once when returning to Paso de la Patria", async () => {
+  // Arrange
+  const paso = requireCity("paso-de-la-patria");
+  const corrientes = requireCity("corrientes");
+  const delegate = comparisonFetch(
+    { "1983-11-09": dayBody("1983-11-09", "5.10") },
+    recentSeries([{ date: "2026-11-09", meters: "7.00" }]),
+  );
+  let calls = 0;
+  const fetch: FetchLike = async (url, init) => {
+    calls += 1;
+    return await delegate(url, init);
+  };
+  const { rerender } = render(
+    <RiverComparison city={paso} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  await screen.findByTestId("comparison-today");
+  const initialCalls = calls;
+  expect(initialCalls).toBeGreaterThan(0);
+
+  // Act: switch to Corrientes and advance refreshTick while comparison is disabled
+  rerender(<RiverComparison city={corrientes} fetch={fetch} now={now} refreshTick={1} />);
+  expect(screen.queryByTestId("river-comparison")).toBeNull();
+  rerender(<RiverComparison city={corrientes} fetch={fetch} now={now} refreshTick={2} />);
+  await act(async () => {
+    await flushPendingWork();
+  });
+  expect(calls).toBe(initialCalls);
+
+  // Act: return to Paso de la Patria
+  rerender(<RiverComparison city={paso} fetch={fetch} now={now} refreshTick={3} />);
+
+  // Assert
+  await screen.findByTestId("comparison-today");
+  expect(calls).toBe(initialCalls * 2);
+});

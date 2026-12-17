@@ -20,6 +20,7 @@ import {
 import { type InaStationsLoadResult, runInaStationsLoad } from "../lib/load-ina-stations";
 import type { City, FetchLike } from "../lib/types";
 import type { mountStationsMap, StationsMapHandle } from "./stations-map-canvas";
+import { keepReadyOnRefresh, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
 
 export type RiverStationsMapProps = {
   city: City;
@@ -27,10 +28,12 @@ export type RiverStationsMapProps = {
   now?: () => Date;
   timeoutMs?: number;
   loadCanvas?: () => Promise<{ mountStationsMap: typeof mountStationsMap }>;
+  refreshTick?: number;
 };
 
 type PanelState = { kind: "loading" } | InaStationsLoadResult;
 
+const INA_STATIONS_SCOPE_KEY = "ina-stations";
 const defaultLoadCanvas = () => import("./stations-map-canvas");
 
 const TREND_ICON_PATHS: Record<InaStationTrend, string> = {
@@ -180,20 +183,24 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
   const fetchImpl = props.fetch ?? browserFetch;
   const nowFn = props.now ?? defaultNow;
   const loadCanvasFn = props.loadCanvas ?? defaultLoadCanvas;
+  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+    scopeKey: INA_STATIONS_SCOPE_KEY,
+    refreshTick: props.refreshTick,
+  });
 
   useEffect(() => {
-    const controller = new AbortController();
-    // Unmount cleanup aborts this request via controller.abort().
-    void runInaStationsLoad({
-      fetch: fetchImpl,
-      signal: controller.signal,
-      timeoutMs: props.timeoutMs,
-      onView: setPanel,
+    return startQueuedLoad({
+      attempt,
+      queue: { beginLoad, finishLoad, cancelLoad },
+      run: (signal) =>
+        runInaStationsLoad({
+          fetch: fetchImpl,
+          signal,
+          timeoutMs: props.timeoutMs,
+          onView: (next) => setPanel((current) => keepReadyOnRefresh({ current, next, loadKind })),
+        }),
     });
-    return () => {
-      controller.abort();
-    };
-  }, [fetchImpl, props.timeoutMs]);
+  }, [attempt, beginLoad, cancelLoad, fetchImpl, finishLoad, loadKind, props.timeoutMs]);
 
   useEffect(() => {
     const node = sectionRef.current;

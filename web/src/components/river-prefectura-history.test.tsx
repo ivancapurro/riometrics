@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { findCity } from "../lib/cities";
 import {
@@ -12,7 +12,7 @@ import {
   PREFECTURA_STALE_LEAD,
 } from "../lib/constants";
 import type { City, FetchLike } from "../lib/types";
-import { hang } from "../test/fetch-stubs";
+import { flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverPrefecturaHistory } from "./river-prefectura-history";
 
 const NOW = new Date("2026-11-11T15:00:00.000Z"); // 12:00 ART
@@ -327,4 +327,101 @@ test("degrades to 'Sin historial de Prefectura por ahora.' on fetch, HTTP, or sh
   // Assert
   expect(await screen.findByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeTruthy();
   expect(screen.queryByTestId("prefectura-history-chart")).toBeNull();
+});
+
+test("keeps the rendered Prefectura history chart when a background refresh returns HTTP 500", async () => {
+  // Arrange
+  const city = requireCatalogCity("corrientes");
+  let shouldFail = false;
+  const fetch: FetchLike = async () => {
+    if (shouldFail) {
+      return new Response("error", { status: 500 });
+    }
+    return new Response(
+      historyPayload([
+        {
+          observed_at_art: "2026-11-11T06:00:00-03:00",
+          height_m: 3.1,
+          alert_level_m: 6.5,
+          evacuation_level_m: 7.0,
+        },
+        {
+          observed_at_art: "2026-11-11T12:00:00-03:00",
+          height_m: 3.25,
+          alert_level_m: 6.5,
+          evacuation_level_m: 7.0,
+        },
+      ]),
+      { status: 200 },
+    );
+  };
+  const { rerender } = render(
+    <RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  await screen.findByTestId("prefectura-history-chart");
+
+  // Act
+  shouldFail = true;
+  rerender(<RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={1} />);
+  await act(async () => {
+    await flushPendingWork();
+  });
+
+  // Assert
+  expect(screen.getByTestId("prefectura-history-chart")).toBeTruthy();
+  expect(screen.queryByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeNull();
+});
+
+test("skips fetches while on a non-allowlisted city and reloads once when returning to an allowlisted city", async () => {
+  // Arrange
+  const allowlistedCity = requireCatalogCity("corrientes");
+  const nonAllowlistedCity: City = { ...allowlistedCity, slug: "ciudad-sin-prefectura" };
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    return new Response(
+      historyPayload([
+        {
+          observed_at_art: "2026-11-11T06:00:00-03:00",
+          height_m: 3.1,
+          alert_level_m: 6.5,
+          evacuation_level_m: 7.0,
+        },
+        {
+          observed_at_art: "2026-11-11T12:00:00-03:00",
+          height_m: 3.25,
+          alert_level_m: 6.5,
+          evacuation_level_m: 7.0,
+        },
+      ]),
+      { status: 200 },
+    );
+  };
+  const { rerender, container } = render(
+    <RiverPrefecturaHistory city={allowlistedCity} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  await screen.findByTestId("prefectura-history-chart");
+  expect(calls).toBe(1);
+
+  // Act: leave allowlisted city and bump refreshTick while non-allowlisted
+  rerender(
+    <RiverPrefecturaHistory city={nonAllowlistedCity} fetch={fetch} now={now} refreshTick={1} />,
+  );
+  expect(container.innerHTML).toBe("");
+  rerender(
+    <RiverPrefecturaHistory city={nonAllowlistedCity} fetch={fetch} now={now} refreshTick={2} />,
+  );
+  await act(async () => {
+    await flushPendingWork();
+  });
+  expect(calls).toBe(1);
+
+  // Act: return to allowlisted city
+  rerender(
+    <RiverPrefecturaHistory city={allowlistedCity} fetch={fetch} now={now} refreshTick={3} />,
+  );
+
+  // Assert
+  await screen.findByTestId("prefectura-history-chart");
+  expect(calls).toBe(2);
 });
