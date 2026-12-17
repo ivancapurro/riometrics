@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LAST_KNOWN_NOTICE_TEXT, RETRY_LABEL, RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
-import { lastReadingStore, rememberLastReading } from "../lib/last-reading";
+import { type LastReadingStore, lastReadingStore, rememberLastReading } from "../lib/last-reading";
 import { buildRiverPageView } from "../lib/river-page-view";
 import type { FetchLike } from "../lib/types";
 import {
@@ -252,4 +252,41 @@ test("with initialView, renders immediately without loading flash even under Str
   });
 
   expect(screen.getByTestId("river-height").textContent).toContain("8,15");
+});
+
+test("keeps an active live reading when a background refresh returns HTTP 500 and lastReadings is empty", async () => {
+  // Arrange
+  let shouldFail = false;
+  const emptyLastReadings: LastReadingStore = {
+    read: () => null,
+    remember: () => undefined,
+  };
+  const fetch: FetchLike = async () => {
+    if (shouldFail) {
+      return new Response("error", { status: 500 });
+    }
+    return new Response(rawSeries([rawObservation({ valorText: "7.77" })]), { status: 200 });
+  };
+
+  render(
+    <RiverLive
+      city={requireCity(PASO_SLUG)}
+      fetch={fetch}
+      now={now}
+      warn={warn}
+      lastReadings={emptyLastReadings}
+    />,
+  );
+  expect((await screen.findByTestId("river-height")).textContent).toContain("7,77");
+
+  // Act
+  shouldFail = true;
+  fireEvent.focus(window);
+  await act(async () => {
+    await flushPendingWork();
+  });
+
+  // Assert
+  expect(screen.getByTestId("river-height").textContent).toContain("7,77");
+  expect(screen.queryByTestId("ina-unavailable")).toBeNull();
 });

@@ -1,9 +1,8 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-defaults";
-import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
 import type { PastDayPresentation } from "../lib/past-day";
@@ -12,11 +11,18 @@ import { resolvePrimaryRiverView } from "../lib/primary-reading";
 import { loadingPageView } from "../lib/river-page-view";
 import type { City, FetchLike, RiverPageView } from "../lib/types";
 import { RiverStatusPage } from "./river-status-page";
+import {
+  type LoadKind,
+  startQueuedLoad,
+  useAutoRefreshTrigger,
+  useRefreshQueue,
+} from "./use-auto-refresh";
 import type { PrefecturaPanel } from "./use-prefectura-load";
 
 type RiverLiveProps = {
   city: City;
   initialView?: RiverPageView;
+  refreshTick?: number;
   fetch?: FetchLike;
   now?: () => Date;
   warn?: (message: string) => void;
@@ -31,13 +37,15 @@ type RiverBindings = {
   city: City;
   initialView?: RiverPageView;
   attempt: number;
+  loadKind: LoadKind;
   fetch: FetchLike;
   now: () => Date;
   warn: (message: string) => void;
   lastReadings: LastReadingStore;
-  setView: (view: RiverPageView) => void;
+  setView: (update: RiverPageView | ((current: RiverPageView) => RiverPageView)) => void;
   beginLoad: () => void;
   finishLoad: () => void;
+  cancelLoad: () => void;
 };
 
 export function RiverLive(props: RiverLiveProps) {
@@ -49,7 +57,7 @@ export function RiverLive(props: RiverLiveProps) {
     warn: props.warn ?? defaultWarn,
     lastReadings: props.lastReadings ?? defaultLastReadings,
   };
-  const { view, retry } = useRiverAttempt(bindings);
+  const { view, retry } = useRiverAttempt({ ...bindings, refreshTick: props.refreshTick });
   const resolvedView = resolvePrimaryRiverView({
     inaView: view,
     prefectura: prefecturaReadingOf(props.prefectura),
@@ -73,126 +81,105 @@ function prefecturaReadingOf(panel: PrefecturaPanel | undefined): PrefecturaRead
 }
 
 function useRiverAttempt(
-  bindings: Omit<RiverBindings, "attempt" | "setView" | "beginLoad" | "finishLoad">,
+  bindings: Omit<
+    RiverBindings,
+    "attempt" | "loadKind" | "setView" | "beginLoad" | "finishLoad" | "cancelLoad"
+  > & { refreshTick?: number },
 ): {
   view: RiverPageView;
   retry: () => void;
 } {
-  const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<RiverPageView>(() => bindings.initialView ?? loadingPageView());
-  const refresh = useRiverRefresh(setAttempt);
-  useRiverLoad({ ...bindings, attempt, setView, ...refresh });
-  useRiverAutoRefresh(refresh.requestRefresh);
-  return { view, retry: () => startRetry(setView, setAttempt) };
+  const queue = useRefreshQueue({
+    scopeKey: bindings.city.slug,
+    refreshTick: bindings.refreshTick,
+  });
+  useAutoRefreshTrigger(bindings.refreshTick === undefined ? queue.requestRefresh : null);
+  useRiverLoad({
+    city: bindings.city,
+    initialView: bindings.initialView,
+    fetch: bindings.fetch,
+    now: bindings.now,
+    warn: bindings.warn,
+    lastReadings: bindings.lastReadings,
+    attempt: queue.attempt,
+    loadKind: queue.loadKind,
+    setView,
+    beginLoad: queue.beginLoad,
+    finishLoad: queue.finishLoad,
+    cancelLoad: queue.cancelLoad,
+  });
+  return { view, retry: () => startRetry(setView, queue.requestRetry) };
+}
+
+function nextRiverView(input: {
+  current: RiverPageView;
+  next: RiverPageView;
+  loadKind: LoadKind;
+}): RiverPageView {
+  if (
+    input.loadKind === "refresh" &&
+    input.next.kind === "unavailable" &&
+    input.current.kind === "reading"
+  ) {
+    return input.current;
+  }
+  return input.next;
 }
 
 function useRiverLoad(bindings: RiverBindings): void {
   const {
     attempt,
-    city,
-    initialView,
-    fetch,
-    now,
-    warn,
-    lastReadings,
-    setView,
     beginLoad,
+    cancelLoad,
+    city,
+    fetch,
     finishLoad,
+    initialView,
+    lastReadings,
+    loadKind,
+    now,
+    setView,
+    warn,
   } = bindings;
   useEffect(() => {
-    const controller = new AbortController();
-    beginLoad();
-    if (initialView === undefined) {
+    if (loadKind === "initial" && initialView === undefined) {
       // A city change without a server snapshot must not keep the previous city's reading.
       setView(loadingPageView());
     }
-    // React effects cannot be async. runRiverLoad settles every rejection itself.
-    void runRiverLoad({
-      city,
-      fetch,
-      now,
-      warn,
-      lastReadings,
-      signal: controller.signal,
-      onView: setView,
-    }).finally(() => {
-      if (!controller.signal.aborted) {
-        finishLoad();
-      }
+    return startQueuedLoad({
+      attempt,
+      queue: { beginLoad, finishLoad, cancelLoad },
+      run: (signal) =>
+        runRiverLoad({
+          city,
+          fetch,
+          now,
+          warn,
+          lastReadings,
+          signal,
+          onView: (next) => setView((current) => nextRiverView({ current, next, loadKind })),
+        }),
     });
-    return () => {
-      controller.abort(attempt);
-    };
-  }, [attempt, beginLoad, city, fetch, finishLoad, initialView, lastReadings, now, setView, warn]);
+  }, [
+    attempt,
+    beginLoad,
+    cancelLoad,
+    city,
+    fetch,
+    finishLoad,
+    initialView,
+    lastReadings,
+    loadKind,
+    now,
+    setView,
+    warn,
+  ]);
 }
 
-function startRetry(
-  setView: (view: RiverPageView) => void,
-  setAttempt: (update: (current: number) => number) => void,
-): void {
+function startRetry(setView: (view: RiverPageView) => void, requestRetry: () => void): void {
   setView(loadingPageView());
-  setAttempt((current) => current + 1);
-}
-
-type LoadRefreshControls = {
-  beginLoad: () => void;
-  finishLoad: () => void;
-  requestRefresh: () => void;
-};
-
-function useRiverRefresh(
-  setAttempt: (update: (current: number) => number) => void,
-): LoadRefreshControls {
-  const inFlightRef = useRef(false);
-  const scheduledRef = useRef(false);
-  const pendingRef = useRef(false);
-
-  const beginLoad = useCallback(() => {
-    scheduledRef.current = false;
-    inFlightRef.current = true;
-  }, []);
-
-  const finishLoad = useCallback(() => {
-    inFlightRef.current = false;
-    if (!pendingRef.current) {
-      return;
-    }
-    pendingRef.current = false;
-    scheduledRef.current = true;
-    setAttempt((current) => current + 1);
-  }, [setAttempt]);
-
-  const requestRefresh = useCallback(() => {
-    if (scheduledRef.current) {
-      return;
-    }
-    if (inFlightRef.current) {
-      pendingRef.current = true;
-      return;
-    }
-    scheduledRef.current = true;
-    setAttempt((current) => current + 1);
-  }, [setAttempt]);
-
-  return { beginLoad, finishLoad, requestRefresh };
-}
-
-function useRiverAutoRefresh(requestRefresh: () => void): void {
-  useEffect(() => {
-    const handleVisibilityChange = (): void => {
-      if (document.visibilityState === "visible") {
-        requestRefresh();
-      }
-    };
-    const intervalId = window.setInterval(requestRefresh, RIVER_REFRESH_INTERVAL_MS);
-    window.addEventListener("focus", requestRefresh);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener("focus", requestRefresh);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [requestRefresh]);
+  requestRetry();
 }
 
 function defaultWarn(message: string): void {

@@ -16,6 +16,7 @@ import { RiverStationsMap } from "./river-stations-map";
 import { RiverUpstream } from "./river-upstream";
 import { UpstreamStrip } from "./upstream-strip";
 import { useAppliedPastDay } from "./use-applied-past-day";
+import { useAutoRefreshTick } from "./use-auto-refresh";
 import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
 
 export type RiverBoardProps = {
@@ -31,6 +32,7 @@ export type RiverBoardProps = {
 
 export function RiverBoard(props: RiverBoardProps) {
   const [forecast, setForecast] = useState<ForecastRun | null>(null);
+  const refreshTick = useAutoRefreshTick();
   const applied = useAppliedPastDay();
   useReportedDay(applied.selection.day, props.onDayChange);
   const prefectura = usePrefecturaLoad({
@@ -39,6 +41,7 @@ export function RiverBoard(props: RiverBoardProps) {
     now: props.now,
     timeoutMs: props.timeoutMs,
     initial: props.snapshot?.prefectura,
+    refreshTick,
   });
   const stations = upstreamOf(prefectura, props.city.slug);
   useReportedStrip(stations.length > 0, props.onUpstreamStrip);
@@ -55,6 +58,7 @@ export function RiverBoard(props: RiverBoardProps) {
           prefectura={prefectura}
           past={applied.shown}
           onReturnToday={applied.onReturnToday}
+          refreshTick={refreshTick}
         >
           <RiverPrefectura panel={prefectura} />
         </RiverLive>
@@ -66,12 +70,14 @@ export function RiverBoard(props: RiverBoardProps) {
             now={props.now}
             timeoutMs={props.timeoutMs}
             forecast={forecast}
+            refreshTick={refreshTick}
           />
           <RiverUpstream
             city={props.city}
             fetch={props.fetch}
             now={props.now}
             timeoutMs={props.timeoutMs}
+            refreshTick={refreshTick}
           />
         </div>
         <div className="river-follow">
@@ -82,12 +88,14 @@ export function RiverBoard(props: RiverBoardProps) {
             timeoutMs={props.timeoutMs}
             selection={applied.selection}
             onPresentation={applied.onPresentation}
+            refreshTick={refreshTick}
           />
           <RiverPrefecturaHistory
             city={props.city}
             fetch={props.fetch}
             now={props.now}
             timeoutMs={props.timeoutMs}
+            refreshTick={refreshTick}
           />
           <RiverForecast
             city={props.city}
@@ -95,6 +103,7 @@ export function RiverBoard(props: RiverBoardProps) {
             now={props.now}
             timeoutMs={props.timeoutMs}
             onRun={setForecast}
+            refreshTick={refreshTick}
           />
         </div>
       </div>
@@ -103,6 +112,7 @@ export function RiverBoard(props: RiverBoardProps) {
         fetch={props.fetch}
         now={props.now}
         timeoutMs={props.timeoutMs}
+        refreshTick={refreshTick}
       />
       <RiverComparison
         city={props.city}
@@ -110,6 +120,7 @@ export function RiverBoard(props: RiverBoardProps) {
         fetch={props.fetch}
         now={props.now}
         timeoutMs={props.timeoutMs}
+        refreshTick={refreshTick}
       />
     </>
   );

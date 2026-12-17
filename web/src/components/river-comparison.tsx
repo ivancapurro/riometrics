@@ -31,6 +31,7 @@ import {
   peaksTitle,
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
+import { keepReadyOnRefresh, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
 
 const BAR_SCALE_MAX_CM = 1000;
 const PERCENT_UNIT = "%";
@@ -43,6 +44,7 @@ type ComparisonBindings = {
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
+  refreshTick?: number;
 };
 
 type ReadyComparison = Extract<YearComparisonResult, { kind: "ready" }>;
@@ -54,6 +56,7 @@ export type RiverComparisonProps = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
+  refreshTick?: number;
 };
 
 export function RiverComparison(props: RiverComparisonProps) {
@@ -66,6 +69,7 @@ export function RiverComparison(props: RiverComparisonProps) {
     fetch,
     now,
     timeoutMs: props.timeoutMs,
+    refreshTick: props.refreshTick,
   });
   if (props.city.slug !== DEFAULT_CITY_SLUG) {
     return null;
@@ -96,28 +100,48 @@ export function RiverComparison(props: RiverComparisonProps) {
 }
 
 function useYearComparison(bindings: ComparisonBindings): ComparisonView {
-  const { city, day, fetch, now, timeoutMs } = bindings;
+  const { city, day, fetch, now, timeoutMs, refreshTick } = bindings;
+  const enabled = city.slug === DEFAULT_CITY_SLUG;
   const [view, setView] = useState<ComparisonView>({ kind: "loading" });
+  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+    scopeKey: `${city.slug}:${day ?? ""}`,
+    refreshTick: enabled ? refreshTick : undefined,
+  });
   useEffect(() => {
-    if (city.slug !== DEFAULT_CITY_SLUG) {
+    if (!enabled) {
+      cancelLoad();
       return;
     }
-    const controller = new AbortController();
-    setView({ kind: "loading" });
-    // React effects cannot be async. runYearComparison settles every rejection itself.
-    void runYearComparison({
-      city,
-      day,
-      fetch,
-      now,
-      timeoutMs,
-      signal: controller.signal,
-      onView: setView,
+    if (loadKind === "initial") {
+      setView({ kind: "loading" });
+    }
+    return startQueuedLoad({
+      attempt,
+      queue: { beginLoad, finishLoad, cancelLoad },
+      run: (signal) =>
+        runYearComparison({
+          city,
+          day,
+          fetch,
+          now,
+          timeoutMs,
+          signal,
+          onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
+        }),
     });
-    return () => {
-      controller.abort();
-    };
-  }, [city, day, fetch, now, timeoutMs]);
+  }, [
+    attempt,
+    beginLoad,
+    cancelLoad,
+    city,
+    day,
+    enabled,
+    fetch,
+    finishLoad,
+    loadKind,
+    now,
+    timeoutMs,
+  ]);
   return view;
 }
 
