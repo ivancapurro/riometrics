@@ -260,6 +260,9 @@ export const SATELLITE_TITLE = "El río desde el satélite";
 export const SATELLITE_SUBTITLE =
   "Cómo está el río ahora comparado con un nivel normal para esta época.";
 export const SATELLITE_LATEST_LABEL = "Última imagen";
+export const SATELLITE_INFO_LABEL = "Cómo se elige la última imagen";
+export const SATELLITE_INFO_TEXT =
+  "Se actualiza a diario buscando la pasada más reciente del satélite Sentinel-2 donde se vea el río y el suelo despejados (sin nubes ni datos faltantes) y con altura registrada por el INA para ese día.";
 export const SATELLITE_NORMAL_LABEL = "Nivel normal";
 export const SATELLITE_LABEL_SEPARATOR = " · ";
 export const SATELLITE_RIVER_LABEL = "río Paraná";

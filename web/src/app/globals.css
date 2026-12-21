@@ -910,6 +910,77 @@ a:focus-visible,
   max-width: 100%;
 }
 
+.satellite-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xs);
+}
+
+.satellite-card-header .satellite-card-title {
+  margin: 0;
+}
+
+.satellite-info-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--color-ink);
+  border-radius: 50%;
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  font-size: var(--text-note);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.satellite-info-button:hover,
+.satellite-info-button:focus-visible {
+  background: var(--color-ink);
+  color: var(--color-sheet);
+}
+
+.satellite-info-button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.satellite-tooltip {
+  max-inline-size: min(22rem, calc(100vw - 2rem));
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-frame);
+  border-radius: var(--radius);
+  background: var(--color-sheet);
+  color: var(--color-text);
+  font-size: var(--text-note);
+  font-weight: 400;
+  line-height: 1.45;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+
+@supports not selector(:popover-open) {
+  .satellite-tooltip:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+@supports (position-area: block-end) {
+  .satellite-tooltip {
+    inset: auto;
+    margin: var(--space-xs) 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}
+
 .satellite-card-lead {
   margin: var(--space-xs) 0 var(--space-md);
   font-size: var(--text-body);

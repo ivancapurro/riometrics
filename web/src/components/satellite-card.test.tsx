@@ -4,7 +4,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { SATELLITE_ALL_ERROR_TEXT, SATELLITE_SUBTITLE } from "../lib/constants";
+import {
+  SATELLITE_ALL_ERROR_TEXT,
+  SATELLITE_INFO_LABEL,
+  SATELLITE_INFO_TEXT,
+  SATELLITE_SUBTITLE,
+} from "../lib/constants";
 import { formatHeightMeters } from "../lib/height-centimeters";
 import { type SatelliteImageView, type SatelliteView, satelliteViewFor } from "../lib/satellite";
 import { requireCity } from "../test/builders";
@@ -148,6 +153,38 @@ describe("the comparator markup", () => {
       `Última imagen: la más reciente sin nubes. Nivel normal: un día con altura cerca de la mediana de ${view?.normalMonthLabel} (${view?.normalMedianText}, 1996–2025). Copernicus Sentinel-2 · alturas INA (Inst. Nacional del Agua), serie ${view?.seriesId}.`,
     );
     expect(html).not.toMatch(FORBIDDEN_WORDS);
+  });
+
+  test("the info toggletip clarifies how the latest clear image is selected", () => {
+    renderCity("paso-de-la-patria");
+
+    const trigger = screen.getByRole("button", { name: SATELLITE_INFO_LABEL });
+    const tooltipId = trigger.getAttribute("popovertarget");
+    const tooltip = tooltipId === null ? null : document.getElementById(tooltipId);
+
+    expect(trigger.getAttribute("type")).toBe("button");
+    expect(trigger.getAttribute("popovertargetaction")).toBe("show");
+    expect(trigger.getAttribute("interestfor")).toBe(tooltipId);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(tooltip?.getAttribute("popover")).toBe("hint");
+    expect(tooltip?.getAttribute("role")).toBe("tooltip");
+    expect(tooltip?.textContent).toBe(SATELLITE_INFO_TEXT);
+    expect(tooltip?.previousElementSibling).toBe(trigger);
+  });
+
+  test("the info toggletip syncs aria-expanded on toggle events", () => {
+    renderCity("paso-de-la-patria");
+    const trigger = screen.getByRole("button", { name: SATELLITE_INFO_LABEL });
+    const tooltip = document.getElementById(trigger.getAttribute("popovertarget") ?? "");
+    if (tooltip === null) {
+      throw new Error("Expected satellite info tooltip");
+    }
+
+    fireEvent(tooltip, Object.assign(new Event("toggle"), { newState: "open" }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent(tooltip, Object.assign(new Event("toggle"), { newState: "closed" }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 });
 
