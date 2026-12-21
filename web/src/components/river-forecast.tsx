@@ -25,7 +25,7 @@ import type { City, FetchLike, ForecastRun } from "../lib/types";
 import {
   keepReadyOnRefresh,
   type LoadKind,
-  startQueuedLoad,
+  type QueuedLoadStarter,
   useRefreshQueue,
 } from "./use-auto-refresh";
 
@@ -36,15 +36,12 @@ const NO_REPORT: RunReporter = () => undefined;
 
 type ForecastBindings = {
   city: City;
-  attempt: number;
   loadKind: LoadKind;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
   setView: Dispatch<SetStateAction<ForecastPanel>>;
-  beginLoad: () => void;
-  finishLoad: () => void;
-  cancelLoad: () => void;
+  startLoad: QueuedLoadStarter;
 };
 
 export type RiverForecastProps = {
@@ -85,10 +82,9 @@ export function RiverForecast(props: RiverForecastProps) {
 }
 
 function useForecastAttempt(
-  bindings: Omit<
-    ForecastBindings,
-    "attempt" | "loadKind" | "setView" | "beginLoad" | "finishLoad" | "cancelLoad"
-  > & { refreshTick?: number },
+  bindings: Omit<ForecastBindings, "loadKind" | "setView" | "startLoad"> & {
+    refreshTick?: number;
+  },
 ): {
   view: ForecastPanel;
   retry: () => void;
@@ -96,19 +92,16 @@ function useForecastAttempt(
   const [view, setView] = useState<ForecastPanel>({ kind: "loading" });
   const queue = useRefreshQueue({
     scopeKey: bindings.city.slug,
-    refreshTick: bindings.refreshTick,
+    refreshTick: bindings.city.forecast !== null ? bindings.refreshTick : undefined,
   });
   useForecastLoad({
     city: bindings.city,
     fetch: bindings.fetch,
     now: bindings.now,
     timeoutMs: bindings.timeoutMs,
-    attempt: queue.attempt,
     loadKind: queue.loadKind,
     setView,
-    beginLoad: queue.beginLoad,
-    finishLoad: queue.finishLoad,
-    cancelLoad: queue.cancelLoad,
+    startLoad: queue.startLoad,
   });
   return { view, retry: () => startRetry(setView, queue.requestRetry) };
 }
@@ -120,36 +113,26 @@ function useReportedRun(view: ForecastPanel, report: RunReporter): void {
 }
 
 function useForecastLoad(bindings: ForecastBindings): void {
-  const {
-    attempt,
-    beginLoad,
-    cancelLoad,
-    city,
-    fetch,
-    finishLoad,
-    loadKind,
-    now,
-    timeoutMs,
-    setView,
-  } = bindings;
+  const { city, fetch, loadKind, now, timeoutMs, setView, startLoad } = bindings;
   useEffect(() => {
+    if (city.forecast === null) {
+      setView((current) => (current.kind === "none" ? current : { kind: "none" }));
+      return;
+    }
     if (loadKind === "initial") {
       setView({ kind: "loading" });
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runRiverForecast({
-          city,
-          fetch,
-          now,
-          signal,
-          timeoutMs,
-          onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
-        }),
-    });
-  }, [attempt, beginLoad, cancelLoad, city, fetch, finishLoad, loadKind, now, timeoutMs, setView]);
+    return startLoad((signal) =>
+      runRiverForecast({
+        city,
+        fetch,
+        now,
+        signal,
+        timeoutMs,
+        onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
+      }),
+    );
+  }, [city, fetch, loadKind, now, timeoutMs, setView, startLoad]);
 }
 
 function startRetry(

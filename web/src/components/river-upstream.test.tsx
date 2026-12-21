@@ -252,3 +252,83 @@ function splitFetch(): FetchLike {
     return new Response(readForecastFixture(), { status: 200 });
   };
 }
+
+test("incrementing refreshTick updates the upstream reading without loading flash and keeps valid data on HTTP 500", async () => {
+  // Arrange
+  const city = requireCity(PASO_SLUG);
+  const refreshGate = deferredResponse();
+  const failureGate = deferredResponse();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(itatiTwoDays("6.50"), { status: 200 });
+    }
+    if (calls === 2) {
+      return await refreshGate.promise;
+    }
+    return await failureGate.promise;
+  };
+  const { rerender } = render(
+    <RiverUpstream city={city} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  expect((await screen.findByTestId("upstream-reading")).textContent).toContain(`6,50${NBSP}m`);
+
+  // Act: start happy-path refresh while held open
+  rerender(<RiverUpstream city={city} fetch={fetch} now={now} refreshTick={1} />);
+
+  // Assert: no loading flash
+  expect(calls).toBe(2);
+  expect(screen.queryByTestId("upstream-loading")).toBeNull();
+  expect(screen.getByTestId("upstream-reading").textContent).toContain(`6,50${NBSP}m`);
+
+  // Act: resolve updated reading
+  await act(async () => {
+    refreshGate.resolve(new Response(itatiTwoDays("7.10"), { status: 200 }));
+    await flushPendingWork();
+  });
+  expect(screen.getByTestId("upstream-reading").textContent).toContain(`7,10${NBSP}m`);
+
+  // Act: trigger failing refresh
+  rerender(<RiverUpstream city={city} fetch={fetch} now={now} refreshTick={2} />);
+  expect(calls).toBe(3);
+  await act(async () => {
+    failureGate.resolve(new Response("error", { status: 500 }));
+    await flushPendingWork();
+  });
+
+  // Assert: updated reading preserved without unavailable state
+  expect(calls).toBe(3);
+  expect(screen.getByTestId("upstream-reading").textContent).toContain(`7,10${NBSP}m`);
+  expect(screen.queryByTestId("upstream-unavailable")).toBeNull();
+});
+
+test("skips fetches on a city without an upstream gauge across refreshTick bumps and loads once on Paso de la Patria", async () => {
+  // Arrange
+  const formosa = requireCity("formosa");
+  const paso = requireCity(PASO_SLUG);
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    return new Response(itatiTwoDays("6.50"), { status: 200 });
+  };
+  const { rerender } = render(
+    <RiverUpstream city={formosa} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  expect(screen.queryByTestId("river-upstream")).toBeNull();
+
+  // Act: bump refreshTick while on Formosa
+  rerender(<RiverUpstream city={formosa} fetch={fetch} now={now} refreshTick={1} />);
+  rerender(<RiverUpstream city={formosa} fetch={fetch} now={now} refreshTick={2} />);
+  await act(async () => {
+    await flushPendingWork();
+  });
+  expect(calls).toBe(0);
+
+  // Act: switch to Paso de la Patria
+  rerender(<RiverUpstream city={paso} fetch={fetch} now={now} refreshTick={3} />);
+
+  // Assert
+  expect((await screen.findByTestId("upstream-reading")).textContent).toContain(`6,50${NBSP}m`);
+  expect(calls).toBe(1);
+});

@@ -24,7 +24,7 @@ import { isPrefecturaAllowlistedCity, isPrefecturaStale } from "../lib/prefectur
 import type { PrefecturaHistoryPoint } from "../lib/prefectura-history";
 import type { City, FetchLike } from "../lib/types";
 import { PrefecturaHistoryChart } from "./prefectura-history-chart";
-import { keepReadyOnRefresh, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
+import { keepReadyOnRefresh, useRefreshQueue } from "./use-auto-refresh";
 
 type HistoryView = PrefecturaHistoryLoadResult | { kind: "loading" };
 
@@ -42,44 +42,29 @@ export function RiverPrefecturaHistory(props: RiverPrefecturaHistoryProps): Reac
   const nowFn = props.now ?? defaultNow;
   const [days, setDays] = useState<PrefecturaHistoryDays>(PREFECTURA_HISTORY_DEFAULT_DAYS);
   const [view, setView] = useState<HistoryView>({ kind: "loading" });
-  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+  const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: `${props.city.slug}:${days}`,
     refreshTick: allowlisted ? props.refreshTick : undefined,
   });
 
   useEffect(() => {
     if (!allowlisted) {
-      cancelLoad();
       return;
     }
     if (loadKind === "initial") {
       setView({ kind: "loading" });
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runPrefecturaHistoryLoad({
-          city: props.city,
-          days,
-          fetch: fetchFn,
-          timeoutMs: props.timeoutMs,
-          signal,
-          onResult: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
-        }),
-    });
-  }, [
-    allowlisted,
-    attempt,
-    beginLoad,
-    cancelLoad,
-    days,
-    fetchFn,
-    finishLoad,
-    loadKind,
-    props.city,
-    props.timeoutMs,
-  ]);
+    return startLoad((signal) =>
+      runPrefecturaHistoryLoad({
+        city: props.city,
+        days,
+        fetch: fetchFn,
+        timeoutMs: props.timeoutMs,
+        signal,
+        onResult: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
+      }),
+    );
+  }, [allowlisted, days, fetchFn, loadKind, props.city, props.timeoutMs, startLoad]);
 
   if (!allowlisted) {
     return null;

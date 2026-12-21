@@ -2,16 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
+import { RIVER_REFRESH_COOLDOWN_MS, RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
 
 export type LoadKind = "initial" | "refresh";
+export type QueuedLoadStarter = (run: (signal: AbortSignal) => Promise<void>) => () => void;
 
 export type RefreshQueue = {
-  attempt: number;
   loadKind: LoadKind;
-  beginLoad: () => void;
-  finishLoad: () => void;
-  cancelLoad: () => void;
+  startLoad: QueuedLoadStarter;
   requestRefresh: () => void;
   requestRetry: () => void;
 };
@@ -22,35 +20,65 @@ type QueueState = {
   scopeKey: string;
 };
 
+type InternalQueueActions = {
+  beginLoad: () => void;
+  finishLoad: () => void;
+  abortLoad: () => void;
+  cancelLoad: () => void;
+  requestRefresh: () => void;
+  requestRetry: () => void;
+};
+
 const VISIBLE_DOCUMENT_STATE: DocumentVisibilityState = "visible";
 
-export function useAutoRefreshTrigger(onRefresh: (() => void) | null): void {
-  useEffect(() => {
-    if (onRefresh === null) {
-      return;
-    }
-    const handleVisibilityChange = (): void => {
-      if (document.visibilityState === VISIBLE_DOCUMENT_STATE) {
-        onRefresh();
-      }
-    };
-    const intervalId = window.setInterval(onRefresh, RIVER_REFRESH_INTERVAL_MS);
-    window.addEventListener("focus", onRefresh);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener("focus", onRefresh);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [onRefresh]);
+function defaultNowMs(): number {
+  return Date.now();
 }
 
-export function useAutoRefreshTick(): number {
+export function useAutoRefreshTrigger(
+  onRefresh: (() => void) | null,
+  nowMs: () => number = defaultNowMs,
+): void {
+  const lastTriggeredAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (onRefresh === null) {
+      lastTriggeredAtRef.current = null;
+      return;
+    }
+    const trigger = (): void => {
+      const now = nowMs();
+      if (
+        lastTriggeredAtRef.current !== null &&
+        now - lastTriggeredAtRef.current < RIVER_REFRESH_COOLDOWN_MS
+      ) {
+        return;
+      }
+      lastTriggeredAtRef.current = now;
+      onRefresh();
+    };
+    const handleVisibleTrigger = (): void => {
+      if (document.visibilityState === VISIBLE_DOCUMENT_STATE) {
+        trigger();
+      }
+    };
+    const intervalId = window.setInterval(handleVisibleTrigger, RIVER_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", trigger);
+    document.addEventListener("visibilitychange", handleVisibleTrigger);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", trigger);
+      document.removeEventListener("visibilitychange", handleVisibleTrigger);
+    };
+  }, [onRefresh, nowMs]);
+}
+
+export function useAutoRefreshTick(nowMs: () => number = defaultNowMs): number {
   const [tick, setTick] = useState(0);
   const bump = useCallback(() => {
     setTick((current) => current + 1);
   }, []);
-  useAutoRefreshTrigger(bump);
+  useAutoRefreshTrigger(bump, nowMs);
   return tick;
 }
 
@@ -66,7 +94,7 @@ export function useRefreshQueue(input: { scopeKey: string; refreshTick?: number 
   const loadKind: LoadKind = state.scopeKey === input.scopeKey ? state.kind : "initial";
 
   const actions = useQueueActions(setState);
-  const lastTickRef = useRef(input.refreshTick ?? 0);
+  const lastTickRef = useRef<number | undefined>(input.refreshTick);
   const lastScopeRef = useRef(input.scopeKey);
 
   useEffect(() => {
@@ -74,25 +102,37 @@ export function useRefreshQueue(input: { scopeKey: string; refreshTick?: number 
     lastScopeRef.current = input.scopeKey;
     if (scopeChanged) {
       actions.cancelLoad();
-      if (input.refreshTick !== undefined) {
-        lastTickRef.current = input.refreshTick;
-      }
+      lastTickRef.current = input.refreshTick;
       return;
     }
-    if (input.refreshTick !== undefined && input.refreshTick !== lastTickRef.current) {
-      lastTickRef.current = input.refreshTick;
+    const previousTick = lastTickRef.current;
+    lastTickRef.current = input.refreshTick;
+    if (
+      previousTick !== undefined &&
+      input.refreshTick !== undefined &&
+      input.refreshTick !== previousTick
+    ) {
       actions.requestRefresh();
     }
   }, [input.refreshTick, input.scopeKey, actions]);
 
-  return { attempt: state.attempt, loadKind, ...actions };
-}
+  const { attempt } = state;
+  const startLoad: QueuedLoadStarter = useCallback(
+    (run) => runQueuedAttempt({ attempt, actions, run }),
+    [attempt, actions],
+  );
 
-type QueueActions = Omit<RefreshQueue, "attempt" | "loadKind">;
+  return {
+    loadKind,
+    startLoad,
+    requestRefresh: actions.requestRefresh,
+    requestRetry: actions.requestRetry,
+  };
+}
 
 function useQueueActions(
   setState: (update: (current: QueueState) => QueueState) => void,
-): QueueActions {
+): InternalQueueActions {
   const inFlightRef = useRef(false);
   const scheduledRef = useRef(false);
   const pendingRef = useRef(false);
@@ -111,6 +151,10 @@ function useQueueActions(
     scheduledRef.current = true;
     setState((current) => ({ ...current, attempt: current.attempt + 1, kind: "refresh" }));
   }, [setState]);
+
+  const abortLoad = useCallback(() => {
+    inFlightRef.current = false;
+  }, []);
 
   const cancelLoad = useCallback(() => {
     inFlightRef.current = false;
@@ -137,34 +181,50 @@ function useQueueActions(
   }, [setState]);
 
   return useMemo(
-    () => ({ beginLoad, finishLoad, cancelLoad, requestRefresh, requestRetry }),
-    [beginLoad, finishLoad, cancelLoad, requestRefresh, requestRetry],
+    () => ({ beginLoad, finishLoad, abortLoad, cancelLoad, requestRefresh, requestRetry }),
+    [beginLoad, finishLoad, abortLoad, cancelLoad, requestRefresh, requestRetry],
   );
 }
 
-export function startQueuedLoad(input: {
+function runQueuedAttempt(input: {
   attempt: number;
-  queue: Pick<RefreshQueue, "beginLoad" | "finishLoad" | "cancelLoad">;
+  actions: Pick<InternalQueueActions, "beginLoad" | "finishLoad" | "abortLoad">;
   run: (signal: AbortSignal) => Promise<void>;
 }): () => void {
   const controller = new AbortController();
-  input.queue.beginLoad();
-  // Callers pass settled run() wrappers; cleanup aborts controller and resets queue flags.
+  let settled = false;
+  input.actions.beginLoad();
+  // Callers pass settled run() wrappers; cleanup aborts controller and releases in-flight state.
   void input.run(controller.signal).finally(() => {
+    settled = true;
     if (!controller.signal.aborted) {
-      input.queue.finishLoad();
+      input.actions.finishLoad();
     }
   });
   return () => {
+    if (settled) {
+      return;
+    }
     controller.abort(new DOMException(`Attempt ${input.attempt} superseded`, "AbortError"));
-    input.queue.cancelLoad();
+    input.actions.abortLoad();
   };
 }
+
+type ReadyRequirement<TCurrent extends { kind: string }> = "ready" extends TCurrent["kind"]
+  ? unknown
+  : { readonly __requiresReadyKind: never };
+
+type UnavailableRequirement<TNext extends { kind: string }> = "unavailable" extends TNext["kind"]
+  ? unknown
+  : { readonly __requiresUnavailableKind: never };
 
 export function keepReadyOnRefresh<
   TCurrent extends { kind: string },
   TNext extends { kind: string },
->(input: { current: TCurrent; next: TNext; loadKind: LoadKind }): TCurrent | TNext {
+>(
+  input: { current: TCurrent; next: TNext; loadKind: LoadKind } & ReadyRequirement<TCurrent> &
+    UnavailableRequirement<TNext>,
+): TCurrent | TNext {
   if (
     input.loadKind === "refresh" &&
     input.next.kind === "unavailable" &&

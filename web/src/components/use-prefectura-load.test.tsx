@@ -364,25 +364,25 @@ describe("usePrefecturaLoad", () => {
     // Arrange
     const city = requireCity("paso-de-la-patria");
     const seeded = seededPrefecturaReady();
-    const dayOnePayload = prefecturaStationsPayload({
+    const initialPayload = prefecturaStationsPayload({
       pasoHeightMeters: 6.98,
-      observedAtArt: "2026-10-22T15:00:00-03:00",
+      observedAtArt: "2026-10-22T12:00:00-03:00",
       gauges: {
-        itati: { heightMeters: 7.21, observedAtArt: "2026-10-22T15:00:00-03:00" },
+        itati: { heightMeters: 7.21, observedAtArt: "2026-10-22T12:00:00-03:00" },
       },
     });
-    const dayTwoPayload = prefecturaStationsPayload({
+    const updatedPayload = prefecturaStationsPayload({
       pasoHeightMeters: 7.45,
-      observedAtArt: "2026-10-22T18:00:00-03:00",
+      observedAtArt: "2026-10-22T15:00:00-03:00",
       gauges: {
         itati: {
           heightMeters: 8.1,
-          observedAtArt: "2026-10-22T18:00:00-03:00",
+          observedAtArt: "2026-10-22T15:00:00-03:00",
           variationMeters: 0.1,
         },
         corrientes: {
           heightMeters: 7.0,
-          observedAtArt: "2026-10-22T18:00:00-03:00",
+          observedAtArt: "2026-10-22T15:00:00-03:00",
           variationMeters: 0.04,
         },
       },
@@ -391,7 +391,7 @@ describe("usePrefecturaLoad", () => {
     let calls = 0;
     const fetch: FetchLike = async () => {
       calls += 1;
-      return calls === 1 ? jsonResponse(dayOnePayload) : await deferred.promise;
+      return calls === 1 ? jsonResponse(initialPayload) : await deferred.promise;
     };
     const { rerender } = render(
       <HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={0} />,
@@ -407,34 +407,112 @@ describe("usePrefecturaLoad", () => {
 
     // Act: resolve refresh
     await act(async () => {
-      deferred.resolve(jsonResponse(dayTwoPayload));
+      deferred.resolve(jsonResponse(updatedPayload));
       await flushPendingWork();
     });
 
     // Assert: updated reading and gauges appear
+    expect(calls).toBe(2);
     expect(screen.getByTestId("panel-line").textContent).toContain("7,45");
     expect(screen.getByTestId("panel-gauges").textContent).toBe("itati,corrientes");
   });
 
-  test("keeps the latest client ready reading when a refresh fails with unavailable", async () => {
+  test("keeps the latest client ready reading when a refresh fails even with an SSR seed", async () => {
     // Arrange
     const city = requireCity("paso-de-la-patria");
-    let shouldFail = false;
-    const fetch: FetchLike = async () =>
-      shouldFail ? new Response("error", { status: 500 }) : jsonResponse(PREFECTURA_VALID_JSON);
-    const { rerender } = render(<HookHarness city={city} fetch={fetch} refreshTick={0} />);
+    const seeded = seededPrefecturaReady();
+    const refreshFailure = deferredResponse();
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return calls === 1 ? jsonResponse(PREFECTURA_VALID_JSON) : await refreshFailure.promise;
+    };
+    const { rerender } = render(
+      <HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={0} />,
+    );
     expect((await screen.findByTestId("panel-line")).textContent).toContain("6,98");
 
     // Act
-    shouldFail = true;
-    rerender(<HookHarness city={city} fetch={fetch} refreshTick={1} />);
+    rerender(<HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={1} />);
+    expect(calls).toBe(2);
     await act(async () => {
+      refreshFailure.resolve(new Response("error", { status: 500 }));
+      await flushPendingWork();
+    });
+
+    // Assert: client 6,98 beats both unavailable and SSR seed 6,50
+    expect(calls).toBe(2);
+    expect(screen.getByTestId("panel-kind").textContent).toBe("ready");
+    expect(screen.getByTestId("panel-line").textContent).toContain("6,98");
+  });
+
+  test("keeps upstream gauges when a refresh fails while current panel is unavailable with gauges", async () => {
+    // Arrange
+    const city = requireCity("paso-de-la-patria");
+    const gaugesOnlyPayload = JSON.stringify({
+      stations: {},
+      gauges: {
+        itati: {
+          height_m: 7.4,
+          estado: "CRECE",
+          variation_m: 0.05,
+          observed_at_art: "2026-10-22T15:00:00-03:00",
+        },
+      },
+      source: PREFECTURA_SOURCE,
+    });
+    const refreshFailure = deferredResponse();
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return calls === 1 ? jsonResponse(gaugesOnlyPayload) : await refreshFailure.promise;
+    };
+    const { rerender } = render(<HookHarness city={city} fetch={fetch} refreshTick={0} />);
+    expect((await screen.findByTestId("panel-gauges")).textContent).toBe("itati");
+    expect(screen.getByTestId("panel-kind").textContent).toBe("unavailable");
+
+    // Act
+    rerender(<HookHarness city={city} fetch={fetch} refreshTick={1} />);
+    expect(calls).toBe(2);
+    await act(async () => {
+      refreshFailure.resolve(new Response("error", { status: 500 }));
       await flushPendingWork();
     });
 
     // Assert
-    expect(screen.getByTestId("panel-kind").textContent).toBe("ready");
-    expect(screen.getByTestId("panel-line").textContent).toContain("6,98");
+    expect(calls).toBe(2);
+    expect(screen.getByTestId("panel-kind").textContent).toBe("unavailable");
+    expect(screen.getByTestId("panel-gauges").textContent).toBe("itati");
+  });
+
+  test("skips fetches on a non-allowlisted city across refreshTick bumps and loads once on an allowlisted city", async () => {
+    // Arrange
+    const allowlistedCity = requireCity("paso-de-la-patria");
+    const nonAllowlistedCity: City = { ...allowlistedCity, slug: "ciudad-sin-prefectura" };
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      return jsonResponse(PREFECTURA_VALID_JSON);
+    };
+    const { rerender } = render(
+      <HookHarness city={nonAllowlistedCity} fetch={fetch} refreshTick={0} />,
+    );
+    expect(screen.getByTestId("panel-kind").textContent).toBe("none");
+
+    // Act: bump refreshTick while non-allowlisted
+    rerender(<HookHarness city={nonAllowlistedCity} fetch={fetch} refreshTick={1} />);
+    rerender(<HookHarness city={nonAllowlistedCity} fetch={fetch} refreshTick={2} />);
+    await act(async () => {
+      await flushPendingWork();
+    });
+    expect(calls).toBe(0);
+
+    // Act: switch to allowlisted city
+    rerender(<HookHarness city={allowlistedCity} fetch={fetch} refreshTick={3} />);
+
+    // Assert
+    expect((await screen.findByTestId("panel-line")).textContent).toContain("6,98");
+    expect(calls).toBe(1);
   });
 });
 

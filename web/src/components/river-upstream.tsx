@@ -22,7 +22,7 @@ import type {
   UpstreamTrendArrow,
 } from "../lib/types";
 import { UpstreamArrowMark } from "./upstream-strip";
-import { keepReadyOnRefresh, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
+import { keepReadyOnRefresh, useRefreshQueue } from "./use-auto-refresh";
 
 const TREND_LABEL: Record<UpstreamTrendArrow, string> = {
   up: UPSTREAM_ARROW_UP_LABEL,
@@ -77,28 +77,29 @@ export function RiverUpstream(props: RiverUpstreamProps) {
 function useUpstreamLoad(bindings: UpstreamBindings): UpstreamPanel {
   const { city, fetch, now, timeoutMs, refreshTick } = bindings;
   const [panel, setPanel] = useState<UpstreamPanel>({ kind: "loading" });
-  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+  const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: city.slug,
-    refreshTick: upstreamGaugeOf(city) !== null ? refreshTick : undefined,
+    refreshTick: city.upstream !== null ? refreshTick : undefined,
   });
   useEffect(() => {
+    if (city.upstream === null) {
+      setPanel((current) => (current.kind === "none" ? current : { kind: "none" }));
+      return;
+    }
     if (loadKind === "initial") {
       setPanel({ kind: "loading" });
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runUpstreamGauge({
-          city,
-          fetch,
-          now,
-          timeoutMs,
-          signal,
-          onView: (next) => setPanel((current) => keepReadyOnRefresh({ current, next, loadKind })),
-        }),
-    });
-  }, [attempt, beginLoad, cancelLoad, city, fetch, finishLoad, loadKind, now, timeoutMs]);
+    return startLoad((signal) =>
+      runUpstreamGauge({
+        city,
+        fetch,
+        now,
+        timeoutMs,
+        signal,
+        onView: (next) => setPanel((current) => keepReadyOnRefresh({ current, next, loadKind })),
+      }),
+    );
+  }, [city, fetch, loadKind, now, startLoad, timeoutMs]);
   return panel;
 }
 

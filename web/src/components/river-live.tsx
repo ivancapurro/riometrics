@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from "react";
 
 import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-defaults";
 import type { LastReadingStore } from "../lib/last-reading";
@@ -13,11 +13,16 @@ import type { City, FetchLike, RiverPageView } from "../lib/types";
 import { RiverStatusPage } from "./river-status-page";
 import {
   type LoadKind,
-  startQueuedLoad,
+  type QueuedLoadStarter,
   useAutoRefreshTrigger,
   useRefreshQueue,
 } from "./use-auto-refresh";
 import type { PrefecturaPanel } from "./use-prefectura-load";
+
+type RiverViewState = {
+  citySlug: string;
+  view: RiverPageView;
+};
 
 type RiverLiveProps = {
   city: City;
@@ -36,16 +41,13 @@ type RiverLiveProps = {
 type RiverBindings = {
   city: City;
   initialView?: RiverPageView;
-  attempt: number;
   loadKind: LoadKind;
   fetch: FetchLike;
   now: () => Date;
   warn: (message: string) => void;
   lastReadings: LastReadingStore;
-  setView: (update: RiverPageView | ((current: RiverPageView) => RiverPageView)) => void;
-  beginLoad: () => void;
-  finishLoad: () => void;
-  cancelLoad: () => void;
+  setState: Dispatch<SetStateAction<RiverViewState>>;
+  startLoad: QueuedLoadStarter;
 };
 
 export function RiverLive(props: RiverLiveProps) {
@@ -81,15 +83,15 @@ function prefecturaReadingOf(panel: PrefecturaPanel | undefined): PrefecturaRead
 }
 
 function useRiverAttempt(
-  bindings: Omit<
-    RiverBindings,
-    "attempt" | "loadKind" | "setView" | "beginLoad" | "finishLoad" | "cancelLoad"
-  > & { refreshTick?: number },
+  bindings: Omit<RiverBindings, "loadKind" | "setState" | "startLoad"> & { refreshTick?: number },
 ): {
   view: RiverPageView;
   retry: () => void;
 } {
-  const [view, setView] = useState<RiverPageView>(() => bindings.initialView ?? loadingPageView());
+  const [state, setState] = useState<RiverViewState>(() => ({
+    citySlug: bindings.city.slug,
+    view: bindings.initialView ?? loadingPageView(),
+  }));
   const queue = useRefreshQueue({
     scopeKey: bindings.city.slug,
     refreshTick: bindings.refreshTick,
@@ -102,14 +104,27 @@ function useRiverAttempt(
     now: bindings.now,
     warn: bindings.warn,
     lastReadings: bindings.lastReadings,
-    attempt: queue.attempt,
     loadKind: queue.loadKind,
-    setView,
-    beginLoad: queue.beginLoad,
-    finishLoad: queue.finishLoad,
-    cancelLoad: queue.cancelLoad,
+    setState,
+    startLoad: queue.startLoad,
   });
-  return { view, retry: () => startRetry(setView, queue.requestRetry) };
+  const view =
+    state.citySlug === bindings.city.slug
+      ? state.view
+      : (bindings.initialView ?? loadingPageView());
+  return {
+    view,
+    retry: () =>
+      startRetry({
+        citySlug: bindings.city.slug,
+        setState,
+        requestRetry: queue.requestRetry,
+      }),
+  };
+}
+
+function isFallbackRefreshResult(next: RiverPageView): boolean {
+  return next.kind === "unavailable" || (next.kind === "reading" && next.notice !== null);
 }
 
 function nextRiverView(input: {
@@ -117,69 +132,59 @@ function nextRiverView(input: {
   next: RiverPageView;
   loadKind: LoadKind;
 }): RiverPageView {
-  if (
-    input.loadKind === "refresh" &&
-    input.next.kind === "unavailable" &&
-    input.current.kind === "reading"
-  ) {
+  if (input.loadKind !== "refresh" || input.current.kind !== "reading") {
+    return input.next;
+  }
+  if (input.current.notice === null && isFallbackRefreshResult(input.next)) {
+    return input.current;
+  }
+  if (input.next.kind === "unavailable") {
     return input.current;
   }
   return input.next;
 }
 
 function useRiverLoad(bindings: RiverBindings): void {
-  const {
-    attempt,
-    beginLoad,
-    cancelLoad,
-    city,
-    fetch,
-    finishLoad,
-    initialView,
-    lastReadings,
-    loadKind,
-    now,
-    setView,
-    warn,
-  } = bindings;
+  const { city, fetch, initialView, lastReadings, loadKind, now, setState, startLoad, warn } =
+    bindings;
   useEffect(() => {
-    if (loadKind === "initial" && initialView === undefined) {
-      // A city change without a server snapshot must not keep the previous city's reading.
-      setView(loadingPageView());
+    if (loadKind === "initial") {
+      // A city change must replace the previous city's reading with the new snapshot or loading.
+      setState((current) => {
+        if (current.citySlug === city.slug && initialView !== undefined) {
+          return current;
+        }
+        return { citySlug: city.slug, view: initialView ?? loadingPageView() };
+      });
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runRiverLoad({
-          city,
-          fetch,
-          now,
-          warn,
-          lastReadings,
-          signal,
-          onView: (next) => setView((current) => nextRiverView({ current, next, loadKind })),
-        }),
-    });
-  }, [
-    attempt,
-    beginLoad,
-    cancelLoad,
-    city,
-    fetch,
-    finishLoad,
-    initialView,
-    lastReadings,
-    loadKind,
-    now,
-    setView,
-    warn,
-  ]);
+    return startLoad((signal) =>
+      runRiverLoad({
+        city,
+        fetch,
+        now,
+        warn,
+        lastReadings,
+        signal,
+        onView: (next) =>
+          setState((current) => ({
+            citySlug: city.slug,
+            view:
+              current.citySlug === city.slug
+                ? nextRiverView({ current: current.view, next, loadKind })
+                : next,
+          })),
+      }),
+    );
+  }, [city, fetch, initialView, lastReadings, loadKind, now, setState, startLoad, warn]);
 }
 
-function startRetry(setView: (view: RiverPageView) => void, requestRetry: () => void): void {
-  setView(loadingPageView());
-  requestRetry();
+function startRetry(input: {
+  citySlug: string;
+  setState: Dispatch<SetStateAction<RiverViewState>>;
+  requestRetry: () => void;
+}): void {
+  input.setState({ citySlug: input.citySlug, view: loadingPageView() });
+  input.requestRetry();
 }
 
 function defaultWarn(message: string): void {

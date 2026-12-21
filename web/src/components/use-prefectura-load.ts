@@ -6,7 +6,7 @@ import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { type PrefecturaLoadResult, runPrefecturaLoad } from "../lib/load-prefectura";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City, FetchLike } from "../lib/types";
-import { type LoadKind, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
+import { type LoadKind, useRefreshQueue } from "./use-auto-refresh";
 
 export type PrefecturaPanel = PrefecturaLoadResult | { kind: "loading" };
 
@@ -53,10 +53,10 @@ function keepsPreviousPanel(previous: PrefecturaPanel, next: PrefecturaLoadResul
 
 function resolvePrefecturaState(input: PrefecturaResolutionInput): PrefecturaState {
   const { current, citySlug, next, seed, loadKind } = input;
-  const basePanel =
-    loadKind === "initial" ? seed : current.citySlug === citySlug ? current.panel : seed;
+  const isCurrentCityRefresh = loadKind === "refresh" && current.citySlug === citySlug;
+  const basePanel = isCurrentCityRefresh ? current.panel : seed;
   if (keepsPreviousPanel(basePanel, next)) {
-    if (loadKind === "refresh" && current.citySlug === citySlug) {
+    if (isCurrentCityRefresh || (current.citySlug === citySlug && current.panel === seed)) {
       return current;
     }
     return { citySlug, panel: seed };
@@ -83,7 +83,7 @@ export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPane
     citySlug: city.slug,
     panel: initialPanel(city.slug, initial),
   }));
-  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+  const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: city.slug,
     refreshTick: allowlisted ? refreshTick : undefined,
   });
@@ -94,39 +94,23 @@ export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPane
       setState({ citySlug: city.slug, panel: seed });
     }
     if (!allowlisted) {
-      cancelLoad();
       return;
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runPrefecturaLoad({
-          city,
-          fetch,
-          now,
-          timeoutMs,
-          signal,
-          onView: (next) => {
-            setState((current) =>
-              resolvePrefecturaState({ current, citySlug: city.slug, next, seed, loadKind }),
-            );
-          },
-        }),
-    });
-  }, [
-    allowlisted,
-    attempt,
-    beginLoad,
-    cancelLoad,
-    city,
-    fetch,
-    finishLoad,
-    initial,
-    loadKind,
-    now,
-    timeoutMs,
-  ]);
+    return startLoad((signal) =>
+      runPrefecturaLoad({
+        city,
+        fetch,
+        now,
+        timeoutMs,
+        signal,
+        onView: (next) => {
+          setState((current) =>
+            resolvePrefecturaState({ current, citySlug: city.slug, next, seed, loadKind }),
+          );
+        },
+      }),
+    );
+  }, [allowlisted, city, fetch, initial, loadKind, now, startLoad, timeoutMs]);
 
   return state.citySlug === city.slug ? state.panel : initialPanel(city.slug, initial);
 }

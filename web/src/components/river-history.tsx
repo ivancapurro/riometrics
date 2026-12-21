@@ -38,7 +38,7 @@ import { SeriesChart } from "./series-chart";
 import {
   keepReadyOnRefresh,
   type LoadKind,
-  startQueuedLoad,
+  type QueuedLoadStarter,
   useRefreshQueue,
 } from "./use-auto-refresh";
 
@@ -46,15 +46,12 @@ type HistoryView = HistoryLoadResult | { kind: "loading" };
 
 type HistoryBindings = {
   city: City;
-  attempt: number;
   loadKind: LoadKind;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
   setView: Dispatch<SetStateAction<HistoryView>>;
-  beginLoad: () => void;
-  finishLoad: () => void;
-  cancelLoad: () => void;
+  startLoad: QueuedLoadStarter;
 };
 
 export type RiverHistoryProps = {
@@ -117,10 +114,7 @@ function useTrendControl(): TrendControl {
 }
 
 function useHistoryAttempt(
-  bindings: Omit<
-    HistoryBindings,
-    "attempt" | "loadKind" | "setView" | "beginLoad" | "finishLoad" | "cancelLoad"
-  > & { refreshTick?: number },
+  bindings: Omit<HistoryBindings, "loadKind" | "setView" | "startLoad"> & { refreshTick?: number },
 ): {
   view: HistoryView;
   retry: () => void;
@@ -135,47 +129,30 @@ function useHistoryAttempt(
     fetch: bindings.fetch,
     now: bindings.now,
     timeoutMs: bindings.timeoutMs,
-    attempt: queue.attempt,
     loadKind: queue.loadKind,
     setView,
-    beginLoad: queue.beginLoad,
-    finishLoad: queue.finishLoad,
-    cancelLoad: queue.cancelLoad,
+    startLoad: queue.startLoad,
   });
   return { view, retry: () => startRetry(setView, queue.requestRetry) };
 }
 
 function useHistoryLoad(bindings: HistoryBindings): void {
-  const {
-    attempt,
-    beginLoad,
-    cancelLoad,
-    city,
-    fetch,
-    finishLoad,
-    loadKind,
-    now,
-    timeoutMs,
-    setView,
-  } = bindings;
+  const { city, fetch, loadKind, now, timeoutMs, setView, startLoad } = bindings;
   useEffect(() => {
     if (loadKind === "initial") {
       setView({ kind: "loading" });
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runRiverHistory({
-          city,
-          fetch,
-          now,
-          signal,
-          timeoutMs,
-          onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
-        }),
-    });
-  }, [attempt, beginLoad, cancelLoad, city, fetch, finishLoad, loadKind, now, timeoutMs, setView]);
+    return startLoad((signal) =>
+      runRiverHistory({
+        city,
+        fetch,
+        now,
+        signal,
+        timeoutMs,
+        onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
+      }),
+    );
+  }, [city, fetch, loadKind, now, timeoutMs, setView, startLoad]);
 }
 
 function startRetry(

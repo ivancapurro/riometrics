@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import {
   FORECAST_ERROR_TEXT,
@@ -18,7 +18,7 @@ import {
   readParaguayForecastFixture,
   requireCity,
 } from "../test/builders";
-import { hang } from "../test/fetch-stubs";
+import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverForecast } from "./river-forecast";
 
 const NOW = new Date("2026-11-02T15:00:00.000Z");
@@ -218,3 +218,124 @@ function timeoutFetch(): FetchLike {
 function changedJsonFetch(): FetchLike {
   return async () => new Response('{"valor":7.77}', { status: 200 });
 }
+
+test("incrementing refreshTick updates the forecast without loading flash or resetting onRun to null, and keeps data on HTTP 500", async () => {
+  // Arrange
+  const city = cityFactory();
+  const updatedForecast = readForecastFixture().replace("2026-10-30", "2026-10-31");
+  const refreshGate = deferredResponse();
+  const failureGate = deferredResponse();
+  const reported: (ForecastRun | null)[] = [];
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(readForecastFixture(), { status: 200 });
+    }
+    if (calls === 2) {
+      return await refreshGate.promise;
+    }
+    return await failureGate.promise;
+  };
+  const { rerender } = render(
+    <RiverForecast
+      city={city}
+      fetch={fetch}
+      now={now}
+      refreshTick={0}
+      onRun={(run) => reported.push(run)}
+    />,
+  );
+  expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(EMITTED_LINE);
+  reported.length = 0;
+
+  // Act: start refresh while pending
+  rerender(
+    <RiverForecast
+      city={city}
+      fetch={fetch}
+      now={now}
+      refreshTick={1}
+      onRun={(run) => reported.push(run)}
+    />,
+  );
+
+  // Assert: no loading flash and onRun did not emit null while in-flight
+  expect(calls).toBe(2);
+  expect(screen.queryByTestId("forecast-loading")).toBeNull();
+  expect(reported).not.toContain(null);
+
+  // Act: resolve updated forecast
+  await act(async () => {
+    refreshGate.resolve(new Response(updatedForecast, { status: 200 }));
+    await flushPendingWork();
+  });
+  expect(screen.getByTestId("forecast-emitted").textContent).toBe("Emitido por el INA el 31/10.");
+
+  // Act: trigger failing refresh
+  rerender(
+    <RiverForecast
+      city={city}
+      fetch={fetch}
+      now={now}
+      refreshTick={2}
+      onRun={(run) => reported.push(run)}
+    />,
+  );
+  expect(calls).toBe(3);
+  await act(async () => {
+    failureGate.resolve(new Response("error", { status: 500 }));
+    await flushPendingWork();
+  });
+
+  // Assert: updated forecast stays rendered without error takeover or null run report
+  expect(calls).toBe(3);
+  expect(screen.getByTestId("forecast-emitted").textContent).toBe("Emitido por el INA el 31/10.");
+  expect(screen.queryByTestId("forecast-error")).toBeNull();
+  expect(reported).not.toContain(null);
+});
+
+test("a city without a forecast ignores refreshTick bumps without extra fetches or onRun calls, and loads once on Paso de la Patria", async () => {
+  // Arrange
+  const concordia = requireCity("concordia");
+  const paso = requireCity("paso-de-la-patria");
+  const reported: (ForecastRun | null)[] = [];
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    return new Response(readForecastFixture(), { status: 200 });
+  };
+  const onRun = (run: ForecastRun | null) => {
+    reported.push(run);
+  };
+  const { rerender } = render(
+    <RiverForecast city={concordia} fetch={fetch} now={now} refreshTick={0} onRun={onRun} />,
+  );
+  expect((await screen.findByTestId("forecast-none")).textContent).toBe(
+    FORECAST_NOT_PUBLISHED_TEXT,
+  );
+  const initialReports = reported.length;
+  expect(calls).toBe(0);
+
+  // Act: bump refreshTick while on Concordia
+  rerender(
+    <RiverForecast city={concordia} fetch={fetch} now={now} refreshTick={1} onRun={onRun} />,
+  );
+  rerender(
+    <RiverForecast city={concordia} fetch={fetch} now={now} refreshTick={2} onRun={onRun} />,
+  );
+  await act(async () => {
+    await flushPendingWork();
+  });
+
+  // Assert: no fetches and no redundant onRun churn
+  expect(calls).toBe(0);
+  expect(reported).toHaveLength(initialReports);
+
+  // Act: switch to Paso de la Patria
+  rerender(<RiverForecast city={paso} fetch={fetch} now={now} refreshTick={3} onRun={onRun} />);
+
+  // Assert: loads once
+  expect((await screen.findByTestId("forecast-emitted")).textContent).toBe(EMITTED_LINE);
+  expect(calls).toBe(1);
+});

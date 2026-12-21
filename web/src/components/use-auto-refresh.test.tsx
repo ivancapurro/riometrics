@@ -3,23 +3,23 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode, useEffect } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
+import { RIVER_REFRESH_COOLDOWN_MS, RIVER_REFRESH_INTERVAL_MS } from "../lib/constants";
+import { restoreDocumentVisibility, setDocumentVisibility } from "../test/document-visibility";
 import {
   keepReadyOnRefresh,
   type LoadKind,
   type RefreshQueue,
-  startQueuedLoad,
   useAutoRefreshTick,
   useAutoRefreshTrigger,
   useRefreshQueue,
 } from "./use-auto-refresh";
 
 type QueueRecord = {
-  attempt: number;
   loadKind: LoadKind;
 };
 
-const ORIGINAL_VISIBILITY_DESCRIPTOR = Object.getOwnPropertyDescriptor(document, "visibilityState");
+const PREVIOUS_HEIGHT_CM = 721;
+const NEXT_HEIGHT_CM = 755;
 
 function TriggerHarness({ onRefresh }: { onRefresh: (() => void) | null }) {
   useAutoRefreshTrigger(onRefresh);
@@ -43,31 +43,80 @@ function QueueHarness({
   onQueue?: (queue: RefreshQueue) => void;
 }) {
   const queue = useRefreshQueue({ scopeKey, refreshTick });
-  onRender?.({ attempt: queue.attempt, loadKind: queue.loadKind });
+  onRender?.({ loadKind: queue.loadKind });
   useEffect(() => {
     onQueue?.(queue);
   });
   return (
     <div>
-      <span data-testid="queue-attempt">{queue.attempt}</span>
       <span data-testid="queue-kind">{queue.loadKind}</span>
     </div>
   );
 }
 
-function setDocumentVisibility(state: DocumentVisibilityState): void {
-  Object.defineProperty(document, "visibilityState", {
-    configurable: true,
-    value: state,
+type RunHandle = {
+  signal: AbortSignal;
+  resolve: () => void;
+};
+
+function startDeferredRun(queue: RefreshQueue): { handle: RunHandle; cleanup: () => void } {
+  let resolve!: () => void;
+  let signal!: AbortSignal;
+  const cleanupLoad = queue.startLoad((captured) => {
+    signal = captured;
+    return new Promise<void>((done) => {
+      resolve = done;
+    });
   });
+  return { handle: { signal, resolve }, cleanup: cleanupLoad };
 }
 
-function restoreDocumentVisibility(): void {
-  if (ORIGINAL_VISIBILITY_DESCRIPTOR === undefined) {
-    delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
-    return;
-  }
-  Object.defineProperty(document, "visibilityState", ORIGINAL_VISIBILITY_DESCRIPTOR);
+type TrackedRun = {
+  signal: AbortSignal;
+  resolve: () => void;
+  loadKind: LoadKind;
+};
+
+function EffectHarness({
+  scopeKey,
+  refreshTick,
+  onRun,
+}: {
+  scopeKey: string;
+  refreshTick?: number;
+  onRun: (run: TrackedRun) => void;
+}) {
+  const { loadKind, startLoad } = useRefreshQueue({ scopeKey, refreshTick });
+  useEffect(() => {
+    return startLoad((signal) => {
+      return new Promise<void>((resolve) => {
+        onRun({ signal, resolve, loadKind });
+      });
+    });
+  }, [loadKind, onRun, startLoad]);
+  return <span data-testid="tracker-kind">{loadKind}</span>;
+}
+
+function RetryHarness({
+  refreshTick,
+  onQueue,
+  onRun,
+}: {
+  refreshTick: number;
+  onQueue: (queue: RefreshQueue) => void;
+  onRun: (run: { signal: AbortSignal; loadKind: LoadKind }) => void;
+}) {
+  const queue = useRefreshQueue({ scopeKey: "paso", refreshTick });
+  useEffect(() => {
+    onQueue(queue);
+  });
+  useEffect(() => {
+    return queue.startLoad((signal) => {
+      onRun({ signal, loadKind: queue.loadKind });
+      return new Promise<void>(() => undefined);
+    });
+  }, [onRun, queue.loadKind, queue.startLoad]);
+  return <span data-testid="retry-kind">{queue.loadKind}</span>;
 }
 
 afterEach(() => {
@@ -78,10 +127,65 @@ afterEach(() => {
 });
 
 describe("useAutoRefreshTrigger", () => {
-  test("fires callback on interval, window focus, and visible visibilitychange", async () => {
+  test("fires callback on interval, window focus, and visible visibilitychange after cooldown", async () => {
     // Arrange
     vi.useFakeTimers();
     setDocumentVisibility("visible");
+    const onRefresh = vi.fn();
+    render(<TriggerHarness onRefresh={onRefresh} />);
+
+    // Act / Assert: interval
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // Act / Assert: focus after cooldown
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RIVER_REFRESH_COOLDOWN_MS);
+    });
+    fireEvent.focus(window);
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+
+    // Act / Assert: visible visibilitychange after cooldown
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RIVER_REFRESH_COOLDOWN_MS);
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(onRefresh).toHaveBeenCalledTimes(3);
+  });
+
+  test("suppresses duplicate triggers within the cooldown window", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    setDocumentVisibility("visible");
+    const onRefresh = vi.fn();
+    render(<TriggerHarness onRefresh={onRefresh} />);
+
+    // Act: visibilitychange followed immediately by focus
+    document.dispatchEvent(new Event("visibilitychange"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RIVER_REFRESH_COOLDOWN_MS - 1);
+    });
+    fireEvent.focus(window);
+
+    // Assert: single wave within cooldown
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // Act: once cooldown elapses, focus triggers again
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    fireEvent.focus(window);
+
+    // Assert
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+  });
+
+  test("skips interval refreshes and visibilitychange while the document is hidden", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    setDocumentVisibility("hidden");
     const onRefresh = vi.fn();
     render(<TriggerHarness onRefresh={onRefresh} />);
 
@@ -89,20 +193,6 @@ describe("useAutoRefreshTrigger", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
     });
-    fireEvent.focus(window);
-    document.dispatchEvent(new Event("visibilitychange"));
-
-    // Assert
-    expect(onRefresh).toHaveBeenCalledTimes(3);
-  });
-
-  test("ignores visibilitychange when the document is hidden", () => {
-    // Arrange
-    setDocumentVisibility("hidden");
-    const onRefresh = vi.fn();
-    render(<TriggerHarness onRefresh={onRefresh} />);
-
-    // Act
     document.dispatchEvent(new Event("visibilitychange"));
 
     // Assert
@@ -113,6 +203,7 @@ describe("useAutoRefreshTrigger", () => {
     // Arrange
     vi.useFakeTimers();
     setDocumentVisibility("visible");
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
     const addWindowListener = vi.spyOn(window, "addEventListener");
     const addDocListener = vi.spyOn(document, "addEventListener");
 
@@ -125,6 +216,7 @@ describe("useAutoRefreshTrigger", () => {
     document.dispatchEvent(new Event("visibilitychange"));
 
     // Assert
+    expect(setIntervalSpy).not.toHaveBeenCalled();
     expect(addWindowListener).not.toHaveBeenCalledWith("focus", expect.any(Function));
     expect(addDocListener).not.toHaveBeenCalledWith("visibilitychange", expect.any(Function));
   });
@@ -164,7 +256,7 @@ describe("useAutoRefreshTick", () => {
 });
 
 describe("useRefreshQueue", () => {
-  test("starts with attempt 0 and initial loadKind, and increments with refresh when idle", () => {
+  test("deduplicates consecutive requestRefresh calls while a refresh is already scheduled", () => {
     // Arrange
     let latestQueue!: RefreshQueue;
     render(
@@ -175,51 +267,147 @@ describe("useRefreshQueue", () => {
         }}
       />,
     );
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("0");
+    const startLoadRef = latestQueue.startLoad;
     expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
 
-    // Act
+    // Act: call requestRefresh twice before starting the scheduled load
     act(() => {
       latestQueue.requestRefresh();
+      latestQueue.requestRefresh();
+    });
+
+    // Assert: scheduled state deduplicated to a single transition
+    expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
+    expect(latestQueue.startLoad).not.toBe(startLoadRef);
+    const afterFirstSchedule = latestQueue.startLoad;
+    act(() => {
+      latestQueue.requestRefresh();
+    });
+    expect(latestQueue.startLoad).toBe(afterFirstSchedule);
+  });
+
+  test("queues at most one trailing refresh while an active load is in flight", async () => {
+    // Arrange
+    let latestQueue!: RefreshQueue;
+    render(
+      <QueueHarness
+        scopeKey="paso"
+        onQueue={(queue) => {
+          latestQueue = queue;
+        }}
+      />,
+    );
+    const initialStarter = latestQueue.startLoad;
+    const { handle } = startDeferredRun(latestQueue);
+
+    // Act: burst refreshes while initial run is still in flight
+    act(() => {
+      latestQueue.requestRefresh();
+      latestQueue.requestRefresh();
+      latestQueue.requestRefresh();
+    });
+
+    // Assert: still on initial attempt while in flight
+    expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
+    expect(latestQueue.startLoad).toBe(initialStarter);
+
+    // Act: settle the in-flight run
+    await act(async () => {
+      handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Assert: exactly one trailing refresh transition scheduled
+    expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
+    expect(latestQueue.startLoad).not.toBe(initialStarter);
+  });
+
+  test("startLoad cleanup aborts in-flight run with DOMException AbortError and skips trailing refresh", async () => {
+    // Arrange
+    let latestQueue!: RefreshQueue;
+    render(
+      <QueueHarness
+        scopeKey="paso"
+        onQueue={(queue) => {
+          latestQueue = queue;
+        }}
+      />,
+    );
+    const initialStarter = latestQueue.startLoad;
+    const { handle, cleanup: cleanupLoad } = startDeferredRun(latestQueue);
+    act(() => {
+      latestQueue.requestRefresh();
+    });
+
+    // Act: clean up before the run resolves, then resolve it anyway
+    cleanupLoad();
+    await act(async () => {
+      handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     // Assert
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
-    expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
+    expect(handle.signal.aborted).toBe(true);
+    expect(handle.signal.reason).toBeInstanceOf(DOMException);
+    expect((handle.signal.reason as DOMException).name).toBe("AbortError");
+    expect(latestQueue.startLoad).toBe(initialStarter);
+    expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
   });
 
-  test("queues at most one trailing refresh while an active load is in flight", () => {
+  test("settled cleanup does not clobber scheduled refresh when refreshTick increments in the same commit", async () => {
+    // Arrange
+    const runs: TrackedRun[] = [];
+    const onRun = (run: TrackedRun) => {
+      runs.push(run);
+    };
+    const { rerender } = render(<EffectHarness scopeKey="paso" refreshTick={0} onRun={onRun} />);
+    expect(runs).toHaveLength(1);
+
+    // Act: queue a pending refresh by bumping refreshTick while run 1 is in flight
+    rerender(<EffectHarness scopeKey="paso" refreshTick={1} onRun={onRun} />);
+    expect(runs).toHaveLength(1);
+
+    // Act: settle run 1 (scheduling run 2) and bump refreshTick in the same commit batch
+    await act(async () => {
+      runs[0]?.resolve();
+      await Promise.resolve();
+      rerender(<EffectHarness scopeKey="paso" refreshTick={2} onRun={onRun} />);
+      await Promise.resolve();
+    });
+
+    // Assert: run 2 executed once without being aborted for a duplicate run 3
+    expect(runs).toHaveLength(2);
+    expect(runs[1]?.signal.aborted).toBe(false);
+    expect(runs[1]?.loadKind).toBe("refresh");
+  });
+
+  test("requestRetry with a simultaneous refreshTick keeps initial loadKind and runs once", () => {
     // Arrange
     let latestQueue!: RefreshQueue;
-    render(
-      <QueueHarness
-        scopeKey="paso"
-        onQueue={(queue) => {
-          latestQueue = queue;
-        }}
-      />,
-    );
+    const runs: Array<{ signal: AbortSignal; loadKind: LoadKind }> = [];
+    const onQueue = (queue: RefreshQueue) => {
+      latestQueue = queue;
+    };
+    const onRun = (run: { signal: AbortSignal; loadKind: LoadKind }) => {
+      runs.push(run);
+    };
 
-    // Act
+    const { rerender } = render(<RetryHarness refreshTick={0} onQueue={onQueue} onRun={onRun} />);
+    expect(runs).toHaveLength(1);
+
+    // Act: batch requestRetry() and a refreshTick increment into one commit
     act(() => {
-      latestQueue.beginLoad();
-      latestQueue.requestRefresh();
-      latestQueue.requestRefresh();
-      latestQueue.requestRefresh();
+      latestQueue.requestRetry();
+      rerender(<RetryHarness refreshTick={1} onQueue={onQueue} onRun={onRun} />);
     });
 
-    // Assert: still attempt 0 while in flight
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("0");
-    expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
-
-    // Act: finish the in-flight load
-    act(() => {
-      latestQueue.finishLoad();
-    });
-
-    // Assert: exactly one trailing refresh queued
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
-    expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
+    // Assert: initial run aborted, single retry executed with initial loadKind
+    expect(runs[0]?.signal.aborted).toBe(true);
+    expect(runs).toHaveLength(2);
+    expect(runs[1]?.loadKind).toBe("initial");
+    expect(runs[1]?.signal.aborted).toBe(false);
   });
 
   test("triggers refresh only when refreshTick increments, never on initial mount even in StrictMode", () => {
@@ -229,7 +417,6 @@ describe("useRefreshQueue", () => {
         <QueueHarness scopeKey="paso" refreshTick={0} />
       </StrictMode>,
     );
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("0");
     expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
 
     // Act
@@ -240,11 +427,26 @@ describe("useRefreshQueue", () => {
     );
 
     // Assert
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
     expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
   });
 
-  test("resets loadKind synchronously to initial when scopeKey changes A -> B -> A after a refresh", () => {
+  test("transitioning refreshTick from undefined to a number on the same scope does not trigger a spurious refresh", () => {
+    // Arrange
+    const { rerender } = render(<QueueHarness scopeKey="paso" />);
+    expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
+
+    // Act: enable refreshTick starting at a non-zero board tick
+    rerender(<QueueHarness scopeKey="paso" refreshTick={5} />);
+
+    // Assert: baseline recorded without refreshing
+    expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
+
+    // Act: subsequent increment refreshes normally
+    rerender(<QueueHarness scopeKey="paso" refreshTick={6} />);
+    expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
+  });
+
+  test("resets loadKind synchronously to initial when scopeKey changes A -> B -> A after a refresh", async () => {
     // Arrange
     let latestQueue!: RefreshQueue;
     const seen: QueueRecord[] = [];
@@ -259,8 +461,12 @@ describe("useRefreshQueue", () => {
     );
     act(() => {
       latestQueue.requestRefresh();
-      latestQueue.beginLoad();
-      latestQueue.finishLoad();
+    });
+    const runA = startDeferredRun(latestQueue);
+    await act(async () => {
+      runA.handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
     expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
     seen.length = 0;
@@ -284,8 +490,12 @@ describe("useRefreshQueue", () => {
     // Arrange: refresh B, then switch back to A
     act(() => {
       latestQueue.requestRefresh();
-      latestQueue.beginLoad();
-      latestQueue.finishLoad();
+    });
+    const runB = startDeferredRun(latestQueue);
+    await act(async () => {
+      runB.handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
     expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
     seen.length = 0;
@@ -307,28 +517,25 @@ describe("useRefreshQueue", () => {
     expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
   });
 
-  test("changing scopeKey and refreshTick in the same rerender keeps initial loadKind without incrementing attempt", () => {
+  test("changing scopeKey and refreshTick in the same rerender keeps initial loadKind until next tick", () => {
     // Arrange
     const { rerender } = render(<QueueHarness scopeKey="A" refreshTick={0} />);
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("0");
     expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
 
     // Act
     rerender(<QueueHarness scopeKey="B" refreshTick={1} />);
 
     // Assert
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("0");
     expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
 
     // Act: a subsequent refreshTick on the new scope does trigger refresh
     rerender(<QueueHarness scopeKey="B" refreshTick={2} />);
 
     // Assert
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
     expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
   });
 
-  test("changing scopeKey clears in-flight and pending state without requiring manual cancelLoad", () => {
+  test("changing scopeKey clears in-flight and pending state so the next scope refreshes immediately", () => {
     // Arrange
     let latestQueue!: RefreshQueue;
     const { rerender } = render(
@@ -339,12 +546,12 @@ describe("useRefreshQueue", () => {
         }}
       />,
     );
+    startDeferredRun(latestQueue);
     act(() => {
-      latestQueue.beginLoad();
       latestQueue.requestRefresh();
     });
 
-    // Act: switch scope without calling cancelLoad manually, then trigger refresh on new scope
+    // Act: switch scope, then trigger refresh on new scope
     rerender(
       <QueueHarness
         scopeKey="B"
@@ -358,11 +565,10 @@ describe("useRefreshQueue", () => {
     });
 
     // Assert: new scope starts immediately instead of queueing behind stale inFlight/pending flags
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
     expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
   });
 
-  test("requestRetry clears pending refresh and increments attempt with initial loadKind", () => {
+  test("requestRetry clears pending refresh and keeps initial loadKind", async () => {
     // Arrange
     let latestQueue!: RefreshQueue;
     render(
@@ -373,138 +579,60 @@ describe("useRefreshQueue", () => {
         }}
       />,
     );
+    const { handle } = startDeferredRun(latestQueue);
+    const initialStarter = latestQueue.startLoad;
 
     // Act
     act(() => {
-      latestQueue.beginLoad();
       latestQueue.requestRefresh();
       latestQueue.requestRetry();
     });
 
     // Assert
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
     expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
+    expect(latestQueue.startLoad).not.toBe(initialStarter);
+    const retryStarter = latestQueue.startLoad;
 
-    // Act: finishing after retry does not trigger an extra stale refresh
-    act(() => {
-      latestQueue.finishLoad();
+    // Act: settling the old run does not trigger an extra stale refresh
+    await act(async () => {
+      handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
-  });
-
-  test("cancelLoad clears in-flight, scheduled, and pending state so subsequent scopes are not wedged", () => {
-    // Arrange
-    let latestQueue!: RefreshQueue;
-    render(
-      <QueueHarness
-        scopeKey="paso"
-        onQueue={(queue) => {
-          latestQueue = queue;
-        }}
-      />,
-    );
-
-    // Act
-    act(() => {
-      latestQueue.beginLoad();
-      latestQueue.requestRefresh();
-      latestQueue.cancelLoad();
-      latestQueue.requestRefresh();
-    });
-
-    // Assert: idle after cancelLoad, so requestRefresh increments immediately
-    expect(screen.getByTestId("queue-attempt").textContent).toBe("1");
-    expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
-  });
-});
-
-describe("startQueuedLoad", () => {
-  test("calls beginLoad and finishLoad when run settles without abort", async () => {
-    // Arrange
-    const queue = { beginLoad: vi.fn(), finishLoad: vi.fn(), cancelLoad: vi.fn() };
-    let capturedSignal: AbortSignal | undefined;
-
-    // Act
-    startQueuedLoad({
-      attempt: 0,
-      queue,
-      run: async (signal) => {
-        capturedSignal = signal;
-      },
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-
-    // Assert
-    expect(capturedSignal?.aborted).toBe(false);
-    expect(queue.beginLoad).toHaveBeenCalledTimes(1);
-    expect(queue.finishLoad).toHaveBeenCalledTimes(1);
-    expect(queue.cancelLoad).not.toHaveBeenCalled();
-  });
-
-  test("cleanup aborts with DOMException AbortError, calls cancelLoad, and skips finishLoad", async () => {
-    // Arrange
-    const queue = { beginLoad: vi.fn(), finishLoad: vi.fn(), cancelLoad: vi.fn() };
-    let resolveRun!: () => void;
-    let capturedSignal!: AbortSignal;
-    const cleanupLoad = startQueuedLoad({
-      attempt: 2,
-      queue,
-      run: (signal) => {
-        capturedSignal = signal;
-        return new Promise<void>((resolve) => {
-          resolveRun = resolve;
-        });
-      },
-    });
-
-    // Act
-    cleanupLoad();
-    resolveRun();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    // Assert
-    expect(capturedSignal.aborted).toBe(true);
-    expect(capturedSignal.reason).toBeInstanceOf(DOMException);
-    expect((capturedSignal.reason as DOMException).name).toBe("AbortError");
-    expect(queue.cancelLoad).toHaveBeenCalledTimes(1);
-    expect(queue.finishLoad).not.toHaveBeenCalled();
+    expect(latestQueue.startLoad).toBe(retryStarter);
   });
 });
 
 describe("keepReadyOnRefresh", () => {
   type Panel = { kind: "loading" } | { kind: "ready"; value: number } | { kind: "unavailable" };
 
-  test("preserves current ready state when a refresh ends unavailable", () => {
-    // Arrange
-    const current: Panel = { kind: "ready", value: 755 };
-    const next: Panel = { kind: "unavailable" };
+  const READY_PREVIOUS: Panel = { kind: "ready", value: PREVIOUS_HEIGHT_CM };
+  const READY_NEXT: Panel = { kind: "ready", value: NEXT_HEIGHT_CM };
+  const LOADING_PANEL: Panel = { kind: "loading" };
+  const UNAVAILABLE_PANEL: Panel = { kind: "unavailable" };
 
-    // Act
-    const kept = keepReadyOnRefresh({ current, next, loadKind: "refresh" });
+  test("preserves current ready state when a refresh ends unavailable", () => {
+    // Arrange / Act
+    const kept = keepReadyOnRefresh({
+      current: READY_PREVIOUS,
+      next: UNAVAILABLE_PANEL,
+      loadKind: "refresh",
+    });
 
     // Assert
-    expect(kept).toBe(current);
+    expect(kept).toBe(READY_PREVIOUS);
   });
 
-  test("replaces current state on initial load, ready refresh, or when current is not ready", () => {
-    // Arrange
-    const readyCurrent: Panel = { kind: "ready", value: 721 };
-    const unavailable: Panel = { kind: "unavailable" };
-    const readyNext: Panel = { kind: "ready", value: 755 };
-    const loadingCurrent: Panel = { kind: "loading" };
+  test.each([
+    ["initial load ends unavailable", READY_PREVIOUS, UNAVAILABLE_PANEL, "initial" as LoadKind],
+    ["refresh returns a new ready state", READY_PREVIOUS, READY_NEXT, "refresh" as LoadKind],
+    ["current state is loading", LOADING_PANEL, UNAVAILABLE_PANEL, "refresh" as LoadKind],
+  ])("replaces current state when %s", (_case, current, next, loadKind) => {
+    // Arrange / Act
+    const result = keepReadyOnRefresh({ current, next, loadKind });
 
-    // Act / Assert
-    expect(
-      keepReadyOnRefresh({ current: readyCurrent, next: unavailable, loadKind: "initial" }),
-    ).toBe(unavailable);
-    expect(
-      keepReadyOnRefresh({ current: readyCurrent, next: readyNext, loadKind: "refresh" }),
-    ).toBe(readyNext);
-    expect(
-      keepReadyOnRefresh({ current: loadingCurrent, next: unavailable, loadKind: "refresh" }),
-    ).toBe(unavailable);
+    // Assert
+    expect(result).toBe(next);
   });
 });

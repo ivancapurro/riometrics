@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   INA_ORIGIN,
   INA_STATIONS_API_PATH,
+  MS_PER_HOUR,
   STATIONS_MAP_ATTRIBUTION,
   STATIONS_MAP_FOOTER_TEXT,
   STATIONS_MAP_TITLE,
@@ -806,6 +807,137 @@ describe("RiverStationsMap", () => {
     expect(within(legend).getByText("Sin dato")).toBeTruthy();
     expect(within(legend).getByText("--").getAttribute("aria-hidden")).toBe("true");
     expect(legend.querySelectorAll("svg")).toHaveLength(3);
+  });
+
+  test("incrementing refreshTick updates the mounted canvas in place without remounting and preserves selected station", async () => {
+    // Arrange
+    const update = vi.fn();
+    const destroy = vi.fn();
+    const mountStationsMap = vi.fn((): StationsMapHandle => ({ update, destroy }));
+    const loadCanvas = vi.fn(async () => ({ mountStationsMap }));
+    const city = requireCity("corrientes");
+    const updatedPayload = buildTenStationsPayload();
+    const posadas = updatedPayload.stations.find((s) => s.slug === "posadas");
+    if (posadas !== undefined && posadas.latest !== null) {
+      posadas.latest = { meters: 3.75, observedAt: "2026-11-28T14:00:00.000Z" };
+    }
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      const body =
+        calls === 1 ? JSON.stringify(buildTenStationsPayload()) : JSON.stringify(updatedPayload);
+      return new Response(body, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const { rerender } = render(
+      <RiverStationsMap
+        city={city}
+        fetch={fetch}
+        now={now}
+        loadCanvas={loadCanvas}
+        refreshTick={0}
+      />,
+    );
+    await screen.findByText("Posadas");
+    await act(async () => {
+      MockIntersectionObserver.triggerIntersect(true);
+      await flushPendingWork();
+    });
+    expect(mountStationsMap).toHaveBeenCalledTimes(1);
+
+    // Act: select Posadas and trigger refresh
+    fireEvent.click(within(findCardBySlug("posadas")).getByRole("button"));
+    expect(findCardBySlug("posadas").getAttribute("data-highlighted")).toBe("true");
+    update.mockClear();
+    rerender(
+      <RiverStationsMap
+        city={city}
+        fetch={fetch}
+        now={now}
+        loadCanvas={loadCanvas}
+        refreshTick={1}
+      />,
+    );
+
+    // Assert: updated in place without remounting and Posadas stays highlighted
+    await waitFor(() => {
+      expect(calls).toBe(2);
+      expect(findCardBySlug("posadas").textContent).toContain("3,75");
+    });
+    expect(mountStationsMap).toHaveBeenCalledTimes(1);
+    expect(destroy).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalled();
+    expect(findCardBySlug("posadas").getAttribute("data-highlighted")).toBe("true");
+  });
+
+  test("recovers from initial unavailable state on refreshTick and re-evaluates staleness when a subsequent refresh fails", async () => {
+    // Arrange
+    const city = requireCity("corrientes");
+    let currentNow = NOW;
+    const nowFn = () => currentNow;
+    const failureGate = deferredResponse();
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response("error", { status: 500 });
+      }
+      if (calls === 2) {
+        return new Response(JSON.stringify(buildTenStationsPayload()), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return await failureGate.promise;
+    };
+    const { rerender } = render(
+      <RiverStationsMap
+        city={city}
+        fetch={fetch}
+        now={nowFn}
+        loadCanvas={vi.fn()}
+        refreshTick={0}
+      />,
+    );
+    expect(await screen.findByText(STATIONS_MAP_UNAVAILABLE_TEXT)).toBeTruthy();
+
+    // Act: recover on refreshTick 1
+    rerender(
+      <RiverStationsMap
+        city={city}
+        fetch={fetch}
+        now={nowFn}
+        loadCanvas={vi.fn()}
+        refreshTick={1}
+      />,
+    );
+    await screen.findByText("Posadas");
+    expect(screen.queryByText(STATIONS_MAP_UNAVAILABLE_TEXT)).toBeNull();
+    expect(findCardBySlug("posadas").getAttribute("data-tone")).not.toBe("stale");
+
+    // Act: advance clock past 40-hour staleness threshold and fail refreshTick 2
+    currentNow = new Date(NOW.getTime() + 48 * MS_PER_HOUR);
+    rerender(
+      <RiverStationsMap
+        city={city}
+        fetch={fetch}
+        now={nowFn}
+        loadCanvas={vi.fn()}
+        refreshTick={2}
+      />,
+    );
+    expect(calls).toBe(3);
+    await act(async () => {
+      failureGate.resolve(new Response("error", { status: 500 }));
+      await flushPendingWork();
+    });
+
+    // Assert: stations stay rendered and transition to stale
+    expect(calls).toBe(3);
+    expect(screen.queryByText(STATIONS_MAP_UNAVAILABLE_TEXT)).toBeNull();
+    expect(findCardBySlug("posadas").getAttribute("data-tone")).toBe("stale");
   });
 });
 

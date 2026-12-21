@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   FORECAST_ERROR_TEXT,
@@ -17,10 +17,11 @@ import {
   PREFECTURA_PRIMARY_SOURCE_LABEL,
   PREFECTURA_SOURCE,
   RETRY_LABEL,
+  RIVER_REFRESH_COOLDOWN_MS,
   RIVER_REFRESH_INTERVAL_MS,
   STATIONS_MAP_UNAVAILABLE_TEXT,
 } from "../lib/constants";
-import { calibradosUrl } from "../lib/ina-urls";
+import { calibradosUrl, seriesHistoryUrl, seriesPastDayUrl } from "../lib/ina-urls";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { buildPrefecturaPageView, buildRiverPageView } from "../lib/river-page-view";
 import type { FetchLike } from "../lib/types";
@@ -35,6 +36,7 @@ import {
   rawSeries,
   requireCity,
 } from "../test/builders";
+import { restoreDocumentVisibility, setDocumentVisibility } from "../test/document-visibility";
 import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverBoard } from "./river-board";
 
@@ -49,11 +51,10 @@ const EXPECTED_HISTORY_REFRESH_CALLS = 1;
 const PASO_SERIES_ID = 18;
 const ITATI_SERIES_ID = 17;
 const ITATI_SERIES_PATH = `/series/${ITATI_SERIES_ID}/`;
-const HISTORY_START_DATES = new Set(["2025-12-16", "2025-12-17"]);
-const PAST_DAY_START_DATES = new Set(["2026-11-15", "2026-11-16"]);
 const COMPARISON_TEST_YEAR = "1983";
 const PAST_DAY_CHIP_DEC_15 = "Viendo un día pasado · 15/12/2026";
-const ORIGINAL_VISIBILITY_DESCRIPTOR = Object.getOwnPropertyDescriptor(document, "visibilityState");
+const COOLDOWN_SUBSET_MS = 500;
+const NBSP = "\u00A0";
 const MAIN_BODY = rawSeries([
   rawObservation({ timestart: "2026-10-22T09:00:00.000Z", valorText: "7.77" }),
 ]);
@@ -64,11 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  if (ORIGINAL_VISIBILITY_DESCRIPTOR !== undefined) {
-    Object.defineProperty(document, "visibilityState", ORIGINAL_VISIBILITY_DESCRIPTOR);
-  } else {
-    Reflect.deleteProperty(document, "visibilityState");
-  }
+  restoreDocumentVisibility();
 });
 
 test.each([
@@ -528,6 +525,52 @@ const DAY_TWO_BOARD: BoardDayData = {
   prefecturaHistoryHeight: 7.69,
 };
 
+function startParamOf(url: string): string {
+  const value = new URL(url).searchParams.get("timestart");
+  if (value === null) {
+    throw new Error(`Expected timestart query parameter in ${url}`);
+  }
+  return value;
+}
+
+const HISTORY_START_DATES = new Set([
+  startParamOf(seriesHistoryUrl(PASO_SERIES_ID, DAY_ONE_BOARD.now)),
+  startParamOf(seriesHistoryUrl(PASO_SERIES_ID, DAY_TWO_BOARD.now)),
+]);
+const PAST_DAY_START_DATES = new Set([
+  startParamOf(seriesPastDayUrl(PASO_SERIES_ID, DAY_ONE_BOARD.now)),
+  startParamOf(seriesPastDayUrl(PASO_SERIES_ID, DAY_TWO_BOARD.now)),
+]);
+
+function assertDayTwoBoardRendered(): void {
+  expect(screen.getByTestId("river-height").textContent).toContain("7,69");
+  expect(screen.getByTestId("river-source").textContent).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
+  expect(screen.getByTestId("history-summary").textContent).toContain(`7,55${NBSP}m el 17/12`);
+  expect(screen.getByTestId("series-value-label").textContent).toBe(`7,55${NBSP}m`);
+  expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-12-17");
+  expect(screen.getByTestId("upstream-strip").textContent).toContain("8,18");
+  expect(screen.getByTestId("upstream-reading").textContent).toContain("8,18");
+  expect(screen.getByTestId("forecast-emitted").textContent).toContain("17/12");
+  expect(screen.getByTestId("comparison-today").textContent).toContain("17/12/2026: 7,55");
+  expect(screen.getAllByTestId("station-map-item")[0]?.textContent).toContain("7,55");
+}
+
+function assertDayTwoBoardRequests(requestsByKind: Map<BoardEndpointKind, string[]>): void {
+  expect(requestsByKind.get("series-observations")?.at(-1)).toContain("timeend=2026-12-17");
+  expect(requestsByKind.get("series-history")?.at(-1)).toContain("timeend=2026-12-17");
+  expect(requestsByKind.get("series-past-day")?.at(-1)).toContain("timeend=2026-12-17");
+  expect(requestsByKind.get("upstream")?.at(-1)).toContain("timeend=2026-12-17");
+  expect(requestsByKind.get("prefectura-stations")?.length).toBeGreaterThanOrEqual(1);
+  expect(requestsByKind.get("prefectura-history")?.length).toBeGreaterThanOrEqual(1);
+  expect(requestsByKind.get("forecast")?.length).toBeGreaterThanOrEqual(1);
+  expect(requestsByKind.get("ina-stations")?.length).toBeGreaterThanOrEqual(1);
+  expect(
+    requestsByKind
+      .get("comparison-day")
+      ?.some((url) => url.includes(`${COMPARISON_TEST_YEAR}-12-17`)),
+  ).toBe(true);
+}
+
 test("tab focus synchronizes headline, history chart, Prefectura, upstream strip, and secondary cards across a day change without loading flash", async () => {
   // Arrange
   let currentDay = DAY_ONE_BOARD;
@@ -545,7 +588,7 @@ test("tab focus synchronizes headline, history chart, Prefectura, upstream strip
 
   render(
     <RiverBoard
-      city={requireCity("paso-de-la-patria")}
+      city={requireCity(PASO_SLUG)}
       fetch={fetch}
       now={() => currentDay.now}
       warn={warn}
@@ -554,9 +597,10 @@ test("tab focus synchronizes headline, history chart, Prefectura, upstream strip
 
   expect((await screen.findByTestId("river-height")).textContent).toContain("7,21");
   expect((await screen.findByTestId("history-summary")).textContent).toContain(
-    "7,21\u00A0m el 16/12",
+    `7,21${NBSP}m el 16/12`,
   );
   expect((await screen.findByTestId("prefectura-line")).textContent).toContain("7,36");
+  expect(await screen.findByTestId("prefectura-history-chart")).toBeTruthy();
   expect(screen.getByTestId("upstream-strip").textContent).toContain("7,80");
   expect((await screen.findByTestId("upstream-reading")).textContent).toContain("7,80");
   expect((await screen.findByTestId("forecast-emitted")).textContent).toContain("16/12");
@@ -574,55 +618,36 @@ test("tab focus synchronizes headline, history chart, Prefectura, upstream strip
   expect(screen.getByTestId("history-summary").textContent).toContain("7,21");
 
   // Act: resolve pending Day 2 history response
-  await act(async () => {
-    pendingHistory.resolve(buildBoardResponse("series-history", DAY_TWO_BOARD));
-    await flushPendingWork();
-  });
+  pendingHistory.resolve(buildBoardResponse("series-history", DAY_TWO_BOARD));
 
   // Assert: headline, chart, upstream strip, and secondary cards all match Day 2
-  expect(screen.getByTestId("river-height").textContent).toContain("7,69");
-  expect(screen.getByTestId("river-source").textContent).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
-  expect(screen.getByTestId("history-summary").textContent).toContain("7,55\u00A0m el 17/12");
-  expect(screen.getByTestId("series-value-label").textContent).toBe("7,55\u00A0m");
-  expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-12-17");
-  expect(screen.getByTestId("upstream-strip").textContent).toContain("8,18");
-  expect(screen.getByTestId("upstream-reading").textContent).toContain("8,18");
-  expect(screen.getByTestId("forecast-emitted").textContent).toContain("17/12");
-  expect(screen.getByTestId("comparison-today").textContent).toContain("17/12/2026: 7,55");
-  expect(screen.getAllByTestId("station-map-item")[0]?.textContent).toContain("7,55");
-  expect(requestsByKind.get("series-observations")?.at(-1)).toContain("timeend=2026-12-17");
-  expect(requestsByKind.get("series-history")?.at(-1)).toContain("timeend=2026-12-17");
-  expect(requestsByKind.get("series-past-day")?.at(-1)).toContain("timeend=2026-12-17");
-  expect(requestsByKind.get("upstream")?.at(-1)).toContain("timeend=2026-12-17");
-  expect(requestsByKind.get("prefectura-stations")?.length).toBeGreaterThanOrEqual(1);
-  expect(requestsByKind.get("prefectura-history")?.length).toBeGreaterThanOrEqual(1);
-  expect(requestsByKind.get("forecast")?.length).toBeGreaterThanOrEqual(1);
-  expect(requestsByKind.get("ina-stations")?.length).toBeGreaterThanOrEqual(1);
-  expect(
-    requestsByKind
-      .get("comparison-day")
-      ?.some((url) => url.includes(`${COMPARISON_TEST_YEAR}-12-17`)),
-  ).toBe(true);
+  await waitFor(() => {
+    assertDayTwoBoardRendered();
+    assertDayTwoBoardRequests(requestsByKind);
+  });
 });
 
 test("30-minute interval refreshes the board in sync and coalesces concurrent focus events", async () => {
   // Arrange
   vi.useFakeTimers();
-  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  setDocumentVisibility("visible");
   const dayTwoInaPrimary: BoardDayData = {
     ...DAY_TWO_BOARD,
     prefecturaObservedAtArt: "2026-12-17T08:00:00-03:00",
   };
   let currentDay = DAY_ONE_BOARD;
+  let countRefreshes = false;
   let holdRefresh = false;
   let pendingGates: Array<{ kind: BoardEndpointKind; resolve: (response: Response) => void }> = [];
   const refreshCounts = new Map<BoardEndpointKind, number>();
   const fetch: FetchLike = async (url) => {
     const kind = classifyBoardEndpoint(url);
+    if (countRefreshes) {
+      refreshCounts.set(kind, (refreshCounts.get(kind) ?? 0) + 1);
+    }
     if (!holdRefresh) {
       return buildBoardResponse(kind, currentDay);
     }
-    refreshCounts.set(kind, (refreshCounts.get(kind) ?? 0) + 1);
     const gate = deferredResponse();
     pendingGates.push({ kind, resolve: gate.resolve });
     return await gate.promise;
@@ -646,25 +671,34 @@ test("30-minute interval refreshes the board in sync and coalesces concurrent fo
 
   // Act: advance 30 minutes to start Day 2 refresh and hold gates open
   currentDay = dayTwoInaPrimary;
+  countRefreshes = true;
   holdRefresh = true;
   await act(async () => {
     await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
   });
 
+  // Assert: no loading flashes while refresh wave 1 is held open
+  expect(screen.queryByTestId("history-loading")).toBeNull();
+  expect(screen.queryByTestId("forecast-loading")).toBeNull();
+  expect(screen.queryByTestId("upstream-loading")).toBeNull();
+  expect(screen.queryByTestId("comparison-loading")).toBeNull();
   expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS);
   expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
 
-  // Act: trigger focus and visibilitychange while Day 2 requests are still pending
+  // Act: advance past trigger cooldown and burst focus + visibilitychange while still in-flight
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(RIVER_REFRESH_COOLDOWN_MS);
+  });
   fireEvent.focus(window);
   act(() => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
 
-  // Assert: no parallel duplicate requests started while in-flight
+  // Assert: queue does not start parallel duplicate requests while wave 1 is in-flight
   expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS);
   expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
 
-  // Act: release in-flight requests and stop holding so the single coalesced trailing refresh settles
+  // Act: release wave 1 while keeping countRefreshes enabled so the single trailing wave is counted
   holdRefresh = false;
   await act(async () => {
     const gates = pendingGates;
@@ -675,28 +709,25 @@ test("30-minute interval refreshes the board in sync and coalesces concurrent fo
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  // Assert: headline, Prefectura line, and history chart all synchronize on Day 2
+  // Assert: exactly one trailing refresh ran and every panel synchronized on Day 2
+  expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS * 2);
+  expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS * 2);
   expect(screen.getByTestId("river-height").textContent).toContain("7,55");
   expect(screen.getByTestId("prefectura-line").textContent).toContain("7,69");
-  expect(screen.getByTestId("history-summary").textContent).toContain("7,55\u00A0m el 17/12");
-  expect(screen.getByTestId("series-value-label").textContent).toBe("7,55\u00A0m");
+  expect(screen.getByTestId("history-summary").textContent).toContain(`7,55${NBSP}m el 17/12`);
+  expect(screen.getByTestId("series-value-label").textContent).toBe(`7,55${NBSP}m`);
 });
 
-test("transient refresh failures keep the rendered charts, forecast band, upstream reading, map, and Prefectura intact", async () => {
+test("back-to-back visibilitychange and focus within cooldown trigger a single board refresh wave", async () => {
   // Arrange
-  let failOnRefresh = false;
-  const failingOnRefresh = new Set<BoardEndpointKind>([
-    "series-history",
-    "prefectura-stations",
-    "prefectura-history",
-    "forecast",
-    "upstream",
-    "ina-stations",
-  ]);
+  vi.useFakeTimers();
+  setDocumentVisibility("visible");
+  let countRefreshes = false;
+  const refreshCounts = new Map<BoardEndpointKind, number>();
   const fetch: FetchLike = async (url) => {
     const kind = classifyBoardEndpoint(url);
-    if (failOnRefresh && failingOnRefresh.has(kind)) {
-      return new Response("error", { status: 500 });
+    if (countRefreshes) {
+      refreshCounts.set(kind, (refreshCounts.get(kind) ?? 0) + 1);
     }
     return buildBoardResponse(kind, DAY_ONE_BOARD);
   };
@@ -707,30 +738,103 @@ test("transient refresh failures keep the rendered charts, forecast band, upstre
       fetch={fetch}
       now={() => DAY_ONE_BOARD.now}
       warn={warn}
-      timeoutMs={SHORT_TIMEOUT_MS}
+      timeoutMs={RIVER_REFRESH_INTERVAL_MS}
+    />,
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  // Act: visibilitychange followed shortly by focus inside cooldown
+  countRefreshes = true;
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(COOLDOWN_SUBSET_MS);
+  });
+  fireEvent.focus(window);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  // Assert
+  expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS);
+  expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
+});
+
+test("transient refresh failures keep the rendered headline, comparison, charts, forecast band, upstream reading, map, and Prefectura intact", async () => {
+  // Arrange
+  let failOnRefresh = false;
+  const failingOnRefresh = new Set<BoardEndpointKind>([
+    "series-observations",
+    "series-history",
+    "prefectura-stations",
+    "prefectura-history",
+    "forecast",
+    "upstream",
+    "ina-stations",
+  ]);
+  const failedRefreshCounts = new Map<BoardEndpointKind, number>();
+  const comparison1983Body = rawSeries([
+    rawObservation({
+      timestart: `${COMPARISON_TEST_YEAR}-12-16T03:00:00.000Z`,
+      valorText: "5.10",
+      seriesId: PASO_SERIES_ID,
+    }),
+  ]);
+  const fetch: FetchLike = async (url) => {
+    const kind = classifyBoardEndpoint(url);
+    if (failOnRefresh && failingOnRefresh.has(kind)) {
+      failedRefreshCounts.set(kind, (failedRefreshCounts.get(kind) ?? 0) + 1);
+      return new Response("error", { status: 500 });
+    }
+    if (kind === "comparison-day" && url.includes(`${COMPARISON_TEST_YEAR}-12-16`)) {
+      return new Response(comparison1983Body, { status: 200 });
+    }
+    return buildBoardResponse(kind, DAY_ONE_BOARD);
+  };
+
+  render(
+    <RiverBoard
+      city={requireCity(PASO_SLUG)}
+      fetch={fetch}
+      now={() => DAY_ONE_BOARD.now}
+      warn={warn}
     />,
   );
 
+  expect((await screen.findByTestId("river-height")).textContent).toContain("7,21");
   expect((await screen.findByTestId("history-summary")).textContent).toContain("7,21");
   expect((await screen.findByTestId("prefectura-line")).textContent).toContain("7,36");
   expect(await screen.findByTestId("series-trend-band")).toBeTruthy();
   expect(await screen.findByTestId("prefectura-history-chart")).toBeTruthy();
   expect((await screen.findByTestId("upstream-reading")).textContent).toContain("7,80");
+  expect((await screen.findByTestId("comparison-today")).textContent).toContain("16/12/2026: 7,21");
   expect((await screen.findAllByTestId("station-map-item"))[0]?.textContent).toContain("7,21");
 
   // Act
   failOnRefresh = true;
   fireEvent.focus(window);
-  await act(async () => {
-    await flushPendingWork();
+
+  // Assert: wait until every failing endpoint actually ran on refresh
+  await waitFor(() => {
+    for (const kind of failingOnRefresh) {
+      expect(failedRefreshCounts.get(kind) ?? 0).toBeGreaterThanOrEqual(1);
+    }
   });
 
-  // Assert: rendered data stays visible across all panels with no error takeover
+  // Assert: rendered data stays visible across all panels with no fallback/error takeover
+  expect(screen.queryByTestId("ina-notice")).toBeNull();
+  expect(screen.queryByTestId("ina-unavailable")).toBeNull();
   expect(screen.queryByTestId("history-error")).toBeNull();
   expect(screen.queryByTestId("forecast-error")).toBeNull();
   expect(screen.queryByTestId("upstream-unavailable")).toBeNull();
   expect(screen.queryByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeNull();
   expect(screen.queryByText(STATIONS_MAP_UNAVAILABLE_TEXT)).toBeNull();
+  expect(screen.getByTestId("river-height").textContent).toContain("7,21");
+  expect(screen.getByTestId("comparison-today").textContent).toContain("16/12/2026: 7,21");
+  expect(screen.getByTestId("river-comparison").textContent).toContain("16/12/1983: 5,10");
   expect(screen.getByTestId("history-summary").textContent).toContain("7,21");
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("prefectura-line").textContent).toContain("7,36");
@@ -741,44 +845,11 @@ test("transient refresh failures keep the rendered charts, forecast band, upstre
 
 test("background refresh preserves a selected past day without flashing back to today's headline", async () => {
   // Arrange
-  const fetch: FetchLike = async (url) =>
-    buildBoardResponse(classifyBoardEndpoint(url), DAY_ONE_BOARD);
-
-  render(
-    <RiverBoard
-      city={requireCity(PASO_SLUG)}
-      fetch={fetch}
-      now={() => DAY_ONE_BOARD.now}
-      warn={warn}
-    />,
-  );
-
-  await screen.findByTestId("history-summary");
-  fireEvent.click(screen.getByRole("button", { name: PAST_DAY_PREVIOUS_LABEL }));
-  expect((await screen.findByTestId("past-day-chip")).textContent).toBe(PAST_DAY_CHIP_DEC_15);
-  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
-
-  // Act: focus fires a background refresh
-  fireEvent.focus(window);
-  expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
-  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
-
-  await act(async () => {
-    await flushPendingWork();
-  });
-
-  // Assert
-  expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
-  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
-});
-
-test("background refresh HTTP 500 keeps an active selected past day intact", async () => {
-  // Arrange
-  let failPastDay = false;
+  let pastDayCalls = 0;
   const fetch: FetchLike = async (url) => {
     const kind = classifyBoardEndpoint(url);
-    if (failPastDay && kind === "series-past-day") {
-      return new Response("error", { status: 500 });
+    if (kind === "series-past-day") {
+      pastDayCalls += 1;
     }
     return buildBoardResponse(kind, DAY_ONE_BOARD);
   };
@@ -796,22 +867,73 @@ test("background refresh HTTP 500 keeps an active selected past day intact", asy
   fireEvent.click(screen.getByRole("button", { name: PAST_DAY_PREVIOUS_LABEL }));
   expect((await screen.findByTestId("past-day-chip")).textContent).toBe(PAST_DAY_CHIP_DEC_15);
   expect(screen.getByTestId("river-height").textContent).toContain("6,92");
+  expect(pastDayCalls).toBe(2);
 
-  // Act
-  failPastDay = true;
+  // Act: focus fires a background refresh
   fireEvent.focus(window);
-  await act(async () => {
-    await flushPendingWork();
-  });
+  expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
+  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
 
-  // Assert
+  // Assert: past-day refresh actually ran and selection stayed intact
+  await waitFor(() => {
+    expect(pastDayCalls).toBe(3);
+  });
   expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
   expect(screen.getByTestId("river-height").textContent).toContain("6,92");
 });
 
-test("unmounting RiverBoard stops interval and focus refreshes", async () => {
+test("background refresh HTTP 500 keeps an active selected past day intact", async () => {
+  // Arrange
+  let failPastDay = false;
+  let pastDayCalls = 0;
+  const refreshFailure = deferredResponse();
+  const fetch: FetchLike = async (url) => {
+    const kind = classifyBoardEndpoint(url);
+    if (kind === "series-past-day") {
+      pastDayCalls += 1;
+      if (failPastDay) {
+        return await refreshFailure.promise;
+      }
+    }
+    return buildBoardResponse(kind, DAY_ONE_BOARD);
+  };
+
+  render(
+    <RiverBoard
+      city={requireCity(PASO_SLUG)}
+      fetch={fetch}
+      now={() => DAY_ONE_BOARD.now}
+      warn={warn}
+    />,
+  );
+
+  await screen.findByTestId("history-summary");
+  fireEvent.click(screen.getByRole("button", { name: PAST_DAY_PREVIOUS_LABEL }));
+  expect((await screen.findByTestId("past-day-chip")).textContent).toBe(PAST_DAY_CHIP_DEC_15);
+  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
+  expect(pastDayCalls).toBe(2);
+
+  // Act
+  failPastDay = true;
+  fireEvent.focus(window);
+  await waitFor(() => {
+    expect(pastDayCalls).toBe(3);
+  });
+  await act(async () => {
+    refreshFailure.resolve(new Response("error", { status: 500 }));
+    await flushPendingWork();
+  });
+
+  // Assert
+  expect(pastDayCalls).toBe(3);
+  expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
+  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
+});
+
+test("unmounting RiverBoard stops interval, focus, and visibilitychange refreshes", async () => {
   // Arrange
   vi.useFakeTimers();
+  setDocumentVisibility("visible");
   let totalCalls = 0;
   const fetch: FetchLike = async (url) => {
     totalCalls += 1;
@@ -839,6 +961,7 @@ test("unmounting RiverBoard stops interval and focus refreshes", async () => {
     await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
   });
   fireEvent.focus(window);
+  document.dispatchEvent(new Event("visibilitychange"));
 
   // Assert
   expect(totalCalls).toBe(settledCalls);
@@ -944,7 +1067,7 @@ function buildPasoSeriesBody(data: BoardDayData): string {
     }),
     rawObservation({
       timestart: "2026-12-16T03:00:00.000Z",
-      valorText: "7.21",
+      valorText: DAY_ONE_BOARD.inaMeters,
       seriesId: PASO_SERIES_ID,
     }),
   ];
@@ -969,7 +1092,7 @@ function buildUpstreamSeriesBody(data: BoardDayData): string {
     }),
     rawObservation({
       timestart: "2026-12-16T03:00:00.000Z",
-      valorText: "7.80",
+      valorText: DAY_ONE_BOARD.itatiMeters,
       seriesId: ITATI_SERIES_ID,
     }),
   ];

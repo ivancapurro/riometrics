@@ -133,6 +133,8 @@ export const HISTORY_EMPTY_PERIOD_TEXT = "Sin lecturas del INA en este período.
 export const HISTORY_ERROR_TEXT = "No se pudo cargar el historial del INA.";
 export const HISTORY_GAP_TEXT = "Los cortes de la línea son días sin lectura del INA.";
 export const RIVER_REFRESH_INTERVAL_MS = 30 * MS_PER_MINUTE;
+/** Minimum gap between auto-refresh triggers so visibilitychange + focus coalesce into one wave. */
+export const RIVER_REFRESH_COOLDOWN_MS = 3 * MS_PER_SECOND;
 
 export const FORECAST_REPORT_URL = "https://alerta.ina.gob.ar/a5/diario/reporte_diario";
 /** A forecast issued more than this many days before today gets the stale warning. */

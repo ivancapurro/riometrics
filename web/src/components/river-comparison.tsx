@@ -31,7 +31,7 @@ import {
   peaksTitle,
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
-import { keepReadyOnRefresh, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
+import { keepReadyOnRefresh, type LoadKind, useRefreshQueue } from "./use-auto-refresh";
 
 const BAR_SCALE_MAX_CM = 1000;
 const PERCENT_UNIT = "%";
@@ -99,49 +99,67 @@ export function RiverComparison(props: RiverComparisonProps) {
   );
 }
 
+function preserveValidComparisonRows(
+  previous: readonly ComparisonRow[],
+  next: readonly ComparisonRow[],
+): readonly ComparisonRow[] {
+  const previousByLabel = new Map(previous.map((row) => [row.label, row]));
+  return next.map((row) => {
+    if (row.value.kind !== "unavailable") {
+      return row;
+    }
+    const prior = previousByLabel.get(row.label);
+    return prior !== undefined && prior.value.kind !== "unavailable" ? prior : row;
+  });
+}
+
+function nextComparisonView(input: {
+  current: ComparisonView;
+  next: YearComparisonResult;
+  loadKind: LoadKind;
+}): ComparisonView {
+  const kept = keepReadyOnRefresh(input);
+  if (
+    input.loadKind === "refresh" &&
+    input.current.kind === "ready" &&
+    kept.kind === "ready" &&
+    kept !== input.current
+  ) {
+    return {
+      ...kept,
+      rows: preserveValidComparisonRows(input.current.rows, kept.rows),
+    };
+  }
+  return kept;
+}
+
 function useYearComparison(bindings: ComparisonBindings): ComparisonView {
   const { city, day, fetch, now, timeoutMs, refreshTick } = bindings;
   const enabled = city.slug === DEFAULT_CITY_SLUG;
   const [view, setView] = useState<ComparisonView>({ kind: "loading" });
-  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+  const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: `${city.slug}:${day ?? ""}`,
     refreshTick: enabled ? refreshTick : undefined,
   });
   useEffect(() => {
     if (!enabled) {
-      cancelLoad();
       return;
     }
     if (loadKind === "initial") {
       setView({ kind: "loading" });
     }
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runYearComparison({
-          city,
-          day,
-          fetch,
-          now,
-          timeoutMs,
-          signal,
-          onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
-        }),
-    });
-  }, [
-    attempt,
-    beginLoad,
-    cancelLoad,
-    city,
-    day,
-    enabled,
-    fetch,
-    finishLoad,
-    loadKind,
-    now,
-    timeoutMs,
-  ]);
+    return startLoad((signal) =>
+      runYearComparison({
+        city,
+        day,
+        fetch,
+        now,
+        timeoutMs,
+        signal,
+        onView: (next) => setView((current) => nextComparisonView({ current, next, loadKind })),
+      }),
+    );
+  }, [city, day, enabled, fetch, loadKind, now, startLoad, timeoutMs]);
   return view;
 }
 

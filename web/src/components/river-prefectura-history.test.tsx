@@ -12,7 +12,7 @@ import {
   PREFECTURA_STALE_LEAD,
 } from "../lib/constants";
 import type { City, FetchLike } from "../lib/types";
-import { flushPendingWork, hang } from "../test/fetch-stubs";
+import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverPrefecturaHistory } from "./river-prefectura-history";
 
 const NOW = new Date("2026-11-11T15:00:00.000Z"); // 12:00 ART
@@ -329,31 +329,77 @@ test("degrades to 'Sin historial de Prefectura por ahora.' on fetch, HTTP, or sh
   expect(screen.queryByTestId("prefectura-history-chart")).toBeNull();
 });
 
+function corrientesHistoryBody(
+  heights: readonly [number, number] = [3.1, 3.25],
+  days: 7 | 30 = 7,
+): string {
+  return historyPayload(
+    [
+      {
+        observed_at_art: "2026-11-11T06:00:00-03:00",
+        height_m: heights[0],
+        alert_level_m: 6.5,
+        evacuation_level_m: 7.0,
+      },
+      {
+        observed_at_art: "2026-11-11T12:00:00-03:00",
+        height_m: heights[1],
+        alert_level_m: 6.5,
+        evacuation_level_m: 7.0,
+      },
+    ],
+    days,
+  );
+}
+
+test("incrementing refreshTick updates the Prefectura history chart without flashing loading", async () => {
+  // Arrange
+  const city = requireCatalogCity("corrientes");
+  const refreshGate = deferredResponse();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(corrientesHistoryBody([3.1, 3.25]), { status: 200 });
+    }
+    return await refreshGate.promise;
+  };
+  const { rerender } = render(
+    <RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  const chartBefore = await screen.findByTestId("prefectura-history-chart");
+  expect(chartBefore.textContent).toContain("3,25");
+
+  // Act: trigger refresh while keeping response pending
+  rerender(<RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={1} />);
+
+  // Assert: chart stays visible with no loading flash
+  expect(calls).toBe(2);
+  expect(screen.queryByText("Cargando historial de Prefectura…")).toBeNull();
+  expect(screen.getByTestId("prefectura-history-chart").textContent).toContain("3,25");
+
+  // Act: resolve refresh with updated height
+  await act(async () => {
+    refreshGate.resolve(new Response(corrientesHistoryBody([3.1, 4.15]), { status: 200 }));
+    await flushPendingWork();
+  });
+
+  // Assert: updated height rendered in chart
+  expect(calls).toBe(2);
+  expect(screen.getByTestId("prefectura-history-chart").textContent).toContain("4,15");
+});
+
 test("keeps the rendered Prefectura history chart when a background refresh returns HTTP 500", async () => {
   // Arrange
   const city = requireCatalogCity("corrientes");
-  let shouldFail = false;
+  const refreshFailure = deferredResponse();
+  let calls = 0;
   const fetch: FetchLike = async () => {
-    if (shouldFail) {
-      return new Response("error", { status: 500 });
+    calls += 1;
+    if (calls === 1) {
+      return new Response(corrientesHistoryBody(), { status: 200 });
     }
-    return new Response(
-      historyPayload([
-        {
-          observed_at_art: "2026-11-11T06:00:00-03:00",
-          height_m: 3.1,
-          alert_level_m: 6.5,
-          evacuation_level_m: 7.0,
-        },
-        {
-          observed_at_art: "2026-11-11T12:00:00-03:00",
-          height_m: 3.25,
-          alert_level_m: 6.5,
-          evacuation_level_m: 7.0,
-        },
-      ]),
-      { status: 200 },
-    );
+    return await refreshFailure.promise;
   };
   const { rerender } = render(
     <RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={0} />,
@@ -361,15 +407,62 @@ test("keeps the rendered Prefectura history chart when a background refresh retu
   await screen.findByTestId("prefectura-history-chart");
 
   // Act
-  shouldFail = true;
   rerender(<RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={1} />);
+  expect(calls).toBe(2);
   await act(async () => {
+    refreshFailure.resolve(new Response("error", { status: 500 }));
     await flushPendingWork();
   });
 
   // Assert
+  expect(calls).toBe(2);
   expect(screen.getByTestId("prefectura-history-chart")).toBeTruthy();
   expect(screen.queryByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeNull();
+});
+
+test("changing the period during an in-flight Prefectura history refresh aborts the refresh and loads the new period", async () => {
+  // Arrange
+  const city = requireCatalogCity("corrientes");
+  const refreshGate = deferredResponse();
+  const thirtyDayGate = deferredResponse();
+  let refreshSignal: AbortSignal | null | undefined;
+  let sevenDayCalls = 0;
+  const fetch: FetchLike = async (url, init) => {
+    if (url.includes("days=30")) {
+      return await thirtyDayGate.promise;
+    }
+    sevenDayCalls += 1;
+    if (sevenDayCalls === 1) {
+      return new Response(corrientesHistoryBody([3.1, 3.25]), { status: 200 });
+    }
+    refreshSignal = init.signal;
+    return await refreshGate.promise;
+  };
+  const { rerender } = render(
+    <RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={0} />,
+  );
+  await screen.findByTestId("prefectura-history-chart");
+  rerender(<RiverPrefecturaHistory city={city} fetch={fetch} now={now} refreshTick={1} />);
+  expect(sevenDayCalls).toBe(2);
+
+  // Act: switch from 7 to 30 days while refresh is pending
+  fireEvent.click(screen.getByRole("button", { name: "30 días" }));
+
+  // Assert: previous refresh aborted and loading status shown
+  expect(refreshSignal?.aborted).toBe(true);
+  expect(screen.getByText("Cargando historial de Prefectura…")).toBeTruthy();
+
+  // Act: resolve 30-day response and stale 7-day refresh
+  await act(async () => {
+    thirtyDayGate.resolve(new Response(corrientesHistoryBody([2.9, 5.4], 30), { status: 200 }));
+    refreshGate.resolve(new Response(corrientesHistoryBody([3.1, 9.9]), { status: 200 }));
+    await flushPendingWork();
+  });
+
+  // Assert: 30-day chart is displayed without stale 7-day data
+  const chart = screen.getByTestId("prefectura-history-chart");
+  expect(chart.textContent).toContain("5,40");
+  expect(chart.textContent).not.toContain("9,90");
 });
 
 test("skips fetches while on a non-allowlisted city and reloads once when returning to an allowlisted city", async () => {
@@ -379,23 +472,7 @@ test("skips fetches while on a non-allowlisted city and reloads once when return
   let calls = 0;
   const fetch: FetchLike = async () => {
     calls += 1;
-    return new Response(
-      historyPayload([
-        {
-          observed_at_art: "2026-11-11T06:00:00-03:00",
-          height_m: 3.1,
-          alert_level_m: 6.5,
-          evacuation_level_m: 7.0,
-        },
-        {
-          observed_at_art: "2026-11-11T12:00:00-03:00",
-          height_m: 3.25,
-          alert_level_m: 6.5,
-          evacuation_level_m: 7.0,
-        },
-      ]),
-      { status: 200 },
-    );
+    return new Response(corrientesHistoryBody(), { status: 200 });
   };
   const { rerender, container } = render(
     <RiverPrefecturaHistory city={allowlistedCity} fetch={fetch} now={now} refreshTick={0} />,

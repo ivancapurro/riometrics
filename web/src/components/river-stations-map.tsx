@@ -20,7 +20,7 @@ import {
 import { type InaStationsLoadResult, runInaStationsLoad } from "../lib/load-ina-stations";
 import type { City, FetchLike } from "../lib/types";
 import type { mountStationsMap, StationsMapHandle } from "./stations-map-canvas";
-import { keepReadyOnRefresh, startQueuedLoad, useRefreshQueue } from "./use-auto-refresh";
+import { keepReadyOnRefresh, useRefreshQueue } from "./use-auto-refresh";
 
 export type RiverStationsMapProps = {
   city: City;
@@ -32,6 +32,10 @@ export type RiverStationsMapProps = {
 };
 
 type PanelState = { kind: "loading" } | InaStationsLoadResult;
+type StationsMapState = {
+  panel: PanelState;
+  checkedAt: Date;
+};
 
 const INA_STATIONS_SCOPE_KEY = "ina-stations";
 const defaultLoadCanvas = () => import("./stations-map-canvas");
@@ -167,7 +171,13 @@ function StationList({
 }
 
 export function RiverStationsMap(props: RiverStationsMapProps) {
-  const [panel, setPanel] = useState<PanelState>({ kind: "loading" });
+  const fetchImpl = props.fetch ?? browserFetch;
+  const nowFn = props.now ?? defaultNow;
+  const loadCanvasFn = props.loadCanvas ?? defaultLoadCanvas;
+  const [state, setState] = useState<StationsMapState>(() => ({
+    panel: { kind: "loading" },
+    checkedAt: nowFn(),
+  }));
   const [selectedSlug, setSelectedSlug] = useState(props.city.slug);
   const [inView, setInView] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
@@ -180,27 +190,25 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<StationsMapHandle | null>(null);
 
-  const fetchImpl = props.fetch ?? browserFetch;
-  const nowFn = props.now ?? defaultNow;
-  const loadCanvasFn = props.loadCanvas ?? defaultLoadCanvas;
-  const { attempt, loadKind, beginLoad, finishLoad, cancelLoad } = useRefreshQueue({
+  const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: INA_STATIONS_SCOPE_KEY,
     refreshTick: props.refreshTick,
   });
 
   useEffect(() => {
-    return startQueuedLoad({
-      attempt,
-      queue: { beginLoad, finishLoad, cancelLoad },
-      run: (signal) =>
-        runInaStationsLoad({
-          fetch: fetchImpl,
-          signal,
-          timeoutMs: props.timeoutMs,
-          onView: (next) => setPanel((current) => keepReadyOnRefresh({ current, next, loadKind })),
-        }),
-    });
-  }, [attempt, beginLoad, cancelLoad, fetchImpl, finishLoad, loadKind, props.timeoutMs]);
+    return startLoad((signal) =>
+      runInaStationsLoad({
+        fetch: fetchImpl,
+        signal,
+        timeoutMs: props.timeoutMs,
+        onView: (next) =>
+          setState((current) => ({
+            panel: keepReadyOnRefresh({ current: current.panel, next, loadKind }),
+            checkedAt: nowFn(),
+          })),
+      }),
+    );
+  }, [fetchImpl, loadKind, nowFn, props.timeoutMs, startLoad]);
 
   useEffect(() => {
     const node = sectionRef.current;
@@ -223,6 +231,8 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
     };
   }, [inView]);
 
+  const { panel, checkedAt } = state;
+
   const items = useMemo(() => {
     if (panel.kind !== "ready") {
       return [];
@@ -230,9 +240,9 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
     return buildStationMapItems({
       stations: panel.stations,
       currentCitySlug: selectedSlug,
-      now: nowFn(),
+      now: checkedAt,
     });
-  }, [panel, selectedSlug, nowFn]);
+  }, [panel, checkedAt, selectedSlug]);
 
   useEffect(() => {
     if (!inView || panel.kind !== "ready" || items.length === 0 || mapFailed) {
