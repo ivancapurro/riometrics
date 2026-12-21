@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { SATELLITE_TITLE } from "../lib/constants";
+import { SATELLITE_INFO_LABEL, SATELLITE_INFO_TEXT, SATELLITE_TITLE } from "../lib/constants";
 import { type SatelliteView, satelliteFooterText } from "../lib/satellite";
 import { SatelliteCompare, type SatelliteFailures, type SatelliteSide } from "./satellite-compare";
 
@@ -21,12 +21,86 @@ export function SatelliteCard({ view }: SatelliteCardProps) {
       aria-labelledby="satellite-card-title"
       data-testid="satellite-card"
     >
-      <h2 id="satellite-card-title" className="satellite-card-title">
-        {SATELLITE_TITLE}
-      </h2>
+      <header className="satellite-card-header">
+        <h2 id="satellite-card-title" className="satellite-card-title">
+          {SATELLITE_TITLE}
+        </h2>
+        <SatelliteInfoToggletip />
+      </header>
       <SatelliteBody view={view} failures={failures} onImageError={markFailed} />
     </section>
   );
+}
+
+function SatelliteInfoToggletip() {
+  const tooltipId = useId();
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (tooltip === null) {
+      return;
+    }
+    const hintSupported = supportsHintPopover();
+    const syncExpanded = (event: Event) => {
+      const toggleEvent = event as Event & { newState?: string };
+      setExpanded(toggleEvent.newState === "open");
+    };
+    const adaptPopoverType = (event: Event) => {
+      const toggleEvent = event as Event & { newState?: string };
+      if (!hintSupported && toggleEvent.newState === "open") {
+        tooltip.setAttribute("popover", "auto");
+      }
+    };
+    tooltip.addEventListener("toggle", syncExpanded);
+    tooltip.addEventListener("beforetoggle", adaptPopoverType);
+    return () => {
+      tooltip.removeEventListener("toggle", syncExpanded);
+      tooltip.removeEventListener("beforetoggle", adaptPopoverType);
+    };
+  }, []);
+
+  const triggerProps: Record<string, string> = {
+    interestfor: tooltipId,
+  };
+  const tooltipProps: Record<string, string> = {
+    popover: "hint",
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="satellite-info-button"
+        aria-label={SATELLITE_INFO_LABEL}
+        aria-expanded={expanded}
+        popoverTarget={tooltipId}
+        popoverTargetAction="show"
+        {...triggerProps}
+      >
+        i
+      </button>
+      <div
+        ref={tooltipRef}
+        id={tooltipId}
+        role="tooltip"
+        className="satellite-tooltip"
+        {...tooltipProps}
+      >
+        {SATELLITE_INFO_TEXT}
+      </div>
+    </>
+  );
+}
+
+function supportsHintPopover(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const probe = document.createElement("div") as HTMLDivElement & { popover?: string };
+  probe.popover = "hint";
+  return probe.popover === "hint";
 }
 
 function useImageFailures(): [SatelliteFailures, (side: SatelliteSide) => void] {
