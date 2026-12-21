@@ -20,11 +20,20 @@ import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
   formatHistorySource,
+  formatHistorySourceWithPrefectura,
   formatHistorySummary,
   historyLevelMarks,
 } from "../lib/history-copy";
-import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "../lib/history-series";
+import {
+  buildHistorySeries,
+  type HistoryPoint,
+  type HistorySeries,
+  type HistorySourceKind,
+  historySourceKind,
+  mergeLatestPrefecturaReading,
+} from "../lib/history-series";
 import { type HistoryLoadResult, runRiverHistory } from "../lib/load-river-history";
+import type { PrefecturaReading } from "../lib/prefectura";
 import { chartFloorCm } from "../lib/reference-levels";
 import type { ChartDatum, ChartTrend } from "../lib/series-chart-geometry";
 import {
@@ -61,6 +70,7 @@ export type RiverHistoryProps = {
   now?: () => Date;
   timeoutMs?: number;
   forecast?: ForecastRun | null;
+  latestPrefectura?: PrefecturaReading | null;
   refreshTick?: number;
 };
 
@@ -94,6 +104,7 @@ export function RiverHistory(props: RiverHistoryProps) {
         onRetry={retry}
         now={now}
         forecast={props.forecast ?? null}
+        latestPrefectura={props.latestPrefectura ?? null}
         trendControl={trendControl}
       />
     </section>
@@ -172,6 +183,7 @@ type HistoryBodyProps = {
   onRetry: () => void;
   now: () => Date;
   forecast: ForecastRun | null;
+  latestPrefectura: PrefecturaReading | null;
   trendControl: TrendControl;
 };
 
@@ -230,11 +242,13 @@ function HistoryReady(props: {
   onPeriod: (days: HistoryPeriodDays) => void;
   now: () => Date;
   forecast: ForecastRun | null;
+  latestPrefectura: PrefecturaReading | null;
   trendControl: TrendControl;
 }) {
   const now = props.now();
+  const merged = mergeLatestPrefecturaReading(props.readings, props.latestPrefectura);
   const series = buildHistorySeries({
-    readings: props.readings,
+    readings: merged.readings,
     now,
     periodDays: props.periodDays,
   });
@@ -248,6 +262,7 @@ function HistoryReady(props: {
       city={props.city}
       day={props.day}
       series={series}
+      sourceKind={historySourceKind(series, merged.prefecturaDate)}
       periodDays={props.periodDays}
       onPeriod={props.onPeriod}
       trend={trendFor(props.forecast, now, props.city)}
@@ -278,7 +293,7 @@ function HistoryEmpty(props: {
       <p className="river-history-empty" data-testid="history-empty">
         {HISTORY_EMPTY_PERIOD_TEXT}
       </p>
-      <SourceLine city={props.city} />
+      <SourceLine city={props.city} sourceKind="ina" />
     </>
   );
 }
@@ -287,6 +302,7 @@ function HistoryPlot(props: {
   city: City;
   day: string | null;
   series: HistorySeries;
+  sourceKind: HistorySourceKind;
   periodDays: HistoryPeriodDays;
   onPeriod: (days: HistoryPeriodDays) => void;
   trend: ChartTrend | null;
@@ -308,7 +324,12 @@ function HistoryPlot(props: {
         selection={selection}
         trend={activeTrend}
       />
-      <HistoryCaption city={props.city} series={props.series} selection={selection} />
+      <HistoryCaption
+        city={props.city}
+        series={props.series}
+        selection={selection}
+        sourceKind={props.sourceKind}
+      />
     </>
   );
 }
@@ -357,7 +378,12 @@ function HistoryChart(props: {
   );
 }
 
-function HistoryCaption(props: { city: City; series: HistorySeries; selection: PointSelection }) {
+function HistoryCaption(props: {
+  city: City;
+  series: HistorySeries;
+  selection: PointSelection;
+  sourceKind: HistorySourceKind;
+}) {
   const extremes = props.series.extremes;
   if (extremes === null) {
     return null;
@@ -374,7 +400,7 @@ function HistoryCaption(props: { city: City; series: HistorySeries; selection: P
       >
         {summaryText(props.series)}
       </p>
-      <SourceLine city={props.city} />
+      <SourceLine city={props.city} sourceKind={props.sourceKind} />
     </>
   );
 }
@@ -443,8 +469,12 @@ function GapNote({ text }: { text: string | null }) {
   );
 }
 
-function SourceLine({ city }: { city: City }) {
-  return <p className="river-history-source">{formatHistorySource(city)}</p>;
+function SourceLine({ city, sourceKind }: { city: City; sourceKind: HistorySourceKind }) {
+  const text =
+    sourceKind === "ina-and-prefectura"
+      ? formatHistorySourceWithPrefectura(city)
+      : formatHistorySource(city);
+  return <p className="river-history-source">{text}</p>;
 }
 
 function chartPoints(points: readonly HistoryPoint[]): ChartDatum[] {

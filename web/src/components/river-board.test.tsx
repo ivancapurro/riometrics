@@ -545,8 +545,8 @@ const PAST_DAY_START_DATES = new Set([
 function assertDayTwoBoardRendered(): void {
   expect(screen.getByTestId("river-height").textContent).toContain("7,69");
   expect(screen.getByTestId("river-source").textContent).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
-  expect(screen.getByTestId("history-summary").textContent).toContain(`7,55${NBSP}m el 17/12`);
-  expect(screen.getByTestId("series-value-label").textContent).toBe(`7,55${NBSP}m`);
+  expect(screen.getByTestId("history-summary").textContent).toContain(`7,69${NBSP}m el 17/12`);
+  expect(screen.getByTestId("series-value-label").textContent).toBe(`7,69${NBSP}m`);
   expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-12-17");
   expect(screen.getByTestId("prefectura-history-chart").textContent).toContain("7,69");
   expect(screen.getByTestId("upstream-strip").textContent).toContain("8,18");

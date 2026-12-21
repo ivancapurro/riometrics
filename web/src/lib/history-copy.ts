@@ -1,5 +1,5 @@
 import { formatDayMonth } from "./calendar-date";
-import { ALERT_LEVEL_LABEL, EVACUATION_LEVEL_LABEL } from "./constants";
+import { ALERT_LEVEL_LABEL, EVACUATION_LEVEL_LABEL, PREFECTURA_SOURCE } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
 import type { HistoryExtreme, HistoryExtremes, HistoryPoint } from "./history-series";
 import { formatNumberUnit } from "./number-unit";
@@ -41,6 +41,10 @@ export function historyLevelMarks(levels: CityLevels | null): readonly HistoryLe
 
 export function formatHistorySource(city: City): string {
   return `Fuente: ${siglaLabel("INA")}, escala ${city.name} (serie ${city.seriesId}).`;
+}
+
+export function formatHistorySourceWithPrefectura(city: City): string {
+  return `Fuente: ${siglaLabel("INA")}, escala ${city.name} (serie ${city.seriesId}); última lectura: ${PREFECTURA_SOURCE}.`;
 }
 
 function extremeClause(name: string, extreme: HistoryExtreme): string {

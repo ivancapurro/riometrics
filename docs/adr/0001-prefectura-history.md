@@ -101,6 +101,7 @@ Las carga Ivan manualmente desde el dashboard de Vercel. Ninguna connection stri
   - Solo acepta `GET` (405 para otros métodos).
 - **Visualización en `web/`:**
   - Gráfico aparte debajo del gráfico diario del INA; **nunca** comparte eje ni serie con el INA.
+    - *Actualización (2026-12-21):* por decisión de Ivan ([`specs/004-grafico-historial/decisiones.md`](../../specs/004-grafico-historial/decisiones.md)), el gráfico puntual de Prefectura sigue siendo independiente, pero el gráfico «Altura y tendencia» incorpora únicamente la última lectura de Prefectura cuando es más reciente que la última del INA (regla `selectPrimarySource` / `readingAnchor`), atribuyéndola en la línea de fuente si queda dentro del período graficado.
   - Título explícito con fuente: «Prefectura Naval, lecturas puntuales».
   - Puntos con la hora real de cada lectura en ART, sin interpolar ni suavizar; los huecos quedan visibles.
   - Aviso de dato viejo si la última lectura supera las 34 h (mismo umbral vigente en `specs/011-prefectura/spec.md`).

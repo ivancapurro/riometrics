@@ -15,8 +15,10 @@ import {
 import {
   formatHistoryPeriodLabel,
   formatHistorySource,
+  formatHistorySourceWithPrefectura,
   historyLevelMarks,
 } from "../lib/history-copy";
+import type { PrefecturaReading } from "../lib/prefectura";
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
 import { cityFactory, forecastRun, rawObservation, rawSeries, requireCity } from "../test/builders";
@@ -636,6 +638,89 @@ test("queues at most one trailing history refresh while a refresh is in flight",
   });
   expect(calls).toBe(3);
   expect(screen.getByTestId("history-summary").textContent).toContain("6,10");
+});
+
+test("newer Prefectura reading updates the latest point, summary, and source line", async () => {
+  const city = cityFactory();
+  const inaBody = rawSeries([
+    rawObservation({ timestart: "2026-10-21T03:00:00.000Z", valorText: "5.10" }),
+  ]);
+  const latestPrefectura: PrefecturaReading = {
+    centimeters: 580,
+    observedAt: new Date("2026-10-22T12:00:00.000Z"),
+    source: "Prefectura Naval Argentina",
+    trend: null,
+  };
+
+  render(
+    <RiverHistory
+      city={city}
+      fetch={okFetch(inaBody)}
+      now={now}
+      latestPrefectura={latestPrefectura}
+    />,
+  );
+
+  expect((await screen.findByTestId("series-value-label")).textContent).toBe(`5,80${NBSP}m`);
+  expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-10-22");
+  expect(screen.getByTestId("history-summary").textContent).toContain(`5,80${NBSP}m el 22/10`);
+  expect(document.body.textContent).toContain(formatHistorySourceWithPrefectura(city));
+});
+
+test("Prefectura reading within the 3-hour tie window of ART-midnight INA keeps INA", async () => {
+  const city = cityFactory();
+  const inaBody = rawSeries([
+    rawObservation({ timestart: "2026-10-22T03:00:00.000Z", valorText: "5.10" }),
+  ]);
+  const latestPrefectura: PrefecturaReading = {
+    centimeters: 580,
+    observedAt: new Date("2026-10-22T11:00:00.000Z"),
+    source: "Prefectura Naval Argentina",
+    trend: null,
+  };
+
+  render(
+    <RiverHistory
+      city={city}
+      fetch={okFetch(inaBody)}
+      now={now}
+      latestPrefectura={latestPrefectura}
+    />,
+  );
+
+  expect((await screen.findByTestId("series-value-label")).textContent).toBe(`5,10${NBSP}m`);
+  expect(document.body.textContent).toContain(formatHistorySource(city));
+  expect(document.body.textContent).not.toContain(formatHistorySourceWithPrefectura(city));
+});
+
+test("stale Prefectura reading outside the 7-day window keeps the INA-only source line", async () => {
+  const city = cityFactory();
+  const inaBody = rawSeries([
+    rawObservation({ timestart: "2026-09-25T03:00:00.000Z", valorText: "4.80" }),
+  ]);
+  const stalePrefectura: PrefecturaReading = {
+    centimeters: 580,
+    observedAt: new Date("2026-10-01T12:00:00.000Z"),
+    source: "Prefectura Naval Argentina",
+    trend: null,
+  };
+
+  render(
+    <RiverHistory
+      city={city}
+      fetch={okFetch(inaBody)}
+      now={now}
+      latestPrefectura={stalePrefectura}
+    />,
+  );
+  await screen.findByTestId("history-summary");
+  expect(document.body.textContent).toContain(formatHistorySourceWithPrefectura(city));
+
+  fireEvent.click(periodButton(7));
+
+  expect(await screen.findByTestId("history-empty")).toBeTruthy();
+  expect(document.body.textContent).toContain(formatHistorySource(city));
+  expect(document.body.textContent).not.toContain(formatHistorySourceWithPrefectura(city));
 });
 
 const NBSP = "\u00A0";

@@ -15,6 +15,7 @@ import {
   formatHistoryPeriodLabel,
   formatHistoryPoint,
   formatHistorySource,
+  formatHistorySourceWithPrefectura,
   formatHistorySummary,
   historyLevelMarks,
 } from "./history-copy";
@@ -85,6 +86,9 @@ describe("history copy", () => {
     );
     expect(formatHistorySource(requireCity("goya"))).toBe(
       "Fuente: INA (Inst. Nacional del Agua), escala Goya (serie 23).",
+    );
+    expect(formatHistorySourceWithPrefectura(requireCity("paso-de-la-patria"))).toBe(
+      "Fuente: INA (Inst. Nacional del Agua), escala Paso de la Patria (serie 18); última lectura: Prefectura Naval Argentina.",
     );
   });
 
