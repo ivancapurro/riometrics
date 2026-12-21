@@ -166,13 +166,13 @@ function useRiverLoad(bindings: RiverBindings): void {
         lastReadings,
         signal,
         onView: (next) =>
-          setState((current) => ({
-            citySlug: city.slug,
-            view:
-              current.citySlug === city.slug
-                ? nextRiverView({ current: current.view, next, loadKind })
-                : next,
-          })),
+          setState((current) => {
+            if (current.citySlug !== city.slug) {
+              return { citySlug: city.slug, view: next };
+            }
+            const nextView = nextRiverView({ current: current.view, next, loadKind });
+            return nextView === current.view ? current : { citySlug: city.slug, view: nextView };
+          }),
       }),
     );
   }, [city, fetch, initialView, lastReadings, loadKind, now, setState, startLoad, warn]);

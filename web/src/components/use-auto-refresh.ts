@@ -22,7 +22,7 @@ type QueueState = {
 
 type InternalQueueActions = {
   beginLoad: () => void;
-  finishLoad: () => void;
+  finishLoad: (runScopeKey: string) => void;
   abortLoad: () => void;
   cancelLoad: () => void;
   requestRefresh: () => void;
@@ -39,23 +39,36 @@ export function useAutoRefreshTrigger(
   onRefresh: (() => void) | null,
   nowMs: () => number = defaultNowMs,
 ): void {
+  const onRefreshRef = useRef(onRefresh);
+  const nowMsRef = useRef(nowMs);
   const lastTriggeredAtRef = useRef<number | null>(null);
+  const enabled = onRefresh !== null;
 
   useEffect(() => {
-    if (onRefresh === null) {
+    onRefreshRef.current = onRefresh;
+    nowMsRef.current = nowMs;
+  }, [onRefresh, nowMs]);
+
+  useEffect(() => {
+    if (!enabled) {
       lastTriggeredAtRef.current = null;
       return;
     }
     const trigger = (): void => {
-      const now = nowMs();
-      if (
-        lastTriggeredAtRef.current !== null &&
-        now - lastTriggeredAtRef.current < RIVER_REFRESH_COOLDOWN_MS
-      ) {
+      const callback = onRefreshRef.current;
+      if (callback === null) {
         return;
       }
+      const now = nowMsRef.current();
+      const lastTriggeredAt = lastTriggeredAtRef.current;
+      if (lastTriggeredAt !== null) {
+        const elapsed = now - lastTriggeredAt;
+        if (elapsed >= 0 && elapsed < RIVER_REFRESH_COOLDOWN_MS) {
+          return;
+        }
+      }
       lastTriggeredAtRef.current = now;
-      onRefresh();
+      callback();
     };
     const handleVisibleTrigger = (): void => {
       if (document.visibilityState === VISIBLE_DOCUMENT_STATE) {
@@ -63,14 +76,14 @@ export function useAutoRefreshTrigger(
       }
     };
     const intervalId = window.setInterval(handleVisibleTrigger, RIVER_REFRESH_INTERVAL_MS);
-    window.addEventListener("focus", trigger);
+    window.addEventListener("focus", handleVisibleTrigger);
     document.addEventListener("visibilitychange", handleVisibleTrigger);
     return () => {
       window.clearInterval(intervalId);
-      window.removeEventListener("focus", trigger);
+      window.removeEventListener("focus", handleVisibleTrigger);
       document.removeEventListener("visibilitychange", handleVisibleTrigger);
     };
-  }, [onRefresh, nowMs]);
+  }, [enabled]);
 }
 
 export function useAutoRefreshTick(nowMs: () => number = defaultNowMs): number {
@@ -116,10 +129,10 @@ export function useRefreshQueue(input: { scopeKey: string; refreshTick?: number 
     }
   }, [input.refreshTick, input.scopeKey, actions]);
 
-  const { attempt } = state;
+  const { attempt, scopeKey } = state;
   const startLoad: QueuedLoadStarter = useCallback(
-    (run) => runQueuedAttempt({ attempt, actions, run }),
-    [attempt, actions],
+    (run) => runQueuedAttempt({ attempt, scopeKey, actions, run }),
+    [attempt, scopeKey, actions],
   );
 
   return {
@@ -142,18 +155,26 @@ function useQueueActions(
     inFlightRef.current = true;
   }, []);
 
-  const finishLoad = useCallback(() => {
-    inFlightRef.current = false;
-    if (!pendingRef.current) {
-      return;
-    }
-    pendingRef.current = false;
-    scheduledRef.current = true;
-    setState((current) => ({ ...current, attempt: current.attempt + 1, kind: "refresh" }));
-  }, [setState]);
+  const finishLoad = useCallback(
+    (runScopeKey: string) => {
+      inFlightRef.current = false;
+      if (!pendingRef.current) {
+        return;
+      }
+      pendingRef.current = false;
+      scheduledRef.current = true;
+      setState((current) =>
+        current.scopeKey !== runScopeKey
+          ? current
+          : { ...current, attempt: current.attempt + 1, kind: "refresh" },
+      );
+    },
+    [setState],
+  );
 
   const abortLoad = useCallback(() => {
     inFlightRef.current = false;
+    pendingRef.current = false;
   }, []);
 
   const cancelLoad = useCallback(() => {
@@ -188,6 +209,7 @@ function useQueueActions(
 
 function runQueuedAttempt(input: {
   attempt: number;
+  scopeKey: string;
   actions: Pick<InternalQueueActions, "beginLoad" | "finishLoad" | "abortLoad">;
   run: (signal: AbortSignal) => Promise<void>;
 }): () => void {
@@ -198,7 +220,7 @@ function runQueuedAttempt(input: {
   void input.run(controller.signal).finally(() => {
     settled = true;
     if (!controller.signal.aborted) {
-      input.actions.finishLoad();
+      input.actions.finishLoad(input.scopeKey);
     }
   });
   return () => {

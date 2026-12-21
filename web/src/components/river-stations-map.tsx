@@ -189,6 +189,11 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<StationsMapHandle | null>(null);
+  const nowRef = useRef(nowFn);
+
+  useEffect(() => {
+    nowRef.current = nowFn;
+  }, [nowFn]);
 
   const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: INA_STATIONS_SCOPE_KEY,
@@ -201,14 +206,16 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
         fetch: fetchImpl,
         signal,
         timeoutMs: props.timeoutMs,
-        onView: (next) =>
+        onView: (next) => {
+          const checkedAt = nowRef.current();
           setState((current) => ({
             panel: keepReadyOnRefresh({ current: current.panel, next, loadKind }),
-            checkedAt: nowFn(),
-          })),
+            checkedAt,
+          }));
+        },
       }),
     );
-  }, [fetchImpl, loadKind, nowFn, props.timeoutMs, startLoad]);
+  }, [fetchImpl, loadKind, props.timeoutMs, startLoad]);
 
   useEffect(() => {
     const node = sectionRef.current;
@@ -245,7 +252,12 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
   }, [panel, checkedAt, selectedSlug]);
 
   useEffect(() => {
-    if (!inView || panel.kind !== "ready" || items.length === 0 || mapFailed) {
+    if (panel.kind !== "ready") {
+      handleRef.current?.destroy();
+      handleRef.current = null;
+      return;
+    }
+    if (!inView || items.length === 0 || mapFailed) {
       return;
     }
     if (handleRef.current !== null) {

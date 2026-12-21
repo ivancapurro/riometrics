@@ -865,16 +865,25 @@ describe("RiverStationsMap", () => {
     await waitFor(() => {
       expect(calls).toBe(2);
       expect(findCardBySlug("posadas").textContent).toContain("3,75");
+      expect(update).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            slug: "posadas",
+            heightText: expect.stringContaining("3,75"),
+            highlighted: true,
+          }),
+        ]),
+      );
     });
     expect(mountStationsMap).toHaveBeenCalledTimes(1);
     expect(destroy).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalled();
     expect(findCardBySlug("posadas").getAttribute("data-highlighted")).toBe("true");
   });
 
   test("recovers from initial unavailable state on refreshTick and re-evaluates staleness when a subsequent refresh fails", async () => {
     // Arrange
     const city = requireCity("corrientes");
+    const loadCanvas = vi.fn();
     let currentNow = NOW;
     const nowFn = () => currentNow;
     const failureGate = deferredResponse();
@@ -897,7 +906,7 @@ describe("RiverStationsMap", () => {
         city={city}
         fetch={fetch}
         now={nowFn}
-        loadCanvas={vi.fn()}
+        loadCanvas={loadCanvas}
         refreshTick={0}
       />,
     );
@@ -909,7 +918,7 @@ describe("RiverStationsMap", () => {
         city={city}
         fetch={fetch}
         now={nowFn}
-        loadCanvas={vi.fn()}
+        loadCanvas={loadCanvas}
         refreshTick={1}
       />,
     );
@@ -918,13 +927,13 @@ describe("RiverStationsMap", () => {
     expect(findCardBySlug("posadas").getAttribute("data-tone")).not.toBe("stale");
 
     // Act: advance clock past 40-hour staleness threshold and fail refreshTick 2
-    currentNow = new Date(NOW.getTime() + 48 * MS_PER_HOUR);
+    currentNow = new Date(NOW.getTime() + HOURS_PAST_STALE_THRESHOLD * MS_PER_HOUR);
     rerender(
       <RiverStationsMap
         city={city}
         fetch={fetch}
         now={nowFn}
-        loadCanvas={vi.fn()}
+        loadCanvas={loadCanvas}
         refreshTick={2}
       />,
     );
@@ -940,6 +949,8 @@ describe("RiverStationsMap", () => {
     expect(findCardBySlug("posadas").getAttribute("data-tone")).toBe("stale");
   });
 });
+
+const HOURS_PAST_STALE_THRESHOLD = 48;
 
 function findCardBySlug(slug: string): HTMLElement {
   const match = screen

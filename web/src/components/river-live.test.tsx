@@ -21,7 +21,7 @@ import {
   requireCity,
 } from "../test/builders";
 import { restoreDocumentVisibility, setDocumentVisibility } from "../test/document-visibility";
-import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
+import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverLive } from "./river-live";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -348,7 +348,7 @@ test("keeps an active live reading without fallback notice or losing trend when 
   expect(screen.getByTestId("river-height").textContent).toContain("7,77");
   expect(screen.getByTestId("river-trend")).toBeTruthy();
   expect(screen.queryByTestId("ina-notice")).toBeNull();
-  expect(screen.queryByTestId("river-stale")).toBeNull();
+  expect(screen.queryByTestId("stale-warning")).toBeNull();
   expect(screen.queryByTestId("ina-unavailable")).toBeNull();
 });
 
@@ -457,7 +457,7 @@ test("changing city with a new initialView replaces the previous city's reading 
       verification: null,
     }),
   );
-  const fetch: FetchLike = async () => await deferredResponse().promise;
+  const fetch: FetchLike = async (_url, init) => hang(init.signal);
   const { rerender } = render(
     <RiverLive city={paso} initialView={pasoView} fetch={fetch} now={now} warn={warn} />,
   );

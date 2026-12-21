@@ -23,7 +23,14 @@ import {
 import { NUMBER_UNIT_SEPARATOR } from "../lib/number-unit";
 import { buildRiverPageView } from "../lib/river-page-view";
 import type { City, FetchLike, ReadingPageView } from "../lib/types";
-import { cityFactory, pageInput, rawObservation, rawSeries, reading } from "../test/builders";
+import {
+  cityFactory,
+  pageInput,
+  rawObservation,
+  rawSeries,
+  reading,
+  requireCity,
+} from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { PastDayHeight } from "./past-day-height";
 import { RiverStatusPage } from "./river-status-page";
@@ -607,6 +614,7 @@ test("incrementing refreshTick advances the selectable window, updates a selecte
   phase = "refresh";
   rerender(<PastDayHarness fetch={fetch} city={CITY} now={nowFn} refreshTick={1} />);
   expect(calls).toBe(callsBeforeRefresh + 1);
+  expect(screen.getByTestId("river-height").textContent).toBe(`4,00${NBSP}m`);
   await act(async () => {
     refreshGate.resolve(new Response(updatedRange, { status: 200 }));
     await flushPendingWork();
@@ -635,10 +643,7 @@ test("incrementing refreshTick advances the selectable window, updates a selecte
 
 test("recovers from initial past-day-error on refreshTick and clears previous city's answer on city change", async () => {
   // Arrange
-  const corrientes = CITIES.find((item) => item.slug === "corrientes");
-  if (corrientes === undefined) {
-    throw new Error("corrientes missing from catalog");
-  }
+  const corrientes = requireCity("corrientes");
   const corrientesGate = deferredResponse();
   let pasoMode: "fail" | "ok" = "fail";
   const fetch: FetchLike = async (url) => {

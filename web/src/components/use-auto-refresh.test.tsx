@@ -21,8 +21,14 @@ type QueueRecord = {
 const PREVIOUS_HEIGHT_CM = 721;
 const NEXT_HEIGHT_CM = 755;
 
-function TriggerHarness({ onRefresh }: { onRefresh: (() => void) | null }) {
-  useAutoRefreshTrigger(onRefresh);
+function TriggerHarness({
+  onRefresh,
+  nowMs,
+}: {
+  onRefresh: (() => void) | null;
+  nowMs?: () => number;
+}) {
+  useAutoRefreshTrigger(onRefresh, nowMs);
   return <div data-testid="trigger-harness" />;
 }
 
@@ -182,7 +188,7 @@ describe("useAutoRefreshTrigger", () => {
     expect(onRefresh).toHaveBeenCalledTimes(2);
   });
 
-  test("skips interval refreshes and visibilitychange while the document is hidden", async () => {
+  test("skips interval refreshes, focus, and visibilitychange while the document is hidden", async () => {
     // Arrange
     vi.useFakeTimers();
     setDocumentVisibility("hidden");
@@ -193,10 +199,29 @@ describe("useAutoRefreshTrigger", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RIVER_REFRESH_INTERVAL_MS);
     });
+    fireEvent.focus(window);
     document.dispatchEvent(new Event("visibilitychange"));
 
     // Assert
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test("allows refresh after a backward wall-clock jump", () => {
+    // Arrange
+    setDocumentVisibility("visible");
+    const initialClockMs = 10_000;
+    const backwardClockMs = 5_000;
+    let currentMs = initialClockMs;
+    const onRefresh = vi.fn();
+    render(<TriggerHarness onRefresh={onRefresh} nowMs={() => currentMs} />);
+
+    // Act
+    fireEvent.focus(window);
+    currentMs = backwardClockMs;
+    fireEvent.focus(window);
+
+    // Assert
+    expect(onRefresh).toHaveBeenCalledTimes(2);
   });
 
   test("does nothing when callback is null", async () => {
@@ -318,9 +343,78 @@ describe("useRefreshQueue", () => {
       await Promise.resolve();
     });
 
-    // Assert: exactly one trailing refresh transition scheduled
+    // Assert: one trailing refresh transition scheduled
     expect(screen.getByTestId("queue-kind").textContent).toBe("refresh");
     expect(latestQueue.startLoad).not.toBe(initialStarter);
+
+    // Act: run and settle the trailing refresh
+    const trailingStarter = latestQueue.startLoad;
+    const trailing = startDeferredRun(latestQueue);
+    await act(async () => {
+      trailing.handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Assert: no second trailing refresh fired
+    expect(latestQueue.startLoad).toBe(trailingStarter);
+  });
+
+  test("abort cleanup clears pending refresh so a replacement load does not fire a redundant trailing refresh", async () => {
+    // Arrange
+    let latestQueue!: RefreshQueue;
+    render(
+      <QueueHarness
+        scopeKey="paso"
+        onQueue={(queue) => {
+          latestQueue = queue;
+        }}
+      />,
+    );
+    const initialStarter = latestQueue.startLoad;
+    const first = startDeferredRun(latestQueue);
+    act(() => {
+      latestQueue.requestRefresh();
+    });
+
+    // Act: abort first load, start and settle replacement load
+    first.cleanup();
+    const replacement = startDeferredRun(latestQueue);
+    await act(async () => {
+      replacement.handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Assert: no redundant trailing refresh queued
+    expect(first.handle.signal.aborted).toBe(true);
+    expect(latestQueue.startLoad).toBe(initialStarter);
+  });
+
+  test("a previous scope's finishLoad does not queue a refresh on the new scope", async () => {
+    // Arrange
+    let latestQueue!: RefreshQueue;
+    const onQueue = (queue: RefreshQueue) => {
+      latestQueue = queue;
+    };
+    const { rerender } = render(<QueueHarness scopeKey="A" onQueue={onQueue} />);
+    const scopeARun = startDeferredRun(latestQueue);
+    act(() => {
+      latestQueue.requestRefresh();
+    });
+
+    // Act: switch to scope B and resolve scope A's run before cleanup runs
+    rerender(<QueueHarness scopeKey="B" onQueue={onQueue} />);
+    const scopeBStarter = latestQueue.startLoad;
+    await act(async () => {
+      scopeARun.handle.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Assert: scope B stays initial with unchanged startLoad
+    expect(screen.getByTestId("queue-kind").textContent).toBe("initial");
+    expect(latestQueue.startLoad).toBe(scopeBStarter);
   });
 
   test("startLoad cleanup aborts in-flight run with DOMException AbortError and skips trailing refresh", async () => {
@@ -377,8 +471,9 @@ describe("useRefreshQueue", () => {
       await Promise.resolve();
     });
 
-    // Assert: run 2 executed once without being aborted for a duplicate run 3
+    // Assert: run 1 was not aborted after settling and run 2 executed once without being aborted
     expect(runs).toHaveLength(2);
+    expect(runs[0]?.signal.aborted).toBe(false);
     expect(runs[1]?.signal.aborted).toBe(false);
     expect(runs[1]?.loadKind).toBe("refresh");
   });

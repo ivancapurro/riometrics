@@ -548,6 +548,7 @@ function assertDayTwoBoardRendered(): void {
   expect(screen.getByTestId("history-summary").textContent).toContain(`7,55${NBSP}m el 17/12`);
   expect(screen.getByTestId("series-value-label").textContent).toBe(`7,55${NBSP}m`);
   expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-12-17");
+  expect(screen.getByTestId("prefectura-history-chart").textContent).toContain("7,69");
   expect(screen.getByTestId("upstream-strip").textContent).toContain("8,18");
   expect(screen.getByTestId("upstream-reading").textContent).toContain("8,18");
   expect(screen.getByTestId("forecast-emitted").textContent).toContain("17/12");
@@ -685,16 +686,19 @@ test("30-minute interval refreshes the board in sync and coalesces concurrent fo
   expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS);
   expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
 
-  // Act: advance past trigger cooldown and burst focus + visibilitychange while still in-flight
+  // Act: fire two distinct triggers past trigger cooldown while wave 1 is still in-flight
   await act(async () => {
     await vi.advanceTimersByTimeAsync(RIVER_REFRESH_COOLDOWN_MS);
   });
   fireEvent.focus(window);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(RIVER_REFRESH_COOLDOWN_MS);
+  });
   act(() => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
 
-  // Assert: queue does not start parallel duplicate requests while wave 1 is in-flight
+  // Assert: queue coalesces both in-flight ticks without starting parallel requests
   expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS);
   expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
 
@@ -776,6 +780,7 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
     "ina-stations",
   ]);
   const failedRefreshCounts = new Map<BoardEndpointKind, number>();
+  let pendingFailures: Array<() => void> = [];
   const comparison1983Body = rawSeries([
     rawObservation({
       timestart: `${COMPARISON_TEST_YEAR}-12-16T03:00:00.000Z`,
@@ -787,7 +792,9 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
     const kind = classifyBoardEndpoint(url);
     if (failOnRefresh && failingOnRefresh.has(kind)) {
       failedRefreshCounts.set(kind, (failedRefreshCounts.get(kind) ?? 0) + 1);
-      return new Response("error", { status: 500 });
+      const gate = deferredResponse();
+      pendingFailures.push(() => gate.resolve(new Response("error", { status: 500 })));
+      return await gate.promise;
     }
     if (kind === "comparison-day" && url.includes(`${COMPARISON_TEST_YEAR}-12-16`)) {
       return new Response(comparison1983Body, { status: 200 });
@@ -822,6 +829,17 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
     for (const kind of failingOnRefresh) {
       expect(failedRefreshCounts.get(kind) ?? 0).toBeGreaterThanOrEqual(1);
     }
+    expect(failedRefreshCounts.get("series-observations")).toBe(
+      EXPECTED_OBSERVATIONS_REFRESH_CALLS,
+    );
+  });
+  await act(async () => {
+    const resolvers = pendingFailures;
+    pendingFailures = [];
+    for (const resolve of resolvers) {
+      resolve();
+    }
+    await flushPendingWork();
   });
 
   // Assert: rendered data stays visible across all panels with no fallback/error takeover
@@ -846,10 +864,15 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
 test("background refresh preserves a selected past day without flashing back to today's headline", async () => {
   // Arrange
   let pastDayCalls = 0;
+  let holdPastDayRefresh = false;
+  const pastDayRefreshGate = deferredResponse();
   const fetch: FetchLike = async (url) => {
     const kind = classifyBoardEndpoint(url);
     if (kind === "series-past-day") {
       pastDayCalls += 1;
+      if (holdPastDayRefresh) {
+        return await pastDayRefreshGate.promise;
+      }
     }
     return buildBoardResponse(kind, DAY_ONE_BOARD);
   };
@@ -869,15 +892,24 @@ test("background refresh preserves a selected past day without flashing back to 
   expect(screen.getByTestId("river-height").textContent).toContain("6,92");
   expect(pastDayCalls).toBe(2);
 
-  // Act: focus fires a background refresh
+  // Act: focus fires a background refresh held open until resolved
+  holdPastDayRefresh = true;
   fireEvent.focus(window);
   expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
   expect(screen.getByTestId("river-height").textContent).toContain("6,92");
-
-  // Assert: past-day refresh actually ran and selection stayed intact
   await waitFor(() => {
     expect(pastDayCalls).toBe(3);
   });
+  expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
+  expect(screen.getByTestId("river-height").textContent).toContain("6,92");
+
+  await act(async () => {
+    pastDayRefreshGate.resolve(buildBoardResponse("series-past-day", DAY_ONE_BOARD));
+    await flushPendingWork();
+  });
+
+  // Assert: past-day selection stayed intact after settlement
+  expect(pastDayCalls).toBe(3);
   expect(screen.getByTestId("past-day-chip").textContent).toBe(PAST_DAY_CHIP_DEC_15);
   expect(screen.getByTestId("river-height").textContent).toContain("6,92");
 });

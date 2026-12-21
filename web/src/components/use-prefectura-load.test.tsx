@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -396,7 +396,9 @@ describe("usePrefecturaLoad", () => {
     const { rerender } = render(
       <HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={0} />,
     );
-    expect((await screen.findByTestId("panel-line")).textContent).toContain("6,98");
+    await waitFor(() => {
+      expect(screen.getByTestId("panel-line").textContent).toContain("6,98");
+    });
 
     // Act: trigger refresh while keeping response pending
     rerender(<HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={1} />);
@@ -430,7 +432,9 @@ describe("usePrefecturaLoad", () => {
     const { rerender } = render(
       <HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={0} />,
     );
-    expect((await screen.findByTestId("panel-line")).textContent).toContain("6,98");
+    await waitFor(() => {
+      expect(screen.getByTestId("panel-line").textContent).toContain("6,98");
+    });
 
     // Act
     rerender(<HookHarness city={city} fetch={fetch} initial={seeded} refreshTick={1} />);

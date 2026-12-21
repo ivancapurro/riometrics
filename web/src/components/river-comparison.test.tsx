@@ -462,12 +462,13 @@ test("keeps ready comparison rows when a background refresh returns HTTP 500", a
   const city = requireCity("paso-de-la-patria");
   const fixture = pasoComparisonFixture();
   const delegate = comparisonFetch(fixture.days, fixture.recent);
+  const failureGate = deferredResponse();
   let shouldFail = false;
   let failedRefreshCalls = 0;
   const fetch: FetchLike = async (url, init) => {
     if (shouldFail) {
       failedRefreshCalls += 1;
-      return new Response("error", { status: 500 });
+      return await failureGate.promise;
     }
     return await delegate(url, init);
   };
@@ -483,10 +484,15 @@ test("keeps ready comparison rows when a background refresh returns HTTP 500", a
   shouldFail = true;
   rerender(<RiverComparison city={city} fetch={fetch} now={now} refreshTick={1} />);
   await waitFor(() => {
-    expect(failedRefreshCalls).toBeGreaterThanOrEqual(1);
+    expect(failedRefreshCalls).toBe(1);
+  });
+  await act(async () => {
+    failureGate.resolve(new Response("error", { status: 500 }));
+    await flushPendingWork();
   });
 
   // Assert
+  expect(failedRefreshCalls).toBe(1);
   expect(screen.getByTestId("comparison-today").textContent).toBe(`09/11/2026: 7,00${NBSP}m`);
   expect(rowText("09/11/1983")).toBe(`09/11/1983: 5,10${NBSP}m`);
   expect(screen.getByTestId("river-comparison").textContent).not.toContain(
