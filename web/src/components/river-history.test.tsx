@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { artCalendarDate, morningAnchor } from "../lib/art-time";
 import {
@@ -20,7 +20,7 @@ import {
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
 import { cityFactory, forecastRun, rawObservation, rawSeries, requireCity } from "../test/builders";
-import { hang } from "../test/fetch-stubs";
+import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
 
 const NOW = new Date("2026-10-22T18:00:00.000Z");
@@ -464,6 +464,190 @@ test("the history chart does not include the upstream strip", async () => {
   await screen.findByTestId("history-summary");
   expect(screen.queryByTestId("upstream-strip")).toBeNull();
 });
+
+test("incrementing refreshTick updates the chart silently without flashing loading", async () => {
+  // Arrange
+  let currentNow = NOW;
+  const city = cityFactory();
+  const nowFn = () => currentNow;
+  const dayOneBody = seriesBody([{ date: DAY_ONE_ISO, meters: DAY_ONE_METERS }]);
+  const dayTwoBody = seriesBody([
+    { date: DAY_ONE_ISO, meters: DAY_ONE_METERS },
+    { date: DAY_TWO_ISO, meters: DAY_TWO_METERS },
+  ]);
+  const deferred = deferredResponse();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(dayOneBody, { status: 200 });
+    }
+    return await deferred.promise;
+  };
+  const { rerender } = render(
+    <RiverHistory city={city} fetch={fetch} now={nowFn} refreshTick={0} />,
+  );
+  await screen.findByTestId("history-summary");
+  expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe(DAY_ONE_ISO);
+
+  // Act: advance clock and increment refreshTick while response is pending
+  currentNow = DAY_TWO_NOW;
+  rerender(<RiverHistory city={city} fetch={fetch} now={nowFn} refreshTick={1} />);
+
+  // Assert: no loading flash while in-flight
+  expect(screen.queryByTestId("history-loading")).toBeNull();
+  expect(screen.getByTestId("history-summary").textContent).toContain("5,10");
+
+  // Act: settle refresh
+  await act(async () => {
+    deferred.resolve(new Response(dayTwoBody, { status: 200 }));
+    await flushPendingWork();
+  });
+
+  // Assert: chart and summary reflect the new day
+  expect(screen.getByTestId("history-summary").textContent).toContain(
+    `máximo 6,40${NBSP}m el 23/10`,
+  );
+  expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe(DAY_TWO_ISO);
+});
+
+test("a transient refresh failure keeps the rendered history chart visible", async () => {
+  // Arrange
+  const city = cityFactory();
+  const refreshFailure = deferredResponse();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(PERIOD_BODY, { status: 200 });
+    }
+    return await refreshFailure.promise;
+  };
+  const { rerender } = render(<RiverHistory city={city} fetch={fetch} now={now} refreshTick={0} />);
+  await screen.findByTestId("history-summary");
+
+  // Act
+  rerender(<RiverHistory city={city} fetch={fetch} now={now} refreshTick={1} />);
+  expect(calls).toBe(2);
+  await act(async () => {
+    refreshFailure.resolve(new Response("error", { status: 500 }));
+    await flushPendingWork();
+  });
+
+  // Assert
+  expect(calls).toBe(2);
+  expect(screen.queryByTestId("history-error")).toBeNull();
+  expect(screen.getByTestId("history-summary").textContent).toBe(SUMMARY_30);
+  expect(screen.getByTestId("series-chart")).toBeTruthy();
+});
+
+test("changing city during an in-flight history refresh aborts the refresh and shows error if the new city fails", async () => {
+  // Arrange
+  const paso = requireCity(PASO_SLUG);
+  const corrientes = requireCity(CORRIENTES_SLUG);
+  const refreshGate = deferredResponse();
+  const corrientesFailure = deferredResponse();
+  let refreshSignal: AbortSignal | null | undefined;
+  let pasoCalls = 0;
+  const fetch: FetchLike = async (url, init) => {
+    if (url.includes(`/series/${corrientes.seriesId}/`)) {
+      return await corrientesFailure.promise;
+    }
+    pasoCalls += 1;
+    if (pasoCalls === 1) {
+      return new Response(PERIOD_BODY, { status: 200 });
+    }
+    refreshSignal = init.signal;
+    return await refreshGate.promise;
+  };
+  const { rerender } = render(<RiverHistory city={paso} fetch={fetch} now={now} refreshTick={0} />);
+  await screen.findByTestId("history-summary");
+  rerender(<RiverHistory city={paso} fetch={fetch} now={now} refreshTick={1} />);
+  expect(pasoCalls).toBe(2);
+
+  // Act: switch city while refresh is pending
+  rerender(<RiverHistory city={corrientes} fetch={fetch} now={now} refreshTick={1} />);
+
+  // Assert: previous refresh aborted and loading state shown for the new city
+  expect(refreshSignal?.aborted).toBe(true);
+  expect(screen.getByTestId("history-loading")).toBeTruthy();
+
+  // Act: new city fails and stale Paso refresh resolves
+  await act(async () => {
+    corrientesFailure.resolve(new Response("error", { status: 500 }));
+    refreshGate.resolve(new Response(PERIOD_BODY, { status: 200 }));
+    await flushPendingWork();
+  });
+
+  // Assert: error shown instead of leaking Paso's history chart
+  expect(screen.getByTestId("history-error")).toBeTruthy();
+  expect(screen.queryByTestId("series-chart")).toBeNull();
+});
+
+test("queues at most one trailing history refresh while a refresh is in flight", async () => {
+  // Arrange
+  const city = cityFactory();
+  const firstRefresh = deferredResponse();
+  const secondRefresh = deferredResponse();
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(seriesBody([{ date: DAY_ONE_ISO, meters: DAY_ONE_METERS }]), {
+        status: 200,
+      });
+    }
+    if (calls === 2) {
+      return await firstRefresh.promise;
+    }
+    return await secondRefresh.promise;
+  };
+  const { rerender } = render(<RiverHistory city={city} fetch={fetch} now={now} refreshTick={0} />);
+  await screen.findByTestId("history-summary");
+  expect(calls).toBe(1);
+
+  // Act: burst multiple ticks while call 2 is in flight
+  rerender(<RiverHistory city={city} fetch={fetch} now={now} refreshTick={1} />);
+  expect(calls).toBe(2);
+  rerender(<RiverHistory city={city} fetch={fetch} now={now} refreshTick={2} />);
+  rerender(<RiverHistory city={city} fetch={fetch} now={now} refreshTick={3} />);
+
+  // Assert: no parallel third call yet
+  expect(calls).toBe(2);
+
+  // Act: finish call 2 -> triggers exactly one trailing call 3
+  await act(async () => {
+    firstRefresh.resolve(
+      new Response(seriesBody([{ date: DAY_ONE_ISO, meters: MID_REFRESH_METERS }]), {
+        status: 200,
+      }),
+    );
+    await flushPendingWork();
+  });
+  expect(calls).toBe(3);
+
+  await act(async () => {
+    secondRefresh.resolve(
+      new Response(seriesBody([{ date: DAY_ONE_ISO, meters: FINAL_REFRESH_METERS }]), {
+        status: 200,
+      }),
+    );
+    await flushPendingWork();
+  });
+  expect(calls).toBe(3);
+  expect(screen.getByTestId("history-summary").textContent).toContain("6,10");
+});
+
+const NBSP = "\u00A0";
+const PASO_SLUG = "paso-de-la-patria";
+const CORRIENTES_SLUG = "corrientes";
+const DAY_ONE_ISO = "2026-10-22";
+const DAY_TWO_ISO = "2026-10-23";
+const DAY_TWO_NOW = new Date("2026-10-23T18:00:00.000Z");
+const DAY_ONE_METERS = "5.10";
+const DAY_TWO_METERS = "6.40";
+const MID_REFRESH_METERS = "5.50";
+const FINAL_REFRESH_METERS = "6.10";
 
 function okFetch(body: string): FetchLike {
   return async () => new Response(body, { status: 200 });

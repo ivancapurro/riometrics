@@ -23,7 +23,14 @@ import {
 import { NUMBER_UNIT_SEPARATOR } from "../lib/number-unit";
 import { buildRiverPageView } from "../lib/river-page-view";
 import type { City, FetchLike, ReadingPageView } from "../lib/types";
-import { cityFactory, pageInput, rawObservation, rawSeries, reading } from "../test/builders";
+import {
+  cityFactory,
+  pageInput,
+  rawObservation,
+  rawSeries,
+  reading,
+  requireCity,
+} from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { PastDayHeight } from "./past-day-height";
 import { RiverStatusPage } from "./river-status-page";
@@ -543,7 +550,12 @@ function renderDay(fetch: FetchLike, options: { city?: City; now?: () => Date } 
   render(<PastDayHarness fetch={fetch} city={options.city ?? CITY} now={options.now ?? now} />);
 }
 
-function PastDayHarness(props: { fetch: FetchLike; city: City; now: () => Date }) {
+function PastDayHarness(props: {
+  fetch: FetchLike;
+  city: City;
+  now: () => Date;
+  refreshTick?: number;
+}) {
   const applied = useAppliedPastDay();
   return (
     <>
@@ -559,10 +571,114 @@ function PastDayHarness(props: { fetch: FetchLike; city: City; now: () => Date }
         now={props.now}
         selection={applied.selection}
         onPresentation={applied.onPresentation}
+        refreshTick={props.refreshTick}
       />
     </>
   );
 }
+
+test("incrementing refreshTick advances the selectable window, updates a selected past day, and keeps it on HTTP 500", async () => {
+  // Arrange
+  let currentNow = NOW;
+  const nowFn = () => currentNow;
+  const updatedRange = rawSeries([
+    ...RANGE_VALUES.filter((point) => !point.timestart.startsWith("2026-11-02")).map((point) =>
+      rawObservation(point),
+    ),
+    rawObservation({ timestart: "2026-11-02T03:00:00.000Z", valorText: "4.45" }),
+    rawObservation({ timestart: "2026-11-10T03:00:00.000Z", valorText: "4.60" }),
+  ]);
+  const refreshGate = deferredResponse();
+  const failureGate = deferredResponse();
+  let phase: "initial" | "refresh" | "fail" = "initial";
+  let calls = 0;
+  const fetch: FetchLike = async () => {
+    calls += 1;
+    if (phase === "initial") {
+      return new Response(RANGE, { status: 200 });
+    }
+    if (phase === "refresh") {
+      return await refreshGate.promise;
+    }
+    return await failureGate.promise;
+  };
+  const { rerender } = render(
+    <PastDayHarness fetch={fetch} city={CITY} now={nowFn} refreshTick={0} />,
+  );
+  pickCalendarDay(DAY_WITH_HEIGHT);
+  await shownHeight(`4,00${NBSP}m`);
+  const callsBeforeRefresh = calls;
+
+  // Act: advance clock to next day and refresh
+  currentNow = new Date("2026-11-10T18:00:00.000Z");
+  phase = "refresh";
+  rerender(<PastDayHarness fetch={fetch} city={CITY} now={nowFn} refreshTick={1} />);
+  expect(calls).toBe(callsBeforeRefresh + 1);
+  expect(screen.getByTestId("river-height").textContent).toBe(`4,00${NBSP}m`);
+  await act(async () => {
+    refreshGate.resolve(new Response(updatedRange, { status: 200 }));
+    await flushPendingWork();
+  });
+
+  // Assert: selected day updated and window rolled forward to 2026-11-10
+  await shownHeight(`4,45${NBSP}m`);
+  fireEvent.click(dateField());
+  expect(calendarDay("2026-11-10").disabled).toBe(false);
+  fireEvent.keyDown(document, { key: "Escape" });
+
+  // Act: failing refresh
+  phase = "fail";
+  rerender(<PastDayHarness fetch={fetch} city={CITY} now={nowFn} refreshTick={2} />);
+  expect(calls).toBe(callsBeforeRefresh + 2);
+  await act(async () => {
+    failureGate.resolve(new Response("error", { status: 500 }));
+    await flushPendingWork();
+  });
+
+  // Assert: updated selected past day preserved without error takeover
+  expect(calls).toBe(callsBeforeRefresh + 2);
+  expect(screen.getByTestId("river-height").textContent).toBe(`4,45${NBSP}m`);
+  expect(screen.queryByTestId("past-day-error")).toBeNull();
+});
+
+test("recovers from initial past-day-error on refreshTick and clears previous city's answer on city change", async () => {
+  // Arrange
+  const corrientes = requireCity("corrientes");
+  const corrientesGate = deferredResponse();
+  let pasoMode: "fail" | "ok" = "fail";
+  const fetch: FetchLike = async (url) => {
+    if (url.includes(`/series/${corrientes.seriesId}/`)) {
+      return await corrientesGate.promise;
+    }
+    if (pasoMode === "fail") {
+      return new Response("error", { status: 500 });
+    }
+    return new Response(RANGE, { status: 200 });
+  };
+  const { rerender } = render(
+    <PastDayHarness fetch={fetch} city={CITY} now={now} refreshTick={0} />,
+  );
+  pickCalendarDay(DAY_WITH_HEIGHT);
+  expect(await screen.findByTestId("past-day-error")).toBeTruthy();
+
+  // Act: refresh recovers from initial failure
+  pasoMode = "ok";
+  rerender(<PastDayHarness fetch={fetch} city={CITY} now={now} refreshTick={1} />);
+  await shownHeight(`4,00${NBSP}m`);
+  expect(screen.queryByTestId("past-day-error")).toBeNull();
+
+  // Act: switch city while the same day remains selected
+  rerender(<PastDayHarness fetch={fetch} city={corrientes} now={now} refreshTick={1} />);
+
+  // Assert: Paso's height is not leaked onto Corrientes while Corrientes loads
+  expect(screen.getByTestId("river-height").textContent).not.toContain("4,00");
+  expect(screen.queryByTestId("past-day-date-line")).toBeNull();
+  await act(async () => {
+    corrientesGate.resolve(new Response(rangeSeries(corrientes.seriesId), { status: 200 }));
+    await flushPendingWork();
+  });
+  await shownHeight(`4,00${NBSP}m`);
+});
 
 function todayView(city: City = CITY): ReadingPageView {
   const view = buildRiverPageView(

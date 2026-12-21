@@ -6,6 +6,7 @@ import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { type PrefecturaLoadResult, runPrefecturaLoad } from "../lib/load-prefectura";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City, FetchLike } from "../lib/types";
+import { type LoadKind, useRefreshQueue } from "./use-auto-refresh";
 
 export type PrefecturaPanel = PrefecturaLoadResult | { kind: "loading" };
 
@@ -14,31 +15,53 @@ type PrefecturaState = {
   panel: PrefecturaPanel;
 };
 
+type PrefecturaResolutionInput = {
+  current: PrefecturaState;
+  citySlug: string;
+  next: PrefecturaLoadResult;
+  seed: PrefecturaPanel;
+  loadKind: LoadKind;
+};
+
 export type UsePrefecturaLoadInput = {
   city: City;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
   initial?: PrefecturaLoadResult;
+  refreshTick?: number;
 };
 
-function keepsServerPanel(seed: PrefecturaPanel, next: PrefecturaLoadResult): boolean {
+function keepsPreviousPanel(previous: PrefecturaPanel, next: PrefecturaLoadResult): boolean {
   if (next.kind !== "unavailable" || next.gauges !== undefined) {
     return false;
   }
-  switch (seed.kind) {
+  switch (previous.kind) {
     case "ready":
       return true;
     case "unavailable":
-      return seed.gauges !== undefined;
+      return previous.gauges !== undefined;
     case "loading":
     case "none":
       return false;
     default: {
-      const exhaustive: never = seed;
+      const exhaustive: never = previous;
       return exhaustive;
     }
   }
+}
+
+function resolvePrefecturaState(input: PrefecturaResolutionInput): PrefecturaState {
+  const { current, citySlug, next, seed, loadKind } = input;
+  const isCurrentCityRefresh = loadKind === "refresh" && current.citySlug === citySlug;
+  const basePanel = isCurrentCityRefresh ? current.panel : seed;
+  if (keepsPreviousPanel(basePanel, next)) {
+    if (isCurrentCityRefresh || (current.citySlug === citySlug && current.panel === seed)) {
+      return current;
+    }
+    return { citySlug, panel: seed };
+  }
+  return { citySlug, panel: next };
 }
 
 function initialPanel(citySlug: string, initial?: PrefecturaLoadResult): PrefecturaPanel {
@@ -52,40 +75,42 @@ function initialPanel(citySlug: string, initial?: PrefecturaLoadResult): Prefect
 }
 
 export function usePrefecturaLoad(input: UsePrefecturaLoadInput): PrefecturaPanel {
-  const { city, timeoutMs, initial } = input;
+  const { city, timeoutMs, initial, refreshTick } = input;
+  const allowlisted = isPrefecturaAllowlistedCity(city.slug);
   const fetch = input.fetch ?? browserFetch;
   const now = input.now ?? defaultNow;
   const [state, setState] = useState<PrefecturaState>(() => ({
     citySlug: city.slug,
     panel: initialPanel(city.slug, initial),
   }));
+  const { loadKind, startLoad } = useRefreshQueue({
+    scopeKey: city.slug,
+    refreshTick: allowlisted ? refreshTick : undefined,
+  });
 
   useEffect(() => {
     const seed = initialPanel(city.slug, initial);
-    setState({ citySlug: city.slug, panel: seed });
-    if (!isPrefecturaAllowlistedCity(city.slug)) {
+    if (loadKind === "initial") {
+      setState({ citySlug: city.slug, panel: seed });
+    }
+    if (!allowlisted) {
       return;
     }
-    const controller = new AbortController();
-    // React effects cannot be async. runPrefecturaLoad settles every rejection itself.
-    void runPrefecturaLoad({
-      city,
-      fetch,
-      now,
-      timeoutMs,
-      signal: controller.signal,
-      onView: (panel) => {
-        if (keepsServerPanel(seed, panel)) {
-          // A failed browser refresh has no gauges. A parsed payload replaces the seed.
-          return;
-        }
-        setState({ citySlug: city.slug, panel });
-      },
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [city, fetch, initial, now, timeoutMs]);
+    return startLoad((signal) =>
+      runPrefecturaLoad({
+        city,
+        fetch,
+        now,
+        timeoutMs,
+        signal,
+        onView: (next) => {
+          setState((current) =>
+            resolvePrefecturaState({ current, citySlug: city.slug, next, seed, loadKind }),
+          );
+        },
+      }),
+    );
+  }, [allowlisted, city, fetch, initial, loadKind, now, startLoad, timeoutMs]);
 
   return state.citySlug === city.slug ? state.panel : initialPanel(city.slug, initial);
 }

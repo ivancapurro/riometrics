@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
 import { artCalendarDate } from "../lib/art-time";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
@@ -35,16 +35,23 @@ import {
 } from "../lib/trend-visibility";
 import type { City, CityLevels, FetchLike, ForecastRun, SeriesReading } from "../lib/types";
 import { SeriesChart } from "./series-chart";
+import {
+  keepReadyOnRefresh,
+  type LoadKind,
+  type QueuedLoadStarter,
+  useRefreshQueue,
+} from "./use-auto-refresh";
 
 type HistoryView = HistoryLoadResult | { kind: "loading" };
 
 type HistoryBindings = {
   city: City;
-  attempt: number;
+  loadKind: LoadKind;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
-  setView: (view: HistoryView) => void;
+  setView: Dispatch<SetStateAction<HistoryView>>;
+  startLoad: QueuedLoadStarter;
 };
 
 export type RiverHistoryProps = {
@@ -54,6 +61,7 @@ export type RiverHistoryProps = {
   now?: () => Date;
   timeoutMs?: number;
   forecast?: ForecastRun | null;
+  refreshTick?: number;
 };
 
 export function RiverHistory(props: RiverHistoryProps) {
@@ -64,6 +72,7 @@ export function RiverHistory(props: RiverHistoryProps) {
     fetch,
     now,
     timeoutMs: props.timeoutMs,
+    refreshTick: props.refreshTick,
   });
   const [periodDays, setPeriodDays] = useState<HistoryPeriodDays>(HISTORY_DEFAULT_PERIOD_DAYS);
   const trendControl = useTrendControl();
@@ -104,42 +113,54 @@ function useTrendControl(): TrendControl {
   };
 }
 
-function useHistoryAttempt(bindings: Omit<HistoryBindings, "attempt" | "setView">): {
+function useHistoryAttempt(
+  bindings: Omit<HistoryBindings, "loadKind" | "setView" | "startLoad"> & { refreshTick?: number },
+): {
   view: HistoryView;
   retry: () => void;
 } {
-  const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<HistoryView>({ kind: "loading" });
-  useHistoryLoad({ ...bindings, attempt, setView });
-  return { view, retry: () => startRetry(setView, setAttempt) };
+  const queue = useRefreshQueue({
+    scopeKey: bindings.city.slug,
+    refreshTick: bindings.refreshTick,
+  });
+  useHistoryLoad({
+    city: bindings.city,
+    fetch: bindings.fetch,
+    now: bindings.now,
+    timeoutMs: bindings.timeoutMs,
+    loadKind: queue.loadKind,
+    setView,
+    startLoad: queue.startLoad,
+  });
+  return { view, retry: () => startRetry(setView, queue.requestRetry) };
 }
 
 function useHistoryLoad(bindings: HistoryBindings): void {
-  const { attempt, city, fetch, now, timeoutMs, setView } = bindings;
+  const { city, fetch, loadKind, now, timeoutMs, setView, startLoad } = bindings;
   useEffect(() => {
-    const controller = new AbortController();
-    setView({ kind: "loading" });
-    // React effects cannot be async. runRiverHistory settles every rejection itself.
-    void runRiverHistory({
-      city,
-      fetch,
-      now,
-      signal: controller.signal,
-      timeoutMs,
-      onView: setView,
-    });
-    return () => {
-      controller.abort(attempt);
-    };
-  }, [attempt, city, fetch, now, timeoutMs, setView]);
+    if (loadKind === "initial") {
+      setView({ kind: "loading" });
+    }
+    return startLoad((signal) =>
+      runRiverHistory({
+        city,
+        fetch,
+        now,
+        signal,
+        timeoutMs,
+        onView: (next) => setView((current) => keepReadyOnRefresh({ current, next, loadKind })),
+      }),
+    );
+  }, [city, fetch, loadKind, now, timeoutMs, setView, startLoad]);
 }
 
 function startRetry(
-  setView: (view: HistoryView) => void,
-  setAttempt: (update: (current: number) => number) => void,
+  setView: Dispatch<SetStateAction<HistoryView>>,
+  requestRetry: () => void,
 ): void {
   setView({ kind: "loading" });
-  setAttempt((current) => current + 1);
+  requestRetry();
 }
 
 type HistoryBodyProps = {

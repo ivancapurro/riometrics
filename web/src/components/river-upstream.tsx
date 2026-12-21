@@ -22,6 +22,7 @@ import type {
   UpstreamTrendArrow,
 } from "../lib/types";
 import { UpstreamArrowMark } from "./upstream-strip";
+import { keepReadyOnRefresh, useRefreshQueue } from "./use-auto-refresh";
 
 const TREND_LABEL: Record<UpstreamTrendArrow, string> = {
   up: UPSTREAM_ARROW_UP_LABEL,
@@ -36,6 +37,7 @@ type UpstreamBindings = {
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
+  refreshTick?: number;
 };
 
 export type RiverUpstreamProps = {
@@ -43,6 +45,7 @@ export type RiverUpstreamProps = {
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
+  refreshTick?: number;
 };
 
 export function RiverUpstream(props: RiverUpstreamProps) {
@@ -51,6 +54,7 @@ export function RiverUpstream(props: RiverUpstreamProps) {
     fetch: props.fetch ?? browserFetch,
     now: props.now ?? defaultNow,
     timeoutMs: props.timeoutMs,
+    refreshTick: props.refreshTick,
   });
   const gauge = upstreamGaugeOf(props.city);
   if (gauge === null) {
@@ -71,24 +75,31 @@ export function RiverUpstream(props: RiverUpstreamProps) {
 }
 
 function useUpstreamLoad(bindings: UpstreamBindings): UpstreamPanel {
-  const { city, fetch, now, timeoutMs } = bindings;
+  const { city, fetch, now, timeoutMs, refreshTick } = bindings;
   const [panel, setPanel] = useState<UpstreamPanel>({ kind: "loading" });
+  const { loadKind, startLoad } = useRefreshQueue({
+    scopeKey: city.slug,
+    refreshTick: city.upstream !== null ? refreshTick : undefined,
+  });
   useEffect(() => {
-    const controller = new AbortController();
-    setPanel({ kind: "loading" });
-    // React effects cannot be async. runUpstreamGauge settles every rejection itself.
-    void runUpstreamGauge({
-      city,
-      fetch,
-      now,
-      timeoutMs,
-      signal: controller.signal,
-      onView: setPanel,
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [city, fetch, now, timeoutMs]);
+    if (city.upstream === null) {
+      setPanel((current) => (current.kind === "none" ? current : { kind: "none" }));
+      return;
+    }
+    if (loadKind === "initial") {
+      setPanel({ kind: "loading" });
+    }
+    return startLoad((signal) =>
+      runUpstreamGauge({
+        city,
+        fetch,
+        now,
+        timeoutMs,
+        signal,
+        onView: (next) => setPanel((current) => keepReadyOnRefresh({ current, next, loadKind })),
+      }),
+    );
+  }, [city, fetch, loadKind, now, startLoad, timeoutMs]);
   return panel;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from "react";
 
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { shiftCalendarDate } from "../lib/calendar-date";
@@ -24,6 +24,12 @@ import {
 import type { City, FetchLike } from "../lib/types";
 import { PastDayPicker } from "./past-day-picker";
 import type { DaySelection } from "./use-applied-past-day";
+import {
+  keepReadyOnRefresh,
+  type LoadKind,
+  type QueuedLoadStarter,
+  useRefreshQueue,
+} from "./use-auto-refresh";
 
 type PastDayPanel = PastDayLoadResult | { kind: "loading" };
 
@@ -34,6 +40,7 @@ type DayControlProps = {
 };
 
 type PastDayAnswer = {
+  citySlug: string;
   day: string | null;
   view: PastDayLoadResult;
 };
@@ -41,11 +48,12 @@ type PastDayAnswer = {
 type PastDayBindings = {
   city: City;
   day: string | null;
-  attempt: number;
+  loadKind: LoadKind;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
-  setAnswer: (answer: PastDayAnswer | null) => void;
+  setAnswer: Dispatch<SetStateAction<PastDayAnswer | null>>;
+  startLoad: QueuedLoadStarter;
 };
 
 const STEP_LABEL: Record<PastDayStep, string> = {
@@ -65,6 +73,7 @@ export type PastDayHeightProps = {
   timeoutMs?: number;
   selection?: DaySelection;
   onPresentation?: (past: PastDayPresentation | null) => void;
+  refreshTick?: number;
 };
 
 export function PastDayHeight(props: PastDayHeightProps) {
@@ -77,8 +86,10 @@ export function PastDayHeight(props: PastDayHeightProps) {
     fetch,
     now,
     timeoutMs: props.timeoutMs,
+    refreshTick: props.refreshTick,
   });
   usePublishPastDay({
+    citySlug: props.city.slug,
     day: selection.day,
     answer: loaded.answer,
     onPresentation: props.onPresentation,
@@ -189,76 +200,132 @@ function PastDayError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function usePastDayLoad(bindings: Omit<PastDayBindings, "attempt" | "setAnswer">): {
+function usePastDayLoad(
+  bindings: Omit<PastDayBindings, "loadKind" | "setAnswer" | "startLoad"> & {
+    refreshTick?: number;
+  },
+): {
   panel: PastDayPanel;
   answer: PastDayAnswer | null;
   retry: () => void;
 } {
-  const [attempt, setAttempt] = useState(0);
   const [answer, setAnswer] = useState<PastDayAnswer | null>(null);
-  usePastDayEffect({ ...bindings, attempt, setAnswer });
+  const queue = useRefreshQueue({
+    scopeKey: `${bindings.city.slug}:${bindings.day ?? ""}`,
+    refreshTick: bindings.refreshTick,
+  });
+  usePastDayEffect({
+    city: bindings.city,
+    day: bindings.day,
+    fetch: bindings.fetch,
+    now: bindings.now,
+    timeoutMs: bindings.timeoutMs,
+    loadKind: queue.loadKind,
+    setAnswer,
+    startLoad: queue.startLoad,
+  });
   return {
-    panel: panelFor(bindings.day, answer),
+    panel: panelFor({ citySlug: bindings.city.slug, day: bindings.day, answer }),
     answer,
-    retry: () => startRetry(setAnswer, setAttempt),
+    retry: () => startRetry(setAnswer, queue.requestRetry),
   };
 }
 
 function usePublishPastDay(input: {
+  citySlug: string;
   day: string | null;
   answer: PastDayAnswer | null;
   onPresentation?: (past: PastDayPresentation | null) => void;
 }): void {
-  const { day, answer, onPresentation } = input;
+  const { citySlug, day, answer, onPresentation } = input;
   useEffect(() => {
     if (onPresentation === undefined) {
       return;
     }
-    onPresentation(presentationFor(day, answer));
-  }, [day, answer, onPresentation]);
+    onPresentation(presentationFor({ citySlug, day, answer }));
+  }, [citySlug, day, answer, onPresentation]);
 }
 
-function presentationFor(
-  day: string | null,
-  answer: PastDayAnswer | null,
-): PastDayPresentation | null {
-  if (day === null || answer === null || answer.day !== day || answer.view.kind !== "ready") {
+function presentationFor(input: {
+  citySlug: string;
+  day: string | null;
+  answer: PastDayAnswer | null;
+}): PastDayPresentation | null {
+  const { citySlug, day, answer } = input;
+  if (
+    day === null ||
+    answer === null ||
+    answer.citySlug !== citySlug ||
+    answer.day !== day ||
+    answer.view.kind !== "ready"
+  ) {
     return null;
   }
   return presentPastDay(reportPastDay(answer.view.readings, day), day);
 }
 
-function panelFor(day: string | null, answer: PastDayAnswer | null): PastDayPanel {
-  if (answer === null || answer.day !== day) {
+function panelFor(input: {
+  citySlug: string;
+  day: string | null;
+  answer: PastDayAnswer | null;
+}): PastDayPanel {
+  const { citySlug, day, answer } = input;
+  if (answer === null || answer.citySlug !== citySlug || answer.day !== day) {
     return { kind: "loading" };
   }
   return answer.view;
 }
 
+function nextPastDayAnswer(input: {
+  current: PastDayAnswer | null;
+  citySlug: string;
+  day: string | null;
+  view: PastDayLoadResult;
+  loadKind: LoadKind;
+}): PastDayAnswer {
+  if (
+    input.current === null ||
+    input.current.citySlug !== input.citySlug ||
+    input.current.day !== input.day
+  ) {
+    return { citySlug: input.citySlug, day: input.day, view: input.view };
+  }
+  const kept = keepReadyOnRefresh({
+    current: input.current.view,
+    next: input.view,
+    loadKind: input.loadKind,
+  });
+  return kept === input.current.view
+    ? input.current
+    : { citySlug: input.citySlug, day: input.day, view: kept };
+}
+
 function usePastDayEffect(bindings: PastDayBindings): void {
-  const { attempt, city, day, fetch, now, timeoutMs, setAnswer } = bindings;
+  const { city, day, fetch, loadKind, now, timeoutMs, setAnswer, startLoad } = bindings;
   useEffect(() => {
-    const controller = new AbortController();
-    setAnswer(null);
-    // React effects cannot be async. runPastDay settles every rejection itself.
-    void runPastDay({
-      city,
-      fetch,
-      now,
-      timeoutMs,
-      signal: controller.signal,
-      onView: (view) => setAnswer({ day, view }),
-    });
-    return () => {
-      controller.abort(attempt);
-    };
-  }, [attempt, city, day, fetch, now, timeoutMs, setAnswer]);
+    if (loadKind === "initial") {
+      setAnswer(null);
+    }
+    return startLoad((signal) =>
+      runPastDay({
+        city,
+        fetch,
+        now,
+        timeoutMs,
+        signal,
+        onView: (view) =>
+          setAnswer((current) =>
+            nextPastDayAnswer({ current, citySlug: city.slug, day, view, loadKind }),
+          ),
+      }),
+    );
+  }, [city, day, fetch, loadKind, now, timeoutMs, setAnswer, startLoad]);
 }
 
 function startRetry(
-  setAnswer: (answer: PastDayAnswer | null) => void,
-  setAttempt: (update: (current: number) => number) => void,
+  setAnswer: Dispatch<SetStateAction<PastDayAnswer | null>>,
+  requestRetry: () => void,
 ): void {
   setAnswer(null);
-  setAttempt((current) => current + 1);
+  requestRetry();
 }
