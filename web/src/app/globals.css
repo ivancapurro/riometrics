@@ -946,7 +946,7 @@ a:focus-visible,
 }
 
 .satellite-info-button:focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -974,7 +974,10 @@ a:focus-visible,
     inset: auto;
     margin: var(--space-xs) 0 0;
     position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
   }
 }
 

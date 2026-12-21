@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { SATELLITE_INFO_LABEL, SATELLITE_INFO_TEXT, SATELLITE_TITLE } from "../lib/constants";
 import { type SatelliteView, satelliteFooterText } from "../lib/satellite";
@@ -35,38 +35,9 @@ export function SatelliteCard({ view }: SatelliteCardProps) {
 function SatelliteInfoToggletip() {
   const tooltipId = useId();
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const tooltip = tooltipRef.current;
-    if (tooltip === null) {
-      return;
-    }
-    const hintSupported = supportsHintPopover();
-    const syncExpanded = (event: Event) => {
-      const toggleEvent = event as Event & { newState?: string };
-      setExpanded(toggleEvent.newState === "open");
-    };
-    const adaptPopoverType = (event: Event) => {
-      const toggleEvent = event as Event & { newState?: string };
-      if (!hintSupported && toggleEvent.newState === "open") {
-        tooltip.setAttribute("popover", "auto");
-      }
-    };
-    tooltip.addEventListener("toggle", syncExpanded);
-    tooltip.addEventListener("beforetoggle", adaptPopoverType);
-    return () => {
-      tooltip.removeEventListener("toggle", syncExpanded);
-      tooltip.removeEventListener("beforetoggle", adaptPopoverType);
-    };
-  }, []);
-
-  const triggerProps: Record<string, string> = {
-    interestfor: tooltipId,
-  };
-  const tooltipProps: Record<string, string> = {
-    popover: "hint",
-  };
+  const expanded = useToggletipState(tooltipRef);
+  const triggerProps: Record<string, string> = { interestfor: tooltipId };
+  const tooltipProps: Record<string, string> = { popover: "hint" };
 
   return (
     <>
@@ -92,6 +63,38 @@ function SatelliteInfoToggletip() {
       </div>
     </>
   );
+}
+
+function useToggletipState(tooltipRef: RefObject<HTMLDivElement | null>): boolean {
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (tooltip === null) {
+      return;
+    }
+    const hintSupported = supportsHintPopover();
+    const onToggle = (event: Event) => {
+      setExpanded(toggleEventState(event) === "open");
+    };
+    const onBeforeToggle = (event: Event) => {
+      if (!hintSupported && toggleEventState(event) === "open") {
+        tooltip.setAttribute("popover", "auto");
+      }
+    };
+    tooltip.addEventListener("toggle", onToggle);
+    tooltip.addEventListener("beforetoggle", onBeforeToggle);
+    return () => {
+      tooltip.removeEventListener("toggle", onToggle);
+      tooltip.removeEventListener("beforetoggle", onBeforeToggle);
+    };
+  }, [tooltipRef]);
+
+  return expanded;
+}
+
+function toggleEventState(event: Event): string | undefined {
+  return (event as Event & { newState?: string }).newState;
 }
 
 function supportsHintPopover(): boolean {

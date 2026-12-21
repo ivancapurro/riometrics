@@ -171,6 +171,21 @@ describe("the comparator markup", () => {
     expect(tooltip?.textContent).toBe(SATELLITE_INFO_TEXT);
     expect(tooltip?.previousElementSibling).toBe(trigger);
   });
+
+  test("the info toggletip syncs aria-expanded on toggle events", () => {
+    renderCity("paso-de-la-patria");
+    const trigger = screen.getByRole("button", { name: SATELLITE_INFO_LABEL });
+    const tooltip = document.getElementById(trigger.getAttribute("popovertarget") ?? "");
+    if (tooltip === null) {
+      throw new Error("Expected satellite info tooltip");
+    }
+
+    fireEvent(tooltip, Object.assign(new Event("toggle"), { newState: "open" }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent(tooltip, Object.assign(new Event("toggle"), { newState: "closed" }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
 });
 
 describe("the layout of the section", () => {
