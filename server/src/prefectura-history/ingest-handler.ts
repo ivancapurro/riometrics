@@ -3,6 +3,8 @@ import {
   ERROR_MESSAGE_DB_CONFIG,
   ERROR_MESSAGE_DB_UNAVAILABLE,
   ERROR_MESSAGE_METHOD_NOT_ALLOWED,
+  ERROR_MESSAGE_NOT_SCHEDULE_RUN,
+  SCHEDULE_EVENT_TYPE,
 } from "../constants.js";
 import { PrefecturaDbConfigError, PrefecturaDbError } from "../errors.js";
 import { buildResponseHeaders } from "../http-headers.js";
@@ -83,6 +85,12 @@ export function createPrefecturaIngestHandler(
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") {
       return jsonNoStore(405, { error: ERROR_MESSAGE_METHOD_NOT_ALLOWED });
+    }
+    // Vercel says only its scheduler can reach a schedule/v1beta function. This check
+    // keeps the ingest closed if that trigger is ever dropped from vercel.json.
+    if (request.headers.get("ce-type") !== SCHEDULE_EVENT_TYPE) {
+      logError(INGEST_LOG_TAG, "not_a_schedule_run");
+      return jsonNoStore(400, { error: ERROR_MESSAGE_NOT_SCHEDULE_RUN });
     }
     if (isUnexpectedRegion(deps.region)) {
       logError(INGEST_LOG_TAG, "unexpected_region");

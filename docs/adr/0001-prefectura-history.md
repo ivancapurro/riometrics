@@ -90,6 +90,7 @@ Las carga Ivan manualmente desde el dashboard de Vercel. Ninguna connection stri
   - Si el HTML no se reconoce o no se obtiene ninguna estación válida de la allowlist, la corrida **falla cerrada**: devuelve `5xx`, no escribe nada en Neon y loguea solo el motivo técnico (nunca el HTML completo ni connection strings).
 - **Deduplicación idempotente:** todas las lecturas válidas de la corrida se insertan en una única transacción con `INSERT INTO prefectura_readings (...) VALUES (...) ON CONFLICT (station_slug, observed_at) DO NOTHING`.
 - **Recuperación con lectura anterior:** cuando la fila de Prefectura trae una lectura anterior válida (altura y fecha/hora válidas), se inserta con la misma clave `(station_slug, observed_at)` y `ON CONFLICT DO NOTHING`, permitiendo recuperar un punto si se perdió una corrida previa.
+  - *Actualización (2026-12-21):* el conflicto pasa a `DO UPDATE` con `COALESCE` sobre `variation_m`, `trend`, `alert_level_m` y `evacuation_level_m`, para que una lectura guardada como «anterior» (sin niveles) se complete cuando llega como actual. `height_m` y `observed_at` no cambian. Requiere `GRANT UPDATE` en esas cuatro columnas (`server/db/roles/0002_prefectura_ingest_fill_levels.sql`). La misma corrida no puede traer dos filas con la misma clave; `parsePrefecturaIngestHtml` ya las deduplica.
 
 ### 5. Endpoint de lectura y visualización junto al INA
 
@@ -98,6 +99,7 @@ Las carga Ivan manualmente desde el dashboard de Vercel. Ninguna connection stri
   - `days` se valida contra una lista cerrada (`7`, `30`; defecto `7` o `30` según se cierre la ventana en UI).
   - Queries 100 % parametrizadas usando `PREFECTURA_DB_READ_URL`.
   - Respuesta con `Cache-Control: public, s-maxage=600, stale-while-revalidate=600` y CORS acotado a `ALLOWED_ORIGINS`.
+    - *Actualización (2026-12-21):* pasa a `Access-Control-Allow-Origin: *` sin `Vary: Origin`, porque el CDN de Vercel usa `Vary` en la clave de caché y un `Origin` arbitrario saltaba la caché hasta Neon.
   - Solo acepta `GET` (405 para otros métodos).
 - **Visualización en `web/`:**
   - Gráfico aparte debajo del gráfico diario del INA; **nunca** comparte eje ni serie con el INA.

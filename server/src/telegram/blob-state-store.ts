@@ -39,7 +39,11 @@ async function loadState(token: string, signal: AbortSignal): Promise<LoadedAler
   }
   const state =
     result.stream === null ? null : readStoredState(await new Response(result.stream).text());
-  return { state, version: requireEtag(result.blob.etag) };
+  const version = requireEtag(result.blob.etag);
+  if (state === null) {
+    return { state: null, version, recovered: true };
+  }
+  return { state, version };
 }
 
 function readStoredState(text: string): TelegramAlertState | null {

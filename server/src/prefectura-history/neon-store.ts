@@ -34,8 +34,16 @@ const INSERT_SQL = `
     $7::numeric[],
     $8::numeric[]
   )
-  ON CONFLICT (station_slug, observed_at) DO NOTHING
-  RETURNING 1
+  ON CONFLICT (station_slug, observed_at) DO UPDATE SET
+    variation_m        = COALESCE(prefectura_readings.variation_m, EXCLUDED.variation_m),
+    trend              = COALESCE(prefectura_readings.trend, EXCLUDED.trend),
+    alert_level_m      = COALESCE(prefectura_readings.alert_level_m, EXCLUDED.alert_level_m),
+    evacuation_level_m = COALESCE(prefectura_readings.evacuation_level_m, EXCLUDED.evacuation_level_m)
+  WHERE (prefectura_readings.variation_m IS NULL AND EXCLUDED.variation_m IS NOT NULL)
+     OR (prefectura_readings.trend IS NULL AND EXCLUDED.trend IS NOT NULL)
+     OR (prefectura_readings.alert_level_m IS NULL AND EXCLUDED.alert_level_m IS NOT NULL)
+     OR (prefectura_readings.evacuation_level_m IS NULL AND EXCLUDED.evacuation_level_m IS NOT NULL)
+  RETURNING (xmax = 0) AS inserted
 `;
 
 const PRUNE_SQL = `
@@ -104,7 +112,8 @@ function extractInsertedCount(results: readonly unknown[]): number {
     return Number.isFinite(count) ? count : 0;
   }
   if (Array.isArray(first)) {
-    return first.length;
+    // A row filled in by ON CONFLICT DO UPDATE comes back with inserted = false.
+    return first.filter((row) => (row as { inserted?: unknown })?.inserted !== false).length;
   }
   return 0;
 }

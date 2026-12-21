@@ -32,7 +32,7 @@ type ParsedHistoryQuery = {
 function jsonResponse(
   status: number,
   body: unknown,
-  options: { origin: string | null; cacheControl: string; allowGetOnly?: boolean },
+  options: { cacheControl: string; allowGetOnly?: boolean },
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -76,15 +76,14 @@ function parseHistoryQuery(requestUrl: string): ParsedHistoryQuery | null {
 function validateHistoryRequest(options: {
   request: Request;
   deps: PrefecturaHistoryDeps;
-  origin: string | null;
   logError: (tag: string, reason: string) => void;
 }): ParsedHistoryQuery | Response {
-  const { request, deps, origin, logError } = options;
+  const { request, deps, logError } = options;
   if (request.method !== "GET") {
     return jsonResponse(
       405,
       { error: ERROR_MESSAGE_METHOD_NOT_ALLOWED },
-      { origin, cacheControl: "no-store", allowGetOnly: true },
+      { cacheControl: "no-store", allowGetOnly: true },
     );
   }
   const parsed = parseHistoryQuery(request.url);
@@ -92,7 +91,7 @@ function validateHistoryRequest(options: {
     return jsonResponse(
       400,
       { error: ERROR_MESSAGE_BAD_QUERY },
-      { origin, cacheControl: "no-store" },
+      { cacheControl: "no-store" },
     );
   }
   if (isUnexpectedRegion(deps.region)) {
@@ -100,7 +99,7 @@ function validateHistoryRequest(options: {
     return jsonResponse(
       502,
       { error: ERROR_MESSAGE_BAD_GATEWAY },
-      { origin, cacheControl: "no-store" },
+      { cacheControl: "no-store" },
     );
   }
   return parsed;
@@ -108,10 +107,9 @@ function validateHistoryRequest(options: {
 
 function handleHistoryError(options: {
   error: unknown;
-  origin: string | null;
   logError: (tag: string, reason: string) => void;
 }): Response {
-  const { error, origin, logError } = options;
+  const { error, logError } = options;
   const isConfigError = error instanceof PrefecturaDbConfigError;
   const reason = isConfigError
     ? "missing_db_config"
@@ -122,7 +120,7 @@ function handleHistoryError(options: {
   return jsonResponse(
     isConfigError ? 500 : 503,
     { error: isConfigError ? ERROR_MESSAGE_DB_CONFIG : ERROR_MESSAGE_DB_UNAVAILABLE },
-    { origin, cacheControl: "no-store" },
+    { cacheControl: "no-store" },
   );
 }
 
@@ -161,8 +159,7 @@ export function createPrefecturaHistoryHandler(
   const logError = deps.logError ?? defaultLogError;
 
   return async (request: Request): Promise<Response> => {
-    const origin = request.headers.get("origin");
-    const validated = validateHistoryRequest({ request, deps, origin, logError });
+    const validated = validateHistoryRequest({ request, deps, logError });
     if (validated instanceof Response) {
       return validated;
     }
@@ -172,9 +169,9 @@ export function createPrefecturaHistoryHandler(
         deps,
         signal: request.signal,
       });
-      return jsonResponse(200, payload, { origin, cacheControl: HISTORY_CACHE_CONTROL });
+      return jsonResponse(200, payload, { cacheControl: HISTORY_CACHE_CONTROL });
     } catch (error) {
-      return handleHistoryError({ error, origin, logError });
+      return handleHistoryError({ error, logError });
     }
   };
 }

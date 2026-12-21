@@ -19,6 +19,7 @@ import {
   type RunTelegramResult,
   readingMarkerAt,
   runTelegramAlerts,
+  STATE_REBASELINE_PRIVATE_TEXT,
 } from "./run-telegram-alerts.js";
 import type { AlertStateStore, DailyReading, TelegramAlertState } from "./types.js";
 
@@ -826,5 +827,42 @@ describe("runTelegramAlerts private discrepancy alerts", () => {
     expect(privateSent).toEqual([]);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  });
+});
+
+describe("runTelegramAlerts with an unusable stored state", () => {
+  test("saves a delivered baseline, posts nothing to the channel and tells only the private chat", async () => {
+    // Arrange
+    const base = createMemoryStateStore(PREVIOUS);
+    const store: AlertStateStore = {
+      load: async (signal) => ({ ...(await base.load(signal)), state: null, recovered: true }),
+      save: (input) => base.save(input),
+    };
+    const send = vi.fn(async () => undefined);
+    const sendPrivate = vi.fn(async () => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const deps = {
+      fetchIna: async () => [FIRST_RUN_READING],
+      send,
+      sendPrivate,
+      now: () => NOW,
+      signal: SIGNAL,
+    };
+
+    // Act
+    const recovered = await runTelegramAlerts({ ...deps, store });
+    const nextRun = await runTelegramAlerts({ ...deps, store: base });
+
+    // Assert
+    expect(recovered).toEqual({ sent: 0 });
+    expect(nextRun).toEqual({ sent: 0 });
+    expect(send).not.toHaveBeenCalled();
+    expect(sendPrivate).toHaveBeenCalledTimes(1);
+    expect(sendPrivate).toHaveBeenCalledWith(STATE_REBASELINE_PRIVATE_TEXT, SIGNAL);
+    expect(base.read()?.latestReading).toEqual(FIRST_RUN_READING);
+    expect(base.read()?.delivered).toEqual({
+      readingAt: readingMarkerAt(FIRST_RUN_READING),
+      keys: ["state"],
+    });
   });
 });

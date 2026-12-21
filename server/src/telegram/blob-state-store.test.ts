@@ -124,11 +124,11 @@ describe("createVercelBlobStateStore", () => {
     );
   });
 
-  test("starts fresh when the stored JSON is corrupt and preserves etag to overwrite via ifMatch", async () => {
+  test("flags a corrupt stored JSON as recovered and preserves etag to overwrite via ifMatch", async () => {
     await expectFreshState("{not-json");
   });
 
-  test("starts fresh when the stored document has the wrong schema and preserves etag to overwrite via ifMatch", async () => {
+  test("flags a stored document with the wrong schema as recovered and preserves etag to overwrite via ifMatch", async () => {
     await expectFreshState(JSON.stringify({ version: 1 }));
   });
 
@@ -166,7 +166,7 @@ async function expectFreshState(text: string): Promise<void> {
   const store = createVercelBlobStateStore(BLOB_TOKEN);
 
   const loaded = await store.load(SIGNAL);
-  expect(loaded).toEqual({ state: null, version: ETAG_INITIAL });
+  expect(loaded).toEqual({ state: null, version: ETAG_INITIAL, recovered: true });
 
   const nextVersion = await store.save({
     state: STATE,

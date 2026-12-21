@@ -139,7 +139,7 @@ describe("GET /api/prefectura Architect conditions", () => {
     expect(JSON.stringify(body)).not.toMatch(/<[a-z/]/i);
   });
 
-  test("omits Access-Control-Allow-Origin for suffix, http, and null origins and never sends *", async () => {
+  test("sends Access-Control-Allow-Origin * for suffix, http, and null origins", async () => {
     // Arrange
     const disallowedOrigins = [
       "https://riometrics.ar.evil.com",
@@ -158,9 +158,8 @@ describe("GET /api/prefectura Architect conditions", () => {
 
       // Assert
       expect(response.status).toBe(200);
-      expect(response.headers.get("access-control-allow-origin")).toBeNull();
-      expect(response.headers.get("access-control-allow-origin")).not.toBe("*");
-      expect(response.headers.get("access-control-allow-methods")).toBeNull();
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      expect(response.headers.get("access-control-allow-methods")).toBe("GET");
     }
   });
 
@@ -236,7 +235,7 @@ describe("GET /api/prefectura Architect conditions", () => {
     expect(response.headers.get("allow")).toBe("GET");
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGIN);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
     expect(response.headers.get("access-control-allow-methods")).toBe("GET");
     expect(response.headers.get("access-control-allow-headers")).toBeNull();
     expect(body).toEqual({ error: ERROR_MESSAGE_METHOD_NOT_ALLOWED });
@@ -328,7 +327,7 @@ describe("GET /api/prefectura Architect conditions", () => {
       expect(response.status).toBe(400);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(response.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGIN);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(body).toEqual({ error: ERROR_MESSAGE_BAD_REQUEST });
       expect(mockFetch).not.toHaveBeenCalled();
     }
@@ -356,7 +355,7 @@ describe("GET /api/prefectura Architect conditions", () => {
       expect(response.status).toBe(400);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(response.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGIN);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(body).toEqual({ error: ERROR_MESSAGE_BAD_REQUEST });
       expect(mockFetch).not.toHaveBeenCalled();
     }

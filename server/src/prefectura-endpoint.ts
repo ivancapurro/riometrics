@@ -12,7 +12,6 @@ import type { PrefecturaHandlerDeps } from "./types.js";
 type JsonErrorOptions = {
   status: number;
   message: string;
-  origin: string | null;
   allowGetOnly?: boolean;
 };
 
@@ -20,7 +19,6 @@ function buildJsonErrorResponse(options: JsonErrorOptions): Response {
   return new Response(JSON.stringify({ error: options.message }), {
     status: options.status,
     headers: buildResponseHeaders({
-      origin: options.origin,
       cacheControl: "no-store",
       allowGetOnly: options.allowGetOnly,
     }),
@@ -36,13 +34,11 @@ export function createPrefecturaEndpoint<T>(
   deps: PrefecturaHandlerDeps = {},
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
-    const origin = request.headers.get("origin");
 
     if (request.method !== "GET") {
       return buildJsonErrorResponse({
         status: 405,
         message: ERROR_MESSAGE_METHOD_NOT_ALLOWED,
-        origin,
         allowGetOnly: true,
       });
     }
@@ -51,7 +47,6 @@ export function createPrefecturaEndpoint<T>(
       return buildJsonErrorResponse({
         status: 400,
         message: ERROR_MESSAGE_BAD_REQUEST,
-        origin,
       });
     }
 
@@ -61,7 +56,6 @@ export function createPrefecturaEndpoint<T>(
       return buildJsonErrorResponse({
         status: 502,
         message: ERROR_MESSAGE_BAD_GATEWAY,
-        origin,
       });
     }
 
@@ -75,7 +69,6 @@ export function createPrefecturaEndpoint<T>(
       return new Response(JSON.stringify(data), {
         status: 200,
         headers: buildResponseHeaders({
-          origin,
           cacheControl: `public, s-maxage=${CACHE_MAX_AGE_SECONDS}`,
         }),
       });
@@ -83,7 +76,6 @@ export function createPrefecturaEndpoint<T>(
       return buildJsonErrorResponse({
         status: 502,
         message: ERROR_MESSAGE_BAD_GATEWAY,
-        origin,
       });
     }
   };
