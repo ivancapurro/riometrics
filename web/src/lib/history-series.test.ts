@@ -4,8 +4,15 @@ import { rawObservation, rawSeries } from "../test/builders";
 import { artCalendarDate, morningAnchor } from "./art-time";
 import { calendarDaysBetween } from "./calendar-date";
 import { MS_PER_HOUR, MS_PER_MINUTE } from "./constants";
-import { buildHistorySeries, type HistoryPoint, type HistorySeries } from "./history-series";
+import {
+  buildHistorySeries,
+  type HistoryPoint,
+  type HistorySeries,
+  historySourceKind,
+  mergeLatestPrefecturaReading,
+} from "./history-series";
 import { parseSeriesText } from "./parse-series";
+import type { PrefecturaReading } from "./prefectura";
 import { isStaleReading, readingAgeMs } from "./reading-age";
 import type { SeriesReading } from "./types";
 
@@ -206,6 +213,96 @@ describe("buildHistorySeries", () => {
     });
 
     expect(series.points).toEqual([{ date: "2026-10-22", centimeters: 510 }]);
+  });
+});
+
+describe("mergeLatestPrefecturaReading", () => {
+  const prefectura: PrefecturaReading = {
+    centimeters: 858,
+    observedAt: new Date("2026-12-21T12:00:00.000Z"),
+    source: "Prefectura Naval Argentina",
+    trend: null,
+  };
+
+  test("appends Prefectura reading when it is newer than INA by the tie threshold", () => {
+    const inaReadings = [point("2026-12-20", 849, "2026-12-20T03:00:00.000Z")];
+
+    const merged = mergeLatestPrefecturaReading(inaReadings, prefectura);
+
+    expect(merged.prefecturaDate).toBe("2026-12-21");
+    expect(merged.readings).toEqual([
+      ...inaReadings,
+      {
+        centimeters: 858,
+        observedAtUtc: "2026-12-21T12:00:00.000Z",
+        calendarDate: "2026-12-21",
+      },
+    ]);
+  });
+
+  test("keeps INA readings unchanged when INA is recent enough", () => {
+    const inaReadings = [point("2026-12-21", 850, "2026-12-21T11:00:00.000Z")];
+
+    const merged = mergeLatestPrefecturaReading(inaReadings, prefectura);
+
+    expect(merged.prefecturaDate).toBeNull();
+    expect(merged.readings).toBe(inaReadings);
+  });
+
+  test("anchors ART-midnight INA reading to 06:00 ART for the 3-hour tie threshold", () => {
+    const inaMidnight = [point("2026-12-16", 721, "2026-12-16T03:00:00.000Z")];
+    const prefecturaAt8Art: PrefecturaReading = {
+      centimeters: 736,
+      observedAt: new Date("2026-12-16T11:00:00.000Z"),
+      source: "Prefectura Naval Argentina",
+      trend: null,
+    };
+
+    const merged = mergeLatestPrefecturaReading(inaMidnight, prefecturaAt8Art);
+
+    expect(merged.prefecturaDate).toBeNull();
+    expect(merged.readings).toBe(inaMidnight);
+  });
+
+  test("keeps INA readings unchanged when Prefectura is absent", () => {
+    const inaReadings = [point("2026-12-20", 849, "2026-12-20T03:00:00.000Z")];
+
+    const merged = mergeLatestPrefecturaReading(inaReadings, null);
+
+    expect(merged.prefecturaDate).toBeNull();
+    expect(merged.readings).toBe(inaReadings);
+  });
+});
+
+describe("historySourceKind", () => {
+  test("returns ina-and-prefectura when the Prefectura date is plotted", () => {
+    const series = buildHistorySeries({
+      readings: [point("2026-10-21", 510), point("2026-10-22", 580)],
+      now: NOW,
+      periodDays: SEVEN_DAY_PERIOD,
+    });
+
+    expect(historySourceKind(series, "2026-10-22")).toBe("ina-and-prefectura");
+  });
+
+  test("returns ina when the Prefectura date falls outside the selected period", () => {
+    const series = buildHistorySeries({
+      readings: [point("2026-10-12", 500), point("2026-10-22", 510)],
+      now: NOW,
+      periodDays: SEVEN_DAY_PERIOD,
+    });
+
+    expect(historySourceKind(series, "2026-10-12")).toBe("ina");
+  });
+
+  test("returns ina when no Prefectura date was merged", () => {
+    const series = buildHistorySeries({
+      readings: [point("2026-10-22", 510)],
+      now: NOW,
+      periodDays: PERIOD_DAYS,
+    });
+
+    expect(historySourceKind(series, null)).toBe("ina");
   });
 });
 

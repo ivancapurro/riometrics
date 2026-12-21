@@ -1,7 +1,66 @@
 import { artCalendarDate } from "./art-time";
 import { isMissingDayBetween, shiftCalendarDate } from "./calendar-date";
 import { latestReadingPerDay } from "./daily-readings";
+import type { PrefecturaReading } from "./prefectura";
+import { selectPrimarySource } from "./primary-reading";
+import { readingAnchor } from "./reading-time";
 import type { SeriesReading } from "./types";
+
+export type HistorySourceKind = "ina" | "ina-and-prefectura";
+
+export type MergedHistoryReadings = {
+  readings: readonly SeriesReading[];
+  prefecturaDate: string | null;
+};
+
+export function mergeLatestPrefecturaReading(
+  readings: readonly SeriesReading[],
+  prefectura: PrefecturaReading | null,
+): MergedHistoryReadings {
+  if (prefectura === null) {
+    return { readings, prefecturaDate: null };
+  }
+  const latestIna = latestObservedAt(readings);
+  if (selectPrimarySource(latestIna, prefectura.observedAt) !== "prefectura") {
+    return { readings, prefecturaDate: null };
+  }
+  const calendarDate = artCalendarDate(prefectura.observedAt);
+  const prefecturaReading: SeriesReading = {
+    centimeters: prefectura.centimeters,
+    observedAtUtc: prefectura.observedAt.toISOString(),
+    calendarDate,
+  };
+  return { readings: [...readings, prefecturaReading], prefecturaDate: calendarDate };
+}
+
+export function historySourceKind(
+  series: HistorySeries,
+  prefecturaDate: string | null,
+): HistorySourceKind {
+  if (prefecturaDate === null) {
+    return "ina";
+  }
+  return series.points.some((point) => point.date === prefecturaDate)
+    ? "ina-and-prefectura"
+    : "ina";
+}
+
+function latestObservedAt(readings: readonly SeriesReading[]): Date | null {
+  let latest: SeriesReading | undefined;
+  for (const reading of readings) {
+    if (latest === undefined || reading.observedAtUtc > latest.observedAtUtc) {
+      latest = reading;
+    }
+  }
+  if (latest === undefined) {
+    return null;
+  }
+  return readingAnchor({
+    height: latest.centimeters,
+    calendarDate: latest.calendarDate,
+    observedAtUtc: latest.observedAtUtc,
+  });
+}
 
 export type HistoryPoint = {
   date: string;

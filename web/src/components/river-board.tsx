@@ -70,6 +70,7 @@ export function RiverBoard(props: RiverBoardProps) {
             now={props.now}
             timeoutMs={props.timeoutMs}
             forecast={forecast}
+            latestPrefectura={prefectura.kind === "ready" ? prefectura.reading : null}
             refreshTick={refreshTick}
           />
           <RiverUpstream
