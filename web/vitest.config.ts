@@ -6,6 +6,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test.js"],
-    exclude: [...defaultExclude, "src/lib/static-export.test.ts"],
+    exclude: [
+      ...defaultExclude,
+      "src/lib/static-export.test.ts",
+      "src/app/mcp/route.production.test.ts",
+    ],
   },
 });

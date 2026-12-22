@@ -6,6 +6,8 @@ import { expect, test } from "vitest";
 const sourceRoot = fileURLToPath(new URL("..", import.meta.url));
 
 const JSON_LD_COMPONENT_SUFFIX = "/components/json-ld.tsx";
+const MCP_ROUTE_SUFFIX = "/app/mcp/route.ts";
+const ROUTE_FILE = /\/route\.tsx?$/;
 
 const BANNED_SOURCE = [
   "dangerouslySetInnerHTML",
@@ -28,7 +30,7 @@ test("the sample page module is gone", () => {
   expect(existsSync(sample)).toBe(false);
 });
 
-test("production source renders text and has no server entrypoints", () => {
+test("production source renders text and its only server entrypoint is the MCP route", () => {
   const files = listSources(sourceRoot);
 
   for (const file of files) {
@@ -41,9 +43,9 @@ test("production source renders text and has no server entrypoints", () => {
       expect(content, `${file} contains ${banned}`).not.toContain(banned);
     }
   }
-  expect(files.some((file) => file.endsWith("/route.ts") || file.endsWith("/route.tsx"))).toBe(
-    false,
-  );
+  const routes = files.filter((file) => ROUTE_FILE.test(file));
+  expect(routes).toHaveLength(1);
+  expect(routes[0]?.endsWith(MCP_ROUTE_SUFFIX)).toBe(true);
 });
 
 test("only src/components/json-ld.tsx may contain application/ld+json or dangerouslySetInnerHTML, using serializeJsonLd", () => {

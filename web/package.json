@@ -14,6 +14,7 @@
     "build": "NEXT_TELEMETRY_DISABLED=1 next build"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
     "geotiff": "3.0.5",
     "jpeg-js": "0.4.4",
     "maplibre-gl": "6.21.0",
