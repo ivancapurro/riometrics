@@ -4,12 +4,14 @@ title: "Tira de siete puertos aguas arriba"
 spec: 006-aguas-arriba
 issue: 26
 status: blocked
-blocked_by: [33, development-stop]
+blocked_by: [decision-de-ivan]
 side: web
 ---
 
 # 026 Tira de siete puertos aguas arriba
 
-Issue #26 abierto. Ivan el 18/11/2026 23:13 ART: reactivar después de #33. P-3.1 (a) y reemplazar «Río arriba» no están aprobados. No arrancar con el stop.
+Es lo que falta de #26: caudales, niveles y dato viejo por puerto, y tiempo de llegada. La tira que está en main es otra y va en la tarea 148.
+
+El issue figura cerrado desde el 29/11/2026, sin un comentario que lo explique. P-3.1 (a) no está aprobada. No arrancar hasta que Ivan diga si se hace o se descarta.
 
 El alcance y los criterios están en `../spec.md`. Las decisiones fechadas, en `../decisiones.md`.

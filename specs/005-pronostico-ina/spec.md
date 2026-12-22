@@ -1,6 +1,6 @@
 # 005 Pronóstico del INA
 
-Estado: el issue #25 está cerrado. El README de main describe un comportamiento más amplio que el texto original del issue.
+Estado: en main. El issue #25 está cerrado. Lo que hay en main es más amplio que el texto original del issue.
 
 ## Por qué
 
@@ -12,9 +12,11 @@ Pronóstico del INA para Corrientes (estación 19): puntos con banda inferior, m
 
 No se inventa un pronóstico de Paso de la Patria ni se suma o resta la diferencia entre puertos. No entra Barranqueras en ese issue.
 
-## Lo que dice el README de main
+## Lo que está en main
 
 La tendencia del INA es de 14 días para el Paraná de Corrientes a Rosario y de 8 días para Formosa. Sale del pronóstico de la estación. Paso de la Patria usa la de Corrientes. El río Uruguay no tiene tendencia: el INA no la publica. El rótulo aclara cuando la tendencia es de otra escala (PR #55, sin issue propio).
+
+La tarjeta se llama «Tendencia del INA (Inst. Nacional del Agua)». Si pasaron más de 8 días desde la emisión, avisa «Tendencia vieja: el INA no publicó una nueva desde el …». Si todas las fechas ya pasaron, dice «No hay una tendencia vigente del INA para esta ciudad». Las fechas, los rangos y el valor medio aparecen solo en esta tarjeta; en el gráfico de la spec 004 queda la banda, sin texto (#139, PR #140).
 
 ## Criterios de aceptación del issue #25
 
@@ -27,5 +29,5 @@ La tendencia del INA es de 14 días para el Paraná de Corrientes a Rosario y de
 
 ## Preguntas abiertas
 
-- P-2.1 no tiene un OK de Ivan con fecha dentro del issue. El README habla de 14 días (Paraná) y 8 (Formosa), no del aviso a los 8 días para Corrientes. No hay una decisión fechada que diga cuál de los dos textos manda.
+- P-2.1 no tiene un OK de Ivan con fecha dentro del issue. El código la cumple: `FORECAST_STALE_AFTER_DAYS` es 8. No choca con los 14 y 8 días del README, que son el alcance de la tendencia y no su antigüedad.
 - No está en el issue la decisión de mostrar tendencia también en las otras ciudades del catálogo. El comportamiento vigente está descrito en el README.

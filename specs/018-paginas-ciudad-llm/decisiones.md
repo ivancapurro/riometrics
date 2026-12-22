@@ -21,6 +21,11 @@ Solo con OK de Ivan fijado al SHA del head. El deploy pide un OK aparte, tambié
 5. **Línea separada de Prefectura.** Cuando gana INA, el snapshot incluye la línea de `loadPrefectura` igual que `/` (lectura lista o «Prefectura: sin dato», y `null` sin estación); cuando gana Prefectura, es `null`.
 6. **Copy «sin dato» y timeout del INA.** El fallback de build sin lecturas usa «Sin dato». El INA conserva el reintento único de red existente, con 8 s por intento (`SERVER_FETCH_TIMEOUT_MS`).
 
-## Lo que no está decidido
+## PRs 2 a 5 (del 03 al 09/12/2026)
 
-Incluir o no `llms.txt`. Ver `Preguntas abiertas`.
+- **#130** (merge `a10eb1d`, 03/12): ISR y `/ciudad/{slug}`.
+- **#131** (merge `c02d58c`, 03/12): metadatos, JSON-LD, robots y sitemap.
+- **#134** (merge `f29f5c8`, 04/12): 13 redirects permanentes, uno por ciudad.
+- **#144** (merge `3fc38fc`, 09/12): `llms.txt`, y cierra #106.
+
+Siguen los criterios ya aprobados. Ninguno cita un OK nuevo de Ivan, tampoco el de `llms.txt`, que la spec dejaba sin decidir.

@@ -10,6 +10,6 @@ side: web
 
 # 044 Tarjeta de una escala río arriba
 
-PR #44, mergeado el 4/11/2026, `Refs #26`. No cierra el issue #26. Es la tarjeta de una sola escala.
+PR #44, mergeado el 4/11/2026, `Refs #26`. No cierra el issue #26. Es la tarjeta de una sola escala. La ajustaron los PRs #149, #151 y #153. El PR #155, abierto, la saca.
 
 El alcance y los criterios están en `../spec.md`. Las decisiones fechadas, en `../decisiones.md`.

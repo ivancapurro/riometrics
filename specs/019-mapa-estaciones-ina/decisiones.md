@@ -19,3 +19,11 @@ Pedido directo de Ivan, sin issue: «que todo tome del mismo lugar». La estaci�
 ## Costo
 
 $0. Sin `tile.openstreetmap.org` en producción fuera de su política, y sin Esri World Imagery. Eso lo dice el relevamiento del issue, no una decisión aparte.
+
+## Selección en las dos direcciones (diciembre de 2026)
+
+Issue #128, PR #129, merge `ff96378` el 03/12/2026. El issue dice que sale de revisar producción y no cita un pedido de Ivan.
+
+## Flechas de tendencia y leyenda (Ivan, 03/12/2026 22:43 ART)
+
+Issue #133, que cita el pedido de Ivan vía Eng Manager. PR #136, merge `9ea1613` el 04/12/2026. El issue pedía no mostrar ícono cuando falta la lectura anterior; el PR muestra `--` y lo suma a la leyenda.

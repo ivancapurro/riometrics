@@ -1,6 +1,6 @@
 # 011 Prefectura
 
-Estado: la línea aparte (#31, #78) está en main; #110 y #111 están implementados (01/12/2026), reemplazan P-8.1. #112 sigue aprobado y sin implementar.
+Estado: en main. La línea aparte es #31 y #78; la lectura principal y su tendencia, #110 y #111 (01/12/2026), que reemplazan P-8.1; los meses en inglés, #118; el historial, #112 (02/12/2026). Después lo ajustaron los PRs #140, #151, #156, #162 y #165.
 
 ## Por qué
 
@@ -12,7 +12,9 @@ Una segunda fuente cuando el INA se atrasa (story 8). Después Ivan pidió que, 
 
 Esto reemplaza P-8.1 (que en #31 dejaba a Prefectura solo como línea informativa). #78 (Ivan, 11/11/2026 19:31 ART) había extendido la línea a todas las ciudades con estación, no solo Paso de la Patria. El proyecto no se llama `riometrics-api`: es `server/` / `riometrics-server`. El deploy a producción de ese proyecto lo documenta OPERATIONS (OK de Ivan el 13/11/2026, commit `2bed71c`).
 
-El comportamiento de #110, #111 y #112 no cambia; #118 corrige el parser de fechas de Prefectura en `server/`.
+`/api/prefectura/stations` trae además el campo `gauges`: altura, estado, variación y hora de los puertos de la tira «Aguas arriba» (spec 006). Las 13 ciudades no cambian por eso.
+
+Las respuestas públicas de `riometrics-server` van con `Access-Control-Allow-Origin: *` y sin `Vary` (PR #165). Son datos públicos, sin credenciales. Con `Vary: Origin`, un `Origin` nuevo saltaba la caché y llegaba a Prefectura o a Neon.
 
 ## #118, meses en inglés en el parser de Prefectura
 
@@ -32,12 +34,12 @@ Criterios:
 
 1. Gana la lectura más nueva. Si hay menos de 3 h de diferencia, gana el INA (con 3 h o más de ventaja gana Prefectura).
 2. Debajo del nivel se ven la fuente y la hora, por ejemplo «Prefectura Naval · 28/11 12:00» o «INA · 28/11 08:00».
-3. Ejemplo del issue: Prefectura 6,55 a las 12:00 e INA 6,45 a las 08:00 muestran 6,55 m, estado ALERTA y línea de fuente «Prefectura Naval · 28/11 12:00». El gráfico no cambia.
+3. Ejemplo del issue: Prefectura 6,55 a las 12:00 e INA 6,45 a las 08:00 muestran 6,55 m, estado ALERTA y línea de fuente «Prefectura Naval · 28/11 12:00 (ART)». En #110 el gráfico no cambia; desde el PR #162 esa lectura es también su último punto (spec 004).
 4. Si Prefectura dice «S/E», no responde o no valida, se usa el INA, sin aviso extra. Nunca 0 ni un valor inventado.
 5. La línea aparte de Prefectura solo aparece cuando el principal es el INA.
 6. Si no hay dato de ninguna, se mantiene el comportamiento actual.
 
-No entra: el gráfico diario (sigue solo INA), el historial, puertos nuevos y Telegram.
+No entraba en #110: el gráfico diario, el historial, puertos nuevos y Telegram.
 
 ## #111, implementado (01/12/2026)
 
@@ -51,19 +53,28 @@ El diseño del comentario de Architect (28/11/2026), que ese OK cubre:
 
 1. Neon Free, una tabla, menos de 30k filas por año, retención 12 meses, poda en el mismo job, vista de los últimos 7 o 30 días. No Blob.
 2. Vercel Schedules (beta) en `riometrics-server` (gru1), cada 2 h, función privada. Unas 360 corridas por mes contra un tope de 5.000. Plan B: 12 crons legacy con `CRON_SECRET`.
-3. Clave única `(estacion_id, leido_en)`, `ON CONFLICT DO NOTHING`. Se descartan S/E, no numéricos, fuera de rango, horas futuras y estaciones fuera del catálogo.
-4. Gráfico aparte, nunca en el mismo eje que el INA. Título «Prefectura Naval, lecturas puntuales». Sin interpolar. Si Neon falla, «Sin historial de Prefectura por ahora.» y la página sigue con el INA.
+3. Clave única `(estacion_id, leido_en)`, `ON CONFLICT DO NOTHING` (cambiado en el PR #165, ver abajo). Se descartan S/E, no numéricos, fuera de rango, horas futuras y estaciones fuera del catálogo.
+4. Gráfico aparte, nunca en el mismo eje que el INA. La única excepción es la última lectura, que entra en el gráfico del INA (PR #162, spec 004). Título «Prefectura Naval, lecturas puntuales». Sin interpolar. Si Neon falla, «Sin historial de Prefectura por ahora.» y la página sigue con el INA.
 5. $0: Neon Free sin medio de pago. Dos roles (escritura y solo lectura). Las variables las carga Ivan, solo en Production.
 
-El ADR en `docs/adr/` se escribe cuando se levante el stop, en un PR solo de docs. Los criterios del body seguían marcados como borrador a confirmar; el OK cita Neon Free, la ingesta cada 2 h y el gráfico aparte, no una lista nueva de criterios.
+El ADR es `docs/adr/0001-prefectura-history.md` (PR #119, 02/12/2026). Los criterios del body seguían marcados como borrador a confirmar; el OK cita Neon Free, la ingesta cada 2 h y el gráfico aparte, no una lista nueva de criterios.
 
 Ventana de la vista (PO y Tech Lead, 02/12/2026 00:40 ART): selector de 7 y 30 días, 7 por defecto. Con menos de 2 lecturas en la ventana, aviso corto «Todavía hay pocas lecturas de Prefectura para graficar.» en lugar del gráfico; el gráfico del INA no cambia. Detalle en `decisiones.md`.
 
-Implementación: tabla `prefectura_readings` en Neon (migración `server/db/migrations/0001_prefectura_readings.sql`, permisos `server/db/roles/0001_prefectura_grants.sql`), ingesta privada cada 2 h con Vercel Schedules (`api/prefectura/ingest`), `GET /api/prefectura/history?station=<slug>&days=<7|30>` y el gráfico aparte debajo del diario del INA. La migración y las variables `PREFECTURA_DB_WRITE_URL` / `PREFECTURA_DB_READ_URL` (solo Production) son pasos manuales de Ivan antes del deploy.
+Implementación: tabla `prefectura_readings` en Neon (migración `server/db/migrations/0001_prefectura_readings.sql`, permisos `server/db/roles/0001_prefectura_grants.sql`), ingesta privada cada 2 h con Vercel Schedules (`api/prefectura/ingest`), `GET /api/prefectura/history?station=<slug>&days=<7|30>` y el gráfico aparte. La migración y las variables `PREFECTURA_DB_WRITE_URL` / `PREFECTURA_DB_READ_URL` (solo Production) son pasos manuales de Ivan antes del deploy.
+
+Completar niveles (PR #165, 21/12/2026): una lectura que entró primero como «anterior» no trae niveles. Cuando la misma lectura vuelve a llegar, la ingesta completa la variación, el estado y los niveles que estaban vacíos. La altura y la hora no se pisan. Necesita el permiso de `server/db/roles/0002_prefectura_ingest_fill_levels.sql`, que se corrió en producción el 21/12/2026. La ingesta también rechaza con 400 un pedido que no venga de Vercel Schedules.
+
+Cómo se ve el gráfico:
+
+- El eje va de la primera a la última lectura, no de toda la ventana elegida. Así los puntos no quedan amontonados cuando hay pocos días guardados (PR #140).
+- Si la primera lectura es posterior al inicio de la ventana, dice «Hay datos solo desde el DD/MM» (PR #151).
+- Una fecha del eje sale solo si no pisa a la de al lado (PR #151).
+- Un hueco de más de 6 h entre lecturas corta la línea.
 
 Criterios que el issue dejó en borrador:
 
-1. Cada lectura nueva se guarda una sola vez.
+1. Cada lectura nueva se guarda una sola vez. Volver a recibirla solo completa campos vacíos.
 2. «S/E» o inválidas no se guardan.
 3. La vista distingue Prefectura del INA, con fuente y horas reales.
 4. Si se llega a un tope gratis, se corta y no se cobra.

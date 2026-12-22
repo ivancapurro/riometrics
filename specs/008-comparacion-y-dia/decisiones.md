@@ -12,6 +12,8 @@
 
 El comentario de Tech Lead del 19/11 dice que Ivan incluyó #84 en ese lote a la 01:21 ART, y que el PR de la nav usa `Refs #84` porque los 8 tests siguen en otro PR. El plan de implementación de ese comentario (archivos y tests) es de Tech Lead, no una decisión de producto nueva.
 
+Los dos PRs se mergearon el 09/12/2026: el #100 (`cb2680a`), la nav, y el #143 (`f395839`), los 8 tests, que cierra el issue.
+
 ## Día pasado más claro (Ivan, 17/11/2026)
 
 #91 registra el pedido. El issue nació en Paused y pedía no implementarlo hasta `Ready`. Está cerrado; el PR #93 lo referencia. No hay en el body una segunda fecha de «pasó a Ready».

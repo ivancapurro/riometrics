@@ -10,7 +10,7 @@
 - **Issues:** https://github.com/ivancapurro/riometrics/issues
 - **Notion archivado (histórico, solo lectura):** https://app.notion.com/p/413303816f1781bfafe5fad75dc0cb7d
 - **Cuenta dueña (GitHub y Vercel):** `ivancapurro` (cuenta personal de GitHub; Vercel Hobby, scope/team `ivancapurro`, sin tarjeta ni add-ons pagos; costo total $0)
-- **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (futuro F10) no se documenta acá.
+- **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (F10, issue #33) no se documenta acá.
 - **Neon:** proyecto Free sin medio de pago cargado para `prefectura_readings`, historial de Prefectura Naval en `riometrics-server`.
 
 ## Hosting y deploys
@@ -20,7 +20,7 @@
   - Root Directory: `web` (Next.js App Router con ISR en `/ciudad/[slug]`, sin `output: "export"`)
   - `web/vercel.json` tiene `git.deploymentEnabled: false` (no hay deploys automáticos por git).
   - Sin variables de entorno ni secretos.
-  - CSP en `web/vercel.json` permite `connect-src` a `alerta.ina.gob.ar`, `api.open-meteo.com` y `riometrics-server.vercel.app`.
+  - CSP en `web/vercel.json` permite `connect-src` a `alerta.ina.gob.ar`, `api.open-meteo.com`, `riometrics-server.vercel.app` y `tiles.openfreemap.org`.
 - **Proyecto Vercel `riometrics-server` (`server/`):**
   - URL: https://riometrics-server.vercel.app
   - Root Directory: `server` (funciones Vercel: `server/api/cron/telegram.ts`, `server/api/prefectura*`)
@@ -44,6 +44,7 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 | `CRON_SECRET` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar |
 | `TELEGRAM_BOT_TOKEN` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar (Telegram no lo vence; se rota a mano en `@BotFather`) |
 | `TELEGRAM_CHANNEL_ID` | Vercel, proyecto `riometrics-server` (solo Production) | `encrypted` | No vence |
+| `TELEGRAM_PRIVATE_CHAT_ID` | Vercel, proyecto `riometrics-server` (solo Production); a confirmar si ya se cargó | a confirmar | No vence |
 | `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | `sensitive` | desconocido, completar |
 | `BLOB_STORE_ID` | Vercel, proyecto `riometrics-server` | `plain` | No vence |
 | `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | `plain` | desconocido, completar |
@@ -66,7 +67,7 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
   - Corre a las `19:00` UTC (16:00 ART) usando `github.token`.
   - Abre o cierra el issue «INA sin dato hoy» si la serie 18 de Paso de la Patria no publicó lectura.
 - **GitHub Action `ci.yml`:**
-  - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`, `npm audit --audit-level=high` en `web` y `server`, y `gitleaks` sobre los commits del PR), sin secrets.
+  - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`, `npm audit --audit-level=high` en `web` y `server`, y `gitleaks` sobre los commits del PR), sin secrets. El job `specs` avisa, sin fallar, si cambia código de `web/` o `server/` y no `specs/`.
 - **Dependabot:** configurado en `.github/dependabot.yml` con actualizaciones semanales agrupadas (1 PR por ecosistema/directorio: `/web` npm, `/server` npm y `github-actions`, límite 2). `server/package.json` mantiene un `overrides` de `zod` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`.
 
 ## Servicios externos / fuentes de datos
@@ -85,7 +86,7 @@ Todas las fuentes operan sin API key:
 - Nunca mergear ni deployar a producción sin el OK explícito de Ivan.
 - No desplegar desde WSL (no hay autenticación de Vercel).
 - No pasar de planes gratuitos ($0) a planes pagos sin el OK de Ivan.
-- No documentar el chat privado de avisos internos (futuro F10).
+- No documentar el chat privado de avisos internos (F10, issue #33).
 
 ## Tablero (Project): Status y workflows
 

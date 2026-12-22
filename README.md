@@ -1,6 +1,6 @@
 # riometrics
 
-Página de la altura de los ríos Paraná, Paraguay y Uruguay en 13 ciudades del Litoral. Por defecto muestra Paso de la Patria. La ciudad va en la URL (`?ciudad=<slug>`) y se recuerda la última elegida en el navegador.
+Página de la altura de los ríos Paraná, Paraguay y Uruguay en 13 ciudades del Litoral. Por defecto muestra Paso de la Patria. Cada ciudad tiene su página, `/ciudad/<slug>`, con la altura ya escrita en el HTML; `/?ciudad=<slug>` redirige ahí. En `/` se recuerda la última ciudad elegida en el navegador.
 
 Muestra la altura en metros, con coma y dos decimales. El estado sale de los niveles de la ciudad, de `/a5/obs/puntual/estaciones`:
 
@@ -10,17 +10,21 @@ Muestra la altura en metros, con coma y dos decimales. El estado sale de los niv
 
 Una ciudad sin niveles muestra solo la altura, sin estado. Los niveles y los ids de serie están en `CITIES` (`web/src/lib/constants.ts`).
 
-La medición va en la línea «Medido el DD/MM por la mañana, …» cuando la lectura tiene sello 00:00 ART, que es como el INA publica la lectura del día. Si tiene una hora real, va «Medido el DD/MM a las HH:MM, …». Con menos de 48 h dice `hace ~N h` (la hora más cercana). Desde las 48 h dice `hace N días`. Si el reloj del dispositivo marca una hora anterior a la de la lectura (las 06:00 ART de esa fecha), dice `recién`. Con más de 34 h, arriba avisa `Dato viejo: la última lectura del INA es del …`. La tendencia compara con la lectura anterior de 1 a 7 días: `Subió` o `Bajó` en cm, o `Igual desde el …` sin cm. Si esa base no es de ayer, agrega «(en N días)». Sin base en esa ventana, no hay línea de tendencia.
+La medición va en la línea «Medido el DD/MM por la mañana, …» cuando la lectura tiene sello 00:00 ART, que es como el INA publica la lectura del día. Si tiene una hora real, va «Medido el DD/MM a las HH:MM, …». Con menos de 48 h dice `hace ~N h` (la hora más cercana). Desde las 48 h dice `hace N días`. Si el reloj del dispositivo marca una hora anterior a la de la lectura (las 06:00 ART de esa fecha), dice `recién`. Con más de 40 h, arriba avisa `Dato viejo: el INA no publicó la lectura de hoy, la altura real puede ser otra.` La página abierta vuelve a pedir todos los datos cada 30 minutos y al volver a la pestaña. La tendencia compara con la lectura anterior de 1 a 7 días: `Subió` o `Bajó` en cm, o `Igual desde el …` sin cm. Si esa base no es de ayer, agrega «(en N días)». Sin base en esa ventana, no hay línea de tendencia.
 
 La tendencia del INA (14 días para Paraná de Corrientes a Rosario, 8 días para Formosa) sale del pronóstico de la estación. Paso de la Patria usa la de Corrientes. Río Uruguay no tiene tendencia: el INA no la publica.
 
 Cada «Fuente:» nombra la sigla con su nombre completo, por ejemplo `Fuente: INA (Instituto Nacional del Agua), escala Itatí.`. Al pie, «Fuentes y siglas» lista una línea por sigla que aparece en la página, armada desde los textos de las fuentes.
 
-Debajo de la altura, la tarjeta «Río arriba» muestra la escala del INA más cercana río arriba sobre el mismo río: Itatí para Paso de la Patria, Paso de la Patria para Corrientes y Barranqueras, y así. Dice la altura, la fecha de lectura, la variación de 24 h y su estado frente a sus propios niveles. Si la escala no publica niveles, dice `sin niveles de referencia`. Si el INA no responde, dice `Sin dato del INA para …` y el resto de la página no cambia. Formosa y Santo Tomé no tienen escala río arriba en riometrics y no muestran la tarjeta. La relación está en `upstream` de `CITIES`.
+Arriba de la altura, la tira «Aguas arriba» muestra los puertos de Prefectura río arriba de la ciudad, del más lejano al más cercano: altura, si sube o baja, variación y hora.
+
+Debajo del gráfico, la tarjeta «Río arriba» muestra la escala del INA más cercana río arriba sobre el mismo río: Itatí para Paso de la Patria, Paso de la Patria para Corrientes y Barranqueras, y así. Dice la altura, la fecha de lectura, el cambio contra la lectura anterior y su estado frente a sus propios niveles. Si la escala no publica niveles, dice `sin niveles de referencia`. Si el INA no responde, dice `Sin dato del INA para …` y el resto de la página no cambia. Formosa y Santo Tomé no tienen escala río arriba en riometrics y no muestran la tarjeta. La relación está en `upstream` de `CITIES`.
 
 Debajo del gráfico, solo en Paso de la Patria, «Hoy contra otros años» compara la altura actual, la misma que muestra la página arriba (del INA o de Prefectura), con la misma fecha de 1983, 1992, 1998, 2014 y 2023. El navegador se las pide al INA, un día por año. Si ese año no tiene la fecha, la fila dice `sin dato`. El ranking «Picos anuales del INA en Paso de la Patria (desde 1956)» sale de `web/src/lib/annual-peaks.json`. 2026 figura como `en curso`. 1956 y 1987 agregan `año incompleto: el pico real pudo ser mayor`. La nota sobre el cero de la escala se ve siempre, junto al ranking. La barra de 2026 también usa la altura actual y, si es de Prefectura, lo dice. Si hoy no hay una lectura nueva, compara la última y dice de qué fuente es. Si el INA no responde y tampoco hay lectura de Prefectura, el ranking sigue y la fila de hoy dice `Sin dato del INA`.
 
-Debajo, la tarjeta «El Niño / La Niña» explica en palabras simples qué pasa con el océano Pacífico y qué suele pasar con el Paraná. Sale del aviso de NOAA (la agencia de clima de Estados Unidos) y se lee en el build, así que se actualiza con cada deploy. Si NOAA no responde, la tarjeta no se muestra. Dice si El Niño o La Niña están activos, si es fuerte, moderado o débil, cuál es la probabilidad de que sigan y hasta cuándo, y la fecha del dato y de la próxima actualización.
+Debajo, la tarjeta «El Niño / La Niña» explica en palabras simples qué pasa con el océano Pacífico y qué suele pasar con el Paraná. Sale del aviso de NOAA (la agencia de clima de Estados Unidos) y se lee en el servidor: en `/` se actualiza con cada deploy, y en `/ciudad/<slug>`, cuando la página se regenera (cada 30 minutos como mucho). Si NOAA no responde, la tarjeta no se muestra. Dice si El Niño o La Niña están activos, si es fuerte, moderado o débil, cuál es la probabilidad de que sigan y hasta cuándo, y la fecha del dato y de la próxima actualización.
+
+En seis ciudades del Paraná, «El río desde el satélite» compara dos imágenes de Copernicus Sentinel-2 en color real: una con el nivel normal del mes y la última despejada. Se arman en el build.
 
 La tarjeta «Lluvia prevista (7 días)» muestra la lluvia prevista por día, en mm, para Paso de la Patria. El navegador la pide a Open-Meteo. Si no responde, dice `Sin pronóstico de lluvia`. No convierte esa lluvia en altura del río.
 
@@ -28,7 +32,7 @@ Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefect
 
 Si el INA no responde y este navegador ya vio una altura de la ciudad, muestra esa última altura con el aviso `El INA no responde. Mostramos la última altura que vimos en este dispositivo.`, el aviso `Dato viejo: …` y un botón **Reintentar**. Si no hay ninguna guardada, el texto es `INA no responde. No se pudo leer la altura del río.` con el mismo botón. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).
 
-El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`, y la lluvia prevista de Paso de la Patria a `https://api.open-meteo.com`. No hay backend, no hay base de datos y no hay secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
+El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`, y la lluvia prevista de Paso de la Patria a `https://api.open-meteo.com`. Prefectura, el mapa de estaciones y los avisos de Telegram pasan por `riometrics-server` (`server/`), que guarda en Neon solo el historial de Prefectura. La página no tiene secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
 
 En vivo: <https://riometrics.vercel.app/>
 
@@ -46,7 +50,7 @@ npm run test:export
 
 `npm test` no necesita build. `npm run test:export` lee `web/.next` y falla si no existe: antes corre `npm run build`. El job `web` de CI corre `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm run test:export`, en ese orden.
 
-En las ciudades con estación de Prefectura Naval Argentina, la página consulta además `/api/prefectura/stations` en `riometrics-server`: si la lectura de Prefectura es al menos 3 h más nueva que la del INA (o el INA no tiene dato), pasa a ser la lectura principal con su fuente, estado y tendencia («Crece/Baja … en N h»); si no, el INA sigue como principal y Prefectura aparece en una línea aparte debajo. Todos los paneles muestran esa misma lectura como altura actual: el gráfico diario (la serie es del INA y suma la lectura de Prefectura como último punto), «Hoy contra otros años», la barra de 2026 y la ciudad de la página en el mapa. Debajo, la sección «Cómo viene el río arriba» consulta `GET /api/ina/stations` en `riometrics-server` y muestra el mapa de las 10 estaciones río arriba (MapLibre GL + OpenFreeMap Positron en diferido) junto a una lista accesible en texto.
+En las ciudades con estación de Prefectura Naval Argentina, la página consulta además `/api/prefectura/stations` en `riometrics-server`: si la lectura de Prefectura es al menos 3 h más nueva que la del INA (o el INA no tiene dato), pasa a ser la lectura principal con su fuente, estado y tendencia («Crece/Baja … en N h»); si no, el INA sigue como principal y Prefectura aparece en una línea aparte debajo. Todos los paneles muestran esa misma lectura como altura actual: el último punto del gráfico diario (la serie es del INA), «Hoy contra otros años», la barra de 2026 y la ciudad de la página en el mapa. Las lecturas de Prefectura tienen además su propio gráfico, de 7 o 30 días. La sección «Cómo viene el río arriba» consulta `GET /api/ina/stations` en `riometrics-server` y muestra el mapa de las 10 estaciones río arriba (MapLibre GL + OpenFreeMap Positron en diferido) junto a una lista accesible en texto.
 
 ## Revisión de PRs
 

@@ -1,6 +1,6 @@
 # 019 Mapa de estaciones del INA
 
-Estado: aprobado y en implementación (PR del issue #113). La tarea está `todo` (Ivan levantó el stop de desarrollo el 01/12/2026 23:49 ART y aprobó el mapa base el 02/12/2026 00:28 ART).
+Estado: en main. Issue #113 cerrado con el PR #123 (03/12/2026). Después, la selección en las dos direcciones (#128, PR #129) y las flechas de tendencia (#133, PR #136). Ivan levantó el stop de desarrollo el 01/12/2026 23:49 ART y aprobó el mapa base el 02/12/2026 00:28 ART.
 
 ## Por qué
 
@@ -30,16 +30,27 @@ No entra embeber el visor del INA ni un mapa base pago.
 4. Al pie: «Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.» con un link al INA.
 5. A 360 px el mapa se lee sin zoom.
 
+De #128 (PR #129):
+
+6. Tocar una tarjeta de la lista la resalta y resalta su punto en el mapa, y al revés. Al abrir, está elegida la ciudad de la página.
+7. El estado de cada tarjeta va siempre en la segunda línea.
+
+De #133 (PR #136):
+
+8. Cada tarjeta muestra si la altura sube, baja o está estacionada, con su texto para el lector de pantalla. Compara en centímetros enteros la última lectura con la del día anterior más reciente que tenga dato.
+9. Sin una lectura anterior no se inventa una tendencia: la tarjeta muestra `--` y el lector de pantalla lee «Sin dato».
+10. Al pie del bloque hay una leyenda: Sube, Baja, Estacionado y Sin dato.
+
 ## Arquitectura implementada
 
 - **Mapa base**: OpenFreeMap (instancia pública) con MapLibre GL, estilo Positron (`https://tiles.openfreemap.org/styles/positron`), cargado en diferido al entrar en el viewport mediante `IntersectionObserver` e `import()` dinámico. Atribución visible: «OpenFreeMap © OpenMapTiles Data from OpenStreetMap» más «Datos: INA (CC BY 4.0)».
-- **CSP (`web/vercel.json`)**: `https://tiles.openfreemap.org` en `connect-src` e `img-src 'self' https://tiles.openfreemap.org`, más `worker-src blob:`.
-- **Proxy en `riometrics-server`**: `GET /api/ina/stations` consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas. Responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). Si solo falla `observaciones`, devuelve `200` con `latest: null` por estación.
+- **CSP (`web/vercel.json`)**: `https://tiles.openfreemap.org` en `connect-src` e `img-src 'self' https://tiles.openfreemap.org`, más `worker-src 'self' blob:`. El `'self'` hace falta porque MapLibre carga su worker como un archivo del mismo origen.
+- **Proxy en `riometrics-server`**: `GET /api/ina/stations` consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas. Responde JSON cacheado (`Cache-Control: public, s-maxage=3600`), con un campo `trend` por estación que sale de las mismas observaciones, sin otro pedido al INA. Si solo falla `observaciones`, devuelve `200` con `latest: null` por estación.
 - **Fallback y lista**: debajo del mapa se renderiza siempre la lista plana en texto en el orden de la allowlist (Paraná luego Paraguay), sin entrada en `MobileNav`. Si `levels` es `null` con lectura vigente, usa tono normal y la leyenda `sin niveles de referencia`. Si no hay lectura, muestra `Sin dato` (nunca `0`).
 
 ## Fuera de alcance
 
-Visor embebido del INA. Proveedor pago. Agregar las estaciones del mapa que no están en `CITIES` al selector de ciudades. Reemplazar la spec 006: #26 sigue con su propio alcance no aprobado.
+Visor embebido del INA. Proveedor pago. Agregar las estaciones del mapa que no están en `CITIES` al selector de ciudades. Reemplazar la spec 006, que tiene su propia tira.
 
 ## Preguntas abiertas
 
