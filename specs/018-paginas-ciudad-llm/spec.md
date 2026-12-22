@@ -59,7 +59,7 @@ El issue cierra además: el sitemap incluye `/`; el JSON-LD vive solo en `web/sr
 5. Si ambos fallan en el build, el build termina en 0, genera las 13 páginas con «sin dato» y «No es una alerta oficial», y nunca `0,00 m`.
 6. `next build` muestra `/ciudad/[slug]` como ISR con `initialRevalidateSeconds: 1800` para los 13 slugs, no como `ƒ`.
 7. `/ciudad/no-existe` responde 404 sin invocar función.
-8. En Preview, `/?ciudad=paso-de-la-patria` responde 308 con `Location` `/ciudad/paso-de-la-patria` sin query. Un slug de fuera no redirige. El canonical es `https://riometrics.vercel.app/ciudad/<slug>`.
+8. En Preview, `/?ciudad=paso-de-la-patria` responde 308 con `Location` `/ciudad/paso-de-la-patria` sin query. Un slug de fuera no redirige. El canonical es `https://riometrics.info/ciudad/<slug>` (hasta el PR #173, `https://riometrics.vercel.app/ciudad/<slug>`).
 9. Timeout, tope de 2 MiB, parseo fallido = fallo, sin loguear cuerpos.
 10. JSON-LD con `</script>` en un dato queda escapado. Metadata completa por ciudad.
 11. `/robots.txt` permite todo y apunta al sitemap. El sitemap lista las 13 rutas y `/`, y ninguna ciudad inventada.

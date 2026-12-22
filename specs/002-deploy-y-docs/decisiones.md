@@ -21,3 +21,19 @@ Sigue en `AGENTS.md` y en OPERATIONS: cuenta personal `ivancapurro`, Hobby, sin 
 Ivan pidió por chat los dos deploys a producción de `177e1a2`: el de `riometrics-server` a las 21:31 ART, con el PR #165, y el de `riometrics` a las 21:45 ART, que además llevó el #164. Los hizo un agente con el conector de Vercel. Antes se corrió en Neon `server/db/roles/0002_prefectura_ingest_fill_levels.sql`.
 
 Ese OK vale para ese commit. No cambia la regla: cada deploy a producción necesita el suyo.
+
+## riometrics.info es producción y la dirección de Vercel es dev (Ivan, 21/12/2026 23:32 ART)
+
+Textual, en el chat, después de comprar el dominio: «usemos el de vercel como dev y este como prod» y «agregemos eso en los mds asi queda la info». A las 23:20 había dicho «no va a ser riometrics.ar», así que ese dominio, que #20 y #21 daban por propio, queda descartado.
+
+Sin issue. PR #173.
+
+Ivan no eligió estos puntos: los propone el PR.
+
+1. **Dev es una rama descartable, `dev`,** que se lleva al commit a probar. Lo que se ve en dev es el mismo SHA que después se aprueba.
+2. **Dev se publica a mano,** como producción. Sigue la decisión 1a.
+3. **Dev queda detrás del login de Vercel,** que ya está prendido en el proyecto para todo lo que no es producción.
+
+## Merge y deploy del PR #173
+
+Solo con OK de Ivan fijado al SHA del head. No hay ninguno todavía.

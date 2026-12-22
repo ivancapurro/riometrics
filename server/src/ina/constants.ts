@@ -23,4 +23,4 @@ export const OBSERVATIONS_LOOKBACK_DAYS = 90;
 export const INA_TIMEOUT_SECONDS = 15;
 export const INA_TIMEOUT_MS = INA_TIMEOUT_SECONDS * MS_PER_SECOND;
 export const INA_MAX_BYTES = 2 * 1024 * 1024;
-export const INA_USER_AGENT = "Riometrics/1.0 (+https://riometrics.vercel.app)";
+export const INA_USER_AGENT = "Riometrics/1.0 (+https://riometrics.info)";

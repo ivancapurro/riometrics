@@ -103,7 +103,7 @@ describe("the current height", () => {
       variacion_prefectura: "Baja 0,02 m en 3 h",
       aviso_dato_viejo: null,
       aviso: NOTICE,
-      pagina: "https://riometrics.vercel.app/ciudad/paso-de-la-patria",
+      pagina: "https://riometrics.info/ciudad/paso-de-la-patria",
     });
     expect(requested).toEqual([]);
   });

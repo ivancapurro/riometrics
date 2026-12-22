@@ -14,7 +14,7 @@ const YESTERDAY = "2026-10-27";
 const TODAY = "2026-10-28";
 const DAY_BEFORE = "2026-10-26";
 const FOOTER =
-  "Fuente: INA. No es una alerta oficial: seguí a Defensa Civil y al Municipio. https://riometrics.vercel.app";
+  "Fuente: INA. No es una alerta oficial: seguí a Defensa Civil y al Municipio. https://riometrics.info";
 
 function centimeters(meters: string): number {
   const [whole, fraction = "00"] = meters.split(",");

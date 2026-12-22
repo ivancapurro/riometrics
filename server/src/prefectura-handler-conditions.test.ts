@@ -11,8 +11,8 @@ import {
 import { buildHtmlDocument, buildOversizedStream, buildPasoRowHtml } from "./test/builders.js";
 import type { ErrorPayload, FetchLike, PrefecturaReading } from "./types.js";
 
-const ALLOWED_ORIGIN = "https://riometrics.vercel.app";
-const OTHER_ALLOWED_ORIGIN = "https://riometrics.ar";
+const ALLOWED_ORIGIN = "https://riometrics.info";
+const OTHER_ALLOWED_ORIGIN = "https://riometrics.vercel.app";
 const MIME_JSON = "application/json; charset=utf-8";
 
 type RequestOptions = {
@@ -142,10 +142,10 @@ describe("GET /api/prefectura Architect conditions", () => {
   test("sends Access-Control-Allow-Origin * for suffix, http, and null origins", async () => {
     // Arrange
     const disallowedOrigins = [
-      "https://riometrics.ar.evil.com",
+      "https://riometrics.info.evil.com",
       "https://riometrics.vercel.app.evil.com",
-      "https://evil.riometrics.ar",
-      "http://riometrics.ar",
+      "https://evil.riometrics.info",
+      "http://riometrics.info",
       "http://riometrics.vercel.app",
       "null",
     ];

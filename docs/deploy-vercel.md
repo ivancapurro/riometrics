@@ -1,5 +1,7 @@
 # Deploy en Vercel Hobby
 
+> Guía del alta inicial. Desde el 21/12/2026 producción es `riometrics.info` y `riometrics.vercel.app` es dev. Cómo se publica cada uno está en [OPERATIONS.md](OPERATIONS.md#producción-y-dev), que manda si algo de acá no coincide.
+
 Estos pasos son para Ivan, y solo cuando él decide deployar. Cada click lo hace Ivan. Este archivo no crea el proyecto, no conecta el repo y no guarda secretos. Ningún agente usa la MCP, la CLI ni la API de Vercel. No hay `VERCEL_TOKEN` ni Deploy Hook.
 
 En `main` ya están #18 (tendencia, issue #15) y #19 (issue #17). `git.deploymentEnabled: false` en `web/vercel.json` y `engines.node` `^22.18.0` ya están en `main`. Cuando esta guía esté mergeada, Ivan puede importar el proyecto.
@@ -16,7 +18,7 @@ En `main`, `web/vercel.json` tiene los mismos headers y `"git": { "deploymentEna
 - Repo privado `ivancapurro/riometrics`, de la cuenta personal de GitHub. En Hobby, un repo privado de una organización de GitHub no se puede deployar ([Git](https://vercel.com/docs/git)).
 - La página de Git es ambigua sobre la regla de autor del commit en un repo personal: una frase la limita a organizaciones de GitHub y otra exige que el autor sea el dueño del team Hobby ([Git](https://vercel.com/docs/git)). Con los deploys automáticos apagados, acá no importa.
 - Sin tarjeta y sin método de pago. Si el alta pide una tarjeta: **verificar en el dashboard** y frenar.
-- Sin add-on pago y sin uso on-demand. Hobby no permite comprar uso extra; al pasar el cupo, el uso se pausa ([planes](https://vercel.com/docs/plans), [precios](https://vercel.com/pricing)). No pases a Pro. No compres un dominio. No actives Web Analytics, Speed Insights ni otro add-on. Drains son de Pro y Enterprise ([Project settings](https://vercel.com/docs/project-configuration/project-settings)).
+- Sin add-on pago y sin uso on-demand. Hobby no permite comprar uso extra; al pasar el cupo, el uso se pausa ([planes](https://vercel.com/docs/plans), [precios](https://vercel.com/pricing)). No pases a Pro. El único dominio comprado es `riometrics.info` (Ivan, 21/12/2026). No actives Web Analytics, Speed Insights ni otro add-on. Drains son de Pro y Enterprise ([Project settings](https://vercel.com/docs/project-configuration/project-settings)).
 - La GitHub App de Vercel la instala solo Ivan: **Only select repositories** → `riometrics`.
 
 ## Decisión de Ivan (1a+2a)
@@ -54,7 +56,7 @@ Las rutas de la app son `/` (`web/src/app/page.tsx`, `initialRevalidateSeconds: 
 
 ## Verificación después del deploy
 
-`curl` solo contra el dominio de producción que muestra el proyecto en Domains (suele ser `<proyecto>.vercel.app`): **verificar en el dashboard**. Vercel asigna un dominio con el nombre del proyecto, terminado en `.vercel.app`, y los del proyecto se ven en **Settings → Domains** ([Working with domains](https://vercel.com/docs/domains/working-with-domains)). No uses una URL de preview: Standard Protection la deja detrás de Vercel Authentication. Los headers de un preview se miran en DevTools, con Ivan logueado. No agregues un dominio.
+`curl` solo contra el dominio de producción, `riometrics.info`. Vercel asigna un dominio con el nombre del proyecto, terminado en `.vercel.app`, y los del proyecto se ven en **Settings → Domains** ([Working with domains](https://vercel.com/docs/domains/working-with-domains)). No uses una URL de preview: Standard Protection la deja detrás de Vercel Authentication. Los headers de un preview se miran en DevTools, con Ivan logueado.
 
 `web/vercel.json` manda estos headers a `/(.*)`. La propiedad `headers` de `vercel.json` aplica a archivos estáticos ([vercel.json](https://vercel.com/docs/project-configuration/vercel-json#headers)). Next.js lista `headers` de `next.config` como no soportado en el export estático ([static exports](https://nextjs.org/docs/app/guides/static-exports)); este repo no los define ahí.
 
@@ -63,7 +65,7 @@ curl -sI "https://<dominio>/"
 curl -sI "https://<dominio>/no-existe"
 ```
 
-`<dominio>` es el de producción que muestra Domains, sin path: **verificar en el dashboard**. `/no-existe` no es una ruta de la app (`/` y `/_not-found` sí existen en el export). El status es el que imprime ese `curl`: se espera `404`, servido desde `404.html`. Los headers de seguridad tienen que estar igual en las dos respuestas.
+`<dominio>` es `riometrics.info`. `/no-existe` no es una ruta de la app (`/` y `/_not-found` sí existen en el export). El status es el que imprime ese `curl`: se espera `404`, servido desde `404.html`. Los headers de seguridad tienen que estar igual en las dos respuestas.
 
 `Content-Security-Policy` tiene que ser exactamente este valor, sin directivas de más:
 
@@ -81,7 +83,7 @@ HSTS lo pone Vercel, no `vercel.json`. En un host `*.vercel.app` la doc muestra:
 Strict-Transport-Security: max-age=63072000; includeSubDomains; preload;
 ```
 
-Fuente: [Encryption and TLS](https://vercel.com/docs/cdn-security/encryption). Si el valor no es ese, anotalo.
+Fuente: [Encryption and TLS](https://vercel.com/docs/cdn-security/encryption). En un dominio propio, como `riometrics.info`, la misma página muestra `Strict-Transport-Security: max-age=63072000;`. Si el valor no es ese, anotalo.
 
 En el navegador, abrí la URL de producción. Primero puede decir «Cargando la lectura del INA…». Después tienen que verse:
 - la altura
@@ -134,12 +136,12 @@ La página (`web/`) sigue sin variables de entorno. El cron de Telegram corre en
 
 ## Redeploy diario
 
-`.github/workflows/redeploy-diario.yml` corre a las 13:00 UTC (`0 13 * * *`) y también con `workflow_dispatch`. Pide el deployment que sirve `riometrics.vercel.app` con [`GET /v13/deployments/{idOrUrl}`](https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url). Si está `READY`, el `target` es `production` y `meta.githubCommitSha` es un SHA de 40 caracteres, lo vuelve a desplegar con `POST /v13/deployments`. Si no hay SHA, no es production READY, o la lectura falla, el job falla y no crea un deployment. No recorre deployments anteriores.
+`.github/workflows/redeploy-diario.yml` corre a las 13:00 UTC (`0 13 * * *`) y también con `workflow_dispatch`. Pide el deployment que sirve `riometrics.info` con [`GET /v13/deployments/{idOrUrl}`](https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url). Si está `READY`, el `target` es `production` y `meta.githubCommitSha` es un SHA de 40 caracteres, lo vuelve a desplegar con `POST /v13/deployments`. Si no hay SHA, no es production READY, o la lectura falla, el job falla y no crea un deployment. No recorre deployments anteriores.
 
 ## Qué no hacer
 
 - No deployar sin el OK de Ivan. Con #18 y #19 mergeados, un push no deploya. El deploy manual es **Create Deployment** del commit que él elige. Que eso funcione con `deploymentEnabled: false`, y si un commit de `main` va a producción o a preview: **verificar en el primer deploy manual**.
-- No cargar tarjeta, no pasar a Pro, no comprar uso extra, no comprar dominio, no activar Analytics, Speed Insights ni otro add-on.
+- No cargar tarjeta, no pasar a Pro, no comprar uso extra, no comprar otro dominio, no activar Analytics, Speed Insights ni otro add-on.
 - No poner env vars, secrets ni tokens de Vercel en el repo ni en el proyecto de la página. Los de Telegram van solo en Production de `riometrics-server` (sección de arriba). No crear un `VERCEL_TOKEN`. No crear un Deploy Hook ([Git settings](https://vercel.com/docs/project-configuration/git-settings)).
 - Ningún agente usa la MCP, la CLI ni la API de Vercel. La GitHub App y el resto de los clicks son de Ivan.
 - No cambiar código, CI ni dependencias para este deploy.

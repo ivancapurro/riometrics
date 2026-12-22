@@ -34,7 +34,7 @@ El navegador pide la serie de la ciudad elegida al INA directo, en `https://aler
 
 En un navegador con WebMCP, la página le ofrece a su asistente cuatro consultas de solo lectura: altura actual, puertos aguas arriba, historial y tendencia del INA. Responden con los mismos datos que se ven en la página. El detalle está en [specs/020-webmcp](specs/020-webmcp/spec.md).
 
-En vivo: <https://riometrics.vercel.app/>
+En vivo: <https://riometrics.info/>. La versión de prueba (dev) va en `riometrics.vercel.app` y pide un login de Vercel. Cómo se publica cada una está en [docs/OPERATIONS.md](docs/OPERATIONS.md#producción-y-dev).
 
 ## En local
 

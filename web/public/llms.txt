@@ -25,17 +25,17 @@ Riometrics es una herramienta informativa sobre lecturas hidrométricas pública
 
 ## Rutas canónicas
 
-- [Inicio (selector interactivo)](https://riometrics.vercel.app/): vista interactiva principal con selector de ciudades del Litoral argentino.
-- [Paso de la Patria](https://riometrics.vercel.app/ciudad/paso-de-la-patria): Río Paraná, Corrientes — Alerta 6,50 m; Evacuación 7,00 m.
-- [Corrientes](https://riometrics.vercel.app/ciudad/corrientes): Río Paraná, Corrientes — Alerta 6,50 m; Evacuación 7,00 m.
-- [Barranqueras](https://riometrics.vercel.app/ciudad/barranqueras): Río Paraná, Chaco — Alerta 6,00 m; Evacuación 6,50 m.
-- [Goya](https://riometrics.vercel.app/ciudad/goya): Río Paraná, Corrientes — Alerta 5,20 m; Evacuación 5,70 m.
-- [Paraná](https://riometrics.vercel.app/ciudad/parana): Río Paraná, Entre Ríos — Alerta 4,70 m; Evacuación 5,00 m.
-- [Santa Fe](https://riometrics.vercel.app/ciudad/santa-fe): Río Paraná, Santa Fe — Alerta 5,30 m; Evacuación 5,70 m.
-- [Rosario](https://riometrics.vercel.app/ciudad/rosario): Río Paraná, Santa Fe — Alerta 5,00 m; Evacuación 5,25 m.
-- [Formosa](https://riometrics.vercel.app/ciudad/formosa): Río Paraguay, Formosa — Alerta 7,80 m; Evacuación 8,30 m.
-- [Santo Tomé](https://riometrics.vercel.app/ciudad/santo-tome): Río Uruguay, Corrientes — Alerta 11,50 m; Evacuación 12,50 m.
-- [Paso de los Libres](https://riometrics.vercel.app/ciudad/paso-de-los-libres): Río Uruguay, Corrientes — Alerta 7,50 m; Evacuación 8,50 m.
-- [Concordia](https://riometrics.vercel.app/ciudad/concordia): Río Uruguay, Entre Ríos — Alerta 11,00 m; Evacuación 12,50 m.
-- [Concepción del Uruguay](https://riometrics.vercel.app/ciudad/concepcion-del-uruguay): Río Uruguay, Entre Ríos — Alerta 5,30 m; Evacuación 6,30 m.
-- [Gualeguaychú](https://riometrics.vercel.app/ciudad/gualeguaychu): Río Uruguay, Entre Ríos — Alerta 3,50 m; Evacuación 3,80 m.
+- [Inicio (selector interactivo)](https://riometrics.info/): vista interactiva principal con selector de ciudades del Litoral argentino.
+- [Paso de la Patria](https://riometrics.info/ciudad/paso-de-la-patria): Río Paraná, Corrientes — Alerta 6,50 m; Evacuación 7,00 m.
+- [Corrientes](https://riometrics.info/ciudad/corrientes): Río Paraná, Corrientes — Alerta 6,50 m; Evacuación 7,00 m.
+- [Barranqueras](https://riometrics.info/ciudad/barranqueras): Río Paraná, Chaco — Alerta 6,00 m; Evacuación 6,50 m.
+- [Goya](https://riometrics.info/ciudad/goya): Río Paraná, Corrientes — Alerta 5,20 m; Evacuación 5,70 m.
+- [Paraná](https://riometrics.info/ciudad/parana): Río Paraná, Entre Ríos — Alerta 4,70 m; Evacuación 5,00 m.
+- [Santa Fe](https://riometrics.info/ciudad/santa-fe): Río Paraná, Santa Fe — Alerta 5,30 m; Evacuación 5,70 m.
+- [Rosario](https://riometrics.info/ciudad/rosario): Río Paraná, Santa Fe — Alerta 5,00 m; Evacuación 5,25 m.
+- [Formosa](https://riometrics.info/ciudad/formosa): Río Paraguay, Formosa — Alerta 7,80 m; Evacuación 8,30 m.
+- [Santo Tomé](https://riometrics.info/ciudad/santo-tome): Río Uruguay, Corrientes — Alerta 11,50 m; Evacuación 12,50 m.
+- [Paso de los Libres](https://riometrics.info/ciudad/paso-de-los-libres): Río Uruguay, Corrientes — Alerta 7,50 m; Evacuación 8,50 m.
+- [Concordia](https://riometrics.info/ciudad/concordia): Río Uruguay, Entre Ríos — Alerta 11,00 m; Evacuación 12,50 m.
+- [Concepción del Uruguay](https://riometrics.info/ciudad/concepcion-del-uruguay): Río Uruguay, Entre Ríos — Alerta 5,30 m; Evacuación 6,30 m.
+- [Gualeguaychú](https://riometrics.info/ciudad/gualeguaychu): Río Uruguay, Entre Ríos — Alerta 3,50 m; Evacuación 3,80 m.

@@ -1,7 +1,7 @@
 # Operaciones — riometrics
 
 > Solo nombres y ubicaciones; nunca valores de secretos.  
-> Última actualización: 13/11/2026 (ART)
+> Última actualización: 21/12/2026 (ART)
 
 ## Enlaces y cuentas
 
@@ -13,13 +13,67 @@
 - **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (F10, issue #33) no se documenta acá.
 - **Neon:** proyecto Free sin medio de pago cargado para `prefectura_readings`, historial de Prefectura Naval en `riometrics-server`.
 
+## Producción y dev
+
+Decisión de Ivan del 21/12/2026: el dominio propio es producción y la dirección de Vercel es dev.
+
+| | Producción | Dev |
+|---|---|---|
+| Dirección | https://riometrics.info | https://riometrics.vercel.app |
+| Rama | `main` | `dev` |
+| Entorno de Vercel | Production | Preview, con el dominio asignado a la rama `dev` |
+| Quién entra | Cualquiera | Quien inicia sesión en Vercel con acceso al proyecto |
+| Buscadores | Sí | No: pide login y manda `X-Robots-Tag: noindex` (`web/next.config.ts`) |
+| OK de Ivan | En cada deploy, atado al SHA | No hace falta: no toca producción |
+
+**Estado:** la dirección de Vercel sigue mostrando producción hasta el paso 5 del cambio (abajo). Al hacerlo, borrar esta línea.
+
+**El dominio.** Ivan compró `riometrics.info` en Vercel el 21/12/2026. Vence el 21/12/2027 y tiene la renovación automática prendida. Los DNS los maneja Vercel. Es el único gasto: el hosting sigue en $0.
+
+**Qué comparten.** Dev es solo la página. Lee las mismas fuentes y la misma API (`riometrics-server`) que producción. No hay un `riometrics-server` de dev, así que un cambio en `server/` no se prueba ahí. Los links canónicos y el sitemap de dev apuntan a riometrics.info.
+
+### Publicar en dev
+
+`dev` es una rama descartable: apunta al commit que se está probando. Nadie trabaja en ella y no se mergea a `main`.
+
+1. Llevar la rama al commit del PR: `git push --force origin <sha>:refs/heads/dev`.
+2. Crear el deployment con la API o el conector de Vercel: proyecto `riometrics`, `gitSource` con `ref: "dev"` y ese SHA, sin `target`. Sin `target`, Vercel lo hace Preview.
+3. Abrir https://riometrics.vercel.app con la sesión de Vercel y confirmar que el deployment es de ese SHA.
+
+### Publicar en producción
+
+1. Con el OK de Ivan atado al SHA del head, mergear el PR a `main`. El merge no publica nada.
+2. Con su OK para publicar, crear el deployment del commit de `main` con `target: "production"`.
+3. Revisar https://riometrics.info: la altura, y que la consola no tenga errores.
+
+### El cambio, en orden
+
+Cada paso espera a que el anterior esté bien. Producción nunca queda sin dirección: hasta el paso 5 andan las dos.
+
+1. **Dominio.** `riometrics.info` abre con HTTPS y muestra la misma altura que `riometrics.vercel.app`. Si todavía no abre, faltan propagar los DNS: no seguir.
+2. **Merge del PR #173.** Desde ese momento el redeploy diario lee `riometrics.info`. Antes del merge, confirmar en Vercel que `riometrics.info` apunta al deployment de producción.
+3. **Deploy de `web`.** Revisar en riometrics.info el `rel="canonical"` de una ciudad, `/robots.txt`, `/sitemap.xml` y `/llms.txt`: todos nombran riometrics.info.
+4. **Deploy de `server`.** Cambia el link del aviso de Telegram y el `User-Agent`. Revisar que `/api/prefectura/stations` responda 200 y, después de las 14:00, que el aviso del canal traiga el link nuevo.
+5. **Dev.** Recién cuando el redeploy diario (10:00 ART) terminó bien leyendo `riometrics.info`:
+   1. Crear la rama `dev` desde `main`.
+   2. En Vercel, `riometrics` > **Settings** > **Domains** > `riometrics.vercel.app` > **Edit**: pasar a **Preview** con la rama `dev`.
+   3. Publicar en dev. Vercel no mueve el dominio hasta que hay un deployment nuevo de esa rama.
+   4. Sin sesión de Vercel, https://riometrics.vercel.app tiene que pedir login. Con sesión, la respuesta trae `X-Robots-Tag: noindex`.
+   5. https://riometrics.info sigue igual.
+
+Para deshacer el paso 5, volver a asignar `riometrics.vercel.app` a **Production** y publicar producción de nuevo.
+
+**Los links viejos.** Después del paso 5, quien tenga guardado `riometrics.vercel.app` ve el login de Vercel, no la altura. Queda por decidir si antes hay un tiempo de redirección (spec 002, «Preguntas abiertas»). Si la hay, tiene que ser **307**: el navegador guarda una 308 y después no dejaría entrar a dev. Mientras dure, dev se ve en la dirección que Vercel le da a la rama.
+
+**A mano, fuera del repo.** El sitio web que muestra el repo en GitHub, los links fijados en el canal de Telegram y el registro de la prueba de Chrome (más abajo).
+
 ## Hosting y deploys
 
 - **Proyecto Vercel `riometrics` (`web/`):**
-  - URL: https://riometrics.vercel.app
+  - URL: https://riometrics.info (producción) y https://riometrics.vercel.app (dev). Ver «Producción y dev».
   - Root Directory: `web` (Next.js App Router con ISR en `/ciudad/[slug]`, sin `output: "export"`)
   - `web/vercel.json` tiene `git.deploymentEnabled: false` (no hay deploys automáticos por git).
-  - Sin variables de entorno ni secretos.
+  - Sin variables de entorno ni secretos propios. `web/next.config.ts` lee `VERCEL_ENV`, que la pone Vercel.
   - CSP en `web/vercel.json` permite `connect-src` a `alerta.ina.gob.ar`, `api.open-meteo.com`, `riometrics-server.vercel.app` y `tiles.openfreemap.org`.
 - **Proyecto Vercel `riometrics-server` (`server/`):**
   - URL: https://riometrics-server.vercel.app
@@ -61,7 +115,7 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
   - Schedule `prefectura-ingest`: `0 */2 * * *` (`America/Argentina/Buenos_Aires`, `jitter: 15`) hacia la función privada `api/prefectura/ingest.ts` (`schedule/v1beta`, región `gru1`).
 - **GitHub Action `redeploy-diario` (`.github/workflows/redeploy-diario.yml`):**
   - Corre todos los días a las `13:00` UTC (10:00 ART) y admite ejecución manual (`workflow_dispatch`).
-  - Vuelve a deployar a producción exactamente el commit que sirve hoy el alias `riometrics.vercel.app` (`web/`) para refrescar datos del build (p. ej. aviso El Niño); si no puede leer ese deployment, falla sin deployar.
+  - Vuelve a deployar a producción exactamente el commit que sirve hoy el dominio `riometrics.info` (`web/`) para refrescar datos del build (p. ej. aviso El Niño); si no puede leer ese deployment, falla sin deployar.
   - Usa el secret `VERCEL_TOKEN` y la variable opcional `vars.VERCEL_TEAM_ID`.
 - **GitHub Action `ina-sin-dato.yml`:**
   - Corre a las `19:00` UTC (16:00 ART) usando `github.token`.
@@ -75,7 +129,7 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 Para el público, Chrome activa WebMCP solo en los sitios registrados en su prueba. El registro pide una cuenta de Google y aceptar términos, así que lo hace Ivan.
 
 1. Entrar a https://developer.chrome.com/origintrials/#/register_trial/4163014905550602241 con la cuenta de Google.
-2. En el origen, poner `https://riometrics.vercel.app`, sin barra final. No hace falta la opción de terceros.
+2. En el origen, poner `https://riometrics.info`, sin barra final. No hace falta la opción de terceros. El registro vale para esa dirección sola: en dev se prueba con el flag de abajo.
 3. Copiar el valor que da Chrome y sumarlo a `ORIGIN_TRIAL_REGISTRATIONS`, en `web/src/lib/constants.ts`, en un PR. Va en el HTML de la página, así que no es un secreto.
 4. Deployar `web`, con el OK de Ivan.
 

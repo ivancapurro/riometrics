@@ -28,7 +28,7 @@ export const STILL_IN_ALERT_LABEL = "ALERTA";
 export const STILL_IN_EVACUATION_LABEL = "EVACUACIÓN";
 
 export const MESSAGE_FOOTER =
-  "Fuente: INA. No es una alerta oficial: seguí a Defensa Civil y al Municipio. https://riometrics.vercel.app";
+  "Fuente: INA. No es una alerta oficial: seguí a Defensa Civil y al Municipio. https://riometrics.info";
 
 export const CHANNEL_DESCRIPTION =
   "Avisos automáticos de la altura del río Paraná en Paso de la Patria con datos del INA. No es una alerta oficial.";
