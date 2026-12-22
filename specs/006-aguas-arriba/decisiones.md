@@ -20,9 +20,15 @@ Ninguno de estos PRs tiene issue. La fuente es el body de cada uno.
 - **#154** (merge `a88b3ba`, 14/12): pedido de Ivan el 14/12/2026 00:45. Dos columnas en el teléfono.
 - **#156** (merge `170d9a6`, 16/12): pedido directo de Ivan el 15/12/2026, sin hora. Cada puerto muestra su altura.
 
-## Sacar la tarjeta «Río arriba» (PR #155, sin mergear)
+## Sacar la tarjeta «Río arriba» (Ivan, 21/12/2026 22:05 ART)
 
-El body cita un pedido de Ivan del 14/12/2026 01:38. Al 21/12/2026 el PR sigue abierto, así que todavía no rige.
+Textual, en el chat: «dejemos los chips y saquemosla». Los chips son la tira «Aguas arriba», que queda como está. Lo hace el PR #169. Sin issue.
+
+El motivo: la tarjeta repetía un puerto de la tira, pero con el INA en vez de Prefectura.
+
+Sumar a los chips el estado de alerta o evacuación se propuso el mismo día y no está aprobado.
+
+Ivan ya lo había pedido el 14/12/2026 01:38, según el body del PR #155. Ese PR no se mergeó: además movía «Altura de un día», y eso no entra en el #169. El #169 lo reemplaza.
 
 ## Lo que no está decidido
 
