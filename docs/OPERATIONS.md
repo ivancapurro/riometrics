@@ -163,7 +163,7 @@ Los pasos salen de la documentación de Anthropic y OpenAI leída el 21/12/2026.
 
 **La tarjeta.** Al preguntar por la altura actual, Claude y ChatGPT pueden mostrar una tarjeta. No hay que configurar nada. Claude la muestra en la web, el escritorio y el teléfono, y la primera vez puede pedir permiso. Si no aparece, la altura sigue saliendo en texto.
 
-- Los chats guardan la lista de consultas y la tarjeta. Si el conector ya estaba agregado antes de publicarla, sacarlo y volver a agregarlo.
+- Los chats guardan la lista de consultas. Si el conector ya estaba agregado y la tarjeta no aparece, probar con sacarlo y volver a agregarlo.
 - Al cambiar un archivo de `web/src/lib/mcp/card/`, subir el número de `RIVER_CARD_URI` en `river-card-resource.ts`. Si no, los chats siguen mostrando la anterior.
 
 **Si alguien abusa.** En Vercel, proyecto `riometrics`, **Firewall** > **Configure** > **New Rule**, con **Request Path** igual a `/mcp`:
