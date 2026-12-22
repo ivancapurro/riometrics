@@ -1,6 +1,6 @@
 # 021 Servidor MCP para ChatGPT y Claude
 
-Estado: PR #172, sin issue. Pedido directo de Ivan del 21/12/2026 22:44 ART.
+Estado: PR #172, sin issue. Pedido directo de Ivan del 21/12/2026 22:44 ART. La tarjeta es el PR #176, pedido del 22/12/2026 00:01 ART.
 
 ## Por qué
 
@@ -11,6 +11,16 @@ Con WebMCP (spec 020) solo consulta quien tiene la página abierta en un navegad
 `POST https://riometrics.info/mcp`: un servidor MCP público, sin registro ni sesión, de solo lectura y con datos públicos. Ofrece las cuatro consultas de la spec 020, con los mismos nombres, descripciones y campos de respuesta. Ese contrato vive allá y no se repite acá.
 
 La única diferencia es `ciudad`: acá es obligatoria, porque no hay una página abierta de donde tomarla.
+
+## La tarjeta de la altura
+
+`consultar_altura_actual` trae además una tarjeta para los chats que saben mostrarla: Claude y ChatGPT, con [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), revisión 2026-01-26. El servidor sirve un documento HTML fijo en `ui://riometrics/altura-v1.html`. El chat lo abre en un marco aislado y le pasa la respuesta por mensaje.
+
+Muestra la ciudad y su río, la altura en grande, el estado frente a los niveles, cuánto varió según Prefectura y según el INA, la fuente con fecha y hora, el aviso de dato viejo si corresponde, el aviso de que no es una alerta oficial y el gráfico de los últimos 30 días con sus niveles.
+
+Los colores claros, la letra y la escala del gráfico son los de la página. Los colores oscuros son propios de la tarjeta: la página no tiene modo oscuro.
+
+La respuesta de texto (`content`) no cambia. La tarjeta viaja en `structuredContent`, que repite los campos del texto y suma `tarjeta`. Ese campo es solo para dibujar y no es parte del contrato de la spec 020: puede cambiar sin una decisión.
 
 ## Criterios de aceptación
 
@@ -24,6 +34,12 @@ La única diferencia es `ciudad`: acá es obligatoria, porque no hay una página
 8. Timeout de 8 s y tope de 2 MiB por fuente. Prefectura va sin query string. No se loguean cuerpos ni argumentos, solo el nombre del error.
 9. Funciona con la revisión 2026-07-28 de MCP y con las de 2025.
 10. Es la única ruta de servidor de `web/`. Un test lo fija.
+11. La altura de la tarjeta es la del texto de la misma respuesta. Si el último punto del gráfico no es esa lectura, con su día y su altura, el gráfico no sale. La altura y el historial son dos direcciones del INA que se renuevan por separado, así que una puede traer una lectura más nueva que la otra.
+12. La tarjeta nunca frena ni rompe la altura. El gráfico tiene 3 s desde que la altura está lista; si el historial falla o no llega, la tarjeta sale sin gráfico, dice por qué y da los niveles en palabras. El historial que llega tarde sigue después de la respuesta y queda listo para la pregunta siguiente. Si la tarjeta no se puede armar, queda el texto.
+13. Sin dato, la tarjeta muestra el error y el aviso, nunca una altura. También cuando el servidor falla de una forma que nadie esperaba.
+14. Los datos entran a la tarjeta como texto, nunca como HTML. No pide nada a otros sitios: estilos, código y letras van adentro del documento.
+15. Se lee desde 320 px de ancho, sigue el tema claro u oscuro del chat y el gráfico tiene descripción para lectores de pantalla. El aviso va antes del gráfico, por si un chat corta el final. Sin gráfico, ocupa todo el ancho. Si el chat bloquea la letra de la tarjeta, las etiquetas de los niveles se angostan y no se salen.
+16. Leer la tarjeta no consulta a las fuentes.
 
 ## De qué protege y de qué no
 
@@ -32,13 +48,16 @@ La única diferencia es `ciudad`: acá es obligatoria, porque no hay una página
 - **La memoria es de cada instancia.** Con muchas instancias a la vez, los pedidos a las fuentes suben en proporción.
 - **El cupo de Vercel es compartido.** Hobby incluye por mes 1 M de invocaciones y 4 h de CPU para toda la cuenta. Quien mande tráfico de sobra gasta el mismo cupo que usan la página y `riometrics-server`. No genera un cobro: al pasarse, Vercel pausa.
 - **Cómo cortarlo.** Una regla del firewall de Vercel sobre `/mcp` lo bloquea sin deploy. Hobby también permite una regla de límite por IP. Ninguna está puesta. Los pasos están en `docs/OPERATIONS.md`.
+- **La tarjeta suma un pedido al INA.** Cada pregunta por la altura pide también el historial, aunque el chat no muestre tarjetas. Vale el mismo tope de una vez cada 5 minutos.
 - **El modelo puede resumir mal.** Las instrucciones le piden decir fecha, fuente y aviso, pero lo que escribe el asistente no se controla desde acá. Cada respuesta trae el link a la página.
 
 ## No entra
 
-App de ChatGPT, Custom GPT, publicarlo en un directorio o registro, herramientas que escriban algo, cambios en `server/`.
+App de ChatGPT, Custom GPT, publicarlo en un directorio o registro, tarjetas para las otras tres consultas, botones en la tarjeta, herramientas que escriban algo, cambios en `server/`.
 
 ## Preguntas abiertas
 
 - Falta probarlo conectado a ChatGPT y a Claude, que necesitan la dirección publicada.
+- Falta ver la tarjeta en Claude y en ChatGPT reales.
+- Falta que la memoria de 5 minutos maneje sus propios pedidos. Hoy quien pide primero le presta su límite de tiempo a los que se suman, y nadie puede cancelar sin cortar a los demás. Va en otro PR.
 - Falta decidir si se pone la regla de límite por IP en Vercel.

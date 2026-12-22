@@ -161,6 +161,11 @@ Dirección: `https://riometrics.info/mcp`. No tiene claves ni configuración. Se
 
 Los pasos salen de la documentación de Anthropic y OpenAI leída el 21/12/2026. Las páginas de OpenAI no coinciden en los planes: la de ayuda nombra Business, Enterprise y Edu, y la de precios lista el modo desarrollador en Plus y Pro y no en Free ni Go.
 
+**La tarjeta.** Al preguntar por la altura actual, Claude y ChatGPT pueden mostrar una tarjeta. No hay que configurar nada. Claude la muestra en la web, el escritorio y el teléfono, y la primera vez puede pedir permiso. Si no aparece, la altura sigue saliendo en texto.
+
+- Los chats guardan la lista de consultas. Si el conector ya estaba agregado y la tarjeta no aparece, probar con sacarlo y volver a agregarlo.
+- Al cambiar un archivo de `web/src/lib/mcp/card/`, subir el número de `RIVER_CARD_URI` en `river-card-resource.ts`. Si no, los chats siguen mostrando la anterior.
+
 **Si alguien abusa.** En Vercel, proyecto `riometrics`, **Firewall** > **Configure** > **New Rule**, con **Request Path** igual a `/mcp`:
 
 - **Deny** lo corta al instante, sin deploy, y la página sigue.

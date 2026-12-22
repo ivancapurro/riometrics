@@ -1,3 +1,5 @@
+import { after } from "next/server";
+
 import { createRiverMcpEndpoint } from "../../lib/mcp/river-mcp-endpoint";
 
 /** The INA gets two tries of 8 s each. Next needs this value written out. */
@@ -10,4 +12,5 @@ export const POST = createRiverMcpEndpoint({
   reportFailure: (errorName) => {
     console.warn(`MCP request failed: ${errorName}`);
   },
+  finishLater: (work) => after(work),
 });

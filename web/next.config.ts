@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/": ["./src/lib/satellite-data.generated.json"],
     "/ciudad/[slug]": ["./src/lib/satellite-data.generated.json"],
+    "/mcp": [
+      "./src/lib/mcp/card/*",
+      "./src/fonts/barlow-condensed-latin-600-normal.woff2",
+      "./src/fonts/barlow-condensed-latin-700-normal.woff2",
+    ],
   },
   turbopack: {
     root: webRoot,
