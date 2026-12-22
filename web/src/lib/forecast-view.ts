@@ -29,7 +29,7 @@ export type ForecastViewInput = {
 
 export function buildForecastView(input: ForecastViewInput): ForecastView {
   const today = artCalendarDate(input.now);
-  const upcoming = input.run.points.filter((point) => point.date >= today);
+  const upcoming = upcomingPoints(input.run, today);
   if (upcoming.length === 0) {
     return { kind: "none" };
   }
@@ -39,6 +39,10 @@ export function buildForecastView(input: ForecastViewInput): ForecastView {
     staleWarning: staleWarning(input.run.issuedDate, today),
     pointLines: upcoming.map(pointLine),
   };
+}
+
+export function upcomingPoints(run: ForecastRun, today: string): ForecastPoint[] {
+  return run.points.filter((point) => point.date >= today);
 }
 
 export function forecastScopeText(city: City): string | null {

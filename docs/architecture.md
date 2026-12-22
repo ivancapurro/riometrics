@@ -61,6 +61,20 @@ La lectura principal entre INA y Prefectura la decide la regla de selección: ga
 
 `RiverLive` resuelve la lectura principal y la informa a `RiverBoard`, que la guarda con `useCurrentReading` y se la pasa a los demás paneles como `CurrentReadingState` (`web/src/lib/current-reading.ts`). Ningún panel elige su propia altura actual: el gráfico diario, «Hoy contra otros años», la barra de 2026 y la ciudad de la página en el mapa muestran esa. Mientras carga, la comparación espera. Una altura recordada de una visita anterior (con el aviso de que el INA no responde) no cuenta como lectura actual. Los días pasados y los años históricos salen del INA. Elegir hoy en el calendario vuelve a la lectura actual.
 
+## Consultas para LLMs (WebMCP)
+
+`RiverBoard` llama a `useWebMcpTools` (`web/src/components/use-webmcp-tools.ts`). Si el navegador tiene `document.modelContext`, registra las cuatro consultas de `RIVER_QUERIES` (`web/src/lib/river-queries.ts`) con un `AbortSignal`, y las saca al desmontarse. Sin esa API no hace nada.
+
+Registrar no pide datos. Cuando un asistente llama a una consulta:
+
+- Si pregunta por la ciudad de la página, la altura y los puertos salen de lo que la página ya cargó. `RiverLive` deja su vista en una ref de `RiverBoard`, así que no hay otro render.
+- Si pregunta por otra ciudad, o la página todavía carga, se usan `loadCitySnapshot` y `loadPrefectura`.
+- El historial y la tendencia del INA se piden en cada consulta, con `loadRiverHistory` y `loadRiverForecast`.
+
+Los pedidos van a orígenes que ya están en `connect-src`. `web/src/lib/river-query-answers.ts` arma las respuestas sin usar el navegador. El contrato está en `specs/020-webmcp/spec.md`.
+
+`RootLayout` escribe una etiqueta `origin-trial` por cada valor de `ORIGIN_TRIAL_REGISTRATIONS`.
+
 ## Mapa de estaciones del INA
 
 `riometrics-server` expone `GET /api/ina/stations`, que consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas, y responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). En `web/`, la sección «Cómo viene el río arriba» consulta ese endpoint y carga MapLibre GL con el estilo Positron de OpenFreeMap en diferido (`IntersectionObserver` + `import()` dinámico), manteniendo siempre debajo la lista accesible en texto como fallback. El mapa usa `cooperativeGestures`: un dedo o la rueda sola mueven la página, y el mapa pide dos dedos, o Ctrl (⌘ en Mac) y la rueda. Sus textos están en español (`STATIONS_MAP_LOCALE`). La ciudad de la página muestra la lectura actual compartida; si es de Prefectura, lo dicen el pie y el globo del punto. Las otras estaciones muestran la del INA.

@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
-import { SITE_ORIGIN } from "../lib/constants";
+import { OriginTrialMeta } from "../components/origin-trial-meta";
+import { ORIGIN_TRIAL_REGISTRATIONS, SITE_ORIGIN } from "../lib/constants";
 import "./globals.css";
 
 const displayFont = localFont({
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="es">
       <body className={displayFont.variable}>
+        <OriginTrialMeta registrations={ORIGIN_TRIAL_REGISTRATIONS} />
         <main className="river-page">{children}</main>
       </body>
     </html>

@@ -32,6 +32,8 @@ Si el INA no responde y este navegador ya vio una altura de la ciudad, muestra e
 
 El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`, y la lluvia prevista de Paso de la Patria a `https://api.open-meteo.com`. Prefectura, el mapa de estaciones y los avisos de Telegram pasan por `riometrics-server` (`server/`), que guarda en Neon solo el historial de Prefectura. La página no tiene secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
 
+En un navegador con WebMCP, la página le ofrece a su asistente cuatro consultas de solo lectura: altura actual, puertos aguas arriba, historial y tendencia del INA. Responden con los mismos datos que se ven en la página. El detalle está en [specs/020-webmcp](specs/020-webmcp/spec.md).
+
 En vivo: <https://riometrics.vercel.app/>
 
 ## En local

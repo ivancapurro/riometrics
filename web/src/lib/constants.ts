@@ -76,6 +76,11 @@ export const PREFECTURA_PRIMARY_SOURCE_LABEL = "Prefectura Naval";
 export const SOURCE_LINE_SEPARATOR = " · ";
 export const SOURCE_LINE_ART_MARKER = "(ART)";
 export const SITE_ORIGIN = "https://riometrics.vercel.app";
+/**
+ * WebMCP trial registrations for SITE_ORIGIN, one string per browser. They go in the page's HTML,
+ * so they are public, and they expire. How to get one: docs/OPERATIONS.md.
+ */
+export const ORIGIN_TRIAL_REGISTRATIONS: readonly string[] = [];
 export const SERVER_FETCH_TIMEOUT_MS = 8_000;
 export const CITY_REVALIDATE_SECONDS = 1800;
 export const UNOFFICIAL_NOTICE_TEXT = "No es una alerta oficial.";
