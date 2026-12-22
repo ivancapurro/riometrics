@@ -1,6 +1,6 @@
 ---
 id: "178"
-title: "Cancelar el historial tardío y leer la altura una sola vez"
+title: "Cancelar el historial que nadie necesita y leer la altura una sola vez"
 spec: 021-servidor-mcp
 issue: null
 status: done
@@ -8,7 +8,7 @@ blocked_by: []
 side: web
 ---
 
-# 178 Cancelar el historial tardío y leer la altura una sola vez
+# 178 Cancelar el historial que nadie necesita y leer la altura una sola vez
 
 No hay issue. PR #178, pedido directo de Ivan del 22/12/2026 11:57 ART.
 

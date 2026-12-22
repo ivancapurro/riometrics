@@ -19,6 +19,7 @@ import {
   HISTORY_ERROR_TEXT,
   INA_UNAVAILABLE_TEXT,
   PREFECTURA_API_PATH,
+  SERVER_FETCH_TIMEOUT_MS,
   UNOFFICIAL_NOTICE_TEXT,
 } from "../constants";
 import { seriesHistoryUrl, seriesObservationsUrl } from "../ina-urls";
@@ -34,6 +35,7 @@ import { createRiverMcpEndpoint } from "./river-mcp-endpoint";
 
 const HISTORY_URL = seriesHistoryUrl(requireCity(MCP_CITY).seriesId, MCP_NOW);
 const HEIGHT_URL = seriesObservationsUrl(requireCity(MCP_CITY).seriesId, MCP_NOW);
+const HISTORY_QUERY = "consultar_historial_altura";
 const HEIGHT_CALL = {
   method: "tools/call",
   params: { name: CURRENT_HEIGHT_QUERY, arguments: { ciudad: MCP_CITY } },
@@ -202,6 +204,7 @@ describe("an unexpected error", () => {
         throw new RangeError(SECRET_BODY);
       },
       reportFailure: (errorName) => failures.push(errorName),
+      finishLater: () => undefined,
     });
 
     const result = await askHeight(endpoint);
@@ -226,7 +229,7 @@ describe("a slow history", () => {
   });
 
   test("does not hold the height for longer than the wait", async () => {
-    const { endpoint } = river(async (url, signal) =>
+    const { endpoint, unfinished } = river(async (url, signal) =>
       url === HISTORY_URL ? await hang(signal) : answerFromSources(url),
     );
 
@@ -236,28 +239,103 @@ describe("a slow history", () => {
 
     expect(answerText(result)).toMatchObject({ altura_m: 7.31 });
     expect(cardOf(result)).toMatchObject({ grafico: null, sin_grafico: HISTORY_ERROR_TEXT });
+    expect(unfinished).toHaveLength(1);
   });
 
-  test("is stopped with the answer, is no failure, and the next question asks for it again", async () => {
-    const stopped: (AbortSignal | null | undefined)[] = [];
-    const { endpoint, requested, failures } = river(async (url, signal) => {
-      if (url !== HISTORY_URL || stopped.length > 0) {
+  test("goes on after the answer, and the next question has its chart", async () => {
+    const late = deferredResponse();
+    const historySignals: (AbortSignal | null | undefined)[] = [];
+    const { endpoint, unfinished } = river(async (url, signal) => {
+      if (url !== HISTORY_URL) {
         return answerFromSources(url);
       }
-      stopped.push(signal);
-      return await hang(signal);
+      historySignals.push(signal);
+      return await late.promise;
     });
     const first = askHeight(endpoint);
     await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
     await first;
-    const stoppedWithTheAnswer = stopped[0]?.aborted;
+    late.resolve(answerFromSources(HISTORY_URL));
+    await Promise.all(unfinished);
 
     const second = await askHeight(endpoint);
 
-    expect(stoppedWithTheAnswer).toBe(true);
     expect(cardOf(second)).toMatchObject({ grafico: { lineas: [expect.any(String)] } });
-    expect(requested.filter((url) => url === HISTORY_URL)).toHaveLength(2);
+    expect(historySignals.map((signal) => signal?.aborted)).toEqual([false]);
+  });
+
+  test("ends at its own time limits when the INA never answers", async () => {
+    const historySignals: (AbortSignal | null | undefined)[] = [];
+    const { endpoint, unfinished, failures } = river(async (url, signal) => {
+      if (url !== HISTORY_URL) {
+        return answerFromSources(url);
+      }
+      historySignals.push(signal);
+      return await hang(signal);
+    });
+    const pending = askHeight(endpoint);
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
+    await pending;
+
+    await vi.advanceTimersByTimeAsync(2 * SERVER_FETCH_TIMEOUT_MS);
+    await Promise.all(unfinished);
+
+    expect(historySignals.map((signal) => signal?.aborted)).toEqual([true, true]);
     expect(failures).toEqual([]);
+  });
+
+  test("still reports a bug that shows up after the answer", async () => {
+    const broken = new RangeError(SECRET_BODY);
+    const reported: unknown[] = [];
+    const unfinished: Promise<unknown>[] = [];
+    const late = deferredResponse();
+    const clock = new Date(MCP_NOW);
+    const pending = answerWithCard({
+      query: {
+        input: { ciudad: MCP_CITY },
+        deps: {
+          ...closedPage(),
+          now: () => clock,
+          fetch: async (url) => (url === HISTORY_URL ? await late.promise : answerFromSources(url)),
+        },
+      },
+      reportFailure: (error) => reported.push(error),
+      finishLater: (work) => unfinished.push(work),
+    });
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
+    const result = await pending;
+    vi.spyOn(clock, "getTime").mockImplementation(() => {
+      throw broken;
+    });
+    late.resolve(answerFromSources(HISTORY_URL));
+    await Promise.all(unfinished);
+
+    expect(answerText(result)).toMatchObject({ altura_m: 7.31 });
+    expect(reported).toEqual([broken]);
+  });
+
+  test("does not break the answer when the server cannot stay alive for it", async () => {
+    const refused = new Error("outside a request");
+    const reported: unknown[] = [];
+
+    const pending = answerWithCard({
+      query: {
+        input: { ciudad: MCP_CITY },
+        deps: {
+          ...closedPage(),
+          fetch: async (url, { signal }) =>
+            url === HISTORY_URL ? await hang(signal) : answerFromSources(url),
+        },
+      },
+      reportFailure: (error) => reported.push(error),
+      finishLater: () => {
+        throw refused;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
+
+    expect(answerText(await pending)).toMatchObject({ altura_m: 7.31 });
+    expect(reported).toEqual([refused]);
   });
 
   test("goes on for another question that still waits for it", async () => {
@@ -281,9 +359,29 @@ describe("a slow history", () => {
 });
 
 describe("a height with no data", () => {
+  test("does not take the history from another question that waits for it", async () => {
+    const late = deferredResponse();
+    const { endpoint, requested } = river(async (url) =>
+      url === HISTORY_URL ? await late.promise : sourcesDown(),
+    );
+    const historyCall = {
+      method: "tools/call",
+      params: { name: HISTORY_QUERY, arguments: { ciudad: MCP_CITY } },
+    };
+    const history = endpoint(latestRequest(historyCall, HISTORY_QUERY));
+
+    const height = await askHeight(endpoint);
+    late.resolve(answerFromSources(HISTORY_URL));
+    const historyResult = await resultOf(await history);
+
+    expect(height.isError).toBe(true);
+    expect(historyResult.isError).toBe(false);
+    expect(requested.filter((url) => url === HISTORY_URL)).toHaveLength(1);
+  });
+
   test("stops its history before it answers", async () => {
     const histories: (AbortSignal | null | undefined)[] = [];
-    const { endpoint, failures } = river(async (url, signal) => {
+    const { endpoint, failures, unfinished } = river(async (url, signal) => {
       if (url !== HISTORY_URL) {
         return sourcesDown();
       }
@@ -295,6 +393,7 @@ describe("a height with no data", () => {
 
     expect(result.structuredContent).toMatchObject({ error: INA_UNAVAILABLE_TEXT });
     expect(histories.map((signal) => signal?.aborted)).toEqual([true]);
+    expect(unfinished).toEqual([]);
     expect(failures).toEqual([]);
   });
 
@@ -308,6 +407,7 @@ describe("a height with no data", () => {
         deps: { ...closedPage(), fetch: async () => sourcesDown() },
       },
       reportFailure: (error) => reported.push(error),
+      finishLater: () => undefined,
     });
 
     expect(result.isError).toBe(true);
@@ -331,6 +431,7 @@ describe("the height and its history", () => {
         },
       },
       reportFailure: () => undefined,
+      finishLater: () => undefined,
     });
 
     expect(cardOf(result)).toMatchObject({ grafico: { lineas: [expect.any(String)] } });

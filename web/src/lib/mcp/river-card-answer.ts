@@ -2,7 +2,12 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 
 import { CITY_OFFICIAL_REFERRAL_TEXT, UNOFFICIAL_NOTICE_TEXT } from "../constants";
 import { type CitySnapshot, loadCitySnapshot } from "../load-city-snapshot";
-import { queryCurrentHeight, queryHistory, type SnapshotLoader } from "../river-queries";
+import {
+  type QueryFailure,
+  queryCurrentHeight,
+  queryHistory,
+  type SnapshotLoader,
+} from "../river-queries";
 import type { CurrentHeightAnswer, HistoryAnswer } from "../river-query-answers";
 import { MCP_CARD_HISTORY_WAIT_MS, MCP_FAILURE_TEXT } from "./mcp-constants";
 import { buildRiverCard, type RiverCard } from "./river-card";
@@ -18,21 +23,20 @@ export async function answerWithCard(received: ToolRequest): Promise<CallToolRes
   const cancellation = new AbortController();
   const pendingHeight = queryCurrentHeight(request.query);
   const pendingHistory = historyForCard(request, cancellation.signal);
-  try {
-    const height = await pendingHeight;
-    if ("error" in height) {
-      return { ...textResult(height), structuredContent: height, _meta: RIVER_CARD_LINK };
-    }
-    const history = await arrivedWithin(pendingHistory, MCP_CARD_HISTORY_WAIT_MS);
-    return {
-      ...textResult(height),
-      structuredContent: { ...height, tarjeta: cardOrNull(height, history, request) },
-      _meta: RIVER_CARD_LINK,
-    };
-  } finally {
-    cancellation.abort();
-    await pendingHistory; // Ends at once when cancelled: no work goes on after the answer.
+  const height = await heightOrCancel(pendingHeight, cancellation);
+  if ("error" in height) {
+    await pendingHistory; // Ends at once: it was cancelled.
+    return { ...textResult(height), structuredContent: height, _meta: RIVER_CARD_LINK };
   }
+  const history = await arrivedWithin(pendingHistory, MCP_CARD_HISTORY_WAIT_MS);
+  if (history === undefined) {
+    leaveForLater(pendingHistory, request);
+  }
+  return {
+    ...textResult(height),
+    structuredContent: { ...height, tarjeta: cardOrNull(height, history ?? null, request) },
+    _meta: RIVER_CARD_LINK,
+  };
 }
 
 /** The chat opens the card before it knows that the question failed, so the card says it too. */
@@ -71,6 +75,38 @@ function loadOnce(load: SnapshotLoader): SnapshotLoader {
   };
 }
 
+/** With no height there is no card, so nobody needs its history. */
+async function heightOrCancel(
+  pendingHeight: Promise<CurrentHeightAnswer | QueryFailure>,
+  history: AbortController,
+): Promise<CurrentHeightAnswer | QueryFailure> {
+  try {
+    const height = await pendingHeight;
+    if ("error" in height) {
+      history.abort();
+    }
+    return height;
+  } catch (error) {
+    history.abort();
+    throw error;
+  }
+}
+
+/**
+ * A slow history is not cancelled: it ends with its own time limits, after the answer, and leaves
+ * the chart ready for the next question.
+ */
+function leaveForLater(
+  pendingHistory: Promise<HistoryAnswer | null>,
+  { finishLater, reportFailure }: ToolRequest,
+): void {
+  try {
+    finishLater(pendingHistory);
+  } catch (error) {
+    reportFailure(error);
+  }
+}
+
 /** Null with no history, whether it failed or was cancelled. It never rejects. */
 async function historyForCard(
   { query, reportFailure }: ToolRequest,
@@ -100,10 +136,14 @@ function cardOrNull(
   }
 }
 
-async function arrivedWithin<Value>(work: Promise<Value>, waitMs: number): Promise<Value | null> {
+/** Undefined when the time ran out first. */
+async function arrivedWithin<Value>(
+  work: Promise<Value>,
+  waitMs: number,
+): Promise<Value | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), waitMs);
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), waitMs);
   });
   try {
     return await Promise.race([work, expired]);

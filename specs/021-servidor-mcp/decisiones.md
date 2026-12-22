@@ -47,13 +47,13 @@ Ivan pegó una revisión del PR #176. Se verificó cada punto contra el código.
 
 Ivan pidió los dos puntos que la revisión del PR #176 había dejado afuera. Textual, citando cada uno: «el doble parseo, que cuesta 0,5 ms. ataquemos esto» y «el historial tardío no se cancela [...] Ese arreglo va en otro PR». Reemplaza los puntos 5 y 6 de la sección anterior.
 
-Ivan no eligió cómo hacerlo: lo propone el PR #178.
+Ivan eligió el punto 4. El resto lo propone el PR #178.
 
 1. **El pedido es de la memoria, no de quien pregunta primero.** Cada pregunta se suma y se va con su propia señal. El pedido se corta cuando se va la última (`shared-request.ts`).
 2. **Irse no es una falla de la fuente.** No suma para el descanso de 30 segundos ni borra una falla anterior. Lo que la fuente conteste después se ignora.
 3. **Quedarse sin tiempo sí es una falla, y para todas.** La fuente tuvo los 8 s enteros de una pregunta y no contestó. Es lo que ya pasaba: las demás comparten el segundo intento en vez de seguir colgadas del primero.
-4. **Se va `after()`.** Con la cancelación, el historial termina antes de la respuesta y no queda trabajo para después. Un error inesperado del historial se informa igual.
-5. **Lo que se pierde.** Antes, un historial que tardaba de más quedaba listo para la pregunta siguiente. Ahora se pide de nuevo: si el INA tarda en el historial más de 3 s después de tener la altura, esa tarjeta sale sin gráfico y la siguiente arranca de cero.
+4. **El historial lento no se cancela (Ivan, 22/12/2026 12:09 ART).** La primera versión del PR lo cancelaba a los 3 s. Con el INA lento, cada pregunta empezaba de cero y la tarjeta podía quedarse siempre sin gráfico. Se le propuso dejar que termine y cancelar solo si falla la altura, y contestó «Sí, las dos», por este ajuste y por el PR #177.
+5. **Sigue `after()`.** Mantiene viva la función hasta que termina el historial lento, con sus dos intentos de 8 s. Un error inesperado que llega tarde se informa. Si falla la altura no queda trabajo para después: el historial se cancela y termina antes de la respuesta.
 6. **Una sola lectura de la altura actual por pregunta.** La altura y el historial comparten el mismo resultado, sin esperar uno al otro.
 
 **Pedidos congelados.** La revisión avisó que una instancia de Vercel puede dormirse con un pedido a medias, que quedaba reusable sin vencimiento. Se revisó:

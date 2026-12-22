@@ -176,6 +176,7 @@ describe("an answer", () => {
         throw new RangeError(SECRET_BODY);
       },
       reportFailure: (errorName) => failures.push(errorName),
+      finishLater: () => undefined,
     });
 
     const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: MCP_CITY });
