@@ -1946,7 +1946,7 @@ a:focus-visible,
   min-width: 0;
 }
 
-/* Desktop: the upstream strip and then the height span the top. The data cards and the trend block share the next row. */
+/* Desktop: the upstream strip and then the height span the top. The two charts share the next row and end level, whatever each one shows. The INA trend spans the row under them. */
 @media (min-width: 64rem) {
   .river-page {
     max-width: var(--page-max-wide);
@@ -2011,19 +2011,22 @@ a:focus-visible,
   .river-flow {
     grid-column: 2;
     grid-row: 3;
-    align-self: start;
     margin-top: 0;
   }
 
   .river-forecast {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
+    grid-column: 1 / -1;
+    grid-row: 4;
   }
 
-  .river-forecast-source {
-    margin-top: auto;
-    padding-top: var(--space-sm);
+  .river-forecast-scope,
+  .river-forecast-points {
+    max-width: 100%;
+  }
+
+  .river-forecast-points {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: var(--space-sm);
   }
 
   .river-stations-map {
@@ -2315,6 +2318,11 @@ a:focus-visible,
   width: auto;
 }
 
+/* No box of its own: the chart keeps its usual height until a layout gives it room to fill. */
+.prefectura-history-canvas {
+  display: contents;
+}
+
 .prefectura-history-chart svg {
   display: block;
   width: 100%;
@@ -2388,4 +2396,35 @@ a:focus-visible,
   margin: 0;
   color: var(--color-muted);
   font-size: 0.95rem;
+}
+
+/* Desktop: the Prefectura card takes the height that is left in its column, and its chart fills it. */
+@media (min-width: 64rem) {
+  .river-prefectura-history {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .prefectura-history-chart {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 16.25rem;
+  }
+
+  .prefectura-history-canvas {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+
+  .prefectura-history-canvas svg {
+    height: 100%;
+  }
+
+  .prefectura-history-status {
+    margin-block: auto;
+    padding-block: var(--space-2xl);
+    text-align: center;
+  }
 }

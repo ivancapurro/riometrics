@@ -128,6 +128,34 @@ describe("buildPrefecturaPlot", () => {
     expect(withNeither.levels).toHaveLength(0);
   });
 
+  test("fills the room it is given and never drops under its usual height", () => {
+    // Arrange
+    const input = {
+      points: [
+        buildPoint("2026-11-10T12:00:00.000Z", 300),
+        buildPoint("2026-11-11T12:00:00.000Z", 320),
+      ],
+      levels: { alertCm: 650, evacuationCm: 700 },
+      days: 7 as const,
+      now: NOW,
+      width: 446,
+    };
+
+    // Act
+    const usual = buildPrefecturaPlot(input);
+    const cramped = buildPrefecturaPlot({ ...input, room: usual.height - 100 });
+    const roomy = buildPrefecturaPlot({ ...input, room: usual.height + 157 });
+
+    // Assert
+    expect(cramped.height).toBe(usual.height);
+    expect(roomy.height).toBe(usual.height + 157);
+    expect(roomy.width).toBe(usual.width);
+    const lowestMark = Math.max(...roomy.yMarks.map((mark) => mark.y));
+    expect(roomy.height - lowestMark).toBe(
+      usual.height - Math.max(...usual.yMarks.map((mark) => mark.y)),
+    );
+  });
+
   test("clamps container width and anchors the last x-axis tick at end so it stays inside the plot", () => {
     // Arrange
     const points = [

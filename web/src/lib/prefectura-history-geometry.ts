@@ -85,6 +85,8 @@ export type BuildPrefecturaPlotInput = {
   days: PrefecturaHistoryDays;
   now: Date;
   width?: number;
+  /** CSS pixels the page gives the chart. A room shorter than the usual height is ignored. */
+  room?: number;
 };
 
 function clampWidth(rawWidth: number | undefined): number {
@@ -92,8 +94,9 @@ function clampWidth(rawWidth: number | undefined): number {
   return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(width)));
 }
 
-function computeHeight(width: number): number {
-  return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(width * HEIGHT_RATIO)));
+function computeHeight(width: number, room: number | undefined): number {
+  const usual = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(width * HEIGHT_RATIO)));
+  return Math.max(usual, Math.round(room ?? 0));
 }
 
 function computeYRange(
@@ -315,7 +318,7 @@ function computeXDomain(
 
 export function buildPrefecturaPlot(input: BuildPrefecturaPlotInput): PrefecturaPlot {
   const width = clampWidth(input.width);
-  const height = computeHeight(width);
+  const height = computeHeight(width, input.room);
   const entries = levelEntries(input.levels);
   const plotRight = width - rightPaddingForLevels(entries);
   const plotWidth = plotRight - PLOT_PAD_LEFT;

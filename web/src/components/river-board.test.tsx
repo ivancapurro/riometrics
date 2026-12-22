@@ -148,6 +148,24 @@ test("the trend block sits under the height and before a past day, with only the
   expect(comesBefore(past, forecast)).toBe(true);
 });
 
+test("the INA trend closes the columns block, outside the column that holds the Prefectura chart", async () => {
+  // Arrange
+  const city = requireCity("paso-de-la-patria");
+
+  // Act
+  render(<RiverBoard city={city} fetch={splitFetch(okHistoryFetch())} now={now} warn={warn} />);
+  await screen.findByTestId("river-height");
+
+  // Assert
+  const follow = document.querySelector(".river-follow");
+  const forecast = screen.getByTestId("river-forecast");
+  expect([...(follow?.children ?? [])]).toEqual([
+    screen.getByTestId("past-day"),
+    screen.getByTestId("river-prefectura-history"),
+  ]);
+  expect(document.querySelector(".river-columns")?.lastElementChild).toBe(forecast);
+});
+
 test.each(CITIES.map((city) => [city.slug, city] as const))(
   "%s asks INA for no series but its own and shows no upstream card",
   async (_slug, city) => {
