@@ -83,6 +83,30 @@ El registro vence. Chrome avisa por mail para renovarlo, y ahí se repiten los p
 
 Para probar sin registro: `chrome://flags/#enable-webmcp-testing` en Chrome de escritorio.
 
+## Servidor MCP
+
+Dirección: `https://riometrics.vercel.app/mcp`. No tiene claves ni configuración. Se publica con el deploy de `web`.
+
+**Conectarlo en Claude.** Sirve en todos los planes; el gratis permite un solo conector propio.
+
+1. En la web de Claude, abrir los conectores, **Add** y **Add custom connector**.
+2. Poner la dirección, elegir **No sign-in** y confirmar con **Add**.
+3. En un chat, prenderlo desde **+** > **Connectors**.
+
+**Conectarlo en ChatGPT.** Se agrega solo desde la web.
+
+1. En https://chatgpt.com/plugins, tocar **+** y **Add custom MCP server**.
+2. Poner un nombre y la dirección, y elegir **No authentication**.
+3. Leer el aviso de riesgo, aceptarlo y tocar **Create as a plugin**.
+4. Instalarlo y llamarlo en un chat con `@`.
+
+Los pasos salen de la documentación de Anthropic y OpenAI leída el 21/12/2026. Las páginas de OpenAI no coinciden en los planes: la de ayuda nombra Business, Enterprise y Edu, y la de precios lista el modo desarrollador en Plus y Pro y no en Free ni Go.
+
+**Si alguien abusa.** En Vercel, proyecto `riometrics`, **Firewall** > **Configure** > **New Rule**, con **Request Path** igual a `/mcp`:
+
+- **Deny** lo corta al instante, sin deploy, y la página sigue.
+- **Rate Limit** limita por IP. Hobby incluye una regla y 1 M de pedidos permitidos. ChatGPT y Claude comparten IP entre muchas personas, así que el límite tiene que ser alto.
+
 ## Servicios externos / fuentes de datos
 
 Todas las fuentes operan sin API key:

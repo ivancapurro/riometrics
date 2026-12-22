@@ -1,6 +1,6 @@
 # Arquitectura
 
-riometrics es la app Next.js App Router de `web/`. `web/next.config.ts` no usa `output: "export"`: `next build` genera el build ISR en `web/.next`. Las rutas son `/` (`web/src/app/page.tsx`, ISR con `revalidate = 1800`) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, ISR con `revalidate = 1800` para las 13 ciudades de `CITIES` y `dynamicParams = false`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
+riometrics es la app Next.js App Router de `web/`. `web/next.config.ts` no usa `output: "export"`: `next build` genera el build ISR en `web/.next`. Las rutas de página son `/` (`web/src/app/page.tsx`, ISR con `revalidate = 1800`) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, ISR con `revalidate = 1800` para las 13 ciudades de `CITIES` y `dynamicParams = false`). Aparte está `/mcp`, el servidor MCP. En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
 
 ## Lectura del INA
 
@@ -79,6 +79,16 @@ Los pedidos van a orígenes que ya están en `connect-src`. `web/src/lib/river-q
 
 `riometrics-server` expone `GET /api/ina/stations`, que consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas, y responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). En `web/`, la sección «Cómo viene el río arriba» consulta ese endpoint y carga MapLibre GL con el estilo Positron de OpenFreeMap en diferido (`IntersectionObserver` + `import()` dinámico), manteniendo siempre debajo la lista accesible en texto como fallback. El mapa usa `cooperativeGestures`: un dedo o la rueda sola mueven la página, y el mapa pide dos dedos, o Ctrl (⌘ en Mac) y la rueda. Sus textos están en español (`STATIONS_MAP_LOCALE`). La ciudad de la página muestra la lectura actual compartida; si es de Prefectura, lo dicen el pie y el globo del punto. Las otras estaciones muestran la del INA.
 
+
+## Servidor MCP
+
+`web/src/app/mcp/route.ts` es la única ruta de servidor de `web/`. Atiende `POST /mcp` para que ChatGPT, Claude u otro cliente MCP consulte el río sin abrir la página. Usa `@modelcontextprotocol/server`, sin sesión: cada pedido arma un servidor nuevo y termina con su respuesta.
+
+- `river-mcp-server.ts` (en `web/src/lib/mcp/`) registra las consultas de `RIVER_QUERIES`, las mismas de WebMCP, con `ciudad` obligatoria. Al no haber página abierta, siempre van a las fuentes con los loaders de la web, así que la altura sale de la misma regla.
+- `upstream-cache.ts` guarda en memoria, por instancia, la respuesta de cada URL durante 5 minutos y junta los pedidos simultáneos. Nunca entrega una vencida. Después de dos fallas seguidas, la fuente descansa 30 segundos.
+- `mcp-endpoint.ts` pone el tope de 16 KiB, revisa el `Origin` y no deja abrir streams.
+
+GET y DELETE responden 405. La función corta a los 30 segundos. No hay variables de entorno, almacenamiento ni permisos de CORS. El contrato y los límites están en `specs/021-servidor-mcp/spec.md`.
 
 ## Avisos por Telegram
 
