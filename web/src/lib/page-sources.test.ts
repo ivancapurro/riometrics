@@ -30,13 +30,13 @@ describe("sigla footer for a city page", () => {
     );
   });
 
-  test("Formosa, with no upstream card, lists the same sigla", () => {
+  test("Formosa, with no satellite pair, lists only INA", () => {
     expect(pageSourceLines(requireCity("formosa"), null, satelliteDataFixture)).toEqual([INA_LINE]);
   });
 
   test("a city without levels still lists INA from its history source", () => {
     const lines = pageSourceLines(
-      cityFactory({ levels: null, forecast: null, upstream: null }),
+      cityFactory({ levels: null, forecast: null }),
       null,
       satelliteDataFixture,
     );

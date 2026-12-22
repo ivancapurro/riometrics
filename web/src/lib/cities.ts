@@ -1,6 +1,6 @@
 import { BRAND_NAME, CITIES, CITY_HEADLINE_LEAD, DEFAULT_CITY_SLUG } from "./constants";
 import { CityCatalogError } from "./errors";
-import type { City, UpstreamGauge } from "./types";
+import type { City } from "./types";
 
 export type CityGroup = {
   river: string;
@@ -12,34 +12,6 @@ export function findCity(slug: string | null): City | null {
     return null;
   }
   return CITIES.find((city) => city.slug === slug) ?? null;
-}
-
-export function upstreamGaugeOf(city: City): UpstreamGauge | null {
-  const ref = city.upstream;
-  if (ref === null) {
-    return null;
-  }
-  if ("slug" in ref) {
-    return gaugeOfCatalogCity(ref.slug);
-  }
-  return ref;
-}
-
-/** Upstream catalog city. A gauge outside the catalog has no Prefectura history station. */
-export function upstreamHistoryCity(city: City): City | null {
-  const ref = city.upstream;
-  if (ref === null || !("slug" in ref)) {
-    return null;
-  }
-  return findCity(ref.slug);
-}
-
-function gaugeOfCatalogCity(slug: string): UpstreamGauge {
-  const city = findCity(slug);
-  if (city === null) {
-    throw new CityCatalogError(`Upstream city ${slug} is not in CITIES`);
-  }
-  return { seriesId: city.seriesId, name: city.name, levels: city.levels };
 }
 
 export function defaultCity(): City {

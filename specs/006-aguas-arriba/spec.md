@@ -1,6 +1,6 @@
 # 006 Aguas arriba
 
-Estado: en main hay dos cosas. La tira «Aguas arriba», con puertos de Prefectura, en las 13 ciudades (PRs #148, #152, #154 y #156). Y la tarjeta «Río arriba», con una sola escala del INA (PR #44, ajustada en #149, #151 y #153). Lo que pedía el issue #26 se hizo solo en parte: ver más abajo.
+Estado: hecha la tira «Aguas arriba», con puertos de Prefectura, en las 13 ciudades (PRs #148, #152, #154 y #156). La tarjeta «Río arriba», con una sola escala del INA (PR #44), salió en el PR #169. Lo que pedía el issue #26 se hizo solo en parte: ver más abajo.
 
 ## Por qué
 
@@ -30,15 +30,11 @@ Cada puerto muestra nombre, altura, una flecha con su texto (`sube`, `baja` o `q
 
 Los datos vienen en el campo `gauges` de `/api/prefectura/stations`, el mismo pedido de la spec 011. No hay un pedido al INA para la tira.
 
-## La tarjeta «Río arriba»
+## La tarjeta «Río arriba» (sacada)
 
-Va debajo del gráfico «Altura y tendencia». Es la escala del INA más cercana sobre el mismo río: Itatí para Paso de la Patria, Paso de la Patria para Corrientes y Barranqueras, y así. El título la nombra, por ejemplo «Río arriba: Itatí».
+Mostraba debajo del gráfico la escala del INA más cercana sobre el mismo río. La sacó el PR #169 porque repetía, desde otra fuente, un puerto que la tira ya muestra, y las dos alturas podían no coincidir. Con ella se fueron su entrada en el menú de secciones, su pedido al INA y el campo `upstream` de `CITIES`.
 
-Muestra altura, fecha, el cambio contra la lectura anterior (con las reglas de #15), una flecha y el estado con los niveles de esa escala. Sin niveles: `sin niveles de referencia`. Con más de 40 h (el umbral de la spec 001): `Dato viejo (DD/MM)`. Si el INA no responde, `Sin dato del INA para …` y el resto de la página no cambia. Una nota dice que lo de río arriba llega después y que no hay un dato oficial de cuánto tarda.
-
-Formosa y Santo Tomé no tienen tarjeta. Itatí (serie 17) no está en `CITIES`; sus niveles, 6,80 m y 7,50 m, salen de `estaciones`.
-
-El PR #155 está abierto y la saca. Mientras no se mergee, la tarjeta sigue.
+La tira no dice si un puerto está en alerta o evacuación. Ese estado se ve en el mapa «Cómo viene el río arriba» (spec 019), con datos del INA y solo para sus 10 estaciones, todas de los ríos Paraná y Paraguay. La ciudad de Paraná y las del río Uruguay no están en el mapa.
 
 ## Criterios de aceptación de la tira
 
@@ -47,6 +43,7 @@ El PR #155 está abierto y la saca. Mientras no se mergee, la tarjeta sigue.
 3. Un puerto sin altura válida se ve igual, sin altura. Nunca 0 ni un valor inventado.
 4. Una altura de hasta 60 m es válida: Iguazú y Salto Grande pasan los 15 m de las ciudades.
 5. En el teléfono van dos columnas, de izquierda a derecha y después hacia abajo. A 320 px, una.
+6. Ninguna ciudad muestra la tarjeta «Río arriba» ni le pide al INA la serie de otra escala para mostrarla.
 
 ## Lo que pedía #26 y no se hizo
 
@@ -62,4 +59,3 @@ El issue pedía 7 filas solo en Paso de la Patria, leídas del INA: Puerto Iguaz
 
 - ¿Lo que falta de #26 se hace o se descarta? El issue figura cerrado como completado desde el 29/11/2026 01:33 ART, sin un comentario. Se cerró 3 segundos después del merge del PR #115, cuyo body dice «does not close #26». GitHub toma esas palabras como una orden de cierre, así que todo indica que se cerró solo.
 - P-3.1 (a) sigue sin aprobar (comentario del 18/11/2026 23:13 ART).
-- El PR #155, que saca la tarjeta «Río arriba», cita un pedido de Ivan del 14/12/2026 01:38. ¿Se mergea?

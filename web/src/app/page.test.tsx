@@ -499,17 +499,13 @@ test("with NOAA's pages the home page shows the El Niño card between the board 
   expect(html).toContain("NOAA: la agencia de clima de Estados Unidos");
 });
 
-test("the El Niño card uses the same card box as the river upstream card", () => {
+test("the El Niño card is a bordered sheet with a bold title and a muted source", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 
-  expect(cssDeclarations(css, ".enso-card")).toContain(cssDeclarations(css, ".river-upstream"));
   expect(cssDeclarations(css, ".enso-card")).toContain("border: 1px solid var(--color-frame)");
-  expect(cssDeclarations(css, ".enso-card-title")).toContain(
-    cssDeclarations(css, ".river-upstream-title"),
-  );
-  expect(cssDeclarations(css, ".enso-card-source")).toContain(
-    cssDeclarations(css, ".river-upstream-source"),
-  );
+  expect(cssDeclarations(css, ".enso-card")).toContain("background: var(--color-sheet)");
+  expect(cssDeclarations(css, ".enso-card-title")).toContain("font-weight: 700");
+  expect(cssDeclarations(css, ".enso-card-source")).toContain("color: var(--color-muted)");
 });
 
 test("from 64 rem the El Niño card spans both columns with the other closing sections", () => {

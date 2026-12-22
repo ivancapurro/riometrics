@@ -10,7 +10,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [003-limpieza-sin-base](003-limpieza-sin-base/spec.md) | Borrar ingest y DB (la base volvió solo para #112) | #22 | done |
 | [004-grafico-historial](004-grafico-historial/spec.md) | Gráfico 7, 30, 90 y 365 días | #24, #36, #132, #139; PRs #109 y #162 sin issue | done |
 | [005-pronostico-ina](005-pronostico-ina/spec.md) | Pronóstico / tendencia del INA | #25 | done |
-| [006-aguas-arriba](006-aguas-arriba/spec.md) | Tira «Aguas arriba» y tarjeta «Río arriba» (hechas); lo que falta de #26 (no) | #26; PRs #44, #148, #149, #151 a #154 y #156 sin issue | lo que falta de #26 `blocked`; el resto done |
+| [006-aguas-arriba](006-aguas-arriba/spec.md) | Tira «Aguas arriba» (hecha); tarjeta «Río arriba» (sacada); lo que falta de #26 (no) | #26; PRs #44, #148, #149, #151 a #154, #156 y #169 sin issue | lo que falta de #26 `blocked`; el resto done |
 | [007-compartir-whatsapp](007-compartir-whatsapp/spec.md) | WhatsApp y PWA: no se hace | #27 | done (cerrada sin construir) |
 | [008-comparacion-y-dia](008-comparacion-y-dia/spec.md) | Otros años, picos, día elegido | #28, #76, #84, #91; PR #167 sin issue | done |
 | [009-eventos-observados](009-eventos-observados/spec.md) | Eventos de prensa: cerrado sin construir | #29 | done (cerrada sin construir) |
@@ -38,20 +38,19 @@ Los pull requests no son iniciativas aparte cuando cierran uno de esos issues. L
 Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 
 1. **#26, lo que falta.** Caudales, niveles y dato viejo por puerto, y P-3.1 (a). Falta que Ivan diga si se hace o se descarta. El issue figura cerrado, al parecer por accidente (spec 006).
-2. **PR #155.** Saca la tarjeta «Río arriba» y sigue abierto (spec 006).
-3. **#33, aviso privado.** Está en main sin un OK registrado de Ivan al texto ni de Architect a la variable. No está escrito si `TELEGRAM_PRIVATE_CHAT_ID` ya se cargó en Production. P-10.2 (avisar si el INA no publicó a las 15) no está aprobado (spec 012).
-4. **#88.** Borrador sin aprobar. Ivan dijo «más adelante» (18/11/2026 23:13 ART). Falta qué ciudades entran y si `t.me/Riometrics` es solo Paso de la Patria.
-5. **#106, redirect.** El 308 sin `?ciudad=` quedó sin verificar en Preview. Las partes 2a y 2b no están aprobadas. No hay registro de quién aprobó `llms.txt` (spec 018).
-6. **Dato viejo del INA, 34 h o 40 h.** El PR #58 lo subió de 34 a 40 h el 09/11/2026, sin citar un OK de Ivan (spec 001).
-7. **Repo público.** Las specs y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió (spec 016).
-8. **#24 y #109.** P-1.1 (default de 30 días) quedó provisorio, y el OK de «7 días» no tiene fecha (spec 004).
-9. **#25, P-2.1.** El código avisa a los 8 días de la emisión, sin un OK de Ivan fechado (spec 005).
-10. **#28, P-5.1.** El ranking muestra 10 picos, como recomendó PO, sin un OK de Ivan (spec 008).
-11. **#32, P-9.2, P-9.3 y P-9.4.** El código hace lo que recomendó PO, sin un OK de Ivan (spec 012).
-12. **#87.** Ivan lo cerró (18/11/2026 23:13 ART) sin dejar escrito si el `onError` actual alcanza (spec 015).
-13. **#29.** Cerrado sin construir. P-6.1, P-6.2 y P-6.3 no se decidieron. Si se reabre, siguen abiertas (spec 009).
-14. **Ciudades, El Niño y satélite.** El origen de las tres no tiene issue ni una fecha de aprobación de Ivan (specs 013, 014 y 015).
-15. **Dominio propio.** #20 y #21 dicen que `riometrics.ar` lo gestiona Bastion. `docs/OPERATIONS.md` no lo confirma (spec 002).
-16. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
-17. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
-18. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).
+2. **#33, aviso privado.** Está en main sin un OK registrado de Ivan al texto ni de Architect a la variable. No está escrito si `TELEGRAM_PRIVATE_CHAT_ID` ya se cargó en Production. P-10.2 (avisar si el INA no publicó a las 15) no está aprobado (spec 012).
+3. **#88.** Borrador sin aprobar. Ivan dijo «más adelante» (18/11/2026 23:13 ART). Falta qué ciudades entran y si `t.me/Riometrics` es solo Paso de la Patria.
+4. **#106, redirect.** El 308 sin `?ciudad=` quedó sin verificar en Preview. Las partes 2a y 2b no están aprobadas. No hay registro de quién aprobó `llms.txt` (spec 018).
+5. **Dato viejo del INA, 34 h o 40 h.** El PR #58 lo subió de 34 a 40 h el 09/11/2026, sin citar un OK de Ivan (spec 001).
+6. **Repo público.** Las specs y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió (spec 016).
+7. **#24 y #109.** P-1.1 (default de 30 días) quedó provisorio, y el OK de «7 días» no tiene fecha (spec 004).
+8. **#25, P-2.1.** El código avisa a los 8 días de la emisión, sin un OK de Ivan fechado (spec 005).
+9. **#28, P-5.1.** El ranking muestra 10 picos, como recomendó PO, sin un OK de Ivan (spec 008).
+10. **#32, P-9.2, P-9.3 y P-9.4.** El código hace lo que recomendó PO, sin un OK de Ivan (spec 012).
+11. **#87.** Ivan lo cerró (18/11/2026 23:13 ART) sin dejar escrito si el `onError` actual alcanza (spec 015).
+12. **#29.** Cerrado sin construir. P-6.1, P-6.2 y P-6.3 no se decidieron. Si se reabre, siguen abiertas (spec 009).
+13. **Ciudades, El Niño y satélite.** El origen de las tres no tiene issue ni una fecha de aprobación de Ivan (specs 013, 014 y 015).
+14. **Dominio propio.** #20 y #21 dicen que `riometrics.ar` lo gestiona Bastion. `docs/OPERATIONS.md` no lo confirma (spec 002).
+15. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
+16. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
+17. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).

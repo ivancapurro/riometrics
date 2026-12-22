@@ -14,11 +14,9 @@ La medición va en la línea «Medido el DD/MM por la mañana, …» cuando la l
 
 La tendencia del INA (14 días para Paraná de Corrientes a Rosario, 8 días para Formosa) sale del pronóstico de la estación. Paso de la Patria usa la de Corrientes. Río Uruguay no tiene tendencia: el INA no la publica.
 
-Cada «Fuente:» nombra la sigla con su nombre completo, por ejemplo `Fuente: INA (Instituto Nacional del Agua), escala Itatí.`. Al pie, «Fuentes y siglas» lista una línea por sigla que aparece en la página, armada desde los textos de las fuentes.
+Cada «Fuente:» nombra la sigla con su nombre completo, por ejemplo `Fuente: INA (Inst. Nacional del Agua), escala Paso de la Patria (serie 18).`. Al pie, «Fuentes y siglas» lista una línea por sigla que aparece en la página, armada desde los textos de las fuentes.
 
 Arriba de la altura, la tira «Aguas arriba» muestra los puertos de Prefectura río arriba de la ciudad, del más lejano al más cercano: altura, si sube o baja, variación y hora.
-
-Debajo del gráfico, la tarjeta «Río arriba» muestra la escala del INA más cercana río arriba sobre el mismo río: Itatí para Paso de la Patria, Paso de la Patria para Corrientes y Barranqueras, y así. Dice la altura, la fecha de lectura, el cambio contra la lectura anterior y su estado frente a sus propios niveles. Si la escala no publica niveles, dice `sin niveles de referencia`. Si el INA no responde, dice `Sin dato del INA para …` y el resto de la página no cambia. Formosa y Santo Tomé no tienen escala río arriba en riometrics y no muestran la tarjeta. La relación está en `upstream` de `CITIES`.
 
 Debajo del gráfico, solo en Paso de la Patria, «Hoy contra otros años» compara la altura actual, la misma que muestra la página arriba (del INA o de Prefectura), con la misma fecha de 1983, 1992, 1998, 2014 y 2023. El navegador se las pide al INA, un día por año. Si ese año no tiene la fecha, la fila dice `sin dato`. El ranking «Picos anuales del INA en Paso de la Patria (desde 1956)» sale de `web/src/lib/annual-peaks.json`. 2026 figura como `en curso`. 1956 y 1987 agregan `año incompleto: el pico real pudo ser mayor`. La nota sobre el cero de la escala se ve siempre, junto al ranking. La barra de 2026 también usa la altura actual y, si es de Prefectura, lo dice. Si hoy no hay una lectura nueva, compara la última y dice de qué fuente es. Si el INA no responde y tampoco hay lectura de Prefectura, el ranking sigue y la fila de hoy dice `Sin dato del INA`.
 

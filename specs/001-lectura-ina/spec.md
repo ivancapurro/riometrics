@@ -20,7 +20,7 @@ La línea de la tarjeta de estado dice «Fuentes:», no «Umbrales:», para Pref
 
 La página abierta vuelve a pedir los datos cada 30 minutos y cuando la pestaña recupera el foco o vuelve a estar visible. No pide nada mientras la pestaña está oculta, y dos avisos seguidos con menos de 3 s cuentan como uno.
 
-Desde el PR #161 hay un solo disparador para toda la página. Se actualizan juntos la lectura, el gráfico, Prefectura, «Río arriba», el día elegido, el historial de Prefectura, la tendencia del INA, el mapa y la comparación con otros años. Antes solo se actualizaba la lectura principal, y el resto quedaba con datos del día anterior.
+Desde el PR #161 hay un solo disparador para toda la página. Se actualizan juntos la lectura, el gráfico, Prefectura, la tira «Aguas arriba», el día elegido, el historial de Prefectura, la tendencia del INA, el mapa y la comparación con otros años. Antes solo se actualizaba la lectura principal, y el resto quedaba con datos del día anterior.
 
 Un refresco no muestra «Cargando», conserva el día pasado elegido y, si falla, deja el último dato válido. Hay como mucho un pedido en curso y uno pendiente por panel.
 

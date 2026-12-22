@@ -82,7 +82,7 @@ function UpstreamChipTrend({ station }: { station: UpstreamStationView }) {
   );
 }
 
-export function UpstreamArrowMark({ arrow }: { arrow: UpstreamArrow }) {
+function UpstreamArrowMark({ arrow }: { arrow: UpstreamArrow }) {
   return (
     <svg
       className={`upstream-arrow upstream-arrow-${arrow}`}
