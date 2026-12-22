@@ -22,7 +22,7 @@ El estado operativo posterior (proyecto `riometrics-server`, cron, secretos por 
 - El redeploy diario lee qué commit volver a publicar en `riometrics.info`, nunca en la dirección de dev.
 - Dev es un Preview de Vercel: pide login y manda `X-Robots-Tag: noindex`.
 - Los dos se publican a mano. `git.deploymentEnabled` sigue en `false`.
-- La dirección de Vercel redirige 30 días a riometrics.info, con 307, y después pasa a dev. El orden está en `docs/OPERATIONS.md`.
+- La dirección de Vercel redirige 30 días a riometrics.info, con 307, y después pasa a dev: del 22/12/2026 al 21/01/2027. Lo hace una regla de ruteo del proyecto en Vercel, que hay que sacar antes del cambio. Los pasos están en `docs/OPERATIONS.md`.
 
 Criterios:
 
