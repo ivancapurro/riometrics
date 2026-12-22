@@ -110,7 +110,9 @@ describe("neon-store", () => {
     expect(result).toEqual({ insertedCount: 1 });
     const insertText = sql.transactionCalls[0]?.[0]?.text ?? "";
     expect(insertText).toContain("DO UPDATE SET");
-    expect(insertText).toContain("COALESCE(prefectura_readings.alert_level_m, EXCLUDED.alert_level_m)");
+    expect(insertText).toContain(
+      "COALESCE(prefectura_readings.alert_level_m, EXCLUDED.alert_level_m)",
+    );
     expect(insertText).not.toMatch(/height_m\s*=/);
   });
 

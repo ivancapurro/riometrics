@@ -34,7 +34,6 @@ export function createPrefecturaEndpoint<T>(
   deps: PrefecturaHandlerDeps = {},
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
-
     if (request.method !== "GET") {
       return buildJsonErrorResponse({
         status: 405,

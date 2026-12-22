@@ -88,19 +88,11 @@ function validateHistoryRequest(options: {
   }
   const parsed = parseHistoryQuery(request.url);
   if (!parsed) {
-    return jsonResponse(
-      400,
-      { error: ERROR_MESSAGE_BAD_QUERY },
-      { cacheControl: "no-store" },
-    );
+    return jsonResponse(400, { error: ERROR_MESSAGE_BAD_QUERY }, { cacheControl: "no-store" });
   }
   if (isUnexpectedRegion(deps.region)) {
     logError(HISTORY_LOG_TAG, "unexpected_region");
-    return jsonResponse(
-      502,
-      { error: ERROR_MESSAGE_BAD_GATEWAY },
-      { cacheControl: "no-store" },
-    );
+    return jsonResponse(502, { error: ERROR_MESSAGE_BAD_GATEWAY }, { cacheControl: "no-store" });
   }
   return parsed;
 }

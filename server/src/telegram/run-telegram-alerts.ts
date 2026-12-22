@@ -11,7 +11,8 @@ import type {
 } from "./types.js";
 
 const STATE_CONFLICT_LOG = "Telegram alert run skipped: state updated by another run";
-const STATE_REBASELINE_LOG = "Telegram alert state was unusable: saved a new baseline without posting";
+const STATE_REBASELINE_LOG =
+  "Telegram alert state was unusable: saved a new baseline without posting";
 export const STATE_REBASELINE_PRIVATE_TEXT =
   "Aviso interno: el estado de los avisos no se pudo leer. Guardé la lectura de hoy como nueva base y no publiqué nada en el canal.";
 
