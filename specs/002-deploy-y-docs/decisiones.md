@@ -38,6 +38,8 @@ Ivan no eligió estos puntos: los propone el PR.
 
 Textual, en la tarea: «Redirigir 30 días». La otra opción era pasar la dirección de Vercel a dev enseguida, y quien la tuviera guardada iba a ver el login de Vercel en vez de la altura. Es 307 y no 308 porque la dirección se vuelve a usar.
 
-## Merge y deploy del PR #173
+La redirección arrancó el 22/12/2026 a las 11:11 ART, después de que el redeploy diario leyó bien `riometrics.info`. Va en una regla de ruteo del proyecto y no en el dominio, porque el conector de Vercel no edita esa opción. Termina el 21/01/2027.
 
-Solo con OK de Ivan fijado al SHA del head. No hay ninguno todavía.
+## Merge y deploy del PR #173 (Ivan, 21/12/2026 23:46 ART)
+
+Textual: «mandale», a mergear `cd73844` y publicar `web` y `server` cuando abriera riometrics.info. El merge es `9f87d9e`. Los dos deploys salieron esa noche.
