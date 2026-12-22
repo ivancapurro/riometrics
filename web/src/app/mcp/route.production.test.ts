@@ -1,15 +1,27 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
+import { RIVER_CARD_URI } from "../../lib/mcp/river-card-resource";
 import { RIVER_QUERIES } from "../../lib/river-queries";
 
 const WEB_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const NEXT_CLI = fileURLToPath(
   new URL("../../../node_modules/next/dist/bin/next", import.meta.url),
 );
+const MCP_TRACE = fileURLToPath(
+  new URL("../../../.next/server/app/mcp/route.js.nft.json", import.meta.url),
+);
+/** Read from disk when a chat asks for the card, so they have to travel with the function. */
+const CARD_FILES = [
+  "src/lib/mcp/card/card.css",
+  "src/lib/mcp/card/card.js",
+  "src/fonts/barlow-condensed-latin-600-normal.woff2",
+  "src/fonts/barlow-condensed-latin-700-normal.woff2",
+];
 const START_TIMEOUT_MS = 30_000;
 const RETRY_MS = 200;
 const METHOD_NOT_ALLOWED = 405;
@@ -49,6 +61,18 @@ test("the production build checks the arguments of a call", async () => {
   const response = await post({ method: "tools/call", params });
 
   expect(await response.text()).toContain('"isError":true');
+});
+
+test("the production build serves the card", async () => {
+  const response = await post({ method: "resources/read", params: { uri: RIVER_CARD_URI } });
+
+  expect(await response.text()).toContain("<!DOCTYPE html>");
+});
+
+test.each(CARD_FILES)("the function travels with %s", (cardFile) => {
+  const trace = JSON.parse(readFileSync(MCP_TRACE, "utf8")) as { files: string[] };
+
+  expect(trace.files.some((file) => file.endsWith(cardFile))).toBe(true);
 });
 
 test("the production build refuses GET", async () => {

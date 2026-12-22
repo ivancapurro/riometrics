@@ -10,6 +10,7 @@ import { SERVER_FETCH_TIMEOUT_MS } from "../constants";
 import { isRecord } from "../prefectura";
 import { loadingPageView } from "../river-page-view";
 import {
+  CURRENT_HEIGHT_QUERY,
   type PageRiver,
   RIVER_QUERIES,
   type RiverQuery,
@@ -24,6 +25,9 @@ import {
   MCP_SERVER_TITLE,
   MCP_SERVER_VERSION,
 } from "./mcp-constants";
+import { answerWithCard } from "./river-card-answer";
+import { MCP_APPS_EXTENSION, RIVER_CARD_LINK, registerRiverCard } from "./river-card-resource";
+import { type ToolRequest, textResult } from "./tool-answer";
 
 export type RiverMcpServerDeps = {
   fetch: FetchLike;
@@ -34,6 +38,8 @@ export type RiverMcpServerDeps = {
 type RemoteTool = {
   query: RiverQuery;
   inputSchema: StandardSchemaWithJSON;
+  answer: (request: ToolRequest) => Promise<CallToolResult>;
+  meta?: Record<string, unknown>;
 };
 
 const CITY_ARGUMENT = "ciudad";
@@ -44,27 +50,53 @@ const READ_ONLY = {
   openWorldHint: false,
 } as const;
 
-/** Compiled once: the SDK asks for a new server on every request. */
-const REMOTE_TOOLS: readonly RemoteTool[] = RIVER_QUERIES.map((query) => ({
-  query,
-  inputSchema: fromJsonSchema(remoteInputSchema(query.inputSchema)),
-}));
+/** Nothing changes while the server runs. */
+const CAPABILITIES = {
+  tools: { listChanged: false },
+  resources: { listChanged: false },
+  extensions: { [MCP_APPS_EXTENSION]: {} },
+};
 
-/** The same queries, names and answers as the page's WebMCP tools (specs/020-webmcp). */
+/** Compiled once: the SDK asks for a new server on every request. */
+const REMOTE_TOOLS: readonly RemoteTool[] = RIVER_QUERIES.map(remoteTool);
+
+/**
+ * The same queries, names and answers as the page's WebMCP tools (specs/020-webmcp). The current
+ * height also brings a card, for chats that can show one.
+ */
 export function createRiverMcpServer(deps: RiverMcpServerDeps): McpServer {
   const server = new McpServer(
     { name: MCP_SERVER_NAME, title: MCP_SERVER_TITLE, version: MCP_SERVER_VERSION },
-    { instructions: MCP_INSTRUCTIONS, capabilities: { tools: { listChanged: false } } },
+    { instructions: MCP_INSTRUCTIONS, capabilities: CAPABILITIES },
   );
-  for (const { query, inputSchema } of REMOTE_TOOLS) {
-    const { name, title, description } = query;
+  for (const tool of REMOTE_TOOLS) {
+    const { name, title, description } = tool.query;
     server.registerTool(
       name,
-      { title, description, inputSchema, annotations: { title, ...READ_ONLY } },
-      async (input: unknown) => await answerTool(query, input, deps),
+      {
+        title,
+        description,
+        inputSchema: tool.inputSchema,
+        annotations: { title, ...READ_ONLY },
+        _meta: tool.meta,
+      },
+      async (input: unknown) => await answerTool(tool, input, deps),
     );
   }
+  registerRiverCard(server);
   return server;
+}
+
+function remoteTool(query: RiverQuery): RemoteTool {
+  const inputSchema = fromJsonSchema(remoteInputSchema(query.inputSchema));
+  if (query.name === CURRENT_HEIGHT_QUERY) {
+    return { query, inputSchema, answer: answerWithCard, meta: RIVER_CARD_LINK };
+  }
+  return {
+    query,
+    inputSchema,
+    answer: async (request) => textResult(await query.run(request.query)),
+  };
 }
 
 /** With no open page there is no city to fall back on, so the caller has to name one. */
@@ -82,15 +114,17 @@ function remoteInputSchema(schema: RiverQuery["inputSchema"]): Record<string, un
 }
 
 async function answerTool(
-  query: RiverQuery,
+  tool: RemoteTool,
   input: unknown,
   deps: RiverMcpServerDeps,
 ): Promise<CallToolResult> {
-  try {
-    return toResult(await query.run({ input, deps: queryDeps(deps) }));
-  } catch (error) {
+  const reportFailure = (error: unknown) =>
     deps.reportFailure(error instanceof Error ? error.name : typeof error);
-    return toResult({ error: MCP_FAILURE_TEXT });
+  try {
+    return await tool.answer({ query: { input, deps: queryDeps(deps) }, reportFailure });
+  } catch (error) {
+    reportFailure(error);
+    return textResult({ error: MCP_FAILURE_TEXT });
   }
 }
 
@@ -101,11 +135,4 @@ function queryDeps({ fetch, now }: RiverMcpServerDeps): RiverQueryDeps {
 /** A page that never loaded: every query goes to the sources. */
 function noOpenPage(): PageRiver {
   return { city: defaultCity(), view: loadingPageView(), prefectura: { kind: "loading" } };
-}
-
-function toResult(answer: object): CallToolResult {
-  return {
-    content: [{ type: "text", text: JSON.stringify(answer) }],
-    isError: "error" in answer,
-  };
 }

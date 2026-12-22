@@ -24,8 +24,10 @@ import { unavailablePageView } from "./river-page-view";
 import {
   type AnswerNotice,
   answerNotice,
+  type CurrentHeightAnswer,
   currentHeightAnswer,
   forecastAnswer,
+  type HistoryAnswer,
   historyAnswer,
   upstreamAnswer,
 } from "./river-query-answers";
@@ -102,15 +104,20 @@ const HISTORY_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+export const CURRENT_HEIGHT_QUERY = "consultar_altura_actual";
+/** The same runs as in RIVER_QUERIES, with their answers typed for the MCP card. */
+export const queryCurrentHeight = withCity(answerCurrentHeight);
+export const queryHistory = withCity(answerHistory);
+
 /** Names and answer shapes are a public contract: see specs/020-webmcp/spec.md. */
 export const RIVER_QUERIES: readonly RiverQuery[] = [
   {
-    name: "consultar_altura_actual",
+    name: CURRENT_HEIGHT_QUERY,
     title: "Altura actual del río",
     description:
       "Da la última altura del río en una ciudad del Litoral argentino, en metros, con su fecha y hora de Argentina, la fuente (INA o Prefectura), los niveles de alerta y evacuación, el estado frente a esos niveles, cuánto varió y si el dato es viejo. Usala para saber cómo está el río hoy. Al responder, decí la fecha, la fuente y que no es una alerta oficial.",
     inputSchema: CITY_SCHEMA,
-    run: withCity(answerCurrentHeight),
+    run: queryCurrentHeight,
   },
   {
     name: "consultar_aguas_arriba",
@@ -126,7 +133,7 @@ export const RIVER_QUERIES: readonly RiverQuery[] = [
     description:
       "Da la altura diaria del río en una ciudad durante los últimos 7, 30, 90 o 365 días, en metros, con el máximo, el mínimo y sus fechas. Usala para comparar con días anteriores o ver la evolución. Al responder, decí las fechas, la fuente y que no es una alerta oficial.",
     inputSchema: HISTORY_SCHEMA,
-    run: withCity(answerHistory),
+    run: queryHistory,
   },
   {
     name: "consultar_tendencia_ina",
@@ -138,9 +145,9 @@ export const RIVER_QUERIES: readonly RiverQuery[] = [
   },
 ];
 
-function withCity(
-  answer: (request: CityRequest, input: unknown) => Promise<object>,
-): RiverQuery["run"] {
+function withCity<Answer extends object>(
+  answer: (request: CityRequest, input: unknown) => Promise<Answer>,
+): (request: RiverQueryRequest) => Promise<Answer | QueryFailure> {
   return async ({ input, deps, signal }) => {
     const city = requestedCity(input, deps.readPage().city);
     if (city === null) {
@@ -150,7 +157,9 @@ function withCity(
   };
 }
 
-async function answerCurrentHeight(request: CityRequest): Promise<object> {
+async function answerCurrentHeight(
+  request: CityRequest,
+): Promise<CurrentHeightAnswer | QueryFailure> {
   const view = await currentView(request);
   const answer =
     view.kind === "reading"
@@ -172,7 +181,10 @@ async function answerUpstream(request: CityRequest): Promise<object> {
   return upstreamAnswer({ city, stations, gauges, now: deps.now() });
 }
 
-async function answerHistory(request: CityRequest, input: unknown): Promise<object> {
+async function answerHistory(
+  request: CityRequest,
+  input: unknown,
+): Promise<HistoryAnswer | QueryFailure> {
   const { city, deps } = request;
   const days = requestedPeriod(input);
   if (days === null) {

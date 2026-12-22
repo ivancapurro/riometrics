@@ -1,16 +1,18 @@
 import { describe, expect, test } from "vitest";
 
-import { rawObservation, rawSeries, readNovember3ForecastFixture } from "../../test/builders";
 import {
-  CITIES,
-  INA_CALIBRADOS_PATH,
-  INA_UNAVAILABLE_TEXT,
-  PREFECTURA_API_PATH,
-  PREFECTURA_SOURCE,
-} from "../constants";
+  answerFromSources,
+  earlierRequest,
+  latestRequest,
+  MCP_CITY,
+  resultOf,
+  river,
+  SECRET_BODY,
+  sourcesDown,
+} from "../../test/river-mcp";
+import { CITIES, INA_UNAVAILABLE_TEXT, PREFECTURA_SOURCE } from "../constants";
 import { isRecord } from "../prefectura";
 import { RIVER_QUERIES } from "../river-queries";
-import type { FetchLike } from "../types";
 import {
   MCP_FAILURE_TEXT,
   MCP_INSTRUCTIONS,
@@ -20,133 +22,12 @@ import {
 import type { McpEndpoint } from "./mcp-endpoint";
 import { createRiverMcpEndpoint } from "./river-mcp-endpoint";
 
-const ENDPOINT_URL = "https://riometrics.info/mcp";
-const NOW = new Date("2026-11-03T15:00:00.000Z");
-const PASO = "paso-de-la-patria";
 const CURRENT_HEIGHT = "consultar_altura_actual";
 const HISTORY = "consultar_historial_altura";
-const LATEST_REVISION = "2026-07-28";
 const EARLIER_REVISIONS = ["2025-03-26", "2025-06-18", "2025-11-25"];
+/** The INA for the height, the INA for the card's chart, and Prefectura. */
+const SOURCES_PER_HEIGHT = 3;
 const NOTICE = "No es una alerta oficial.";
-const SECRET_BODY = "UPSTREAM_SECRET_SENTINEL";
-
-type River = {
-  endpoint: McpEndpoint;
-  requested: string[];
-  advance: (ms: number) => void;
-};
-
-function river(respond: (url: string) => Response = answerFromSources): River {
-  const requested: string[] = [];
-  let nowMs = NOW.getTime();
-  const fetch: FetchLike = async (url) => {
-    requested.push(url);
-    return respond(url);
-  };
-  const endpoint = createRiverMcpEndpoint({
-    fetch,
-    now: () => new Date(nowMs),
-    reportFailure: () => undefined,
-  });
-  return {
-    endpoint,
-    requested,
-    advance: (ms) => {
-      nowMs += ms;
-    },
-  };
-}
-
-function answerFromSources(url: string): Response {
-  if (url.endsWith(PREFECTURA_API_PATH)) {
-    return new Response(prefecturaBody());
-  }
-  if (url.includes(INA_CALIBRADOS_PATH)) {
-    return new Response(readNovember3ForecastFixture());
-  }
-  return new Response(
-    rawSeries([
-      rawObservation({ timestart: "2026-11-02T03:00:00.000Z", valorText: "7.35" }),
-      rawObservation({ timestart: "2026-11-03T03:00:00.000Z", valorText: "7.27" }),
-    ]),
-  );
-}
-
-function prefecturaBody(): string {
-  return JSON.stringify({
-    source: PREFECTURA_SOURCE,
-    stations: {
-      [PASO]: {
-        height_m: 7.31,
-        observed_at_art: "2026-11-03T11:00:00-03:00",
-        prefectura_id: "120",
-      },
-    },
-    gauges: {
-      itati: {
-        height_m: 7.6,
-        estado: "BAJA",
-        variation_m: -0.03,
-        observed_at_art: "2026-11-03T11:00:00-03:00",
-      },
-    },
-  });
-}
-
-function sourcesDown(): Response {
-  return new Response(SECRET_BODY, { status: 503 });
-}
-
-type Message = { method: string; params?: Record<string, unknown> };
-
-function earlierRequest(message: Message, headers: Record<string, string> = {}): Request {
-  return new Request(ENDPOINT_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-      ...headers,
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }),
-  });
-}
-
-/** The 2026-07-28 revision has no handshake: each request carries its version and client. */
-function latestRequest(message: Message, name?: string): Request {
-  const meta = {
-    "io.modelcontextprotocol/protocolVersion": LATEST_REVISION,
-    "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
-    "io.modelcontextprotocol/clientCapabilities": {},
-  };
-  return earlierRequest(
-    { method: message.method, params: { ...message.params, _meta: meta } },
-    {
-      "mcp-protocol-version": LATEST_REVISION,
-      "mcp-method": message.method,
-      ...(name === undefined ? {} : { "mcp-name": name }),
-    },
-  );
-}
-
-async function resultOf(response: Response): Promise<Record<string, unknown>> {
-  const text = await response.text();
-  const json = response.headers.get("content-type")?.includes("text/event-stream")
-    ? eventData(text)
-    : text;
-  const message: unknown = JSON.parse(json);
-  if (!isRecord(message) || !isRecord(message.result)) {
-    throw new Error(`Expected a JSON-RPC result, got ${json}`);
-  }
-  return message.result;
-}
-
-function eventData(events: string): string {
-  const line = events.split("\n").find((entry) => entry.startsWith("data: "));
-  if (line === undefined) {
-    throw new Error(`Expected an event with data, got ${events}`);
-  }
-  return line.slice("data: ".length);
-}
 
 type ToolAnswer = { isError: unknown; text: string };
 
@@ -213,7 +94,10 @@ describe("the tools", () => {
       const called = await resultOf(
         await endpoint(
           earlierRequest(
-            { method: "tools/call", params: { name: CURRENT_HEIGHT, arguments: { ciudad: PASO } } },
+            {
+              method: "tools/call",
+              params: { name: CURRENT_HEIGHT, arguments: { ciudad: MCP_CITY } },
+            },
             { "mcp-protocol-version": version },
           ),
         ),
@@ -229,7 +113,7 @@ describe("an answer", () => {
   test("has the page's height with its source, ART time, levels, staleness and notice", async () => {
     const { endpoint } = river();
 
-    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: PASO });
+    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: MCP_CITY });
 
     expect(answer.isError).toBe(false);
     expect(JSON.parse(answer.text)).toMatchObject({
@@ -250,7 +134,7 @@ describe("an answer", () => {
     async (name) => {
       const { endpoint } = river();
 
-      const answer = await callTool(endpoint, name, { ciudad: PASO });
+      const answer = await callTool(endpoint, name, { ciudad: MCP_CITY });
 
       expect(answer.isError).toBe(false);
       expect(answer.text).toContain(NOTICE);
@@ -260,7 +144,7 @@ describe("an answer", () => {
   test("says there is no data, and gives no height, when both sources fail", async () => {
     const { endpoint } = river(sourcesDown);
 
-    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: PASO });
+    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: MCP_CITY });
 
     expect(answer.isError).toBe(true);
     expect(JSON.parse(answer.text)).toMatchObject({
@@ -276,7 +160,7 @@ describe("an answer", () => {
     const threeDaysMs = 3 * 24 * 60 * 60 * 1_000;
     advance(threeDaysMs);
 
-    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: PASO });
+    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: MCP_CITY });
 
     expect(JSON.parse(answer.text)).toMatchObject({
       dato_viejo: true,
@@ -294,7 +178,7 @@ describe("an answer", () => {
       reportFailure: (errorName) => failures.push(errorName),
     });
 
-    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: PASO });
+    const answer = await callTool(endpoint, CURRENT_HEIGHT, { ciudad: MCP_CITY });
 
     expect(answer).toEqual({ isError: true, text: JSON.stringify({ error: MCP_FAILURE_TEXT }) });
     expect(failures).toEqual(["RangeError"]);
@@ -304,22 +188,22 @@ describe("an answer", () => {
 describe("abuse", () => {
   test("many questions reach the sources once while the answers are fresh", async () => {
     const { endpoint, requested, advance } = river();
-    const ask = () => callTool(endpoint, CURRENT_HEIGHT, { ciudad: PASO });
+    const ask = () => callTool(endpoint, CURRENT_HEIGHT, { ciudad: MCP_CITY });
 
     await Promise.all(Array.from({ length: 30 }, ask));
     const whileFresh = requested.length;
     advance(MCP_SOURCE_FRESH_MS);
     await ask();
 
-    expect(whileFresh).toBe(2);
-    expect(requested).toHaveLength(4);
+    expect(whileFresh).toBe(SOURCES_PER_HEIGHT);
+    expect(requested).toHaveLength(2 * SOURCES_PER_HEIGHT);
   });
 
   test.each([
     { reason: "no city", input: {} },
     { reason: "a city outside the catalog", input: { ciudad: "../admin" } },
-    { reason: "an unknown argument", input: { ciudad: PASO, url: "https://example.test" } },
-    { reason: "a period the page does not offer", input: { ciudad: PASO, dias: 9999 } },
+    { reason: "an unknown argument", input: { ciudad: MCP_CITY, url: "https://example.test" } },
+    { reason: "a period the page does not offer", input: { ciudad: MCP_CITY, dias: 9999 } },
   ])("refuses $reason without asking the sources", async ({ input }) => {
     const { endpoint, requested } = river();
 
