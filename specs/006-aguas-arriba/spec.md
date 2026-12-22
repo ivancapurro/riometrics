@@ -1,6 +1,6 @@
 # 006 Aguas arriba
 
-Estado: hecha la tira «Aguas arriba», con puertos de Prefectura, en las 13 ciudades (PRs #148, #152, #154 y #156). La tarjeta «Río arriba», con una sola escala del INA (PR #44), salió en el PR #169. Lo que pedía el issue #26 se hizo solo en parte: ver más abajo.
+Estado: hecha la tira «Aguas arriba», con puertos de Prefectura, en las 13 ciudades (PRs #148, #152, #154, #156 y #170). La tarjeta «Río arriba», con una sola escala del INA (PR #44), salió en el PR #169. Lo que pedía el issue #26 se hizo solo en parte: ver más abajo.
 
 ## Por qué
 
@@ -8,7 +8,7 @@ En una crecida importa qué pasa río arriba. El issue #26 pidió una tira para 
 
 ## La tira «Aguas arriba»
 
-Va una sola vez, debajo del título «Altura del río en …» y arriba de la altura. Es la primera entrada del menú de secciones. La bajada dice «De más lejos hacia acá» y la fuente, «Prefectura Naval Argentina».
+Va una sola vez. En el teléfono, justo debajo de la tarjeta de la altura: la altura es lo primero que se ve al abrir la página. En la computadora (desde 64 rem) sigue arriba de la altura, en una fila. En el HTML va después de la altura en los dos casos; no tiene nada para tocar, así que el orden del teclado no cambia. En el menú de secciones es la segunda entrada, después de «Lectura actual». La bajada dice «De más lejos hacia acá» y la fuente, «Prefectura Naval Argentina».
 
 Cada puerto muestra nombre, altura, una flecha con su texto (`sube`, `baja` o `quieto`), la variación y la hora de la lectura. La flecha sale del estado que publica Prefectura. Los puertos van del más lejano al más cercano:
 
@@ -42,8 +42,9 @@ La tira no dice si un puerto está en alerta o evacuación. Ese estado se ve en 
 2. Un puerto que Prefectura no trae no se muestra. Si no trae ninguno, la tira no aparece y el resto de la página no cambia.
 3. Un puerto sin altura válida se ve igual, sin altura. Nunca 0 ni un valor inventado.
 4. Una altura de hasta 60 m es válida: Iguazú y Salto Grande pasan los 15 m de las ciudades.
-5. En el teléfono van dos columnas, de izquierda a derecha y después hacia abajo. A 320 px, una.
-6. Ninguna ciudad muestra la tarjeta «Río arriba» ni le pide al INA la serie de otra escala para mostrarla.
+5. En el teléfono van dos columnas, de izquierda a derecha y después hacia abajo. A 320 px, una. Cada puerto ocupa dos renglones: nombre y altura; flecha, variación y hora. Si no entra, el texto baja de renglón y no se corta.
+6. En un teléfono de 360 × 640 la altura se ve sin bajar, y la tira, aunque llegue tarde, no la mueve.
+7. Ninguna ciudad muestra la tarjeta «Río arriba» ni le pide al INA la serie de otra escala para mostrarla.
 
 ## Lo que pedía #26 y no se hizo
 

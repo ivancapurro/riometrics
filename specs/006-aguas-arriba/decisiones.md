@@ -30,6 +30,14 @@ Sumar a los chips el estado de alerta o evacuación se propuso el mismo día y n
 
 Ivan ya lo había pedido el 14/12/2026 01:38, según el body del PR #155. Ese PR no se mergeó: además movía «Altura de un día», y eso no entra en el #169. El #169 lo reemplaza.
 
+## La altura primero en el teléfono (Ivan, 21/12/2026 22:11 y 22:12 ART)
+
+Textual, en el chat: «siento que tengo que bajar mucho para ver la altura que es lo que importa o achicamos los chips o algo pero tenemos que corregir». Y después: «Podemos dejar los chips, ¿no? Pero que sean más chicos, que no ocupen todo ese espacio en la pantalla, pero que conserven la misma información.» Lo hace el PR #170. Sin issue.
+
+Los chips más chicos y con los mismos datos los pidió Ivan. Que vayan debajo de la altura es una propuesta nuestra: se le dijo en el chat y se aprueba con el merge.
+
+Se descartó una fila que se desliza de costado: esconde puertos fuera de la pantalla. La computadora queda como estaba, porque el pedido fue por el teléfono.
+
 ## Lo que no está decidido
 
 Lo que falta de #26 y P-3.1. Ver `Preguntas abiertas` en `spec.md`.

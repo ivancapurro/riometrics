@@ -262,7 +262,17 @@ test("from 64 rem the data cards sit beside the trend block and the reading colu
   expect(forecast).not.toContain("grid-row");
 });
 
-test("phones place upstream chips in two columns and the desktop row stays a wrap", () => {
+test("from 64 rem the upstream strip sits above the height, and only the board fixes that row", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+
+  expect(cssDeclarations(css, ".river-columns > .upstream-strip")).toContain("grid-row: 1");
+  expect(cssDeclarations(css, ".river-columns > .river")).toContain("grid-row: 2");
+  expect(cssDeclarations(css, ".river-flow")).toContain("grid-row: 3");
+  expect(cssDeclarations(css, ".river-follow")).toContain("grid-row: 3");
+  expect(cssDeclarations(css, ".river")).not.toContain("grid-row");
+});
+
+test("phones place compact upstream chips in two columns and the desktop row stays a wrap", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   const phones = mediaBlock(css, "@media (max-width: 63.99rem)");
   const list = cssDeclarations(phones, ".upstream-strip-list");
@@ -271,6 +281,7 @@ test("phones place upstream chips in two columns and the desktop row stays a wra
   expect(list).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   expect(list).toContain("grid-auto-flow: row");
   expect(cssDeclarations(phones, ".upstream-chip")).toContain("min-width: 0");
+  expect(cssDeclarations(phones, ".upstream-chip")).toContain("padding-block: 0.2rem");
   expect(cssDeclarations(phones, ".upstream-chip")).toContain(
     "container: upstream-chip / inline-size",
   );
@@ -286,7 +297,7 @@ test("phones place upstream chips in two columns and the desktop row stays a wra
   expect(cssDeclarations(narrowStrip, ".upstream-strip-list")).toContain(
     "grid-template-columns: minmax(0, 1fr)",
   );
-  const narrowChip = mediaBlock(css, "@container upstream-chip (inline-size < 10.5rem)");
+  const narrowChip = mediaBlock(css, "@container upstream-chip (inline-size < 8.25rem)");
   expect(cssDeclarations(narrowChip, ".upstream-chip-trend")).toContain("flex-direction: column");
   expect(cssDeclarations(narrowChip, ".upstream-sep")).toContain("display: none");
   expect(cssDeclarations(css, ".upstream-strip-list")).toContain("display: flex");

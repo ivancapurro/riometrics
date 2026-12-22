@@ -16,7 +16,7 @@ La tendencia del INA (14 días para Paraná de Corrientes a Rosario, 8 días par
 
 Cada «Fuente:» nombra la sigla con su nombre completo, por ejemplo `Fuente: INA (Inst. Nacional del Agua), escala Paso de la Patria (serie 18).`. Al pie, «Fuentes y siglas» lista una línea por sigla que aparece en la página, armada desde los textos de las fuentes.
 
-Arriba de la altura, la tira «Aguas arriba» muestra los puertos de Prefectura río arriba de la ciudad, del más lejano al más cercano: altura, si sube o baja, variación y hora.
+La tira «Aguas arriba» va justo debajo de la tarjeta de la altura en el teléfono y arriba en la computadora. Muestra los puertos de Prefectura río arriba de la ciudad, del más lejano al más cercano: altura, si sube o baja, variación y hora.
 
 Debajo del gráfico, solo en Paso de la Patria, «Hoy contra otros años» compara la altura actual, la misma que muestra la página arriba (del INA o de Prefectura), con la misma fecha de 1983, 1992, 1998, 2014 y 2023. El navegador se las pide al INA, un día por año. Si ese año no tiene la fecha, la fila dice `sin dato`. El ranking «Picos anuales del INA en Paso de la Patria (desde 1956)» sale de `web/src/lib/annual-peaks.json`. 2026 figura como `en curso`. 1956 y 1987 agregan `año incompleto: el pico real pudo ser mayor`. La nota sobre el cero de la escala se ve siempre, junto al ranking. La barra de 2026 también usa la altura actual y, si es de Prefectura, lo dice. Si hoy no hay una lectura nueva, compara la última y dice de qué fuente es. Si el INA no responde y tampoco hay lectura de Prefectura, el ranking sigue y la fila de hoy dice `Sin dato del INA`.
 

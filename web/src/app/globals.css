@@ -1324,15 +1324,30 @@ a:focus-visible,
 }
 
 @media (max-width: 63.99rem) {
+  .upstream-strip {
+    margin: var(--space-md) 0 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
   .upstream-strip-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row;
+    gap: 0.35rem;
   }
 
   .upstream-chip {
     container: upstream-chip / inline-size;
+    gap: 0;
     min-width: 0;
+    padding-block: 0.2rem;
+    padding-inline: 0.45rem;
+    line-height: 1.2;
+  }
+
+  .upstream-chip-trend {
+    line-height: 1.2;
   }
 }
 
@@ -1342,7 +1357,7 @@ a:focus-visible,
   }
 }
 
-@container upstream-chip (inline-size < 10.5rem) {
+@container upstream-chip (inline-size < 8.25rem) {
   .upstream-chip-trend {
     flex-direction: column;
     align-items: flex-start;
@@ -1931,7 +1946,7 @@ a:focus-visible,
   min-width: 0;
 }
 
-/* Desktop: the height spans the top. The data cards and the trend block share the next row. */
+/* Desktop: the upstream strip and then the height span the top. The data cards and the trend block share the next row. */
 @media (min-width: 64rem) {
   .river-page {
     max-width: var(--page-max-wide);
@@ -1963,11 +1978,6 @@ a:focus-visible,
     padding-top: 0;
   }
 
-  .river-page > .upstream-strip {
-    grid-column: 1 / -1;
-    grid-row: 4;
-  }
-
   .river-columns {
     grid-column: 1 / -1;
     grid-row: 4;
@@ -1976,18 +1986,22 @@ a:focus-visible,
     align-items: stretch;
   }
 
-  .river-page:has(> .upstream-strip) .river-columns {
-    grid-row: 5;
-  }
-
-  .river {
+  .river-columns > .upstream-strip {
     grid-column: 1 / -1;
     grid-row: 1;
   }
 
+  .river {
+    grid-column: 1 / -1;
+  }
+
+  .river-columns > .river {
+    grid-row: 2;
+  }
+
   .river-follow {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
   }
 
   .river-follow > :first-child {
@@ -1996,7 +2010,7 @@ a:focus-visible,
 
   .river-flow {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     align-self: start;
     margin-top: 0;
   }
