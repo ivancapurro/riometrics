@@ -20,7 +20,7 @@ import {
 import type { McpEndpoint } from "./mcp-endpoint";
 import { createRiverMcpEndpoint } from "./river-mcp-endpoint";
 
-const ENDPOINT_URL = "https://riometrics.vercel.app/mcp";
+const ENDPOINT_URL = "https://riometrics.info/mcp";
 const NOW = new Date("2026-11-03T15:00:00.000Z");
 const PASO = "paso-de-la-patria";
 const CURRENT_HEIGHT = "consultar_altura_actual";

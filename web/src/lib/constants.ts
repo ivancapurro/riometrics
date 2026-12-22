@@ -75,7 +75,7 @@ export const INA_SOURCE_LABEL = "INA";
 export const PREFECTURA_PRIMARY_SOURCE_LABEL = "Prefectura Naval";
 export const SOURCE_LINE_SEPARATOR = " · ";
 export const SOURCE_LINE_ART_MARKER = "(ART)";
-export const SITE_ORIGIN = "https://riometrics.vercel.app";
+export const SITE_ORIGIN = "https://riometrics.info";
 /**
  * WebMCP trial registrations for SITE_ORIGIN, one string per browser. They go in the page's HTML,
  * so they are public, and they expire. How to get one: docs/OPERATIONS.md.

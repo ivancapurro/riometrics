@@ -3,13 +3,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
+import { SITE_ORIGIN } from "./constants";
+
 const SELECTOR_PATH = fileURLToPath(
   new URL("../../../.github/scripts/select-production-commit.sh", import.meta.url),
 );
 const WORKFLOW_PATH = fileURLToPath(
   new URL("../../../.github/workflows/redeploy-diario.yml", import.meta.url),
 );
-const PRODUCTION_ALIAS = "riometrics.vercel.app";
+const PRODUCTION_ALIAS = new URL(SITE_ORIGIN).host;
 const COMMIT_SHA = "a1b2c3d4e5f6789012345678901234567890abcd";
 
 type AliasDeployment = {
@@ -120,6 +122,7 @@ test("redeploy-diario reads the production alias and posts only that sha", () =>
   const selectorAt = workflow.indexOf("select-production-commit.sh");
   const postAt = workflow.indexOf('api_request POST "https://api.vercel.com/v13/deployments"');
 
+  expect(workflow).toContain(`PRODUCTION_ALIAS: ${PRODUCTION_ALIAS}\n`);
   expect(workflow).toContain(`https://api.vercel.com/v13/deployments/\${PRODUCTION_ALIAS}`);
   expect(workflow).toContain("falló la lectura del deployment que sirve");
   expect(workflow).toContain("workflow_dispatch:");

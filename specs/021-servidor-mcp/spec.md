@@ -8,7 +8,7 @@ Con WebMCP (spec 020) solo consulta quien tiene la página abierta en un navegad
 
 ## Qué es
 
-`POST https://riometrics.vercel.app/mcp`: un servidor MCP público, sin registro ni sesión, de solo lectura y con datos públicos. Ofrece las cuatro consultas de la spec 020, con los mismos nombres, descripciones y campos de respuesta. Ese contrato vive allá y no se repite acá.
+`POST https://riometrics.info/mcp`: un servidor MCP público, sin registro ni sesión, de solo lectura y con datos públicos. Ofrece las cuatro consultas de la spec 020, con los mismos nombres, descripciones y campos de respuesta. Ese contrato vive allá y no se repite acá.
 
 La única diferencia es `ciudad`: acá es obligatoria, porque no hay una página abierta de donde tomarla.
 

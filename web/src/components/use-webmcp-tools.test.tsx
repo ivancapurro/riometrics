@@ -64,7 +64,7 @@ test("the tools follow the city and leave with the board", async () => {
 
   expect(context.tools.size).toBe(RIVER_QUERIES.length);
   expect(await context.call("consultar_tendencia_ina")).toMatchObject({
-    pagina: "https://riometrics.vercel.app/ciudad/concordia",
+    pagina: "https://riometrics.info/ciudad/concordia",
   });
   unmount();
   expect(context.tools.size).toBe(0);

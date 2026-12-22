@@ -118,6 +118,8 @@ La descripción del canal: «Avisos automáticos de la altura del río Paraná e
 - `Referrer-Policy`: `no-referrer`
 - `X-Content-Type-Options`: `nosniff`
 
+En un Preview se suma `X-Robots-Tag: noindex`, desde `web/next.config.ts`.
+
 El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 
 ## Riesgo aceptado
@@ -142,4 +144,8 @@ El backlog es una meta CSP con hashes por página, generados en un paso de postb
 
 ## Dominio
 
-El dominio propio, si se usa, se gestiona fuera de este repo.
+Producción es `https://riometrics.info`. Está en `SITE_ORIGIN` (`web/src/lib/constants.ts`), de donde salen los canónicos, el sitemap, `robots.txt`, el JSON-LD y el campo `pagina` de las consultas. `web/public/llms.txt` y `PRODUCTION_ALIAS` en `redeploy-diario.yml` lo repiten, y un test compara cada uno con `SITE_ORIGIN`.
+
+Dev es `https://riometrics.vercel.app`, un deployment Preview de la rama `dev`. `web/next.config.ts` agrega `X-Robots-Tag: noindex` cuando `VERCEL_ENV` es `preview`, porque Vercel no lo pone en un dominio asignado a una rama. Los canónicos de dev apuntan a producción.
+
+Cómo se publica cada uno está en [OPERATIONS.md](OPERATIONS.md#producción-y-dev).

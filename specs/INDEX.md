@@ -6,7 +6,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 |---|---|---|---|
 | [000-flujo-spec-driven](000-flujo-spec-driven/spec.md) | Este flujo para cualquier harness | — (pedido directo, sin issue) | done |
 | [001-lectura-ina](001-lectura-ina/spec.md) | Lectura del INA, tendencia, logo, fuentes y refresco automático | #12, #15, #46, #95; PRs #58 y #161 sin issue | done |
-| [002-deploy-y-docs](002-deploy-y-docs/spec.md) | Hobby, deploys manuales, README y arquitectura | #13, #17, #20, #21 | done |
+| [002-deploy-y-docs](002-deploy-y-docs/spec.md) | Hobby, deploys manuales, dominio propio, dev, README y arquitectura | #13, #17, #20, #21; PR #173 sin issue | done |
 | [003-limpieza-sin-base](003-limpieza-sin-base/spec.md) | Borrar ingest y DB (la base volvió solo para #112) | #22 | done |
 | [004-grafico-historial](004-grafico-historial/spec.md) | Gráfico 7, 30, 90 y 365 días | #24, #36, #132, #139; PRs #109 y #162 sin issue | done |
 | [005-pronostico-ina](005-pronostico-ina/spec.md) | Pronóstico / tendencia del INA | #25 | done |
@@ -52,7 +52,6 @@ Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 11. **#87.** Ivan lo cerró (18/11/2026 23:13 ART) sin dejar escrito si el `onError` actual alcanza (spec 015).
 12. **#29.** Cerrado sin construir. P-6.1, P-6.2 y P-6.3 no se decidieron. Si se reabre, siguen abiertas (spec 009).
 13. **Ciudades, El Niño y satélite.** El origen de las tres no tiene issue ni una fecha de aprobación de Ivan (specs 013, 014 y 015).
-14. **Dominio propio.** #20 y #21 dicen que `riometrics.ar` lo gestiona Bastion. `docs/OPERATIONS.md` no lo confirma (spec 002).
-15. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
-16. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
-17. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).
+14. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
+15. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
+16. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).

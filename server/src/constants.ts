@@ -1,12 +1,15 @@
 import type { PrefecturaStationSpec } from "./types.js";
 
 export const PREFECTURA_URL = "https://contenidosweb.prefecturanaval.gob.ar/alturas/";
-export const PREFECTURA_USER_AGENT = "Riometrics/1.0 (+https://riometrics.vercel.app)";
+export const PREFECTURA_USER_AGENT = "Riometrics/1.0 (+https://riometrics.info)";
 export const PREFECTURA_TIMEOUT_MS = 8_000;
 export const PREFECTURA_MAX_BYTES = 2 * 1024 * 1024;
 export const PREFECTURA_STATIONS_MAX_ROWS = 500;
 
-export const ALLOWED_ORIGINS = ["https://riometrics.vercel.app", "https://riometrics.ar"] as const;
+export const ALLOWED_ORIGINS = [
+  "https://riometrics.info",
+  "https://riometrics.vercel.app",
+] as const;
 
 export const EXPECTED_REGION = "gru1";
 export const CACHE_MAX_AGE_SECONDS = 600;

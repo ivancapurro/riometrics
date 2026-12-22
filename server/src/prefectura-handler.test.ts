@@ -75,7 +75,7 @@ function buildHtmlResponse(
 describe("GET /api/prefectura handler", () => {
   test("returns 200 with validated JSON, s-maxage=600, nosniff, and sends Access-Control-Allow-Origin *", async () => {
     // Arrange
-    const allowedOrigins = ["https://riometrics.vercel.app", "https://riometrics.ar"];
+    const allowedOrigins = ["https://riometrics.info", "https://riometrics.vercel.app"];
 
     for (const origin of allowedOrigins) {
       const mockFetch: FetchLike = async () => buildHtmlResponse(OK_HTML);
@@ -291,7 +291,7 @@ describe("GET /api/prefectura handler", () => {
 
   test("returns 405 with nosniff and CORS header for non-GET methods", async () => {
     // Arrange
-    const allowedOrigin = "https://riometrics.vercel.app";
+    const allowedOrigin = "https://riometrics.info";
     const methods = ["POST", "PUT", "DELETE", "OPTIONS", "PATCH"];
 
     for (const method of methods) {
@@ -360,7 +360,7 @@ describe("GET /api/prefectura handler", () => {
     for (const url of queryUrls) {
       const request = buildPrefecturaRequest({
         url,
-        origin: "https://riometrics.vercel.app",
+        origin: "https://riometrics.info",
       });
 
       // Act
@@ -385,7 +385,7 @@ describe("GET /api/prefectura/stations handler", () => {
     const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
     const handler = createPrefecturaStationsHandler({ fetch: mockFetch });
     const request = buildPrefecturaStationsRequest({
-      origin: "https://riometrics.vercel.app",
+      origin: "https://riometrics.info",
     });
 
     // Act
@@ -430,7 +430,7 @@ describe("GET /api/prefectura/stations handler", () => {
     for (const url of queryUrls) {
       const request = buildPrefecturaStationsRequest({
         url,
-        origin: "https://riometrics.vercel.app",
+        origin: "https://riometrics.info",
       });
 
       // Act
@@ -664,7 +664,7 @@ describe("GET /api/prefectura/stations handler", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  test("sends Access-Control-Allow-Origin * to both production origins", async () => {
+  test("sends Access-Control-Allow-Origin * to the production and dev origins", async () => {
     // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
     const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
@@ -672,8 +672,8 @@ describe("GET /api/prefectura/stations handler", () => {
 
     // Act & Assert
     expect([...ALLOWED_ORIGINS]).toEqual([
+      "https://riometrics.info",
       "https://riometrics.vercel.app",
-      "https://riometrics.ar",
     ]);
     for (const origin of ALLOWED_ORIGINS) {
       const response = await handler(buildPrefecturaStationsRequest({ origin }));
