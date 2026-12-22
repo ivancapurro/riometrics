@@ -2318,8 +2318,8 @@ a:focus-visible,
   width: auto;
 }
 
-/* No box of its own: the chart keeps its usual height until a layout gives it room to fill. */
 .prefectura-history-canvas {
+  /* No box of its own: the chart keeps its usual height until a layout gives it room to fill. */
   display: contents;
 }
 
