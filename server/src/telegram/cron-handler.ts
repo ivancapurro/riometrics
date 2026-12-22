@@ -5,23 +5,30 @@ import { parsePrefecturaPasoDailyReading } from "../parse-prefectura.js";
 import { fetchPrefecturaHtml } from "../prefectura-fetch.js";
 import type { FetchLike } from "../types.js";
 import { createVercelBlobStateStore } from "./blob-state-store.js";
-import { ERROR_ALERT_RUN_FAILED, ERROR_TELEGRAM_FAILED, ERROR_UNAUTHORIZED } from "./constants.js";
+import {
+  ERROR_ALERT_RUN_FAILED,
+  ERROR_TELEGRAM_FAILED,
+  ERROR_UNAUTHORIZED,
+  NOTICES_ENABLED_VALUE,
+} from "./constants.js";
 import { authorizeCron } from "./cron-auth.js";
 import { AlertConfigError, TelegramSendError } from "./errors.js";
-import { type RunTelegramDeps, runTelegramAlerts } from "./run-telegram-alerts.js";
+import { type RunTelegramDeps, runTelegramAlerts, type SendText } from "./run-telegram-alerts.js";
 import { sendTelegramMessage } from "./send-telegram.js";
 import type { AlertStateStore } from "./types.js";
 
 export type CronHandlerDeps = {
   cronSecret?: string;
+  publicEnabled?: string;
+  privateEnabled?: string;
   botToken?: string;
   chatId?: string;
   privateChatId?: string;
   store?: AlertStateStore;
   fetchIna?: (signal: AbortSignal) => Promise<readonly DailyReading[]>;
   fetchPrefectura?: (signal: AbortSignal) => Promise<DailyReading | null>;
-  send?: (text: string, signal: AbortSignal) => Promise<void>;
-  sendPrivate?: (text: string, signal: AbortSignal) => Promise<void>;
+  send?: SendText;
+  sendPrivate?: SendText;
   now?: () => Date;
   fetch?: FetchLike;
   blobToken?: string;
@@ -61,7 +68,7 @@ function runDeps(deps: CronHandlerDeps, signal: AbortSignal): RunTelegramDeps {
   const store = deps.store ?? storeFromEnv(deps);
   const fetchIna =
     deps.fetchIna ?? ((nextSignal) => fetchPasoReadings(nextSignal, { fetch: deps.fetch }));
-  const send = deps.send ?? senderFromEnv(deps);
+  const send = publicSenderFromEnv(deps);
   const sendPrivate = privateSenderFromEnv(deps);
   return {
     store,
@@ -82,9 +89,13 @@ function storeFromEnv(deps: CronHandlerDeps): AlertStateStore {
   return createVercelBlobStateStore(token);
 }
 
-function senderFromEnv(
-  deps: CronHandlerDeps,
-): (text: string, signal: AbortSignal) => Promise<void> {
+function publicSenderFromEnv(deps: CronHandlerDeps): SendText | undefined {
+  if (deps.send !== undefined) {
+    return deps.send;
+  }
+  if (!isEnabled(deps.publicEnabled ?? process.env.TELEGRAM_PUBLIC_ENABLED)) {
+    return undefined;
+  }
   const token = deps.botToken ?? process.env.TELEGRAM_BOT_TOKEN;
   const chatId = deps.chatId ?? process.env.TELEGRAM_CHANNEL_ID;
   if (token === undefined || token.length === 0 || chatId === undefined || chatId.length === 0) {
@@ -93,11 +104,12 @@ function senderFromEnv(
   return telegramSender(deps, token, chatId);
 }
 
-function privateSenderFromEnv(
-  deps: CronHandlerDeps,
-): ((text: string, signal: AbortSignal) => Promise<void>) | undefined {
+function privateSenderFromEnv(deps: CronHandlerDeps): SendText | undefined {
   if (deps.sendPrivate !== undefined) {
     return deps.sendPrivate;
+  }
+  if (!isEnabled(deps.privateEnabled ?? process.env.TELEGRAM_PRIVATE_ENABLED)) {
+    return undefined;
   }
   const chatId = deps.privateChatId ?? process.env.TELEGRAM_PRIVATE_CHAT_ID;
   if (chatId === undefined || chatId.length === 0) {
@@ -112,7 +124,7 @@ function privateSenderFromEnv(
 
 function prefecturaFetcherFromDeps(
   deps: CronHandlerDeps,
-  sendPrivate: ((text: string, signal: AbortSignal) => Promise<void>) | undefined,
+  sendPrivate: SendText | undefined,
 ): ((signal: AbortSignal) => Promise<DailyReading | null>) | undefined {
   if (deps.fetchPrefectura !== undefined) {
     return deps.fetchPrefectura;
@@ -126,11 +138,11 @@ function prefecturaFetcherFromDeps(
   };
 }
 
-function telegramSender(
-  deps: CronHandlerDeps,
-  token: string,
-  chatId: string,
-): (text: string, signal: AbortSignal) => Promise<void> {
+function isEnabled(value: string | undefined): boolean {
+  return value === NOTICES_ENABLED_VALUE;
+}
+
+function telegramSender(deps: CronHandlerDeps, token: string, chatId: string): SendText {
   return async (text, signal) => {
     await sendTelegramMessage({
       fetch: deps.fetch ?? globalThis.fetch,

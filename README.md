@@ -59,5 +59,6 @@ En las ciudades con estación de Prefectura Naval Argentina, la página consulta
 - Tech Lead revisa cada PR.
 - Tester lo prueba una vez, cuando el PR está listo para revisión.
 - Tienen que pasar los checks de CI del repo: lint, typecheck, tests, build y `npm audit` (en `web` y `server`), `gitleaks`, y CodeQL (`.github/workflows/codeql.yml`).
-- CodeRabbit revisa solo cuando alguien comenta `@coderabbitai review` en el PR.
+- CodeRabbit no revisa por su cuenta, porque el repo tiene menos de 10 estrellas. Con el CI en verde se le pide la review en cada PR con un comentario que dice solo `@coderabbitai review`, y cada hallazgo se contrasta con el código.
+- Ivan aprueba el merge sobre el SHA exacto del PR. Un OK anterior no cubre los pushes que vengan después.
 - Los PRs se revisan con gitleaks en CI, alertas de Dependabot y el chequeo agy en WSL; sin Cursor Security Reviewer ni Bugbot.

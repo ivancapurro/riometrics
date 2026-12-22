@@ -5,6 +5,7 @@ import {
   createFailingSaveStore,
 } from "../test/telegram-stores.js";
 import {
+  ENTRY_ALERT_PHRASE,
   ENTRY_EVACUATION_PHRASE,
   EXIT_EVACUATION_TO_NORMAL_PHRASE,
   EXIT_TO_ALERT_PHRASE,
@@ -108,6 +109,16 @@ const CORRECTION_EVAC_TO_ALERT_THEN_NORMAL: readonly DailyReading[] = [
   { calendarDate: "2026-10-28", centimeters: 640 },
 ];
 
+const BACK_TO_NORMAL: readonly DailyReading[] = [
+  { calendarDate: "2026-10-27", centimeters: 705 },
+  { calendarDate: "2026-10-28", centimeters: 640 },
+];
+
+const ALERT_AFTER_NORMAL: readonly DailyReading[] = [
+  ...BACK_TO_NORMAL,
+  { calendarDate: "2026-10-29", centimeters: 655 },
+];
+
 const EXIT_TO_NORMAL_PREVIOUS = createState({
   latestReading: { calendarDate: "2026-10-27", centimeters: 640 },
   lastNotice: { kind: "exit-to-normal", calendarDate: "2026-10-27", centimeters: 640 },
@@ -166,6 +177,18 @@ async function expectSingleDeliveryOnOverlap(
   expect(inner.read()).toEqual({
     ...expected.next,
     delivered: { readingAt: readingMarkerAt(reading), keys: [...expected.messageKeys] },
+  });
+}
+
+async function runSilently(
+  store: AlertStateStore,
+  readings: readonly DailyReading[],
+): Promise<RunTelegramResult> {
+  return await runTelegramAlerts({
+    store,
+    fetchIna: async () => readings,
+    now: () => NOW,
+    signal: SIGNAL,
   });
 }
 
@@ -544,6 +567,68 @@ describe("runTelegramAlerts", () => {
     expect(sent).toEqual([]);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledWith(OVERLAP_CONFLICT_LOG);
+  });
+});
+
+describe("runTelegramAlerts with the public channel switched off", () => {
+  test("advances the reading and keeps the last notice the channel really saw", async () => {
+    // Arrange
+    const store = createMemoryStateStore(ENTRY_EVACUATION_PREVIOUS);
+
+    // Act
+    const result = await runSilently(store, BACK_TO_NORMAL);
+
+    // Assert
+    expect(result).toEqual({ sent: 0 });
+    expect(store.read()?.latestReading).toEqual({ calendarDate: "2026-10-28", centimeters: 640 });
+    expect(store.read()?.lastNotice).toEqual(ENTRY_EVACUATION_PREVIOUS.lastNotice);
+  });
+
+  test("does not write again when the same reading is seen twice", async () => {
+    // Arrange
+    const store = createMemoryStateStore(ENTRY_EVACUATION_PREVIOUS);
+    await runSilently(store, BACK_TO_NORMAL);
+
+    // Act
+    await runSilently(store, BACK_TO_NORMAL);
+
+    // Assert
+    expect(store.saveCount()).toBe(1);
+  });
+
+  test("switching it on does not post what happened while it was off, only the next change", async () => {
+    // Arrange
+    const store = createMemoryStateStore(ENTRY_EVACUATION_PREVIOUS);
+    await runSilently(store, BACK_TO_NORMAL);
+    const sent: string[] = [];
+
+    // Act
+    await runAlertsOnce({ store, readings: BACK_TO_NORMAL, send: recordTo(sent) });
+    const sentForOldReading = sent.length;
+    await runAlertsOnce({ store, readings: ALERT_AFTER_NORMAL, send: recordTo(sent) });
+
+    // Assert
+    expect(sentForOldReading).toBe(0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(ENTRY_ALERT_PHRASE);
+  });
+
+  test("a crossing that was never posted is not corrected after switching it on", async () => {
+    // Arrange
+    const store = createMemoryStateStore(PREVIOUS);
+    await runSilently(store, [PREVIOUS.latestReading, READING]);
+    const sent: string[] = [];
+    const revisedReading = { ...READING, centimeters: 645 };
+
+    // Act
+    await runAlertsOnce({
+      store,
+      readings: [PREVIOUS.latestReading, revisedReading],
+      send: recordTo(sent),
+    });
+
+    // Assert
+    expect(sent.filter((text) => text.includes(CORRECTION_PREFIX))).toEqual([]);
   });
 });
 

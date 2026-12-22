@@ -25,6 +25,17 @@ const SECRET = "cron-secret";
 const WRONG_SHORT_SECRET = "short";
 const BOT_TOKEN = "999:telegram-bot-token";
 const CHAT_ID = "-100123";
+const PRIVATE_CHAT_ID = "private-owner-chat";
+const ENABLED = "true";
+const TELEGRAM_ENV_NAMES = [
+  "TELEGRAM_PUBLIC_ENABLED",
+  "TELEGRAM_PRIVATE_ENABLED",
+  "TELEGRAM_BOT_TOKEN",
+  "TELEGRAM_CHANNEL_ID",
+  "TELEGRAM_PRIVATE_CHAT_ID",
+];
+const ENTRY_ALERT_READING: DailyReading = { calendarDate: "2026-10-28", centimeters: 660 };
+const DIFFERENT_PREFECTURA_READING: DailyReading = { calendarDate: "2026-10-28", centimeters: 650 };
 const FIXED_NOW = new Date("2026-10-28T17:00:00.000Z");
 const JUST_BEFORE_TIMEOUT_MS = TELEGRAM_TIMEOUT_MS - 1;
 const PREVIOUS_NORMAL_STATE: TelegramAlertState = {
@@ -38,6 +49,7 @@ const PREVIOUS_NORMAL_STATE: TelegramAlertState = {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -236,6 +248,7 @@ describe("GET /api/cron/telegram", () => {
     const fetchIna = vi.fn(async () => []);
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
+      publicEnabled: ENABLED,
       botToken: "",
       chatId: CHAT_ID,
       store,
@@ -260,6 +273,7 @@ describe("GET /api/cron/telegram", () => {
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
       blobToken,
+      publicEnabled: ENABLED,
       botToken: BOT_TOKEN,
       chatId: CHAT_ID,
     });
@@ -420,6 +434,7 @@ describe("GET /api/cron/telegram", () => {
       cronSecret: SECRET,
       now: () => FIXED_NOW,
       store,
+      publicEnabled: ENABLED,
       botToken: BOT_TOKEN,
       chatId: CHAT_ID,
       fetchIna: async () => [reading("2026-10-28", 774)],
@@ -613,12 +628,13 @@ describe("GET /api/cron/telegram", () => {
       telegramPayloads.push(parsed);
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     };
-    const privateChatId = "private-owner-chat";
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
+      publicEnabled: ENABLED,
+      privateEnabled: ENABLED,
       botToken: BOT_TOKEN,
       chatId: CHAT_ID,
-      privateChatId,
+      privateChatId: PRIVATE_CHAT_ID,
       now: () => FIXED_NOW,
       store,
       fetchIna: async () => [reading("2026-10-27", 640), reading("2026-10-28", 110)],
@@ -630,11 +646,11 @@ describe("GET /api/cron/telegram", () => {
 
     // Assert
     expect(response.status).toBe(200);
-    const privatePayloads = telegramPayloads.filter((item) => item.chat_id === privateChatId);
+    const privatePayloads = telegramPayloads.filter((item) => item.chat_id === PRIVATE_CHAT_ID);
     const publicPayloads = telegramPayloads.filter((item) => item.chat_id === CHAT_ID);
     expect(privatePayloads).toEqual([
       {
-        chat_id: privateChatId,
+        chat_id: PRIVATE_CHAT_ID,
         text: "riometrics, control interno: el 28/10 el INA dice 1,10 m y Prefectura 1,07 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.",
       },
     ]);
@@ -649,8 +665,9 @@ describe("GET /api/cron/telegram", () => {
     const store = recordingStore(null);
     const handler = createTelegramCronHandler({
       cronSecret: SECRET,
+      privateEnabled: ENABLED,
       botToken: "",
-      privateChatId: "private-owner-chat",
+      privateChatId: PRIVATE_CHAT_ID,
       send: async () => undefined,
       store,
       fetchIna: async () => [],
@@ -665,6 +682,112 @@ describe("GET /api/cron/telegram", () => {
     expect(spy).toHaveBeenCalledWith("AlertConfigError");
   });
 });
+
+describe("Telegram notice switches", () => {
+  test.each([
+    { name: "missing", value: undefined },
+    { name: "empty", value: "" },
+    { name: "false", value: "false" },
+    { name: "TRUE", value: "TRUE" },
+  ])(
+    "a $name public switch posts nothing, needs no Telegram variables and still saves the reading",
+    async ({ value }) => {
+      // Arrange
+      clearTelegramEnv();
+      const store = createMemoryStateStore(PREVIOUS_NORMAL_STATE);
+      const telegram = recordingTelegram();
+      const handler = createTelegramCronHandler({
+        cronSecret: SECRET,
+        publicEnabled: value,
+        now: () => FIXED_NOW,
+        store,
+        fetchIna: async () => [reading("2026-10-27", 640), ENTRY_ALERT_READING],
+        fetch: telegram.fetch,
+      });
+
+      // Act
+      const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+      // Assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ sent: 0 });
+      expect(telegram.chatIds).toEqual([]);
+      expect(store.read()?.latestReading).toEqual(ENTRY_ALERT_READING);
+    },
+  );
+
+  test("reads both switches from the environment", async () => {
+    // Arrange
+    clearTelegramEnv();
+    vi.stubEnv("TELEGRAM_PUBLIC_ENABLED", ENABLED);
+    vi.stubEnv("TELEGRAM_PRIVATE_ENABLED", ENABLED);
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", BOT_TOKEN);
+    vi.stubEnv("TELEGRAM_CHANNEL_ID", CHAT_ID);
+    vi.stubEnv("TELEGRAM_PRIVATE_CHAT_ID", PRIVATE_CHAT_ID);
+    const telegram = recordingTelegram();
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      now: () => FIXED_NOW,
+      store: createMemoryStateStore(PREVIOUS_NORMAL_STATE),
+      fetchIna: async () => [reading("2026-10-27", 640), ENTRY_ALERT_READING],
+      fetchPrefectura: async () => DIFFERENT_PREFECTURA_READING,
+      fetch: telegram.fetch,
+    });
+
+    // Act
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(await response.json()).toEqual({ sent: 1 });
+    expect(telegram.chatIds).toEqual([CHAT_ID, PRIVATE_CHAT_ID]);
+  });
+
+  test.each([
+    { name: "public", publicEnabled: ENABLED, privateEnabled: "", chatIds: [CHAT_ID] },
+    { name: "private", publicEnabled: "", privateEnabled: ENABLED, chatIds: [PRIVATE_CHAT_ID] },
+  ])("only the $name notice goes out when only its switch is on", async (switches) => {
+    // Arrange
+    const telegram = recordingTelegram();
+    const handler = createTelegramCronHandler({
+      cronSecret: SECRET,
+      publicEnabled: switches.publicEnabled,
+      privateEnabled: switches.privateEnabled,
+      botToken: BOT_TOKEN,
+      chatId: CHAT_ID,
+      privateChatId: PRIVATE_CHAT_ID,
+      now: () => FIXED_NOW,
+      store: createMemoryStateStore(PREVIOUS_NORMAL_STATE),
+      fetchIna: async () => [reading("2026-10-27", 640), ENTRY_ALERT_READING],
+      fetchPrefectura: async () => DIFFERENT_PREFECTURA_READING,
+      fetch: telegram.fetch,
+    });
+
+    // Act
+    const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(telegram.chatIds).toEqual(switches.chatIds);
+  });
+});
+
+function clearTelegramEnv(): void {
+  for (const name of TELEGRAM_ENV_NAMES) {
+    vi.stubEnv(name, undefined);
+  }
+}
+
+function recordingTelegram(): { fetch: FetchLike; chatIds: string[] } {
+  const chatIds: string[] = [];
+  return {
+    chatIds,
+    fetch: async (_url, init) => {
+      const payload = JSON.parse(String(init?.body)) as { chat_id: string };
+      chatIds.push(payload.chat_id);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    },
+  };
+}
 
 function storedBlob(text: string): NonNullable<Awaited<ReturnType<typeof get>>> {
   const stream = new Response(text).body;

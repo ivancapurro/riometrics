@@ -16,7 +16,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [009-eventos-observados](009-eventos-observados/spec.md) | Eventos de prensa: cerrado sin construir | #29 | done (cerrada sin construir) |
 | [010-lluvia-prevista](010-lluvia-prevista/spec.md) | Lluvia 7 días, Open-Meteo, solo Paso de la Patria | #30 | done |
 | [011-prefectura](011-prefectura/spec.md) | Línea de Prefectura, dato principal, tendencia e historial | #31, #78, #110, #111, #112, #118; PR #165 sin issue | done |
-| [012-avisos-telegram](012-avisos-telegram/spec.md) | Canal público, idempotencia, aviso privado y fase 2 | #32, #33, #88, #101, #103 | #88 `blocked`; el resto done |
+| [012-avisos-telegram](012-avisos-telegram/spec.md) | Canal público, idempotencia, aviso privado y fase 2 | #32, #33, #88, #101, #103; PR #179 sin issue | #88 `blocked`; el resto done |
 | [013-ciudades-litoral](013-ciudades-litoral/spec.md) | Selector de 13 ciudades | sin issue; PR #41 | done |
 | [014-enso-noaa](014-enso-noaa/spec.md) | Tarjeta El Niño / La Niña | sin issue; PR #50 | done |
 | [015-satelite](015-satelite/spec.md) | Sentinel-2, nivel normal contra última imagen | #87, #163; PRs #51, #54, #57 y #158 sin issue | done |
@@ -40,11 +40,11 @@ Los pull requests no son iniciativas aparte cuando cierran uno de esos issues. L
 Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 
 1. **#26, lo que falta.** Caudales, niveles y dato viejo por puerto, y P-3.1 (a). Falta que Ivan diga si se hace o se descarta. El issue figura cerrado, al parecer por accidente (spec 006).
-2. **#33, aviso privado.** Está en main sin un OK registrado de Ivan al texto ni de Architect a la variable. No está escrito si `TELEGRAM_PRIVATE_CHAT_ID` ya se cargó en Production. P-10.2 (avisar si el INA no publicó a las 15) no está aprobado (spec 012).
+2. **#33, aviso privado.** Está en main sin un OK registrado de Ivan al texto ni de Architect a la variable. `TELEGRAM_PRIVATE_CHAT_ID` no está cargada en Production (22/12/2026). P-10.2 (avisar si el INA no publicó a las 15) no está aprobado (spec 012).
 3. **#88.** Borrador sin aprobar. Ivan dijo «más adelante» (18/11/2026 23:13 ART). Falta qué ciudades entran y si `t.me/Riometrics` es solo Paso de la Patria.
 4. **#106, redirect.** El 308 sin `?ciudad=` quedó sin verificar en Preview. La app de ChatGPT y el Custom GPT no están aprobados. No hay registro de quién aprobó `llms.txt` (spec 018).
 5. **Dato viejo del INA, 34 h o 40 h.** El PR #58 lo subió de 34 a 40 h el 09/11/2026, sin citar un OK de Ivan (spec 001).
-6. **Repo público.** Las specs y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió (spec 016).
+6. **Repo público.** Ivan contó que estaba público para CodeRabbit (22/12/2026). Falta que diga si queda público (spec 016).
 7. **#24 y #109.** P-1.1 (default de 30 días) quedó provisorio, y el OK de «7 días» no tiene fecha (spec 004).
 8. **#25, P-2.1.** El código avisa a los 8 días de la emisión, sin un OK de Ivan fechado (spec 005).
 9. **#28, P-5.1.** El ranking muestra 10 picos, como recomendó PO, sin un OK de Ivan (spec 008).

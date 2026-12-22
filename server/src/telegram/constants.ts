@@ -37,6 +37,9 @@ export const ERROR_UNAUTHORIZED = "Unauthorized.";
 export const ERROR_TELEGRAM_FAILED = "Telegram send failed";
 export const ERROR_ALERT_RUN_FAILED = "No se pudo completar el aviso.";
 
+/** The only value that switches a kind of notice on. Anything else, or no variable, is off. */
+export const NOTICES_ENABLED_VALUE = "true";
+
 export const BLOB_STATE_PATHNAME = "telegram/alert-state.json";
 export const BLOB_ACCESS_PRIVATE = "private" as const;
 export const BLOB_CACHE_MAX_AGE_SECONDS = 60;

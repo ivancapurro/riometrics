@@ -5,12 +5,12 @@
 
 ## Enlaces y cuentas
 
-- **Repositorio:** https://github.com/ivancapurro/riometrics (privado, rama default `main`)
+- **Repositorio:** https://github.com/ivancapurro/riometrics (público, rama default `main`)
 - **Project (tablero):** https://github.com/users/ivancapurro/projects/3
 - **Issues:** https://github.com/ivancapurro/riometrics/issues
 - **Notion archivado (histórico, solo lectura):** https://app.notion.com/p/413303816f1781bfafe5fad75dc0cb7d
 - **Cuenta dueña (GitHub y Vercel):** `ivancapurro` (cuenta personal de GitHub; Vercel Hobby, scope/team `ivancapurro`, sin tarjeta ni add-ons pagos; costo total $0)
-- **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (F10, issue #33) no se documenta acá.
+- **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (avisos F9, issue #32). Los dos avisos dependen de un interruptor: ver «Prender y apagar los avisos de Telegram». El chat privado de avisos internos (F10, issue #33) no se documenta acá.
 - **Neon:** proyecto Free sin medio de pago cargado para `prefectura_readings`, historial de Prefectura Naval en `riometrics-server`.
 
 ## Producción y dev
@@ -102,9 +102,11 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 | `VERCEL_TOKEN` (token «riometrics-redeploy», scope: proyecto `riometrics`) | GitHub Actions secret del repo `ivancapurro/riometrics` | n/a | Creado 09/11/2026; vence 09/11/2027 (recordatorio en el calendario de Ivan el 19/10/2027) |
 | `VERCEL_TEAM_ID` | GitHub Actions variable del repo `ivancapurro/riometrics` (no secreta, opcional) | n/a | No vence |
 | `CRON_SECRET` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar |
+| `TELEGRAM_PUBLIC_ENABLED` | Vercel, proyecto `riometrics-server` (solo Production). No está cargada: canal público apagado | `plain` | No vence |
+| `TELEGRAM_PRIVATE_ENABLED` | Vercel, proyecto `riometrics-server` (solo Production). No está cargada: aviso privado apagado | `plain` | No vence |
 | `TELEGRAM_BOT_TOKEN` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar (Telegram no lo vence; se rota a mano en `@BotFather`) |
 | `TELEGRAM_CHANNEL_ID` | Vercel, proyecto `riometrics-server` (solo Production) | `encrypted` | No vence |
-| `TELEGRAM_PRIVATE_CHAT_ID` | Vercel, proyecto `riometrics-server` (solo Production); a confirmar si ya se cargó | a confirmar | No vence |
+| `TELEGRAM_PRIVATE_CHAT_ID` | Vercel, proyecto `riometrics-server` (solo Production). No está cargada al 22/12/2026 | sin cargar | No vence |
 | `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | `sensitive` | desconocido, completar |
 | `BLOB_STORE_ID` | Vercel, proyecto `riometrics-server` | `plain` | No vence |
 | `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | `plain` | desconocido, completar |
@@ -116,7 +118,7 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 - **Vercel Cron (`server/vercel.json`, proyecto `riometrics-server`):**
   - Endpoint: `/api/cron/telegram`, horario `0 17 * * *` UTC (14:00 ART).
   - Exige `Authorization: Bearer <CRON_SECRET>` (sin eso responde `401`; otro método responde `405`).
-  - Registrado en producción el 13/11/2026. Publica el aviso diario en https://t.me/Riometrics.
+  - Registrado en producción el 13/11/2026. Corre todos los días y guarda la lectura. Con el canal prendido, publica en https://t.me/Riometrics solo cuando el río cruza un nivel, cuando cambia la tendencia o cuando el INA corrige un aviso.
 - **Vercel Schedule (`server/vercel.json`, proyecto `riometrics-server`):**
   - Schedule `prefectura-ingest`: `0 */2 * * *` (`America/Argentina/Buenos_Aires`, `jitter: 15`) hacia la función privada `api/prefectura/ingest.ts` (`schedule/v1beta`, región `gru1`).
 - **GitHub Action `redeploy-diario` (`.github/workflows/redeploy-diario.yml`):**
@@ -129,6 +131,21 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 - **GitHub Action `ci.yml`:**
   - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`, `npm audit --audit-level=high` en `web` y `server`, y `gitleaks` sobre los commits del PR), sin secrets. El job `specs` avisa, sin fallar, si cambia código de `web/` o `server/` y no `specs/`.
 - **Dependabot:** configurado en `.github/dependabot.yml` con actualizaciones semanales agrupadas (1 PR por ecosistema/directorio: `/web` npm, `/server` npm y `github-actions`, límite 2). `server/package.json` mantiene un `overrides` de `zod` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`.
+
+## Prender y apagar los avisos de Telegram
+
+Cada aviso tiene su variable en el proyecto `riometrics-server`, solo en Production. Está prendido únicamente si vale `true`, en minúsculas. Sin la variable, o con otro valor, está apagado.
+
+| Variable | Qué prende | Qué más necesita |
+|---|---|---|
+| `TELEGRAM_PUBLIC_ENABLED` | Los avisos del canal público | `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHANNEL_ID` |
+| `TELEGRAM_PRIVATE_ENABLED` | El control interno, que va al chat privado | `TELEGRAM_BOT_TOKEN` y `TELEGRAM_PRIVATE_CHAT_ID` |
+
+1. Cargar o cambiar la variable en Vercel, `riometrics-server` > **Settings** > **Environment Variables**, solo en Production.
+2. Deployar `server`, con el OK de Ivan. Un cambio de variable no llega al deployment que ya está publicado.
+3. Después de las 14:00 ART, revisar que `/api/cron/telegram` haya respondido 200. Con el canal prendido y sin sus variables responde 500.
+
+Con el canal apagado, el cron sigue corriendo y guardando la lectura del día. Al prenderlo no publica lo que pasó mientras estuvo apagado: avisa desde el próximo cambio. El canal queda mostrando su último aviso, así que conviene fijar ahí un mensaje que diga que los avisos están en pausa.
 
 ## Prueba de WebMCP en Chrome
 

@@ -30,6 +30,6 @@ Secret scanning con push protection de GitHub (no era gratis con el repo privado
 
 ## Preguntas abiertas
 
-- El repo figura público en GitHub al 21/12/2026, y #90 y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió. Si es a propósito, el push protection de GitHub pasa a ser gratis y se puede volver a evaluar.
+- El repo es público, y #90 lo daba por privado. Ivan contó el 22/12/2026 que estaba público para que CodeRabbit lo revise. Falta que diga si queda público. En privado se pierden CodeQL y el push protection de GitHub, que hoy está prendido.
 
 OPERATIONS menciona un `overrides` de `zod` en `server/package.json` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`. Eso es una nota operativa, no una decisión nueva de #90.

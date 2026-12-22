@@ -104,6 +104,8 @@ El estado es un solo JSON en un Vercel Blob privado (`access: private`). El stor
 
 Los secretos los carga Ivan, solo en el entorno Production de `riometrics-server`, nunca en Preview y nunca en el repo:
 
+- `TELEGRAM_PUBLIC_ENABLED` (`true` prende el canal público; sin ella no se publica y el estado avanza igual)
+- `TELEGRAM_PRIVATE_ENABLED` (`true` prende los avisos internos)
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHANNEL_ID`
 - `CRON_SECRET`

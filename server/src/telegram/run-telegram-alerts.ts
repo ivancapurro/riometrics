@@ -16,6 +16,8 @@ const STATE_REBASELINE_LOG =
 export const STATE_REBASELINE_PRIVATE_TEXT =
   "Aviso interno: el estado de los avisos no se pudo leer. Guardé la lectura de hoy como nueva base y no publiqué nada en el canal.";
 
+export type SendText = (text: string, signal: AbortSignal) => Promise<void>;
+
 export type AlertDelivery = {
   key: string;
   text: string;
@@ -25,9 +27,10 @@ export type AlertDelivery = {
 export type RunTelegramDeps = {
   store: AlertStateStore;
   fetchIna: (signal: AbortSignal) => Promise<readonly DailyReading[]>;
-  send: (text: string, signal: AbortSignal) => Promise<void>;
+  /** Absent when the public channel is switched off: the state advances and nothing is posted. */
+  send?: SendText;
   fetchPrefectura?: (signal: AbortSignal) => Promise<DailyReading | null>;
-  sendPrivate?: (text: string, signal: AbortSignal) => Promise<void>;
+  sendPrivate?: SendText;
   now: () => Date;
   signal: AbortSignal;
 };
@@ -38,7 +41,7 @@ export type DeliverAlertsInput = {
   version: string | null;
   next: TelegramAlertState | null;
   reading: DailyReading | null;
-  send: (text: string, signal: AbortSignal) => Promise<void>;
+  send: SendText;
   store: AlertStateStore;
   signal: AbortSignal;
 };
@@ -77,7 +80,7 @@ export async function runTelegramAlerts(deps: RunTelegramDeps): Promise<RunTeleg
   if (loaded.recovered === true) {
     return await saveRecoveredBaseline({ deps, decision, version: loaded.version });
   }
-  const outcome = await deliverAlertsWithState(deliveryFrom(decision, loaded, deps));
+  const outcome = await deliverAlertsWithState(deliveryFor(decision, loaded, deps));
   if (!outcome.conflicted) {
     await maybeNotifyDiscrepancy({
       deps,
@@ -251,10 +254,36 @@ async function deliverPending(context: {
   }
 }
 
-function deliveryFrom(
+function deliveryFor(
   decision: DecideAlertsResult,
   loaded: LoadedAlertState,
   deps: RunTelegramDeps,
+): DeliverAlertsInput {
+  if (deps.send === undefined) {
+    return deliveryFrom(silenced(decision, loaded.state), loaded, { ...deps, send: sendNothing });
+  }
+  return deliveryFrom(decision, loaded, { ...deps, send: deps.send });
+}
+
+// The channel never saw the notices of a silent run, so the last notice stays the last one
+// it did see. A later correction can then only void a notice that was really posted.
+function silenced(
+  decision: DecideAlertsResult,
+  previous: TelegramAlertState | null,
+): DecideAlertsResult {
+  const next =
+    decision.next === null ? null : { ...decision.next, lastNotice: previous?.lastNotice ?? null };
+  return { ...decision, messages: [], messageKeys: [], messageCheckpoints: [], next };
+}
+
+async function sendNothing(): Promise<void> {
+  // A silent run has no messages, so there is nothing to post.
+}
+
+function deliveryFrom(
+  decision: DecideAlertsResult,
+  loaded: LoadedAlertState,
+  deps: RunTelegramDeps & { send: SendText },
 ): DeliverAlertsInput {
   const reading = decision.next?.latestReading ?? loaded.state?.latestReading ?? null;
   return {

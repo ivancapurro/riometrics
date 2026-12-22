@@ -1,6 +1,6 @@
 # 012 Avisos por Telegram
 
-Estado: el canal público de Paso de la Patria está en producción (#32, #101, #103). El aviso privado de #33 está en main desde el 09/12/2026. #88 es fase 2, sin aprobar.
+Estado: los avisos están detrás de un interruptor y apagados por defecto (PR #179, 22/12/2026). El canal público de Paso de la Patria está en main (#32, #101, #103) y el aviso privado de #33 también, desde el 09/12/2026. #88 es fase 2, sin aprobar.
 
 ## Por qué
 
@@ -18,6 +18,14 @@ El PR #81 dice que el mensaje sale cuando Paso de la Patria cruza 6,50 m o 7,00 
 
 Estado ilegible (PR #165, 21/12/2026): si el estado guardado existe pero no se puede leer, la corrida guarda la lectura del día como nueva base, no publica nada en el canal y avisa solo al chat privado. Antes lo tomaba como primera vez y volvía a publicar el estado del día.
 
+Interruptores (PR #179): `TELEGRAM_PUBLIC_ENABLED` para el canal y `TELEGRAM_PRIVATE_ENABLED` para el chat privado, cada uno por separado. Prenden solo con `true`. Criterios:
+
+- Sin la variable, o con otro valor, no se llama a Telegram y no hace falta ninguna otra variable de Telegram. La respuesta es 200 con `sent: 0`.
+- Con el canal apagado, la corrida sigue leyendo el INA y guardando la lectura y la tendencia. El último aviso guardado sigue siendo el último que el canal publicó de verdad.
+- Al prender el canal no se publica lo que pasó mientras estuvo apagado, y no se corrige un aviso que nunca salió.
+- Con el aviso privado apagado no se consulta a Prefectura desde este cron.
+- La ingesta de Prefectura no depende de estos interruptores.
+
 Secretos, solo nombres y solo Production: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `TELEGRAM_PRIVATE_CHAT_ID`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`. Nunca en el repo.
 
 ## #33, aviso privado si no coinciden
@@ -26,7 +34,7 @@ Reactivado por Ivan el 18/11/2026 23:13 ART: «#33: reactivar». Issue cerrado c
 
 Texto que está en main: «riometrics, control interno: el 28/10 el INA dice 7,74 m y Prefectura 7,71 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.»
 
-Sin `TELEGRAM_PRIVATE_CHAT_ID` en Production no se compara ni se manda nada, y el resto del cron funciona igual.
+Sin `TELEGRAM_PRIVATE_ENABLED` en `true`, o sin `TELEGRAM_PRIVATE_CHAT_ID`, en Production no se compara ni se manda nada, y el resto del cron funciona igual.
 
 P-10.1 quedó decidido en el issue original: más de 2 cm por dos semanas, y después se ajusta. El comentario del 18/11 no lo vuelve a citar.
 
@@ -49,5 +57,5 @@ Lo que hace el código de main: no tiene horario de silencio, porque corre una v
 ## Preguntas abiertas
 
 - P-9.2, P-9.3 y P-9.4 no tienen OK de Ivan escrito en #32.
-- #33: el PR #145 pidió el OK de Ivan al texto privado y el de Architect e Ivan a la variable `TELEGRAM_PRIVATE_CHAT_ID`. Se mergeó sin que quedara escrito ninguno de los dos. Tampoco está escrito si la variable ya se cargó en Production. P-10.2 sigue no aprobado.
+- #33: el PR #145 pidió el OK de Ivan al texto privado y el de Architect e Ivan a la variable `TELEGRAM_PRIVATE_CHAT_ID`. Se mergeó sin que quedara escrito ninguno de los dos. La variable no está cargada en Production (revisado el 22/12/2026), así que el aviso privado nunca salió. P-10.2 sigue no aprobado.
 - #88: Ivan no aprobó el borrador. Falta qué ciudades entran y si `t.me/Riometrics` queda solo para Paso de la Patria o pasa a ser general. También falta que Tech Lead confirme que vigilar otra serie sigue en $0.

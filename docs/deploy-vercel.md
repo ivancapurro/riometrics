@@ -127,6 +127,7 @@ Para cortar la conexión con Git: **Settings → Git → Connected Git Repositor
 
 La página (`web/`) sigue sin variables de entorno. El cron de Telegram corre en el proyecto `riometrics-server` (Root Directory `server/`). Ivan carga estos nombres solo en **Production**. No van en Preview, ni en Development, ni en el repo:
 
+- `TELEGRAM_PUBLIC_ENABLED` y `TELEGRAM_PRIVATE_ENABLED`, opcionales: sin ellas los avisos están apagados (ver [OPERATIONS.md](OPERATIONS.md))
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHANNEL_ID`
 - `CRON_SECRET`

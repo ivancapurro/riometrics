@@ -28,6 +28,10 @@ Textual: «#88: más adelante». Queda en fase 2. El 13/11 a las 11:49 ART, seg�
 
 PR #165, merge `177e1a2`. Ivan aprobó por chat que, si el estado se corrompe, no se publique en el canal y el aviso vaya solo al chat privado. No hay issue.
 
+## Interruptores, apagados por defecto (Ivan, 22/12/2026 12:11 ART)
+
+PR #179, sin issue. Textual: «El Telegram por ahora no va a salir a producción, así que podemos ponerle bajo alguna especie de feature flag o algo de eso». El canal público ya estaba publicando desde el 13/11/2026, con el último aviso el 16/12/2026. Ivan no aclaró si hablaba del canal, del aviso privado o de los dos, así que hay un interruptor para cada uno.
+
 ## Lo que no está
 
 No hay OK escrito en el issue para P-9.2, P-9.3 y P-9.4.
