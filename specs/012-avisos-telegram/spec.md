@@ -57,5 +57,5 @@ Lo que hace el código de main: no tiene horario de silencio, porque corre una v
 ## Preguntas abiertas
 
 - P-9.2, P-9.3 y P-9.4 no tienen OK de Ivan escrito en #32.
-- #33: el PR #145 pidió el OK de Ivan al texto privado y el de Architect e Ivan a la variable `TELEGRAM_PRIVATE_CHAT_ID`. Se mergeó sin que quedara escrito ninguno de los dos. La variable no está cargada en Production (revisado el 22/12/2026), así que el aviso privado nunca salió. P-10.2 sigue no aprobado.
+- #33: el PR #145 pidió el OK de Ivan al texto privado y el de Architect e Ivan a la variable `TELEGRAM_PRIVATE_CHAT_ID`. Se mergeó sin que quedara escrito ninguno de los dos. La variable no está cargada en Production (revisado el 22/12/2026), así que hoy el aviso privado no sale. P-10.2 sigue no aprobado.
 - #88: Ivan no aprobó el borrador. Falta qué ciudades entran y si `t.me/Riometrics` queda solo para Paso de la Patria o pasa a ser general. También falta que Tech Lead confirme que vigilar otra serie sigue en $0.
