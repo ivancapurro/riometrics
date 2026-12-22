@@ -33,6 +33,8 @@ Desde el 21/12/2026, el HTML de `/` también trae la altura de la ciudad por def
 
 Parte 2: servidor MCP, Apps SDK de ChatGPT, Custom GPT. Esas partes no están aprobadas.
 
+WebMCP, que Ivan pidió el 21/12/2026, está en la spec 020.
+
 Tampoco: cambios en `server/`, en `riometrics-server` o en el cron de Telegram; sacar `'unsafe-inline'` de la CSP; un cron de rebuild; un token de Vercel en GitHub; KV, Blob u otro store del último valor; rate limiting; ciudades o umbrales que no estén en `CITIES`; pronósticos presentados como certeza; teléfonos de Defensa Civil o del Municipio.
 
 ## Condiciones de Architect (vinculantes)

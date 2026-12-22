@@ -24,6 +24,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [017-deuda-chica](017-deuda-chica/spec.md) | Deuda post-MVP chica | #77 | done |
 | [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs, y la altura en el HTML de `/` | #106; PR #168 sin issue | done |
 | [019-mapa-estaciones-ina](019-mapa-estaciones-ina/spec.md) | Mapa de estaciones del INA | #113, #128, #133 | done |
+| [020-webmcp](020-webmcp/spec.md) | Consultas de solo lectura para LLMs por WebMCP | sin issue; PR #171 | done |
 
 ## Issues cubiertos
 

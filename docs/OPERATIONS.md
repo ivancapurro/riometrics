@@ -70,6 +70,19 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
   - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`, `npm audit --audit-level=high` en `web` y `server`, y `gitleaks` sobre los commits del PR), sin secrets. El job `specs` avisa, sin fallar, si cambia código de `web/` o `server/` y no `specs/`.
 - **Dependabot:** configurado en `.github/dependabot.yml` con actualizaciones semanales agrupadas (1 PR por ecosistema/directorio: `/web` npm, `/server` npm y `github-actions`, límite 2). `server/package.json` mantiene un `overrides` de `zod` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`.
 
+## Prueba de WebMCP en Chrome
+
+Para el público, Chrome activa WebMCP solo en los sitios registrados en su prueba. El registro pide una cuenta de Google y aceptar términos, así que lo hace Ivan.
+
+1. Entrar a https://developer.chrome.com/origintrials/#/register_trial/4163014905550602241 con la cuenta de Google.
+2. En el origen, poner `https://riometrics.vercel.app`, sin barra final. No hace falta la opción de terceros.
+3. Copiar el valor que da Chrome y sumarlo a `ORIGIN_TRIAL_REGISTRATIONS`, en `web/src/lib/constants.ts`, en un PR. Va en el HTML de la página, así que no es un secreto.
+4. Deployar `web`, con el OK de Ivan.
+
+El registro vence. Chrome avisa por mail para renovarlo, y ahí se repiten los pasos 3 y 4. Edge tiene su propia prueba: su valor va en la misma lista.
+
+Para probar sin registro: `chrome://flags/#enable-webmcp-testing` en Chrome de escritorio.
+
 ## Servicios externos / fuentes de datos
 
 Todas las fuentes operan sin API key:
