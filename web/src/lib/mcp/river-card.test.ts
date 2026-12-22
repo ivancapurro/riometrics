@@ -1,9 +1,14 @@
 import { describe, expect, test } from "vitest";
 
 import { heightAnswer, historyAnswerFactory } from "../../test/river-answers";
-import { HISTORY_ERROR_TEXT, HISTORY_GAP_TEXT, STATUS_EVACUATION_TEXT } from "../constants";
+import {
+  HISTORY_EMPTY_PERIOD_TEXT,
+  HISTORY_ERROR_TEXT,
+  HISTORY_GAP_TEXT,
+  STATUS_EVACUATION_TEXT,
+} from "../constants";
 import { NUMBER_UNIT_SEPARATOR } from "../number-unit";
-import { buildRiverCard } from "./river-card";
+import { buildRiverCard, CHART_MISMATCH_TEXT } from "./river-card";
 
 describe("the card", () => {
   test("writes the answer's height, status, source, time and notice", () => {
@@ -108,13 +113,28 @@ describe("the chart", () => {
     const card = buildRiverCard({ height: heightAnswer(), history });
 
     expect(card.grafico).toBeNull();
+    expect(card.sin_grafico).toBe(CHART_MISMATCH_TEXT);
   });
 
-  test("is left out when the period has no readings", () => {
+  test.each([
+    { reason: "a newer height of the same day", last: { fecha: "2026-12-21", altura_m: 8.74 } },
+    { reason: "the same height on another day", last: { fecha: "2026-12-22", altura_m: 8.61 } },
+  ])("is left out when its line ends at $reason", ({ last }) => {
+    const { lecturas } = historyAnswerFactory();
+    const history = historyAnswerFactory({ lecturas: [...lecturas.slice(0, -1), last] });
+
+    const card = buildRiverCard({ height: heightAnswer(), history });
+
+    expect(card.grafico).toBeNull();
+    expect(card.sin_grafico).toBe(CHART_MISMATCH_TEXT);
+  });
+
+  test("is left out when the period has no readings, as with a height from before it", () => {
     const history = historyAnswerFactory({ lecturas: [], maximo: null, minimo: null });
 
     const card = buildRiverCard({ height: heightAnswer(), history });
 
     expect(card.grafico).toBeNull();
+    expect(card.sin_grafico).toBe(HISTORY_EMPTY_PERIOD_TEXT);
   });
 });

@@ -9,11 +9,12 @@ export type RiverMcpEndpointDeps = {
   fetch: FetchLike;
   now: () => Date;
   reportFailure: (errorName: string) => void;
+  finishLater: (work: Promise<void>) => void;
 };
 
 /** One endpoint per instance: every question it gets shares the same upstream answers. */
 export function createRiverMcpEndpoint(deps: RiverMcpEndpointDeps): McpEndpoint {
-  const { now, reportFailure } = deps;
+  const { now, reportFailure, finishLater } = deps;
   const fetch = createUpstreamCache({
     fetch: deps.fetch,
     now,
@@ -22,7 +23,7 @@ export function createRiverMcpEndpoint(deps: RiverMcpEndpointDeps): McpEndpoint 
     maxBytes: SERVER_FETCH_MAX_BYTES,
   });
   return createMcpEndpoint({
-    createServer: () => createRiverMcpServer({ fetch, now, reportFailure }),
+    createServer: () => createRiverMcpServer({ fetch, now, reportFailure, finishLater }),
     reportFailure,
   });
 }

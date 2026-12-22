@@ -86,7 +86,7 @@ Los pedidos van a orígenes que ya están en `connect-src`. `web/src/lib/river-q
 
 - `river-mcp-server.ts` (en `web/src/lib/mcp/`) registra las consultas de `RIVER_QUERIES`, las mismas de WebMCP, con `ciudad` obligatoria. Al no haber página abierta, siempre van a las fuentes con los loaders de la web, así que la altura sale de la misma regla.
 - `upstream-cache.ts` guarda en memoria, por instancia, la respuesta de cada URL durante 5 minutos y junta los pedidos simultáneos. Nunca entrega una vencida. Después de dos fallas seguidas, la fuente descansa 30 segundos.
-- `river-card-answer.ts` suma la tarjeta a `consultar_altura_actual`. Pide el historial a la par, lo espera hasta 3 s después de la altura y arma con `river-card.ts` y `river-card-chart.ts` los textos y las posiciones del gráfico. Si algo de eso falla, la altura sale igual.
+- `river-card-answer.ts` suma la tarjeta a `consultar_altura_actual`. Pide el historial a la par, lo espera hasta 3 s después de la altura y arma con `river-card.ts` y `river-card-chart.ts` los textos y las posiciones del gráfico. Si algo de eso falla, la altura sale igual. El historial que no llegó a tiempo termina con `after()`, después de la respuesta.
 - `river-card-resource.ts` registra el documento de la tarjeta y `river-card-document.ts` lo arma con `card/card.css`, `card/card.js` y dos letras de `src/fonts`. Los lee del disco, así que `next.config.ts` los suma a la función `/mcp`. `card.js` corre en el marco del chat: solo ubica lo que recibe.
 - `mcp-endpoint.ts` pone el tope de 16 KiB, revisa el `Origin` y no deja abrir streams.
 

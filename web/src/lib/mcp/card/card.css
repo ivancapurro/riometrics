@@ -37,6 +37,7 @@ html,
 body {
   margin: 0;
   background: transparent;
+  overflow-x: clip;
 }
 
 .card {
@@ -235,7 +236,7 @@ body {
 
 /* The chat gives the card a frame of its own, so the viewport is the card's width. */
 @media (min-width: 35rem) {
-  .card-body {
+  .card-body:has(.card-chart) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
     gap: 1.25rem;
   }

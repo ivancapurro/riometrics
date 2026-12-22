@@ -25,7 +25,7 @@ import {
   MCP_SERVER_TITLE,
   MCP_SERVER_VERSION,
 } from "./mcp-constants";
-import { answerWithCard } from "./river-card-answer";
+import { answerWithCard, failureWithCard } from "./river-card-answer";
 import { MCP_APPS_EXTENSION, RIVER_CARD_LINK, registerRiverCard } from "./river-card-resource";
 import { type ToolRequest, textResult } from "./tool-answer";
 
@@ -33,12 +33,15 @@ export type RiverMcpServerDeps = {
   fetch: FetchLike;
   now: () => Date;
   reportFailure: (errorName: string) => void;
+  finishLater: (work: Promise<void>) => void;
 };
 
 type RemoteTool = {
   query: RiverQuery;
   inputSchema: StandardSchemaWithJSON;
   answer: (request: ToolRequest) => Promise<CallToolResult>;
+  /** What the caller gets when `answer` breaks in a way nobody expected. */
+  failure: () => CallToolResult;
   meta?: Record<string, unknown>;
 };
 
@@ -90,12 +93,19 @@ export function createRiverMcpServer(deps: RiverMcpServerDeps): McpServer {
 function remoteTool(query: RiverQuery): RemoteTool {
   const inputSchema = fromJsonSchema(remoteInputSchema(query.inputSchema));
   if (query.name === CURRENT_HEIGHT_QUERY) {
-    return { query, inputSchema, answer: answerWithCard, meta: RIVER_CARD_LINK };
+    return {
+      query,
+      inputSchema,
+      answer: answerWithCard,
+      failure: failureWithCard,
+      meta: RIVER_CARD_LINK,
+    };
   }
   return {
     query,
     inputSchema,
     answer: async (request) => textResult(await query.run(request.query)),
+    failure: () => textResult({ error: MCP_FAILURE_TEXT }),
   };
 }
 
@@ -121,10 +131,14 @@ async function answerTool(
   const reportFailure = (error: unknown) =>
     deps.reportFailure(error instanceof Error ? error.name : typeof error);
   try {
-    return await tool.answer({ query: { input, deps: queryDeps(deps) }, reportFailure });
+    return await tool.answer({
+      query: { input, deps: queryDeps(deps) },
+      reportFailure,
+      finishLater: deps.finishLater,
+    });
   } catch (error) {
     reportFailure(error);
-    return textResult({ error: MCP_FAILURE_TEXT });
+    return tool.failure();
   }
 }
 

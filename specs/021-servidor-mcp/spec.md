@@ -34,11 +34,11 @@ La respuesta de texto (`content`) no cambia. La tarjeta viaja en `structuredCont
 8. Timeout de 8 s y tope de 2 MiB por fuente. Prefectura va sin query string. No se loguean cuerpos ni argumentos, solo el nombre del error.
 9. Funciona con la revisión 2026-07-28 de MCP y con las de 2025.
 10. Es la única ruta de servidor de `web/`. Un test lo fija.
-11. La altura de la tarjeta es la del texto de la misma respuesta. Si la última lectura del gráfico no es esa, el gráfico no sale.
-12. La tarjeta nunca frena ni rompe la altura. El gráfico tiene 3 s desde que la altura está lista; si el historial falla o no llega, la tarjeta sale sin gráfico y lo dice. Si la tarjeta no se puede armar, queda el texto.
-13. Sin dato, la tarjeta muestra el error y el aviso, nunca una altura.
+11. La altura de la tarjeta es la del texto de la misma respuesta. Si el último punto del gráfico no es esa lectura, con su día y su altura, el gráfico no sale. La altura y el historial son dos direcciones del INA que se renuevan por separado, así que una puede traer una lectura más nueva que la otra.
+12. La tarjeta nunca frena ni rompe la altura. El gráfico tiene 3 s desde que la altura está lista; si el historial falla o no llega, la tarjeta sale sin gráfico, dice por qué y da los niveles en palabras. El historial que llega tarde sigue después de la respuesta y queda listo para la pregunta siguiente. Si la tarjeta no se puede armar, queda el texto.
+13. Sin dato, la tarjeta muestra el error y el aviso, nunca una altura. También cuando el servidor falla de una forma que nadie esperaba.
 14. Los datos entran a la tarjeta como texto, nunca como HTML. No pide nada a otros sitios: estilos, código y letras van adentro del documento.
-15. Se lee desde 320 px de ancho, sigue el tema claro u oscuro del chat y el gráfico tiene descripción para lectores de pantalla. El aviso va antes del gráfico, por si un chat corta el final.
+15. Se lee desde 320 px de ancho, sigue el tema claro u oscuro del chat y el gráfico tiene descripción para lectores de pantalla. El aviso va antes del gráfico, por si un chat corta el final. Sin gráfico, ocupa todo el ancho. Si el chat bloquea la letra de la tarjeta, las etiquetas de los niveles se angostan y no se salen.
 16. Leer la tarjeta no consulta a las fuentes.
 
 ## De qué protege y de qué no
@@ -59,4 +59,5 @@ App de ChatGPT, Custom GPT, publicarlo en un directorio o registro, tarjetas par
 
 - Falta probarlo conectado a ChatGPT y a Claude, que necesitan la dirección publicada.
 - Falta ver la tarjeta en Claude y en ChatGPT reales.
+- Falta que la memoria de 5 minutos maneje sus propios pedidos. Hoy quien pide primero le presta su límite de tiempo a los que se suman, y nadie puede cancelar sin cortar a los demás. Va en otro PR.
 - Falta decidir si se pone la regla de límite por IP en Vercel.

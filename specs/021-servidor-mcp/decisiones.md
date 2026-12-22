@@ -31,6 +31,18 @@ Ivan no eligió estos puntos: los propone el PR #176.
 6. **Sin `ui.domain`.** Claude y ChatGPT piden valores distintos en ese campo, y uno equivocado impide mostrar la tarjeta en Claude. Sin él, cada chat usa su dirección por defecto.
 7. **La dirección lleva número de versión** porque los chats la guardan. Un cambio en la tarjeta sube el número.
 
+## Revisión de la tarjeta (Ivan, 22/12/2026 11:45 ART)
+
+Ivan pegó una revisión del PR #176. Se verificó cada punto contra el código. Quedó así:
+
+1. **El gráfico podía terminar en otra altura.** Reproducido: 7,27 m en grande y 7,40 m en el gráfico. Ahora se compara también el último punto dibujado.
+2. **Sin gráfico, media tarjeta vacía en la computadora.** Las dos columnas quedan solo cuando hay gráfico.
+3. **Medida del alto.** Se mide como el paquete oficial: una vez por cuadro, mirando la página y su cuerpo, con el alto del contenido. No se manda un tamaño con la tarjeta oculta.
+4. **Error inesperado sin aviso.** La tarjeta recibe el error y el aviso. Si un error llega sin detalles, el aviso lo pone la tarjeta.
+5. **El historial que nadie espera.** No se cancela: comparte el pedido con otras preguntas. `after()` de Next mantiene viva la función hasta que termina, y un error inesperado se informa aunque llegue tarde. La cancelación de verdad pide cambiar `upstream-cache.ts`, que usan las cuatro consultas, y va en otro PR.
+6. **Una sola hora por pregunta.** La altura y el historial usan el mismo instante. La serie de 90 días se sigue leyendo dos veces: son 0,5 ms y evitarlo obligaría a pedir el historial después de la altura.
+7. **La letra adentro del documento.** Se queda. El ejemplo de política de la norma no deja cargarla; el chat de referencia de la norma sí. Si se bloquea, sale la letra del sistema.
+
 ## Merge y deploy
 
 Solo con OK de Ivan fijado al SHA del head. El del PR #172 lo dio el 21/12/2026. Para el PR #176 no hay ninguno todavía.

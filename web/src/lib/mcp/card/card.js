@@ -11,12 +11,19 @@
   const LATEST_DOT_RADIUS = 3;
   const SAFE_AREA_SIDES = ["top", "right", "bottom", "left"];
   const DIRECTION_MARKS = { sube: "▲", baja: "▼", igual: "=" };
+  const CHART_FONT = '600 13px "Barlow Condensed"';
   const NO_CARD_TEXT = "No se pudo armar la tarjeta. El dato está en la respuesta del chat.";
+  const NO_DATA_TEXT = "No hay un dato para mostrar. El motivo está en la respuesta del chat.";
   const CANCELLED_TEXT = "La consulta se canceló.";
+  /** For the messages that bring no notice of their own. The same words as the page. */
+  const NOTICE_TEXT =
+    "No es una alerta oficial. Ante una emergencia, seguí las indicaciones de Defensa Civil y de tu Municipio.";
 
   const page = document.documentElement;
   const card = document.getElementById("tarjeta");
-  let reportedHeight = 0;
+  let handshake = "pending";
+  let sizeReport = "idle";
+  let reported = { width: 0, height: 0 };
 
   function send(message) {
     window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
@@ -37,18 +44,21 @@
   }
 
   function finishHandshake(message) {
-    if (message.id !== INITIALIZE_ID) {
+    if (message.id !== INITIALIZE_ID || handshake === "done") {
       return;
     }
+    handshake = "done";
     applyHostContext(message.result?.hostContext);
     send({ method: "ui/notifications/initialized" });
-    reportSize();
-    new ResizeObserver(reportSize).observe(page);
+    scheduleSizeReport();
+    const observer = new ResizeObserver(scheduleSizeReport);
+    observer.observe(page);
+    observer.observe(document.body);
   }
 
   function receiveNotification({ method, params }) {
     if (method === "ui/notifications/tool-result") {
-      showAnswer(params?.structuredContent);
+      showAnswer(params);
     } else if (method === "ui/notifications/tool-cancelled") {
       show([paragraph("card-message", CANCELLED_TEXT)]);
     } else if (method === "ui/notifications/host-context-changed") {
@@ -76,31 +86,70 @@
     }
   }
 
-  function reportSize() {
-    const height = Math.ceil(page.getBoundingClientRect().height);
-    if (height === reportedHeight) {
+  /** Once per frame: measuring inside the observer would make it fire again. */
+  function scheduleSizeReport() {
+    if (sizeReport === "scheduled") {
       return;
     }
-    reportedHeight = height;
-    send({
-      method: "ui/notifications/size-changed",
-      params: { width: window.innerWidth, height },
+    sizeReport = "scheduled";
+    requestAnimationFrame(() => {
+      sizeReport = "idle";
+      reportSize();
     });
   }
 
-  function showAnswer(answer) {
+  function reportSize() {
+    const width = Math.ceil(window.innerWidth);
+    const height = contentHeight();
+    if (width === 0 || height === 0) {
+      return; // The chat has the card hidden. The observer calls again when it shows.
+    }
+    if (width === reported.width && height === reported.height) {
+      return;
+    }
+    reported = { width, height };
+    send({ method: "ui/notifications/size-changed", params: reported });
+  }
+
+  /** The content's own height, also when the chat gives the page a fixed one. */
+  function contentHeight() {
+    const given = page.style.height;
+    page.style.height = "max-content";
+    const { height } = page.getBoundingClientRect();
+    page.style.height = given;
+    return Math.ceil(height);
+  }
+
+  function showAnswer(result) {
+    const answer = result?.structuredContent;
     if (answer?.tarjeta) {
       show(cardParts(answer.tarjeta));
+      void fitChartLabels(answer.tarjeta.grafico); // It never rejects, and nothing waits for it.
       return;
     }
     show([
-      paragraph("card-message", answer?.error ?? NO_CARD_TEXT),
-      paragraph("card-notice", answer?.aviso),
+      paragraph("card-message", answer?.error ?? (result?.isError ? NO_DATA_TEXT : NO_CARD_TEXT)),
+      paragraph("card-notice", answer?.aviso ?? NOTICE_TEXT),
     ]);
   }
 
+  /**
+   * The drawing leaves room for labels in the card's own font. A chat can block that font, and
+   * the system's is wider: a label that does not fit is narrowed instead of cut.
+   */
+  async function fitChartLabels(drawing) {
+    await Promise.allSettled([document.fonts.load(CHART_FONT)]);
+    for (const label of card.querySelectorAll('.chart-text[text-anchor="start"]')) {
+      const room = drawing.ancho - Number(label.getAttribute("x"));
+      if (label.getComputedTextLength() > room) {
+        label.setAttribute("textLength", String(room));
+        label.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    }
+  }
+
   function show(parts) {
-    card.replaceChildren(...parts.filter((part) => part !== null));
+    card.replaceChildren(...parts.filter(Boolean));
     card.setAttribute("aria-busy", "false");
   }
 
@@ -111,18 +160,18 @@
         textElement("span", "card-brand", document.title),
         paragraph("card-place", river.lugar),
       ]),
-      box("div", "card-body", [reading(river), river.grafico && chart(river.grafico)]),
+      box("div", "card-body", [reading(river), river.grafico ? chart(river.grafico) : null]),
     ];
   }
 
   function reading(river) {
     const status = paragraph("card-status", river.estado?.texto);
-    status?.setAttribute("data-level", river.estado.nivel);
+    status?.setAttribute("data-level", river.estado?.nivel);
     return box("div", "card-reading", [
       paragraph("card-stale", river.aviso_dato_viejo),
       paragraph("card-height", river.altura),
       status,
-      ...river.movimientos.map(movement),
+      ...(river.movimientos ?? []).map(movement),
       paragraph("card-source", river.lectura),
       paragraph("card-levels", river.niveles),
       paragraph("card-note", river.sin_grafico),
@@ -212,7 +261,7 @@
   function box(tag, className, parts) {
     const element = document.createElement(tag);
     element.className = className;
-    element.append(...parts.filter((part) => part !== null));
+    element.append(...parts.filter(Boolean));
     return element;
   }
 

@@ -1,6 +1,7 @@
 import { formatDayMonth } from "../calendar-date";
 import {
   CENTIMETERS_PER_METER,
+  HISTORY_EMPTY_PERIOD_TEXT,
   HISTORY_ERROR_TEXT,
   INA_SOURCE_LABEL,
   PREFECTURA_TREND_FALL_TEXT,
@@ -46,6 +47,10 @@ export type RiverCardInput = {
   history: HistoryAnswer | null;
 };
 
+type ChartOutcome = { chart: CardChart; missing: null } | { chart: null; missing: string };
+
+export const CHART_MISMATCH_TEXT =
+  "Sin gráfico: el historial todavía no coincide con esta lectura.";
 const PREFECTURA_SHORT_NAME = "Prefectura";
 const RISE_WORDS: readonly string[] = [TREND_RISE_TEXT, PREFECTURA_TREND_RISE_TEXT];
 const FALL_WORDS: readonly string[] = [TREND_FALL_TEXT, PREFECTURA_TREND_FALL_TEXT];
@@ -55,7 +60,7 @@ export function buildRiverCard({ height, history }: RiverCardInput): RiverCard {
   const levels = levelsOf(height);
   const centimeters = toCentimeters(height.altura_m);
   const status = riverStatus(centimeters, levels);
-  const chart = history === null ? null : chartOf(height, history);
+  const { chart, missing } = chartOutcome({ height, history });
   return {
     ciudad: height.ciudad,
     lugar: `${height.rio}, ${height.provincia}`,
@@ -66,17 +71,40 @@ export function buildRiverCard({ height, history }: RiverCardInput): RiverCard {
     lectura: readingLine(height),
     niveles: chart === null ? formatReferenceLevelsLine(levels) : null,
     grafico: chart,
-    sin_grafico: chart === null ? HISTORY_ERROR_TEXT : null,
+    sin_grafico: missing,
     aviso: height.aviso,
   };
 }
 
-function chartOf(height: CurrentHeightAnswer, history: HistoryAnswer): CardChart | null {
-  // Two readings mean the sources were renewed between both answers: the line would contradict
-  // the height.
-  return isSameReading(height, history.lectura_actual)
-    ? buildCardChart(history, levelsOf(height))
-    : null;
+function chartOutcome({ height, history }: RiverCardInput): ChartOutcome {
+  if (history === null) {
+    return withoutChart(HISTORY_ERROR_TEXT);
+  }
+  if (history.lecturas.length === 0) {
+    return withoutChart(HISTORY_EMPTY_PERIOD_TEXT);
+  }
+  if (!endsAtHeight(history, height)) {
+    return withoutChart(CHART_MISMATCH_TEXT);
+  }
+  const chart = buildCardChart(history, levelsOf(height));
+  return chart === null ? withoutChart(HISTORY_EMPTY_PERIOD_TEXT) : { chart, missing: null };
+}
+
+function withoutChart(missing: string): ChartOutcome {
+  return { chart: null, missing };
+}
+
+/**
+ * The height and the history come from two INA addresses that are renewed apart, so either can
+ * hold a newer reading than the other. A line that ends elsewhere would contradict the height.
+ */
+function endsAtHeight(history: HistoryAnswer, height: CurrentHeightAnswer): boolean {
+  const last = history.lecturas.at(-1);
+  return (
+    isSameReading(height, history.lectura_actual) &&
+    last?.fecha === height.fecha &&
+    last.altura_m === height.altura_m
+  );
 }
 
 function isSameReading(left: MeasurementAnswer, right: MeasurementAnswer | null): boolean {
