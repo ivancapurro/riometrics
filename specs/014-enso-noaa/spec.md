@@ -8,7 +8,7 @@ Explicar en palabras simples qué pasa en el Pacífico y qué suele pasar con el
 
 ## Alcance vigente
 
-La tarjeta se arma en el servidor, no en el navegador. `loadEnsoCard` lee el aviso de NOAA y el RONI. El HTML ya trae la tarjeta. En `/` se actualiza con cada deploy (también con el redeploy diario, que no es parte de esta spec). En `/ciudad/{slug}` (spec 018) se vuelve a leer NOAA cada vez que la página se regenera, como mucho cada 30 minutos.
+La tarjeta se arma en el servidor, no en el navegador. `loadEnsoCard` lee el aviso de NOAA y el RONI. El HTML ya trae la tarjeta. En `/` y en `/ciudad/{slug}` (spec 018) se vuelve a leer NOAA cada vez que la página se regenera, como mucho cada 30 minutos. Hasta el 21/12/2026, `/` se actualizaba solo con cada deploy.
 
 Si el aviso falla, no hay tarjeta y la página sigue. Si solo falla el RONI, la tarjeta sale sin la palabra de la fuerza. Si faltan el porcentaje o la fecha de la próxima discusión, sale sin esa línea.
 

@@ -31,9 +31,9 @@ const TREND_STROKE_WIDTH = 1.5;
 const RULE_STROKE_WIDTH = 1;
 const PAST_DAY_STROKE_WIDTH = 1.5;
 const TODAY_LABEL_INSET = 4;
-const TODAY_LABEL_LIFT = 11;
-const PAST_DAY_LABEL_LIFT = 23;
-const PAST_DAY_EDGE_ROOM = 36;
+const TODAY_LABEL_LIFT = 13;
+const PAST_DAY_LABEL_LIFT = 28;
+const PAST_DAY_EDGE_ROOM = 42;
 const TODAY_LABEL_TEXT = "Hoy";
 
 export type SeriesChartProps = {

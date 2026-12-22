@@ -302,8 +302,13 @@ function HeightBand({ band }: { band: HeightBandView | null }) {
     ? "river-band-date"
     : "river-band-note";
   return (
-    <section className="river-band" aria-label={`Rango ${band.label}`} data-testid="river-band">
-      <p className="river-band-label" data-testid="river-band-label" data-band-level={band.level}>
+    <section
+      className="river-band"
+      aria-label={`Rango ${band.label}`}
+      data-testid="river-band"
+      data-band-level={band.level}
+    >
+      <p className="river-band-label" data-testid="river-band-label">
         {band.label}
       </p>
       <p className="river-band-detail" data-testid={detailTestId}>

@@ -11,6 +11,7 @@ import { CITIES } from "../../../lib/constants";
 import { loadCitySnapshot, resolveSnapshotPhase } from "../../../lib/load-city-snapshot";
 import { loadEnsoCard } from "../../../lib/load-enso-card";
 import { loadSatelliteManifest } from "../../../lib/satellite-data";
+import { serverFetch } from "../../../lib/server-fetch";
 
 export const revalidate = 1800;
 export const dynamicParams = false;
@@ -27,11 +28,6 @@ export async function generateMetadata({ params }: CityRoutePageProps): Promise<
   const { slug } = await params;
   const city = findCity(slug);
   return city === null ? {} : buildCityMetadata(city);
-}
-
-function serverFetch(input: string, init: RequestInit): Promise<Response> {
-  const { cache: _cache, ...rest } = init;
-  return globalThis.fetch(input, rest);
 }
 
 export default async function CityRoutePage({ params }: CityRoutePageProps) {

@@ -8,7 +8,7 @@ Ivan decidió el 2026-10-22 a las 23:41 ART un alcance mínimo: sin base de dato
 
 ## Alcance
 
-Una página Next en `web/`. Nació como export estático; desde el PR #130 (spec 018) `/` sigue siendo estática y `/ciudad/{slug}` se genera con ISR. Muestra la altura, el estado según los niveles de la ciudad, la antigüedad, el aviso de dato viejo y la tendencia. El detalle de cómo está armado hoy está en el README y en `docs/architecture.md` (tope de 2 MiB, timeout 15 s, un reintento de red, texto y no HTML).
+Una página Next en `web/`. Nació como export estático; desde el PR #130 (spec 018) `/ciudad/{slug}` se genera con ISR, y desde el 21/12/2026 también `/`. Muestra la altura, el estado según los niveles de la ciudad, la antigüedad, el aviso de dato viejo y la tendencia. El detalle de cómo está armado hoy está en el README y en `docs/architecture.md` (tope de 2 MiB, timeout 15 s, un reintento de red, texto y no HTML).
 
 La tendencia, si falta ayer, compara contra la última lectura anterior de hasta 7 días inclusive (issue #15).
 

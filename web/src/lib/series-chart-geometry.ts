@@ -26,7 +26,7 @@ const LEVEL_LABEL_AIR = 6;
 const X_LABEL_OFFSET = 17;
 const TEXT_CENTER_SHIFT = 4;
 const VALUE_LABEL_LIFT = 8;
-const VALUE_LABEL_BELOW = 16;
+const VALUE_LABEL_BELOW = 18;
 const Y_MARGIN_RATIO = 0.1;
 const Y_MARGIN_MIN_CM = 20;
 const MIN_Y_MARK_SPAN_CM = 2 * CENTIMETERS_PER_METER;
@@ -40,14 +40,14 @@ const FIRST_DAY_OF_MONTH = 1;
 const DAY_STEP = 1;
 const TREND_SHARE = 0.35;
 
-export const AXIS_FONT_SIZE = 12;
-export const LEVEL_LABEL_FONT_SIZE = 11;
+export const AXIS_FONT_SIZE = 14;
+export const LEVEL_LABEL_FONT_SIZE = 13;
 export const LEVEL_LABEL_CHAR_EM = 0.5;
-export const LEVEL_LABEL_MIN_GAP = 14;
+export const LEVEL_LABEL_MIN_GAP = 16;
 export const SERIES_POINT_RADIUS = 2.5;
 export const SELECTED_POINT_RADIUS = 4;
 export const SELECTED_STROKE_WIDTH = 2;
-export const X_TICK_MIN_SPACING = 32;
+export const X_TICK_MIN_SPACING = 36;
 
 const ALERT_LEVEL_CLASS = "series-level-alert";
 const EVACUATION_LEVEL_CLASS = "series-level-evacuation";

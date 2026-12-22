@@ -55,17 +55,23 @@ type DayCellProps = {
 
 export function PastDayPicker({ day, window, onDay }: PastDayPickerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const calendar = useCalendarSession(day);
-  useDismissWhenOpen(calendar.open, rootRef, calendar.close);
+  const { close } = calendar;
+  const closeToButton = useCallback(() => {
+    close();
+    buttonRef.current?.focus();
+  }, [close]);
+  useDismissWhenOpen({ open: calendar.open, rootRef, onEscape: closeToButton, onOutside: close });
   return (
     <div className="river-past-day-picker" ref={rootRef}>
-      <DateButton day={day} open={calendar.open} onToggle={calendar.toggle} />
+      <DateButton day={day} open={calendar.open} buttonRef={buttonRef} onToggle={calendar.toggle} />
       {calendar.open ? (
         <DayCalendar
           pending={calendar.pending}
           window={window}
           onPick={(value) => calendar.hold(choosePastDay(value, calendar.pending, window))}
-          onApply={() => commitPending(calendar.pending, onDay, calendar.close)}
+          onApply={() => commitPending(calendar.pending, onDay, closeToButton)}
         />
       ) : null}
     </div>
@@ -109,18 +115,25 @@ function commitPending(
   close();
 }
 
-function useDismissWhenOpen(
-  open: boolean,
-  rootRef: { current: HTMLDivElement | null },
-  setOpen: (open: false) => void,
-): void {
+type DismissBindings = {
+  open: boolean;
+  rootRef: { current: HTMLDivElement | null };
+  onEscape: () => void;
+  onOutside: () => void;
+};
+
+function useDismissWhenOpen({ open, rootRef, onEscape, onOutside }: DismissBindings): void {
   useEffect(() => {
     if (!open) {
       return undefined;
     }
     const onDocumentEvent = (event: Event): void => {
-      if (shouldDismissCalendar(event, rootRef.current)) {
-        setOpen(false);
+      if (isEscape(event)) {
+        onEscape();
+        return;
+      }
+      if (isPointerOutside(event, rootRef.current)) {
+        onOutside();
       }
     };
     for (const type of DISMISS_EVENTS) {
@@ -131,28 +144,42 @@ function useDismissWhenOpen(
         document.removeEventListener(type, onDocumentEvent);
       }
     };
-  }, [open, rootRef, setOpen]);
+  }, [open, rootRef, onEscape, onOutside]);
 }
 
-function useScrollPopupIntoView(popupRef: { current: HTMLElement | null }): void {
+function useRevealPopup(popupRef: { current: HTMLElement | null }): void {
   useEffect(() => {
+    popupRef.current?.focus({ preventScroll: true });
     popupRef.current?.scrollIntoView({ block: SCROLL_NEAREST });
   }, [popupRef]);
 }
 
-function shouldDismissCalendar(event: Event, root: HTMLElement | null): boolean {
+function isEscape(event: Event): boolean {
+  return event instanceof KeyboardEvent && event.key === ESCAPE_KEY;
+}
+
+function isPointerOutside(event: Event, root: HTMLElement | null): boolean {
   if (event instanceof KeyboardEvent) {
-    return event.key === ESCAPE_KEY;
+    return false;
   }
   return root !== null && event.target instanceof Node && !root.contains(event.target);
 }
 
-function DateButton(props: { day: string | null; open: boolean; onToggle: () => void }) {
+type DateButtonProps = {
+  day: string | null;
+  open: boolean;
+  buttonRef: { current: HTMLButtonElement | null };
+  onToggle: () => void;
+};
+
+function DateButton(props: DateButtonProps) {
   return (
     <button
+      ref={props.buttonRef}
       type="button"
       id="past-day-date"
       className="river-past-day-date"
+      aria-labelledby="past-day-label past-day-date"
       aria-haspopup="dialog"
       aria-expanded={props.open}
       aria-controls="past-day-calendar"
@@ -176,7 +203,7 @@ function dateButtonLabel(day: string | null): string {
 function DayCalendar(props: CalendarProps) {
   const popupRef = useRef<HTMLDivElement>(null);
   const [month, setMonth] = useState(props.pending ?? props.window.max);
-  useScrollPopupIntoView(popupRef);
+  useRevealPopup(popupRef);
   return (
     <div
       ref={popupRef}
@@ -184,6 +211,7 @@ function DayCalendar(props: CalendarProps) {
       className="river-past-day-calendar"
       role="dialog"
       aria-label={PAST_DAY_CALENDAR_LABEL}
+      tabIndex={-1}
     >
       <MonthHeader month={month} window={props.window} onMonth={setMonth} />
       <WeekdayRow />

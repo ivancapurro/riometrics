@@ -41,6 +41,11 @@ De #133 (PR #136):
 9. Sin una lectura anterior no se inventa una tendencia: la tarjeta muestra `--` y el lector de pantalla lee «Sin dato».
 10. Al pie del bloque hay una leyenda: Sube, Baja, Estacionado y Sin dato.
 
+Del 21/12/2026, sin issue:
+
+11. Un dedo sobre el mapa, o la rueda sola, mueven la página. El mapa se mueve con dos dedos, o con Ctrl (⌘ en Mac) y la rueda, y lo explica en español.
+12. El mapa toma el foco del teclado, así que no se oculta al lector de pantalla.
+
 ## Arquitectura implementada
 
 - **Mapa base**: OpenFreeMap (instancia pública) con MapLibre GL, estilo Positron (`https://tiles.openfreemap.org/styles/positron`), cargado en diferido al entrar en el viewport mediante `IntersectionObserver` e `import()` dinámico. Atribución visible: «OpenFreeMap © OpenMapTiles Data from OpenStreetMap» más «Datos: INA (CC BY 4.0)».

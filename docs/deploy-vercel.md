@@ -6,7 +6,7 @@ En `main` ya están #18 (tendencia, issue #15) y #19 (issue #17). `git.deploymen
 
 ## Qué se despliega
 
-Se despliega la app Next.js de `web/` con build ISR en `web/.next` (sin `output: "export"` en `web/next.config.ts`). `/` se prerenderiza estática y `/ciudad/[slug]` compila como ISR (`revalidate = 1800`) para las 13 ciudades de `CITIES`. En el navegador la página sigue leyendo las series del INA desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna. En Hobby, 13 ciudades cada 30 min suman ~18.720 invocaciones/mes (~1,9 % del cupo de 1 M); el riesgo real es el límite de 1 M de requests al CDN.
+Se despliega la app Next.js de `web/` con build ISR en `web/.next` (sin `output: "export"` en `web/next.config.ts`). `/` y `/ciudad/[slug]`, para las 13 ciudades de `CITIES`, compilan como ISR (`revalidate = 1800`). En el navegador la página sigue leyendo las series del INA desde `https://alerta.ina.gob.ar` (`web/src/lib/constants.ts`). En `web/` no hay variables de entorno ni secretos. No cargues ninguna. En Hobby, `/` y 13 ciudades cada 30 min suman ~20.160 invocaciones/mes (~2 % del cupo de 1 M); el riesgo real es el límite de 1 M de requests al CDN.
 
 En `main`, `web/vercel.json` tiene los mismos headers y `"git": { "deploymentEnabled": false }`.
 
@@ -48,7 +48,7 @@ Un proyecto nuevo hereda el default de Deployment Protection del team ([Deployme
 
 `next build` (sin `output: "export"`) escribe el build ISR en `web/.next`. El test `web/src/lib/static-export.test.ts` lee `web/.next` (manifiesto `prerender-manifest.json`, HTML en `.next/server/app/` y assets en `.next/static/`).
 
-Las rutas de la app son `/` (`web/src/app/page.tsx`) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, 13 slugs prerenderizados con `initialRevalidateSeconds: 1800` y `fallback: false`).
+Las rutas de la app son `/` (`web/src/app/page.tsx`, `initialRevalidateSeconds: 1800`) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, 13 slugs prerenderizados con `initialRevalidateSeconds: 1800` y `fallback: false`).
 
 **Output Directory.** Con Framework Preset **Next.js**, Vercel configura el output directory solo y no debe haber ningún override en **Output Directory** ni `outputDirectory` en `web/vercel.json`. No actives Override. El texto que muestra el campo: **verificar en el dashboard**.
 

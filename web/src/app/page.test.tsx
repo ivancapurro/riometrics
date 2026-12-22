@@ -6,28 +6,36 @@ import { RiverStatusPage } from "../components/river-status-page";
 import { cityHeadline } from "../lib/cities";
 import {
   BRAND_NAME,
+  CITY_REVALIDATE_SECONDS,
   EMPTY_READINGS_TEXT,
   INA_UNAVAILABLE_TEXT,
   LOADING_TEXT,
   MS_PER_HOUR,
+  NEXT_BUILD_PHASE,
+  PREFECTURA_API_PATH,
+  PREFECTURA_PRIMARY_SOURCE_LABEL,
+  PREFECTURA_SOURCE,
   RETRY_LABEL,
   SITE_ORIGIN,
   STALE_WARNING_LEAD,
   STATUS_EVACUATION_TEXT,
   VERIFICATION_LABEL,
 } from "../lib/constants";
+import { CitySnapshotUnavailableError } from "../lib/errors";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
 import { formatVerificationLine } from "../lib/verification-line";
 import {
   msAfterMorning,
   pageInput,
+  rawObservation,
+  rawSeries,
   reading,
   requireCity,
   succeededVerification,
 } from "../test/builders";
 import RootLayout, { metadata as rootMetadata, viewport } from "./layout";
-import HomePage from "./page";
+import HomePage, { revalidate } from "./page";
 
 vi.mock("next/font/local", () => ({
   default: () => ({ variable: "--font-barlow-condensed" }),
@@ -35,6 +43,7 @@ vi.mock("next/font/local", () => ({
 
 const NOAA_DISCUSSION_FIXTURE = "noaa-ensodisc-2026-11-04.shtml";
 const NOAA_RONI_FIXTURE = "noaa-roni-2026-11-04.txt";
+const NOAA_HOST = "www.cpc.ncep.noaa.gov";
 const EL_NINO_TITLE = "El Niño: está activo y es fuerte";
 
 function noaaFixture(name: string): string {
@@ -52,6 +61,9 @@ function stubNoaaFetch(respond: (url: string) => Promise<Response>): string[] {
 
 function stubNoaaFixtures(): string[] {
   return stubNoaaFetch(async (url) => {
+    if (!url.includes(NOAA_HOST)) {
+      throw new TypeError("sin red en los tests");
+    }
     const name = url.endsWith(".shtml") ? NOAA_DISCUSSION_FIXTURE : NOAA_RONI_FIXTURE;
     return new Response(noaaFixture(name));
   });
@@ -63,16 +75,45 @@ function stubNoaaUnreachable(): string[] {
   });
 }
 
+function stubRiverSources(): void {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes(PREFECTURA_API_PATH)) {
+      return new Response(PREFECTURA_BODY);
+    }
+    if (url.includes("alerta.ina.gob.ar")) {
+      return new Response(INA_BODY);
+    }
+    throw new TypeError("sin red en los tests");
+  });
+}
+
 beforeEach(() => {
+  vi.stubEnv("NEXT_PHASE", NEXT_BUILD_PHASE);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   stubNoaaUnreachable();
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
+const PREFECTURA_NEWER_NOW = new Date("2026-11-03T12:00:00.000Z");
+const INA_BODY = rawSeries([
+  rawObservation({ timestart: "2026-11-03T06:00:00.000Z", valorText: "5.40" }),
+]);
+const PREFECTURA_BODY = JSON.stringify({
+  stations: {
+    "paso-de-la-patria": {
+      height_m: 6.15,
+      observed_at_art: "2026-11-03T08:00:00-03:00",
+      prefectura_id: "120",
+    },
+  },
+  source: PREFECTURA_SOURCE,
+});
 const READING_DATE = "2026-10-22";
 const CITY_HEADLINE = cityHeadline(requireCity("paso-de-la-patria"));
 const CITY_RIVER_LINE = "Río Paraná, Corrientes";
@@ -105,6 +146,20 @@ test("the root metadata sets metadataBase and canonical / with the existing desc
   expect(rootMetadata.description).toBe(
     "Altura de los ríos del Litoral, estado frente a los niveles del INA y antigüedad de la lectura.",
   );
+});
+
+test("the page text follows the phone's text size setting", () => {
+  expect(rootMetadata.other).toEqual({ "text-scale": "scale" });
+});
+
+test("large system text gives the brand, the calendar and the comparison rows of their own", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  const narrow = css.split("@container page (inline-size < 17rem)").slice(1).join("\n");
+
+  expect(cssDeclarations(css, ".river-page")).toContain("container: page / inline-size");
+  expect(narrow).toContain(".mobile-nav {\n    grid-row: 2;");
+  expect(narrow).toContain(".river-past-day-picker {\n    flex-basis: 100%;");
+  expect(narrow).toContain(".river-comparison-list {\n    grid-template-columns: minmax(0, 1fr);");
 });
 
 test("the display font is self-hosted with next/font, from files in the repo", () => {
@@ -243,7 +298,33 @@ test("keyboard focus is visible and motion is opt-in", () => {
   expect(css).toContain("prefers-reduced-motion: no-preference");
 });
 
-test("the live page starts in Spanish without sample data or a height", async () => {
+test("the home page HTML carries the height that the board starts from, Prefectura's when it is newer", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(PREFECTURA_NEWER_NOW);
+  stubRiverSources();
+
+  const html = renderToStaticMarkup(await HomePage());
+
+  expect(html).toContain("6,15\u00A0m");
+  expect(html).toContain(PREFECTURA_PRIMARY_SOURCE_LABEL);
+  expect(html).not.toContain("5,40\u00A0m");
+  expect(html).not.toContain(LOADING_TEXT);
+});
+
+test("the home page renews its height as often as the city pages", () => {
+  const source = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
+
+  expect(revalidate).toBe(CITY_REVALIDATE_SECONDS);
+  expect(source).toContain(`export const revalidate = ${CITY_REVALIDATE_SECONDS};`);
+});
+
+test("a renewal with INA and Prefectura down throws, so the last good home page stays", async () => {
+  vi.stubEnv("NEXT_PHASE", "");
+
+  await expect(HomePage()).rejects.toBeInstanceOf(CitySnapshotUnavailableError);
+});
+
+test("a build with no reading starts in Spanish without sample data or a height", async () => {
   const page = await HomePage();
   const html = renderToStaticMarkup(<RootLayout>{page}</RootLayout>);
 
@@ -383,12 +464,12 @@ test("a stale reading renders the warning above the height", () => {
   expect(html).toContain(STATUS_EVACUATION_TEXT);
 });
 
-test("the home page reads NOAA only at build time, from its two public pages", async () => {
+test("the home page reads NOAA from its two public pages", async () => {
   const requested = stubNoaaFixtures();
 
   await HomePage();
 
-  expect(requested).toEqual([
+  expect(requested.filter((url) => url.includes(NOAA_HOST))).toEqual([
     "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
     "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt",
   ]);

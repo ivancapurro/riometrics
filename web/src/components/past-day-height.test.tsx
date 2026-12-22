@@ -96,7 +96,9 @@ test("the date control says Elegir fecha, is named by its label, and opens the c
 
   const field = dateField();
   expect(field.textContent).toBe("Elegir fecha");
-  expect(screen.getByRole("button", { name: PAST_DAY_DATE_LABEL })).toBe(field);
+  expect(
+    screen.getByRole("button", { name: `${PAST_DAY_DATE_LABEL} ${PAST_DAY_DATE_PLACEHOLDER}` }),
+  ).toBe(field);
   expect(field.disabled).toBe(false);
   expect(field.getAttribute("aria-expanded")).toBe("false");
 
@@ -159,6 +161,36 @@ test("Escape closes the calendar", () => {
   expect(screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).not.toBeNull();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL })).toBeNull();
+});
+
+test("opening the calendar moves the focus into it", () => {
+  renderDay(readingFetch(RANGE));
+
+  fireEvent.click(dateField());
+
+  expect(document.activeElement).toBe(
+    screen.getByRole("dialog", { name: PAST_DAY_CALENDAR_LABEL }),
+  );
+});
+
+test("Escape gives the focus back to the date button", () => {
+  renderDay(readingFetch(RANGE));
+  fireEvent.click(dateField());
+
+  fireEvent.keyDown(document, { key: "Escape" });
+
+  expect(document.activeElement).toBe(dateField());
+});
+
+test("applying a day gives the focus back to the date button, which now says the day", () => {
+  renderDay(readingFetch(RANGE));
+
+  pickCalendarDay(DAY_WITH_HEIGHT);
+
+  expect(document.activeElement).toBe(dateField());
+  expect(screen.getByRole("button", { name: `${PAST_DAY_DATE_LABEL} 02/11/2026` })).toBe(
+    dateField(),
+  );
 });
 
 test("a pointer outside the picker closes the calendar", () => {
@@ -507,6 +539,8 @@ test("the day calendar and the date line stay within a 360 px width", () => {
   expect(css).toContain("--touch-target: 2.75rem");
   expect(ruleBody(css, ".river-past-day-calendar")).toContain("left: 0");
   expect(ruleBody(css, ".river-past-day-calendar")).toContain("right: 0");
+  expect(ruleBody(css, ".river-past-day-controls")).toContain("position: relative");
+  expect(ruleBody(css, ".river-past-day-picker")).not.toContain("position");
   expect(css).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
   expect(ruleBody(css, ".river-past-date-line")).toContain("overflow-wrap: anywhere");
   expect(ruleBody(css, ".retry-button")).toContain("max-width: 100%");

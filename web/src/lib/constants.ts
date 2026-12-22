@@ -46,6 +46,13 @@ export const STATIONS_MAP_FOOTER_TEXT =
   "Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.";
 export const STATIONS_MAP_INA_LINK_URL = `${INA_ORIGIN}/`;
 export const STATIONS_MAP_ATTRIBUTION = "Datos: INA (CC BY 4.0)";
+export const STATIONS_MAP_LOCALE = {
+  "Map.Title": "Mapa de estaciones del INA",
+  "Popup.Close": "Cerrar",
+  "CooperativeGesturesHandler.MobileHelpText": "Usá dos dedos para mover el mapa",
+  "CooperativeGesturesHandler.WindowsHelpText": "Usá Ctrl y la rueda para acercar el mapa",
+  "CooperativeGesturesHandler.MacHelpText": "Usá ⌘ y la rueda para acercar el mapa",
+} as const;
 export const PREFECTURA_STATION_IDS: Readonly<Record<string, string>> = {
   "paso-de-la-patria": "120",
   corrientes: "130",

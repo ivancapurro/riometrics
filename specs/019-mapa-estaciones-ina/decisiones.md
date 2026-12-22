@@ -16,6 +16,10 @@ El pedido original es de las 20:43 ART del mismo día: sumar el mapa si es legal
 
 Pedido directo de Ivan, sin issue: «que todo tome del mismo lugar». La estación de la ciudad que se está viendo muestra la misma lectura que la altura principal, del INA o de Prefectura. Si es de Prefectura, el pie agrega «{ciudad}: Prefectura Naval Argentina.» y el globo del punto dice «Prefectura Naval» en lugar de «INA». Las otras estaciones siguen con el INA. La flecha de tendencia sigue siendo la del INA. Detalle en `specs/008-comparacion-y-dia/decisiones.md`.
 
+## El mapa no traba el scroll (Ivan, 21/12/2026 21:57 ART)
+
+Pedido directo de Ivan, sin issue: eligió «Abrir el PR» con las mejoras de la revisión con Modern Web Guidance (detalle en `specs/018-paginas-ciudad-llm/decisiones.md`). Al bajar por la página con un dedo sobre el mapa, se movía el mapa y no la página.
+
 ## Costo
 
 $0. Sin `tile.openstreetmap.org` en producción fuera de su política, y sin Esri World Imagery. Eso lo dice el relevamiento del issue, no una decisión aparte.

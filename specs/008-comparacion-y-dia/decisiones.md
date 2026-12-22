@@ -28,6 +28,10 @@ Pedido directo de Ivan, sin issue: vio 8,61 m (Prefectura) en la altura principa
 - Elegir hoy en el calendario vuelve a la lectura actual, igual que la flecha «día siguiente». Antes mostraba la lectura de la mañana del INA.
 - Lo mismo vale para el gráfico (spec 004) y la ciudad de la página en el mapa (spec 019).
 
+## Calendario más cómodo en el celular (Ivan, 21/12/2026 21:57 ART)
+
+Pedido directo de Ivan, sin issue: eligió «Abrir el PR» con las mejoras de la revisión con Modern Web Guidance (detalle en `specs/018-paginas-ciudad-llm/decisiones.md`). A 360 px el calendario medía 190 px, y cada día, 22 px de ancho. Ahora mide 294 px, y cada día, 37 px.
+
 ## P-5.1 y P-5.2
 
 Sin OK fechado de Ivan en #28. P-5.2 (fila «sin dato») es lo que el README describe hoy. P-5.1 (10 picos) no.
