@@ -49,7 +49,6 @@ export function RiverBoard(props: RiverBoardProps) {
   useReportedStrip(stations.length > 0, props.onUpstreamStrip);
   return (
     <>
-      <UpstreamStrip stations={stations} />
       <div className="river-columns">
         <RiverLive
           city={props.city}
@@ -65,6 +64,7 @@ export function RiverBoard(props: RiverBoardProps) {
         >
           <RiverPrefectura panel={prefectura} />
         </RiverLive>
+        <UpstreamStrip stations={stations} />
         <div className="river-flow">
           <RiverHistory
             city={props.city}

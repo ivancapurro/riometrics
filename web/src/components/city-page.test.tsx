@@ -359,7 +359,7 @@ test("picking a section-navigation item closes the menu and scrolls to the secti
   scrollIntoView.mockRestore();
 });
 
-test("the upstream strip leads the sections menu only when rendered", async () => {
+test("the upstream strip follows the current reading in the sections menu only when rendered", async () => {
   const pending = deferredResponse();
   vi.stubGlobal("fetch", async () => pending.promise);
   const formosa = requireCity("formosa");
@@ -375,7 +375,7 @@ test("the upstream strip leads the sections menu only when rendered", async () =
   fireEvent.click(screen.getByTestId("mobile-nav-toggle"));
   expect(screen.getByTestId("mobile-nav-panel").textContent).not.toContain("Aguas arriba");
   expect(screen.queryByTestId("upstream-strip")).toBeNull();
-  expect(firstSectionLink().textContent).toBe("Lectura actual");
+  expect(sectionLabels()[0]).toBe("Lectura actual");
   withoutReadings.unmount();
 
   render(
@@ -388,7 +388,7 @@ test("the upstream strip leads the sections menu only when rendered", async () =
   );
   fireEvent.click(screen.getByTestId("mobile-nav-toggle"));
   await waitFor(() => {
-    expect(firstSectionLink().textContent).toBe("Aguas arriba");
+    expect(sectionLabels().slice(0, 2)).toEqual(["Lectura actual", "Aguas arriba"]);
   });
   expect(screen.getAllByTestId("upstream-strip")).toHaveLength(1);
 });
@@ -422,12 +422,9 @@ function snapshotOf(slug: string): CitySnapshot {
   };
 }
 
-function firstSectionLink(): HTMLElement {
-  const link = screen.getByTestId("mobile-nav-panel").querySelector("a");
-  if (link === null) {
-    throw new Error("missing secciones link");
-  }
-  return link;
+function sectionLabels(): (string | null)[] {
+  const links = screen.getByTestId("mobile-nav-panel").querySelectorAll("a");
+  return Array.from(links, (link) => link.textContent);
 }
 
 function expectMobileNavTogglesAndDismisses(): void {

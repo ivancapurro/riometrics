@@ -10,7 +10,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [003-limpieza-sin-base](003-limpieza-sin-base/spec.md) | Borrar ingest y DB (la base volvió solo para #112) | #22 | done |
 | [004-grafico-historial](004-grafico-historial/spec.md) | Gráfico 7, 30, 90 y 365 días | #24, #36, #132, #139; PRs #109 y #162 sin issue | done |
 | [005-pronostico-ina](005-pronostico-ina/spec.md) | Pronóstico / tendencia del INA | #25 | done |
-| [006-aguas-arriba](006-aguas-arriba/spec.md) | Tira «Aguas arriba» (hecha); tarjeta «Río arriba» (sacada); lo que falta de #26 (no) | #26; PRs #44, #148, #149, #151 a #154, #156 y #169 sin issue | lo que falta de #26 `blocked`; el resto done |
+| [006-aguas-arriba](006-aguas-arriba/spec.md) | Tira «Aguas arriba» (hecha); tarjeta «Río arriba» (sacada); lo que falta de #26 (no) | #26; PRs #44, #148, #149, #151 a #154, #156, #169 y #170 sin issue | lo que falta de #26 `blocked`; el resto done |
 | [007-compartir-whatsapp](007-compartir-whatsapp/spec.md) | WhatsApp y PWA: no se hace | #27 | done (cerrada sin construir) |
 | [008-comparacion-y-dia](008-comparacion-y-dia/spec.md) | Otros años, picos, día elegido | #28, #76, #84, #91; PR #167 sin issue | done |
 | [009-eventos-observados](009-eventos-observados/spec.md) | Eventos de prensa: cerrado sin construir | #29 | done (cerrada sin construir) |

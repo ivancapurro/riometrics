@@ -251,6 +251,10 @@ function onlyStrip(): HTMLElement {
   return strip;
 }
 
+function heightCard(): Element | null {
+  return screen.getByTestId("river-height").closest(".river");
+}
+
 function comesBefore(first: Element, second: Element): boolean {
   return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
@@ -440,7 +444,7 @@ test.each([
   ["formosa", "pilcomayo", "Pilcomayo"],
   ["santo-tome", "el-soberbio", "El Soberbio"],
 ])(
-  "%s shows the upstream strip once, above the height and off the chart",
+  "%s shows the upstream strip once, right after the height card and off the chart",
   (slug, gaugeSlug, name) => {
     const city = requireCity(slug);
     const pending = deferredResponse();
@@ -455,14 +459,13 @@ test.each([
     );
 
     const strip = onlyStrip();
-    const height = screen.getByTestId("river-height");
-    expect(comesBefore(strip, height)).toBe(true);
+    expect(strip.previousElementSibling).toBe(heightCard());
     expect(strip.closest("[data-testid='river-history']")).toBeNull();
     expect(strip.textContent).toContain(name);
   },
 );
 
-test("Paso de la Patria shows the upstream strip once, above the height", () => {
+test("Paso de la Patria shows the upstream strip once, right after the height card", () => {
   const city = requireCity("paso-de-la-patria");
   const pending = deferredResponse();
   render(
@@ -476,8 +479,7 @@ test("Paso de la Patria shows the upstream strip once, above the height", () => 
   );
 
   const strip = onlyStrip();
-  const height = screen.getByTestId("river-height");
-  expect(comesBefore(strip, height)).toBe(true);
+  expect(strip.previousElementSibling).toBe(heightCard());
   expect(strip.closest("[data-testid='river-history']")).toBeNull();
 });
 

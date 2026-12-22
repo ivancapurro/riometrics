@@ -195,8 +195,8 @@ function scrollBehavior(): ScrollBehavior {
 
 function buildNavItems(props: MobileNavProps): MobileNavItem[] {
   return [
-    ...stripNavItem(props),
     { id: "lectura-actual", label: LECTURA_ACTUAL_LABEL },
+    ...stripNavItem(props),
     { id: "river-history-title", label: HISTORY_TITLE },
     { id: "past-day-label", label: PAST_DAY_DATE_LABEL },
     ...prefecturaNavItem(props),
