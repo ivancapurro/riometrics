@@ -1,9 +1,7 @@
 import { artCalendarDate } from "./art-time";
 import { isMissingDayBetween, shiftCalendarDate } from "./calendar-date";
+import type { CurrentReadingState } from "./current-reading";
 import { latestReadingPerDay } from "./daily-readings";
-import type { PrefecturaReading } from "./prefectura";
-import { selectPrimarySource } from "./primary-reading";
-import { readingAnchor } from "./reading-time";
 import type { SeriesReading } from "./types";
 
 export type HistorySourceKind = "ina" | "ina-and-prefectura";
@@ -13,24 +11,18 @@ export type MergedHistoryReadings = {
   prefecturaDate: string | null;
 };
 
-export function mergeLatestPrefecturaReading(
+/** Adds the page's current reading as the last point when the INA series does not have it yet. */
+export function mergeCurrentReading(
   readings: readonly SeriesReading[],
-  prefectura: PrefecturaReading | null,
+  current: CurrentReadingState,
 ): MergedHistoryReadings {
-  if (prefectura === null) {
+  if (current.kind !== "reading" || !isNewerThanAll(current.reading, readings)) {
     return { readings, prefecturaDate: null };
   }
-  const latestIna = latestObservedAt(readings);
-  if (selectPrimarySource(latestIna, prefectura.observedAt) !== "prefectura") {
-    return { readings, prefecturaDate: null };
-  }
-  const calendarDate = artCalendarDate(prefectura.observedAt);
-  const prefecturaReading: SeriesReading = {
-    centimeters: prefectura.centimeters,
-    observedAtUtc: prefectura.observedAt.toISOString(),
-    calendarDate,
+  return {
+    readings: [...readings, current.reading],
+    prefecturaDate: current.source === "prefectura" ? current.reading.calendarDate : null,
   };
-  return { readings: [...readings, prefecturaReading], prefecturaDate: calendarDate };
 }
 
 export function historySourceKind(
@@ -45,21 +37,8 @@ export function historySourceKind(
     : "ina";
 }
 
-function latestObservedAt(readings: readonly SeriesReading[]): Date | null {
-  let latest: SeriesReading | undefined;
-  for (const reading of readings) {
-    if (latest === undefined || reading.observedAtUtc > latest.observedAtUtc) {
-      latest = reading;
-    }
-  }
-  if (latest === undefined) {
-    return null;
-  }
-  return readingAnchor({
-    height: latest.centimeters,
-    calendarDate: latest.calendarDate,
-    observedAtUtc: latest.observedAtUtc,
-  });
+function isNewerThanAll(candidate: SeriesReading, readings: readonly SeriesReading[]): boolean {
+  return readings.every((reading) => reading.observedAtUtc < candidate.observedAtUtc);
 }
 
 export type HistoryPoint = {

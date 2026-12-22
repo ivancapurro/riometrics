@@ -40,6 +40,7 @@ import type {
   LoadingPageView,
   MorningReading,
   ReadingPageView,
+  SeriesReading,
   UnavailablePageView,
   Verification,
 } from "./types";
@@ -112,6 +113,7 @@ function readingView(input: ReadingInput): ReadingPageView {
   return {
     kind: "reading",
     primarySource: "ina",
+    measurement: inaMeasurement(input.reading, centimeters),
     observedAt: readingAnchor(input.reading),
     heightLabel: formatHeightMeters(centimeters),
     heightBand: formatHeightBandView(
@@ -133,6 +135,14 @@ function readingView(input: ReadingInput): ReadingPageView {
   };
 }
 
+function inaMeasurement(reading: MorningReading, centimeters: number): SeriesReading {
+  return {
+    centimeters,
+    calendarDate: reading.calendarDate,
+    observedAtUtc: reading.observedAtUtc ?? readingAnchor(reading).toISOString(),
+  };
+}
+
 export type BuildPrefecturaPageInput = {
   reading: PrefecturaReading;
   city: City;
@@ -147,6 +157,11 @@ export function buildPrefecturaPageView(input: BuildPrefecturaPageInput): Readin
   return {
     kind: "reading",
     primarySource: "prefectura",
+    measurement: {
+      centimeters: reading.centimeters,
+      calendarDate,
+      observedAtUtc: reading.observedAt.toISOString(),
+    },
     observedAt: reading.observedAt,
     heightLabel: formatHeightMeters(reading.centimeters),
     heightBand: formatHeightBandView(

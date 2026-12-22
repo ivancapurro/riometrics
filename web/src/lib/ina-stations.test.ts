@@ -1,17 +1,22 @@
 import { describe, expect, test } from "vitest";
+import { currentReading, requireCity } from "../test/builders";
 import {
   INA_STATIONS_API_PATH,
   PREFECTURA_API_ORIGIN,
+  STATIONS_MAP_FOOTER_TEXT,
   STATUS_ALERT_TEXT,
   STATUS_BELOW_TEXT,
   STATUS_EVACUATION_TEXT,
   UPSTREAM_NO_LEVELS_TEXT,
 } from "./constants";
+import { NO_CURRENT_READING } from "./current-reading";
 import {
   buildStationMapItems,
   type InaStationRecord,
   inaStationsApiUrl,
   parseInaStationsPayload,
+  stationsMapFooterText,
+  withCityReading,
 } from "./ina-stations";
 
 const NBSP = "\u00A0";
@@ -245,5 +250,60 @@ describe("buildStationMapItems", () => {
       undefined,
       null,
     ]);
+  });
+});
+
+describe("the page's current reading on the map", () => {
+  const paso = requireCity("paso-de-la-patria");
+  const current = currentReading({
+    source: "prefectura",
+    centimeters: 861,
+    calendarDate: "2026-11-28",
+    observedAtUtc: "2026-11-28T14:00:00.000Z",
+  });
+  const itati = stationRecordFactory({
+    slug: "itati",
+    latest: { meters: 7.8, observedAt: "2026-11-28T11:00:00.000Z" },
+  });
+  const pasoStation = stationRecordFactory({
+    slug: paso.slug,
+    latest: { meters: 8.58, observedAt: "2026-11-28T03:00:00.000Z" },
+  });
+
+  test("replaces the height and time of the page's city and leaves the other stations", () => {
+    const stations = withCityReading({
+      stations: [itati, pasoStation],
+      citySlug: paso.slug,
+      current,
+    });
+    const items = buildStationMapItems({ stations, currentCitySlug: paso.slug, now: NOW });
+
+    expect(items[0]?.heightText).toBe(`7,80${NBSP}m`);
+    expect(items[1]?.heightText).toBe(`8,61${NBSP}m`);
+    expect(items[1]?.timeText).toBe("28/11 11:00");
+    expect(items[0]?.sourceLabel).toBe("INA");
+    expect(items[1]?.sourceLabel).toBe("Prefectura Naval");
+  });
+
+  test("keeps the INA stations while there is no current reading", () => {
+    const stations = [itati, pasoStation];
+
+    expect(withCityReading({ stations, citySlug: paso.slug, current: NO_CURRENT_READING })).toBe(
+      stations,
+    );
+  });
+
+  test("the footer names Prefectura only when a station shows its reading", () => {
+    const inaCurrent = currentReading({ source: "ina" });
+
+    expect(stationsMapFooterText({ stations: [itati, pasoStation], city: paso, current })).toBe(
+      `${STATIONS_MAP_FOOTER_TEXT} Paso de la Patria: Prefectura Naval Argentina.`,
+    );
+    expect(stationsMapFooterText({ stations: [itati], city: paso, current })).toBe(
+      STATIONS_MAP_FOOTER_TEXT,
+    );
+    expect(
+      stationsMapFooterText({ stations: [pasoStation], city: paso, current: inaCurrent }),
+    ).toBe(STATIONS_MAP_FOOTER_TEXT);
   });
 });

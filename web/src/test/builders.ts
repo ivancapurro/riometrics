@@ -1,11 +1,14 @@
 import { findCity } from "../lib/cities";
 import type { CityStore } from "../lib/city-storage";
 import { DEFAULT_CITY_SLUG, MS_PER_HOUR } from "../lib/constants";
+import type { CurrentReading } from "../lib/current-reading";
 import type {
   BuildRiverPageInput,
   City,
   ForecastRun,
   MorningReading,
+  PrimarySource,
+  SeriesReading,
   Verification,
 } from "../lib/types";
 import calibrados19 from "./fixtures/ina-calibrados-19.json";
@@ -168,4 +171,20 @@ export function succeededVerification(at = new Date("2026-10-22T18:17:00.000Z"))
 
 export function msAfterMorning(milliseconds: number): Date {
   return new Date(Date.parse(READING_MORNING_UTC) + milliseconds);
+}
+
+export function currentReading(
+  overrides: Partial<SeriesReading> & { source?: PrimarySource } = {},
+): CurrentReading {
+  const { source = "prefectura", ...reading } = overrides;
+  return {
+    kind: "reading",
+    source,
+    reading: {
+      centimeters: 861,
+      calendarDate: "2026-12-21",
+      observedAtUtc: "2026-12-22T00:00:00.000Z",
+      ...reading,
+    },
+  };
 }

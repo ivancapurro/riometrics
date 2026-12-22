@@ -15,6 +15,7 @@ import {
   type HistoryPeriodDays,
   RETRY_LABEL,
 } from "../lib/constants";
+import { type CurrentReadingState, NO_CURRENT_READING } from "../lib/current-reading";
 import { buildChartTrend, trendDomainEnd } from "../lib/forecast-band";
 import {
   formatHistoryPeriodLabel,
@@ -30,10 +31,9 @@ import {
   type HistorySeries,
   type HistorySourceKind,
   historySourceKind,
-  mergeLatestPrefecturaReading,
+  mergeCurrentReading,
 } from "../lib/history-series";
 import { type HistoryLoadResult, runRiverHistory } from "../lib/load-river-history";
-import type { PrefecturaReading } from "../lib/prefectura";
 import { chartFloorCm } from "../lib/reference-levels";
 import type { ChartDatum, ChartTrend } from "../lib/series-chart-geometry";
 import {
@@ -70,7 +70,7 @@ export type RiverHistoryProps = {
   now?: () => Date;
   timeoutMs?: number;
   forecast?: ForecastRun | null;
-  latestPrefectura?: PrefecturaReading | null;
+  current?: CurrentReadingState;
   refreshTick?: number;
 };
 
@@ -104,7 +104,7 @@ export function RiverHistory(props: RiverHistoryProps) {
         onRetry={retry}
         now={now}
         forecast={props.forecast ?? null}
-        latestPrefectura={props.latestPrefectura ?? null}
+        current={props.current ?? NO_CURRENT_READING}
         trendControl={trendControl}
       />
     </section>
@@ -183,7 +183,7 @@ type HistoryBodyProps = {
   onRetry: () => void;
   now: () => Date;
   forecast: ForecastRun | null;
-  latestPrefectura: PrefecturaReading | null;
+  current: CurrentReadingState;
   trendControl: TrendControl;
 };
 
@@ -242,11 +242,11 @@ function HistoryReady(props: {
   onPeriod: (days: HistoryPeriodDays) => void;
   now: () => Date;
   forecast: ForecastRun | null;
-  latestPrefectura: PrefecturaReading | null;
+  current: CurrentReadingState;
   trendControl: TrendControl;
 }) {
   const now = props.now();
-  const merged = mergeLatestPrefecturaReading(props.readings, props.latestPrefectura);
+  const merged = mergeCurrentReading(props.readings, props.current);
   const series = buildHistorySeries({
     readings: merged.readings,
     now,

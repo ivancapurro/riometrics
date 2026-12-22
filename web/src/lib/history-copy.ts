@@ -1,5 +1,6 @@
 import { formatDayMonth } from "./calendar-date";
 import { ALERT_LEVEL_LABEL, EVACUATION_LEVEL_LABEL, PREFECTURA_SOURCE } from "./constants";
+import type { CurrentReadingState } from "./current-reading";
 import { formatHeightMeters } from "./height-centimeters";
 import type { HistoryExtreme, HistoryExtremes, HistoryPoint } from "./history-series";
 import { formatNumberUnit } from "./number-unit";
@@ -45,6 +46,14 @@ export function formatHistorySource(city: City): string {
 
 export function formatHistorySourceWithPrefectura(city: City): string {
   return `Fuente: ${siglaLabel("INA")}, escala ${city.name} (serie ${city.seriesId}); última lectura: ${PREFECTURA_SOURCE}.`;
+}
+
+/** Names Prefectura too when the page's current reading comes from there. */
+export function formatCurrentSource(city: City, current: CurrentReadingState): string {
+  if (current.kind === "reading" && current.source === "prefectura") {
+    return formatHistorySourceWithPrefectura(city);
+  }
+  return formatHistorySource(city);
 }
 
 function extremeClause(name: string, extreme: HistoryExtreme): string {

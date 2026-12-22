@@ -43,6 +43,7 @@ const FETCH_START = "2026-10-09";
 const DAY_WITH_HEIGHT = "2026-11-02";
 const SERIES_PATH = "/a5/obs/puntual/series/18/observaciones";
 const NBSP = NUMBER_UNIT_SEPARATOR;
+const CURRENT_HEIGHT = `6,50${NBSP}m`;
 const now = () => NOW;
 const CITY = cityFactory();
 
@@ -200,8 +201,9 @@ test("the arrows move one day and a day without a reading says so", async () => 
   pickCalendarDay(WINDOW_MAX);
   expect(nextButton().disabled).toBe(true);
   expect(previousButton().disabled).toBe(false);
-  expect(dateField().textContent).toBe("09/11/2026");
-  expect((await screen.findByTestId("past-day-date-line")).textContent).toContain("09/11");
+  expect(dateField().textContent).toBe(PAST_DAY_DATE_PLACEHOLDER);
+  expect((await shownHeight(CURRENT_HEIGHT)).textContent).toBe(CURRENT_HEIGHT);
+  expect(screen.queryByTestId("past-day-date-line")).toBeNull();
   expect(screen.queryByTestId("past-day-comparison")).toBeNull();
   expect(screen.getByTestId("past-day").textContent).not.toContain("igual que");
 });
@@ -303,7 +305,7 @@ test("a day published after the first load shows its reading when picked again",
 
   published = true;
   pickCalendarDay(WINDOW_MAX);
-  await shownHeight(`3,65${NBSP}m`);
+  await shownHeight(CURRENT_HEIGHT);
   pickCalendarDay("2026-11-08");
 
   expect((await shownHeight(`3,70${NBSP}m`)).textContent).toBe(`3,70${NBSP}m`);

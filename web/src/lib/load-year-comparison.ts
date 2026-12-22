@@ -8,6 +8,7 @@ import {
   COMPARISON_YEARS,
   type ComparisonAnchor,
   type ComparisonRow,
+  chosenPastDay,
   comparisonAnchor,
   comparisonDay,
   comparisonRowFor,
@@ -34,6 +35,8 @@ export type YearComparisonResult = ComparisonReady | ComparisonUnavailable | Com
 export type YearComparisonDeps = InaFetchDeps & {
   city: City;
   day?: string | null;
+  /** ART day of the page's current reading. With it, the INA is only asked for the past years. */
+  currentDate?: string | null;
 };
 
 export type YearComparisonRun = YearComparisonDeps & {
@@ -43,6 +46,9 @@ export type YearComparisonRun = YearComparisonDeps & {
 
 export async function loadYearComparison(deps: YearComparisonDeps): Promise<YearComparisonResult> {
   try {
+    if (hasCurrentDate(deps)) {
+      return await comparisonFromCurrent(deps.currentDate, deps);
+    }
     const text = await fetchInaText(recentRequest(deps));
     return await comparisonFromRecent(text, deps);
   } catch (error) {
@@ -57,6 +63,20 @@ export async function runYearComparison(input: YearComparisonRun): Promise<void>
   } catch (error) {
     publishComparisonFailure(error, input);
   }
+}
+
+function hasCurrentDate(
+  deps: YearComparisonDeps,
+): deps is YearComparisonDeps & { currentDate: string } {
+  return typeof deps.currentDate === "string";
+}
+
+async function comparisonFromCurrent(
+  calendarDate: string,
+  deps: YearComparisonDeps,
+): Promise<YearComparisonResult> {
+  const rows = await loadComparisonRows(deps, calendarDate);
+  return { kind: "ready", anchor: { kind: "current", calendarDate }, rows, live: null };
 }
 
 async function comparisonFromRecent(
@@ -141,16 +161,18 @@ function anchorForDay(input: {
   today: string;
   live: ComparisonAnchor;
 }): ComparisonAnchor {
-  if (input.day === null || input.day === input.today) {
+  const pastDay = chosenPastDay(input.day, input.today);
+  if (pastDay === null) {
     return input.live;
   }
-  return anchorOnSelectedDay(input.readings, input.day);
+  return anchorOnSelectedDay(input.readings, pastDay);
 }
 
 function readingOf(anchor: ComparisonAnchor): SeriesReading | null {
   switch (anchor.kind) {
     case "none":
     case "missing":
+    case "current":
       return null;
     case "today":
     case "last-reading":
@@ -176,6 +198,7 @@ function calendarDateOf(anchor: Exclude<ComparisonAnchor, { kind: "none" }>): st
     case "last-reading":
       return anchor.reading.calendarDate;
     case "missing":
+    case "current":
       return anchor.calendarDate;
     default: {
       const exhaustive: never = anchor;

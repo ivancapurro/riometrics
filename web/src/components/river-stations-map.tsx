@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import {
-  STATIONS_MAP_FOOTER_TEXT,
   STATIONS_MAP_INA_LINK_URL,
   STATIONS_MAP_NO_DATA_TEXT,
   STATIONS_MAP_TITLE,
@@ -12,10 +11,13 @@ import {
   STATIONS_MAP_TREND_STEADY_LABEL,
   STATIONS_MAP_TREND_UP_LABEL,
 } from "../lib/constants";
+import { type CurrentReadingState, NO_CURRENT_READING } from "../lib/current-reading";
 import {
   buildStationMapItems,
   type InaStationTrend,
   type StationMapItem,
+  stationsMapFooterText,
+  withCityReading,
 } from "../lib/ina-stations";
 import { type InaStationsLoadResult, runInaStationsLoad } from "../lib/load-ina-stations";
 import type { City, FetchLike } from "../lib/types";
@@ -24,6 +26,7 @@ import { keepReadyOnRefresh, useRefreshQueue } from "./use-auto-refresh";
 
 export type RiverStationsMapProps = {
   city: City;
+  current?: CurrentReadingState;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -239,17 +242,19 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
   }, [inView]);
 
   const { panel, checkedAt } = state;
+  const current = props.current ?? NO_CURRENT_READING;
+  const citySlug = props.city.slug;
 
   const items = useMemo(() => {
     if (panel.kind !== "ready") {
       return [];
     }
     return buildStationMapItems({
-      stations: panel.stations,
+      stations: withCityReading({ stations: panel.stations, citySlug, current }),
       currentCitySlug: selectedSlug,
       now: checkedAt,
     });
-  }, [panel, checkedAt, selectedSlug]);
+  }, [panel, checkedAt, selectedSlug, citySlug, current]);
 
   useEffect(() => {
     if (panel.kind !== "ready") {
@@ -344,7 +349,13 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
         </>
       ) : null}
       <footer className="stations-map-footer">
-        <p className="stations-map-footer-text">{STATIONS_MAP_FOOTER_TEXT}</p>
+        <p className="stations-map-footer-text">
+          {stationsMapFooterText({
+            stations: panel.kind === "ready" ? panel.stations : [],
+            city: props.city,
+            current,
+          })}
+        </p>
         <a
           className="stations-map-footer-link"
           href={STATIONS_MAP_INA_LINK_URL}

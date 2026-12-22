@@ -22,6 +22,7 @@ import {
   formatLastReadingNotice,
   INCOMPLETE_YEAR_NOTE,
   MISSING_DAY_TEXT,
+  PREFECTURA_PEAK_NOTE,
   peaksTitle,
   SCALE_ZERO_NOTE,
 } from "./year-comparison-copy";
@@ -57,7 +58,11 @@ describe("comparison copy", () => {
       HEIGHT_LINE,
     );
     expect(formatComparisonLine("28/10/2014", { kind: "missing" })).toBe(MISSING_LINE);
-    expect(formatLastReadingNotice("2026-11-07")).toBe(LAST_READING_NOTICE);
+    expect(formatLastReadingNotice("2026-11-07", "ina")).toBe(LAST_READING_NOTICE);
+    expect(formatLastReadingNotice("2026-11-07", "prefectura")).toBe(
+      "Sin lectura de hoy: comparamos el 07/11, la última lectura de Prefectura Naval.",
+    );
+    expect(PREFECTURA_PEAK_NOTE).toBe("lectura de Prefectura Naval");
   });
 
   test("title year equals the first shown year with current catalog", () => {
@@ -206,6 +211,28 @@ describe("loadYearComparison", () => {
     });
     expect(result.rows.find((row) => row.label === "09/11/1992")?.value).toEqual({
       kind: "missing",
+    });
+  });
+
+  test("with the day of the current reading asks INA only for the past years", async () => {
+    const seen: string[] = [];
+
+    const result = await loadYearComparison({
+      city: PASO,
+      currentDate: ANCHOR,
+      fetch: recordingFetch(seen, {
+        recentDate: ANCHOR,
+        days: { "1983-11-09": dayBody("1983-11-09", "5.10") },
+      }),
+      now: () => NOW,
+    });
+
+    expect(seen).toHaveLength(COMPARISON_YEARS.length);
+    expect(seen).not.toContain(seriesObservationsUrl(PASO.seriesId, NOW));
+    expect(result).toMatchObject({
+      kind: "ready",
+      anchor: { kind: "current", calendarDate: ANCHOR },
+      live: null,
     });
   });
 

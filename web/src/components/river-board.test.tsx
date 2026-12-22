@@ -46,7 +46,7 @@ const warn = () => undefined;
 const CORRIENTES_FORECAST_URL = calibradosUrl(19);
 const SHORT_TIMEOUT_MS = 20;
 const HISTORY_START = "2025-10-22";
-const EXPECTED_OBSERVATIONS_REFRESH_CALLS = 2;
+const EXPECTED_OBSERVATIONS_REFRESH_CALLS = 1;
 const EXPECTED_HISTORY_REFRESH_CALLS = 1;
 const PASO_SERIES_ID = 18;
 const ITATI_SERIES_ID = 17;
@@ -552,8 +552,8 @@ function assertDayTwoBoardRendered(): void {
   expect(screen.getByTestId("upstream-strip").textContent).toContain("8,18");
   expect(screen.getByTestId("upstream-reading").textContent).toContain("8,18");
   expect(screen.getByTestId("forecast-emitted").textContent).toContain("17/12");
-  expect(screen.getByTestId("comparison-today").textContent).toContain("17/12/2026: 7,55");
-  expect(screen.getAllByTestId("station-map-item")[0]?.textContent).toContain("7,55");
+  expect(screen.getByTestId("comparison-today").textContent).toContain("17/12/2026: 7,69");
+  expect(screen.getAllByTestId("station-map-item")[0]?.textContent).toContain("7,69");
 }
 
 function assertDayTwoBoardRequests(requestsByKind: Map<BoardEndpointKind, string[]>): void {

@@ -91,6 +91,7 @@ export type PrimarySource = "ina" | "prefectura";
 export type ReadingPageView = {
   kind: "reading";
   primarySource: PrimarySource;
+  measurement: SeriesReading;
   observedAt: Date;
   heightLabel: string;
   heightBand: HeightBandView | null;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { currentReadingOf } from "../lib/current-reading";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import type { City, FetchLike, ForecastRun } from "../lib/types";
 import { upstreamStationsFor } from "../lib/upstream-stations";
@@ -17,6 +18,7 @@ import { RiverUpstream } from "./river-upstream";
 import { UpstreamStrip } from "./upstream-strip";
 import { useAppliedPastDay } from "./use-applied-past-day";
 import { useAutoRefreshTick } from "./use-auto-refresh";
+import { useCurrentReading } from "./use-current-reading";
 import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
 
 export type RiverBoardProps = {
@@ -43,6 +45,7 @@ export function RiverBoard(props: RiverBoardProps) {
     initial: props.snapshot?.prefectura,
     refreshTick,
   });
+  const { current, onCurrentReading } = useCurrentReading(initialCurrentReading(props.snapshot));
   const stations = upstreamOf(prefectura, props.city.slug);
   useReportedStrip(stations.length > 0, props.onUpstreamStrip);
   return (
@@ -58,6 +61,7 @@ export function RiverBoard(props: RiverBoardProps) {
           prefectura={prefectura}
           past={applied.shown}
           onReturnToday={applied.onReturnToday}
+          onCurrentReading={onCurrentReading}
           refreshTick={refreshTick}
         >
           <RiverPrefectura panel={prefectura} />
@@ -70,7 +74,7 @@ export function RiverBoard(props: RiverBoardProps) {
             now={props.now}
             timeoutMs={props.timeoutMs}
             forecast={forecast}
-            latestPrefectura={prefectura.kind === "ready" ? prefectura.reading : null}
+            current={current}
             refreshTick={refreshTick}
           />
           <RiverUpstream
@@ -110,6 +114,7 @@ export function RiverBoard(props: RiverBoardProps) {
       </div>
       <RiverStationsMap
         city={props.city}
+        current={current}
         fetch={props.fetch}
         now={props.now}
         timeoutMs={props.timeoutMs}
@@ -118,6 +123,7 @@ export function RiverBoard(props: RiverBoardProps) {
       <RiverComparison
         city={props.city}
         day={applied.selection.day}
+        current={current}
         fetch={props.fetch}
         now={props.now}
         timeoutMs={props.timeoutMs}
@@ -125,6 +131,10 @@ export function RiverBoard(props: RiverBoardProps) {
       />
     </>
   );
+}
+
+function initialCurrentReading(snapshot: CitySnapshot | undefined) {
+  return snapshot === undefined ? undefined : currentReadingOf(snapshot.view);
 }
 
 function upstreamOf(panel: PrefecturaPanel, citySlug: string) {

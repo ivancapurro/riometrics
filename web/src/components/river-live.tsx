@@ -3,6 +3,7 @@
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from "react";
 
 import { browserFetch, defaultLastReadings, defaultNow } from "../lib/browser-defaults";
+import { type CurrentReadingState, currentReadingOf } from "../lib/current-reading";
 import type { LastReadingStore } from "../lib/last-reading";
 import { runRiverLoad } from "../lib/load-river-page";
 import type { PastDayPresentation } from "../lib/past-day";
@@ -35,6 +36,7 @@ type RiverLiveProps = {
   prefectura?: PrefecturaPanel;
   past?: PastDayPresentation | null;
   onReturnToday?: () => void;
+  onCurrentReading?: (current: CurrentReadingState) => void;
   children?: ReactNode;
 };
 
@@ -66,6 +68,7 @@ export function RiverLive(props: RiverLiveProps) {
     city: props.city,
     now: bindings.now(),
   });
+  useReportedReading(resolvedView, props.onCurrentReading);
   return (
     <RiverStatusPage
       view={resolvedView}
@@ -76,6 +79,15 @@ export function RiverLive(props: RiverLiveProps) {
       {props.children}
     </RiverStatusPage>
   );
+}
+
+function useReportedReading(
+  view: RiverPageView,
+  onCurrentReading?: (current: CurrentReadingState) => void,
+): void {
+  useEffect(() => {
+    onCurrentReading?.(currentReadingOf(view));
+  }, [view, onCurrentReading]);
 }
 
 function prefecturaReadingOf(panel: PrefecturaPanel | undefined): PrefecturaReading | null {

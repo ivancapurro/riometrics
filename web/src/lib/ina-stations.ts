@@ -1,15 +1,21 @@
 import {
   CENTIMETERS_PER_METER,
+  INA_SOURCE_LABEL,
   INA_STATIONS_API_PATH,
   PREFECTURA_API_ORIGIN,
+  PREFECTURA_PRIMARY_SOURCE_LABEL,
+  PREFECTURA_SOURCE,
+  STATIONS_MAP_FOOTER_TEXT,
   STATIONS_MAP_NO_DATA_TEXT,
   STATIONS_MAP_STALE_TEXT,
   UPSTREAM_NO_LEVELS_TEXT,
 } from "./constants";
+import type { CurrentReadingState } from "./current-reading";
 import { formatHeightMeters } from "./height-centimeters";
 import { isStaleReading } from "./reading-age";
 import { formatInaTimestamp } from "./river-page-view";
 import { riverStatus } from "./river-status";
+import type { City, PrimarySource } from "./types";
 
 export type InaStationLevels = {
   alertMeters: number;
@@ -21,6 +27,8 @@ export type InaStationTrend = "up" | "down" | "steady";
 export type InaStationLatest = {
   meters: number;
   observedAt: string;
+  /** Only the page's own city can carry another source; the endpoint serves INA readings. */
+  source?: PrimarySource;
 };
 
 export type InaStationRecord = {
@@ -34,6 +42,11 @@ export type InaStationRecord = {
   trend?: InaStationTrend | null;
 };
 
+const SOURCE_LABELS: Record<PrimarySource, string> = {
+  ina: INA_SOURCE_LABEL,
+  prefectura: PREFECTURA_PRIMARY_SOURCE_LABEL,
+};
+
 export type StationTone = "below" | "alert" | "evacuation" | "stale" | "nodata" | "nolevels";
 
 export type StationMapItem = {
@@ -45,6 +58,7 @@ export type StationMapItem = {
   tone: StationTone;
   heightText: string;
   timeText: string | null;
+  sourceLabel: string;
   statusLabel: string;
   highlighted: boolean;
   trend: InaStationTrend | null | undefined;
@@ -167,6 +181,7 @@ function toStationMapItem(
       tone: "nodata",
       heightText: STATIONS_MAP_NO_DATA_TEXT,
       timeText: null,
+      sourceLabel: INA_SOURCE_LABEL,
       statusLabel: STATIONS_MAP_NO_DATA_TEXT,
       highlighted,
       trend,
@@ -184,6 +199,7 @@ function toStationMapItem(
     tone,
     heightText: formatHeightMeters(centimeters),
     timeText: formatInaTimestamp(observedAt),
+    sourceLabel: SOURCE_LABELS[station.latest.source ?? "ina"],
     statusLabel,
     highlighted,
     trend,
@@ -198,4 +214,37 @@ export function buildStationMapItems(input: {
   return input.stations.map((station) =>
     toStationMapItem(station, input.currentCitySlug, input.now),
   );
+}
+
+/** The city of the page shows the page's current reading; the other stations keep their INA one. */
+export function withCityReading(input: {
+  stations: readonly InaStationRecord[];
+  citySlug: string;
+  current: CurrentReadingState;
+}): readonly InaStationRecord[] {
+  const { stations, citySlug, current } = input;
+  if (current.kind !== "reading") {
+    return stations;
+  }
+  const latest = {
+    meters: current.reading.centimeters / CENTIMETERS_PER_METER,
+    observedAt: current.reading.observedAtUtc,
+    source: current.source,
+  };
+  return stations.map((station) => (station.slug === citySlug ? { ...station, latest } : station));
+}
+
+export function stationsMapFooterText(input: {
+  stations: readonly InaStationRecord[];
+  city: City;
+  current: CurrentReadingState;
+}): string {
+  const { stations, city, current } = input;
+  const showsPrefectura =
+    current.kind === "reading" &&
+    current.source === "prefectura" &&
+    stations.some((station) => station.slug === city.slug);
+  return showsPrefectura
+    ? `${STATIONS_MAP_FOOTER_TEXT} ${city.name}: ${PREFECTURA_SOURCE}.`
+    : STATIONS_MAP_FOOTER_TEXT;
 }
