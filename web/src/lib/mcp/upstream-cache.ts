@@ -44,7 +44,7 @@ export function createUpstreamCache(deps: UpstreamCacheDeps): FetchLike {
     if (reusable !== null) {
       return toResponse(await reusable.join(signal));
     }
-    const entry = startEntry(deps, { url, init, nowMs, previous: entries.get(url) });
+    const entry = startEntry(deps, { url, init, nowMs, failures: failuresOf(entries.get(url)) });
     dropExpired(entries, nowMs - deps.failureRestMs);
     entries.set(url, entry);
     return toResponse(await entry.join(signal));
@@ -55,22 +55,28 @@ function reusableEntry(entry: CacheEntry | undefined, nowMs: number): CacheEntry
   return entry !== undefined && nowMs < entry.reusableUntilMs ? entry : null;
 }
 
+/** How many failures in a row a new request starts from. After a rest it starts from none. */
+function failuresOf(previous: CacheEntry | undefined): number {
+  const failures = previous?.failures ?? 0;
+  return failures >= FAILURES_BEFORE_REST ? 0 : failures;
+}
+
+/** The new entry keeps this, so it holds no reference to the one it replaces and its answer. */
 type StartInput = {
   url: string;
   init: RequestInit;
   nowMs: number;
-  previous: CacheEntry | undefined;
+  failures: number;
 };
 
 function startEntry(deps: UpstreamCacheDeps, input: StartInput): CacheEntry {
-  const failures = input.previous?.failures ?? 0;
   const entry: CacheEntry = {
     join: shareRequest({
       run: async (signal) => await requestUpstream(deps, input, signal),
       onEnd: (ending) => recordEnding(entry, ending, deps),
     }),
     reusableUntilMs: input.nowMs + deps.freshMs,
-    failures: failures >= FAILURES_BEFORE_REST ? 0 : failures,
+    failures: input.failures,
   };
   return entry;
 }

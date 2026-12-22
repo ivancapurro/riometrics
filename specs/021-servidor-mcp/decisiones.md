@@ -63,6 +63,8 @@ Ivan eligió el punto 4. El resto lo propone el PR #178.
 - Aun así no quedaba trabado: el límite de 8 s lo cerraba al despertar. Pero si la respuesta llegaba al despertar, se guardaba como recién pedida 5 minutos más.
 - Ahora los 5 minutos corren desde que se pidió, también con el pedido en camino. Uno que quedó dormido más que eso no se reusa.
 
+**Revisión de CodeRabbit.** Ivan pidió su revisión del PR #178 el 22/12/2026 12:16 ART. Marcó dos puntos y los dos valían. Cada renovación retenía en memoria todas las respuestas anteriores: medido, 1 MiB más por renovación con respuestas de 1 MiB. Ahora queda solo la última, y un test lo fija. En `docs/architecture.md` faltaba la excepción del punto 3.
+
 ## Merge y deploy
 
 Solo con OK de Ivan fijado al SHA del head. El del PR #172 lo dio el 21/12/2026. El del PR #176 lo dio el 22/12/2026. Para el PR #178 no hay ninguno todavía.

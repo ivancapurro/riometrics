@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { deferredResponse, hang } from "../../test/fetch-stubs";
@@ -196,6 +198,36 @@ describe("a source that fails", () => {
 
     await expect(cached(URL_A, INIT)).rejects.toBeInstanceOf(InaBodyTooLargeError);
   });
+});
+
+describe("an answer that was replaced", () => {
+  test("is let go, so an instance that lives long does not fill its memory", async () => {
+    const { cached, advance } = upstream(async () => new Response("up"));
+    const replaced = await askWithOwnInit(cached);
+    advance(FRESH_MS);
+    await textOf(cached);
+
+    await collectGarbage();
+
+    expect(replaced.deref()).toBeUndefined();
+  });
+
+  /** Whatever still holds the first request also holds its answer. */
+  async function askWithOwnInit(cached: FetchLike): Promise<WeakRef<RequestInit>> {
+    const init: RequestInit = { ...INIT };
+    await bodyOf(cached(URL_A, init));
+    return new WeakRef(init);
+  }
+
+  async function collectGarbage(): Promise<void> {
+    setFlagsFromString("--expose-gc");
+    const collect: () => void = runInNewContext("gc");
+    // A WeakRef keeps its target until the current turn of the event loop ends.
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    collect();
+  }
 });
 
 describe("a caller that gives up", () => {
