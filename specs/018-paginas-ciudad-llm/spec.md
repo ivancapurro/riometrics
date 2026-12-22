@@ -1,10 +1,10 @@
 # 018 Páginas por ciudad para que un LLM las pueda citar
 
-Estado: aprobada la parte 1; desbloqueada por Ivan el 01/12/2026. Issue #106 abierto, PR 1 de 4 en curso.
+Estado: la parte 1 está en main. Issue #106 cerrado el 09/12/2026. PRs #124 (loader), #130 (ISR), #131 (metadatos, robots y sitemap), #134 (redirects) y #144 (`llms.txt`). Las partes 2a y 2b no están aprobadas.
 
 ## Por qué
 
-Un crawler o un LLM que no ejecuta JavaScript hoy lee «Cargando la lectura del INA…» y no puede citar la altura. Ivan aprobó la descubribilidad. No aprobó un servidor MCP ni una app de ChatGPT.
+Un crawler o un LLM que no ejecuta JavaScript leía «Cargando la lectura del INA…» y no podía citar la altura. Ivan aprobó la descubribilidad. No aprobó un servidor MCP ni una app de ChatGPT.
 
 ## Decisión de arranque
 
@@ -23,9 +23,9 @@ Merge y deploy solo con OK de Ivan fijado al SHA del head. Todo en $0, Vercel Ho
 - Metadatos por ciudad: title, description con «No es una alerta oficial», canonical y OG.
 - JSON-LD (Place + Observation/Dataset, `dateModified`). `<` escapado como `\u003c`.
 - Si el INA falla, fallback server-side a Prefectura, etiquetado como Prefectura, sin mezclar fuentes.
-- `llms.txt` es opcional (PR 5 del issue) y no está decidido.
+- `llms.txt` (PR 5 del issue, opcional): archivo estático con el aviso, las unidades, las fuentes, `/` y las 13 rutas. Entró con el PR #144. Un test lo compara con `CITIES`.
 
-El `/` actual sigue existiendo. No se obliga a quien entra por `/` a mudarse.
+El `/` actual sigue existiendo. No se obliga a quien entra por `/` a mudarse. Quien abre `/?ciudad=<slug>` con una ciudad del catálogo sí pasa a `/ciudad/<slug>`.
 
 ## No entra
 
@@ -37,7 +37,7 @@ Tampoco: cambios en `server/`, en `riometrics-server` o en el cron de Telegram; 
 
 1. `/ciudad/[slug]` compila como ISR, no como `ƒ`. Sin `searchParams`, `headers()`, `cookies()` ni CSP con nonce.
 2. `generateStaticParams` sale de `CITIES`, con `dynamicParams = false`. Un slug desconocido es 404 sin invocar función.
-3. El redirect va en `vercel.json`, sin middleware, solo para ciudades con página. Otros `?ciudad=` siguen en `/?ciudad=`.
+3. El redirect (308) va en `vercel.json`, sin middleware, solo para ciudades con página. Otros `?ciudad=` siguen en `/?ciudad=`.
 4. No se guarda un último valor aparte. Si en una revalidación fallan INA y Prefectura, el loader lanza error y se sigue sirviendo la última página buena. En el build, si están caídos, el build pasa y renderiza «sin dato», nunca una página en blanco ni `0,00 m`.
 5. La URL upstream sale solo del mapa estático. Timeout de unos 8 s, tope de 2 MiB, parsers ya existentes. Un parseo fallido cuenta como fallo. No se loguean cuerpos upstream.
 6. La CSP de `vercel.json` no cambia por el JSON-LD.
@@ -49,7 +49,7 @@ El issue cierra además: el sitemap incluye `/`; el JSON-LD vive solo en `web/sr
 ## Criterios de aceptación
 
 1. `GET /ciudad/{slug}` sin JavaScript trae altura con dos decimales, fecha y hora ART, fuente INA, tendencia con las reglas vigentes, umbrales de `CITIES`, el estado con los textos vigentes de la web, «No es una alerta oficial», derivación a Defensa Civil y al Municipio sin teléfonos, y no «Cargando la lectura del INA…».
-2. Si la lectura del INA supera el umbral que el issue llama vigente (40 h, `isStaleReading`), el HTML dice «Atrasado: última lectura del DD/MM» y no la presenta como actual. Prefectura sigue en 34 h, con el mismo texto y la fuente etiquetada.
+2. Si la lectura del INA supera el umbral que el issue llama vigente (40 h, `isStaleReading`), el HTML dice «Atrasado: última lectura del DD/MM» y no la presenta como actual. Reemplazado el 02/12/2026: se usa el aviso «Dato viejo» de siempre. Prefectura sigue en 34 h, con el mismo texto y la fuente etiquetada.
 3. Si el INA falla y Prefectura responde, el HTML muestra la altura de Prefectura, sin mezclar datos del INA y sin inventar tendencia. El pedido a `/api/prefectura/stations` va sin query y con timeout de 8 s.
 4. Si ambos fallan en una revalidación, se lanza error, no se loguea el cuerpo, no se escribe un store, y se sirve la última página buena.
 5. Si ambos fallan en el build, el build termina en 0, genera las 13 páginas con «sin dato» y «No es una alerta oficial», y nunca `0,00 m`.
@@ -61,11 +61,11 @@ El issue cierra además: el sitemap incluye `/`; el JSON-LD vive solo en `web/sr
 11. `/robots.txt` permite todo y apunta al sitemap. El sitemap lista las 13 rutas y `/`, y ninguna ciudad inventada.
 12. No cambian CSP, Referrer-Policy, `X-Content-Type-Options` ni `git.deploymentEnabled: false`. No se toca `server/` ni el cron. Sin KV, Blob ni tokens pagos.
 
-El issue parte el trabajo en cuatro PRs obligatorios (loader, ISR, metadata, redirects) y un quinto opcional (`llms.txt`). Esos cortes son del issue; no se arrancan ahora.
+El issue parte el trabajo en cuatro PRs obligatorios (loader, ISR, metadata, redirects) y un quinto opcional (`llms.txt`). Los cinco están mergeados.
 
 ## Preguntas abiertas
 
 - **Cerrada (PO y Tech Lead, 02/12/2026):** se mantiene «Dato viejo» (`formatStaleWarning`) con los umbrales vigentes (40 h INA y 34 h Prefectura); no se agrega «Atrasado». El umbral de 40 h frente al README queda en la spec 001.
-- `llms.txt` no está incluido ni excluido.
+- `llms.txt` está en main (PR #144), pero no hay registro de quién aprobó incluirlo.
 - Las partes 2a y 2b no están aprobadas. No se especifican acá.
-- Desbloqueada por Ivan el 01/12/2026 para arrancar con la parte 1 (PR 1 de 4 en curso). El plan se escribió contra `ba3f24f`.
+- El criterio 8 (308 sin `?ciudad=` en el destino) había que verificarlo en Preview. Los PRs #134 y #144 lo dejaron pendiente y no hay registro de que se haya hecho. El destino lleva `?ciudad=` vacío, y que Vercel lo saque no está documentado.

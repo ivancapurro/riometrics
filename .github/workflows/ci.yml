@@ -71,6 +71,25 @@ jobs:
 
       - run: npm run test
 
+  specs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Warn when behavior changes without its spec
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git diff --name-only --no-renames "${BASE_SHA}...${HEAD_SHA}" |
+            .github/scripts/warn-missing-spec.sh
+
   gitleaks:
     runs-on: ubuntu-latest
     timeout-minutes: 5

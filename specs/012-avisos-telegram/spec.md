@@ -1,6 +1,6 @@
 # 012 Avisos por Telegram
 
-Estado: el canal público de Paso de la Patria está en producción (#32, #101, #103). #33 está reactivado y no se arranca con el stop. #88 es fase 2, sin aprobar.
+Estado: el canal público de Paso de la Patria está en producción (#32, #101, #103). El aviso privado de #33 está en main desde el 09/12/2026. #88 es fase 2, sin aprobar.
 
 ## Por qué
 
@@ -16,17 +16,23 @@ El PR #81 dice que el mensaje sale cuando Paso de la Patria cruza 6,50 m o 7,00 
 
 #103: dos corridas solapadas no mandan la misma alerta. Escritura condicional en Blob (`ifMatch` / `allowOverwrite: false`). Si hay conflicto, la corrida perdedora no publica. Sigue valiendo guardar antes de enviar.
 
-Secretos, solo nombres y solo Production: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`. Nunca en el repo.
+Estado ilegible (PR #165, 21/12/2026): si el estado guardado existe pero no se puede leer, la corrida guarda la lectura del día como nueva base, no publica nada en el canal y avisa solo al chat privado. Antes lo tomaba como primera vez y volvía a publicar el estado del día.
+
+Secretos, solo nombres y solo Production: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`, `TELEGRAM_PRIVATE_CHAT_ID`, `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN`. Nunca en el repo.
 
 ## #33, aviso privado si no coinciden
 
-Reactivado por Ivan el 18/11/2026 23:13 ART: «#33: reactivar». Va después de #90 (ya cerrado) y #84 (sigue abierto). Compara la lectura matinal de Prefectura con la del INA de la misma fecha ART. Si difieren en más de 2 cm enteros (estricto), un mensaje privado a Ivan. Nunca al canal público. Con exactamente 2 cm, no hay mensaje. Fechas distintas o una lectura que falta: no hay aviso de diferencia. No se repite para la misma fecha.
+Reactivado por Ivan el 18/11/2026 23:13 ART: «#33: reactivar». Issue cerrado con el PR #145 (merge `ebf1894`, 09/12/2026). Corre en el mismo cron, después de los avisos públicos. Compara la lectura matinal de Prefectura con la del INA de la misma fecha ART. Si difieren en más de 2 cm enteros (estricto), un mensaje privado a Ivan. Nunca al canal público. Con exactamente 2 cm, no hay mensaje. Fechas distintas o una lectura que falta: no hay aviso de diferencia. No se repite para la misma fecha. Si Prefectura falla, no hay aviso y el canal público no se entera.
+
+Texto que está en main: «riometrics, control interno: el 28/10 el INA dice 7,74 m y Prefectura 7,71 m (diferencia 3 cm). Revisá antes de confiar en el aviso público.»
+
+Sin `TELEGRAM_PRIVATE_CHAT_ID` en Production no se compara ni se manda nada, y el resto del cron funciona igual.
 
 P-10.1 quedó decidido en el issue original: más de 2 cm por dos semanas, y después se ajusta. El comentario del 18/11 no lo vuelve a citar.
 
-Fuera de alcance, mismo comentario: el aviso extra de «INA no publicó a las 15» (P-10.2, no aprobado). El texto del mensaje privado necesita el OK de Ivan antes del merge. El chat lo configura Ivan a mano y nunca va en el repo ni en la doc (OPERATIONS lo repite).
+Fuera de alcance, mismo comentario: el aviso extra de «INA no publicó a las 15» (P-10.2, no aprobado). El texto del mensaje privado necesitaba el OK de Ivan antes del merge; ver preguntas abiertas. El chat lo configura Ivan a mano y nunca va en el repo ni en la doc (OPERATIONS lo repite).
 
-El issue original pedía OK de diseño de Architect. No hay un comentario posterior a la reactivación que lo dé.
+El issue original pedía OK de diseño de Architect. No hay un comentario posterior a la reactivación que lo dé, y el PR #145 lo dejó como pendiente.
 
 ## #88, fase 2, sin aprobar
 
@@ -38,8 +44,10 @@ Fuera: grupos y Temas, widget, QR, contadores, elegir ciudad dentro del bot, un 
 
 El issue todavía lista, sin un OK fechado dentro del issue: P-9.2 (PO recomienda no tener horario de silencio, con aviso diario), P-9.3 (avisar cada cruce si oscila en el borde), P-9.4 (mensaje de corrección si el INA corrige). P-9.1 (b), dos lecturas, y P-9.5, avisar la salida, son lo que el PR #81 describe. No está en el issue la frase de Ivan que los elige.
 
+Lo que hace el código de main: no tiene horario de silencio, porque corre una vez por día; avisa cada cruce entre una lectura y la siguiente; y manda una corrección si el INA cambia el valor que había disparado un aviso y ese aviso deja de valer. Coincide con lo que recomendó PO.
+
 ## Preguntas abiertas
 
-- P-9.2, P-9.3 y P-9.4 no tienen OK de Ivan escrito en #32. No afirmar que el código los cumple: este cambio no revisa el código.
-- #33: falta el texto del mensaje privado, el GO de Architect posterior al 18/11, y P-10.2 sigue no aprobado. El stop de los issues del 28/11 impide arrancar.
+- P-9.2, P-9.3 y P-9.4 no tienen OK de Ivan escrito en #32.
+- #33: el PR #145 pidió el OK de Ivan al texto privado y el de Architect e Ivan a la variable `TELEGRAM_PRIVATE_CHAT_ID`. Se mergeó sin que quedara escrito ninguno de los dos. Tampoco está escrito si la variable ya se cargó en Production. P-10.2 sigue no aprobado.
 - #88: Ivan no aprobó el borrador. Falta qué ciudades entran y si `t.me/Riometrics` queda solo para Paso de la Patria o pasa a ser general. También falta que Tech Lead confirme que vigilar otra serie sigue en $0.

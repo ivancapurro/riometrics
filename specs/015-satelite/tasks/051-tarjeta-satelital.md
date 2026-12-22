@@ -10,6 +10,6 @@ side: web
 
 # 051 Tarjeta satelital
 
-No hay issue de origen. PRs #51, #54 y #57 mergeados. El comportamiento vigente es el de main.
+No hay issue de origen. PRs #51, #54 y #57 mergeados. La fuente de esos PRs era NASA Worldview; la cambió la tarea 158.
 
 El alcance y los criterios están en `../spec.md`. Las decisiones fechadas, en `../decisiones.md`.

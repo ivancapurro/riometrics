@@ -19,9 +19,15 @@ Si el issue y la spec no coinciden, manda `decisiones.md` y después `spec.md`. 
 
 ## Cómo entrar
 
-Cualquier harness (Claude Code, Copilot, Antigravity, OpenCode, Cursor u otro) entra por `AGENTS.md`, sección `Session-start routine (any harness)`, y lee la spec de su tarea antes de tocar código.
+Cualquier harness (Claude Code, Copilot, Antigravity, OpenCode, Cursor u otro) entra por `AGENTS.md` y lee la spec de su tarea antes de tocar código. `AGENTS.md` no carga `specs/` por defecto: hay que abrirla.
 
 Solo toma issues en `Ready` del Project #3. El merge sigue requiriendo el OK explícito de Ivan sobre el SHA del head.
+
+## Cómo se mantiene
+
+Un PR que cambia el comportamiento actualiza su spec en el mismo PR: `spec.md` con lo que queda vigente, `decisiones.md` con quién lo aprobó y cuándo, el `status` de la tarea y la fila de `INDEX.md`. Si no hay issue, la tarea lleva el número del PR. Si no se sabe quién aprobó algo, se escribe eso.
+
+El job `specs` del CI avisa cuando un PR cambia código de `web/` o `server/` y no toca `specs/`. Es un aviso: no bloquea el merge.
 
 ## Estado
 

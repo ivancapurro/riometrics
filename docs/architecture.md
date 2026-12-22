@@ -53,7 +53,7 @@ Si el pedido falla, la tarjeta dice `Sin pronóstico de lluvia` y el resto de la
 
 La carga de Prefectura corre en el navegador para las ciudades de la lista permitida con estación de Prefectura. Hace un único GET a `https://riometrics-server.vercel.app/api/prefectura/stations` de forma independiente del INA, con un timeout de 8 s, y elige la estación de la ciudad actual. Cada estación expone además `variation_m` y `period_h` (`number | null`) de forma aditiva y retrocompatible para la tendencia.
 
-La lectura principal entre INA y Prefectura la decide la regla de selección: gana la más nueva, y ante una diferencia menor a 3 h gana el INA (con 3 h o más de ventaja gana Prefectura). Cuando Prefectura es principal (también si el INA no tiene lectura o falla sin última lectura guardada), la altura, el color, el estado de alerta y el aviso `Dato viejo` (> 34 h) salen de Prefectura, debajo del estado se muestra `Prefectura Naval · DD/MM HH:MM`, se muestra la tendencia de Prefectura (`Crece/Baja X,XX m en N h` o `Sin cambios en N h`) si ambos campos son válidos, se mantiene la tendencia diaria del INA cuando existe y se oculta la línea aparte de Prefectura. Cuando el INA es principal, debajo del estado se muestra `INA · DD/MM HH:MM` (o `INA · DD/MM`), la línea aparte muestra Prefectura (`Prefectura: dato viejo (DD/MM)` si supera 34 h) y si ocurre cualquier fallo (ciudad ausente en `stations`, red, timeout, CORS, HTTP o formato inválido) degrada a `Prefectura: sin dato` sin romper la lectura del INA ni agregar avisos extra. Si la ciudad no está en la lista permitida, no se muestra la línea ni se hace el pedido. El gráfico diario sigue siendo solo del INA. Debajo de ese gráfico, las ciudades de la lista permitida muestran otro bloque titulado `Prefectura Naval, lecturas puntuales`, con selector de `7 días` o `30 días`. Lo alimenta `GET /api/prefectura/history`, no comparte eje ni serie con el INA y degrada a `Sin historial de Prefectura por ahora.` si falla.
+La lectura principal entre INA y Prefectura la decide la regla de selección: gana la más nueva, y ante una diferencia menor a 3 h gana el INA (con 3 h o más de ventaja gana Prefectura). Cuando Prefectura es principal (también si el INA no tiene lectura o falla sin última lectura guardada), la altura, el color, el estado de alerta y el aviso `Dato viejo` (> 34 h) salen de Prefectura, debajo del estado se muestra `Prefectura Naval · DD/MM HH:MM`, se muestra la tendencia de Prefectura (`Crece/Baja X,XX m en N h` o `Sin cambios en N h`) si ambos campos son válidos, se mantiene la tendencia diaria del INA cuando existe y se oculta la línea aparte de Prefectura. Cuando el INA es principal, debajo del estado se muestra `INA · DD/MM HH:MM` (o `INA · DD/MM`), la línea aparte muestra Prefectura (`Prefectura: dato viejo (DD/MM)` si supera 34 h) y si ocurre cualquier fallo (ciudad ausente en `stations`, red, timeout, CORS, HTTP o formato inválido) degrada a `Prefectura: sin dato` sin romper la lectura del INA ni agregar avisos extra. Si la ciudad no está en la lista permitida, no se muestra la línea ni se hace el pedido. El gráfico diario es del INA, con un solo agregado: si la última lectura de Prefectura es la más nueva, es su último punto. Aparte, las ciudades de la lista permitida muestran otro bloque titulado `Prefectura Naval, lecturas puntuales`, con selector de `7 días` o `30 días`. Lo alimenta `GET /api/prefectura/history`, no comparte eje ni serie con el INA y degrada a `Sin historial de Prefectura por ahora.` si falla.
 
 ## Mapa de estaciones del INA
 
@@ -75,6 +75,7 @@ Los secretos los carga Ivan, solo en el entorno Production de `riometrics-server
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHANNEL_ID`
 - `CRON_SECRET`
+- `TELEGRAM_PRIVATE_CHAT_ID` (el chat privado de los avisos internos; sin ella no se compara INA con Prefectura)
 - `BLOB_READ_WRITE_TOKEN` (lo inyecta Vercel al vincular el Blob store)
 
 La descripción del canal: «Avisos automáticos de la altura del río Paraná en Paso de la Patria con datos del INA. No es una alerta oficial.»
@@ -83,7 +84,7 @@ La descripción del canal: «Avisos automáticos de la altura del río Paraná e
 
 `web/vercel.json` manda estos headers a `/(.*)`:
 
-- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com https://riometrics-server.vercel.app; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; img-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com https://riometrics-server.vercel.app https://tiles.openfreemap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'`
 - `Referrer-Policy`: `no-referrer`
 - `X-Content-Type-Options`: `nosniff`
 
@@ -98,7 +99,7 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 - el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
 - el contenido es estático o prerenderizado por ISR (13 ciudades cada 30 min son ~18.720 invocaciones/mes, ~1,9 % del cupo de 1 M en Hobby; el riesgo real es el límite de 1 M de requests al CDN)
-- `connect-src` tiene tres orígenes: `https://alerta.ina.gob.ar`, `https://api.open-meteo.com` y `https://riometrics-server.vercel.app`
+- `connect-src` tiene cuatro orígenes: `https://alerta.ina.gob.ar`, `https://api.open-meteo.com`, `https://riometrics-server.vercel.app` y `https://tiles.openfreemap.org`
 - `form-action 'none'` y `object-src 'none'`
 
 El backlog es una meta CSP con hashes por página, generados en un paso de postbuild. Este deploy no lo hace. La CSP no se abre para el Toolbar.
