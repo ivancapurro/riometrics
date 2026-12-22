@@ -26,7 +26,7 @@ Decisión de Ivan del 21/12/2026: el dominio propio es producción y la direcci�
 | Buscadores | Sí | No: pide login y manda `X-Robots-Tag: noindex` (`web/next.config.ts`) |
 | OK de Ivan | En cada deploy, atado al SHA | No hace falta: no toca producción |
 
-**Estado:** la dirección de Vercel sigue mostrando producción hasta el paso 5 del cambio (abajo). Al hacerlo, borrar esta línea.
+**Estado:** la dirección de Vercel sigue mostrando producción hasta el paso 5 del cambio (abajo). Desde ahí redirige 30 días a riometrics.info, y en ese tiempo dev se ve en la dirección que Vercel le da a la rama: `riometrics-git-dev-ivancapurro.vercel.app`. En el paso 6 pasa a ser dev. Actualizar esta línea en cada paso.
 
 **El dominio.** Ivan compró `riometrics.info` en Vercel el 21/12/2026. Vence el 21/12/2027 y tiene la renovación automática prendida. Los DNS los maneja Vercel. Es el único gasto: el hosting sigue en $0.
 
@@ -38,7 +38,7 @@ Decisión de Ivan del 21/12/2026: el dominio propio es producción y la direcci�
 
 1. Llevar la rama al commit del PR: `git push --force origin <sha>:refs/heads/dev`.
 2. Crear el deployment con la API o el conector de Vercel: proyecto `riometrics`, `gitSource` con `ref: "dev"` y ese SHA, sin `target`. Sin `target`, Vercel lo hace Preview.
-3. Abrir https://riometrics.vercel.app con la sesión de Vercel y confirmar que el deployment es de ese SHA.
+3. Abrir la dirección de dev con la sesión de Vercel y confirmar que el deployment es de ese SHA.
 
 ### Publicar en producción
 
@@ -48,22 +48,27 @@ Decisión de Ivan del 21/12/2026: el dominio propio es producción y la direcci�
 
 ### El cambio, en orden
 
-Cada paso espera a que el anterior esté bien. Producción nunca queda sin dirección: hasta el paso 5 andan las dos.
+Cada paso espera a que el anterior esté bien. Los pasos en Vercel y los deploys esperan el OK de Ivan.
 
 1. **Dominio.** `riometrics.info` abre con HTTPS y muestra la misma altura que `riometrics.vercel.app`. Si todavía no abre, faltan propagar los DNS: no seguir.
 2. **Merge del PR #173.** Desde ese momento el redeploy diario lee `riometrics.info`. Antes del merge, confirmar en Vercel que `riometrics.info` apunta al deployment de producción.
 3. **Deploy de `web`.** Revisar en riometrics.info el `rel="canonical"` de una ciudad, `/robots.txt`, `/sitemap.xml` y `/llms.txt`: todos nombran riometrics.info. Después, consultar `https://riometrics.info/mcp` y comparar la altura con la de la página.
 4. **Deploy de `server`.** Cambia el link del aviso de Telegram y el `User-Agent`. Revisar que `/api/prefectura/stations` responda 200 y, después de las 14:00, que el aviso del canal traiga el link nuevo.
-5. **Dev.** Recién cuando el redeploy diario (10:00 ART) terminó bien leyendo `riometrics.info`:
-   1. Crear la rama `dev` desde `main`.
-   2. En Vercel, `riometrics` > **Settings** > **Domains** > `riometrics.vercel.app` > **Edit**: pasar a **Preview** con la rama `dev`.
+5. **Redirección, 30 días.** Recién cuando el redeploy diario (10:00 ART) terminó bien leyendo `riometrics.info`:
+   1. En Vercel, `riometrics` > **Settings** > **Domains** > `riometrics.vercel.app` > **Edit**: redirigir a `riometrics.info` con código **307**. Con 308 el navegador guarda la redirección y después no dejaría entrar a dev.
+   2. `curl -sI https://riometrics.vercel.app/ciudad/goya` responde 307 con `Location: https://riometrics.info/ciudad/goya`.
+   3. Anotar en **Estado** la fecha en que empezó y la del paso 6.
+   4. Si hace falta dev en ese tiempo, crear la rama `dev` desde `main` y publicar en dev.
+6. **Dev, a los 30 días:**
+   1. Crear la rama `dev` desde `main`, si no existe.
+   2. En la misma pantalla de Vercel, sacar la redirección de `riometrics.vercel.app` y pasarlo a **Preview** con la rama `dev`.
    3. Publicar en dev. Vercel no mueve el dominio hasta que hay un deployment nuevo de esa rama.
    4. Sin sesión de Vercel, https://riometrics.vercel.app tiene que pedir login. Con sesión, la respuesta trae `X-Robots-Tag: noindex`.
    5. https://riometrics.info sigue igual.
 
-Para deshacer el paso 5, volver a asignar `riometrics.vercel.app` a **Production** y publicar producción de nuevo.
+Para deshacer el paso 5, sacar la redirección. Para deshacer el paso 6, volver a asignar `riometrics.vercel.app` a **Production** y publicar producción de nuevo.
 
-**Los links viejos.** Después del paso 5, quien tenga guardado `riometrics.vercel.app` ve el login de Vercel, no la altura. Un asistente conectado a `riometrics.vercel.app/mcp` deja de responder, así que ChatGPT y Claude se conectan directo con riometrics.info. Queda por decidir si antes hay un tiempo de redirección (spec 002, «Preguntas abiertas»). Si la hay, tiene que ser **307**: el navegador guarda una 308 y después no dejaría entrar a dev. Mientras dure, dev se ve en la dirección que Vercel le da a la rama.
+**Los links viejos.** Durante los 30 días, quien tenga guardado `riometrics.vercel.app` llega solo a riometrics.info. Después del paso 6 ve el login de Vercel, no la altura. Un asistente conectado a `riometrics.vercel.app/mcp` también deja de responder ahí, así que ChatGPT y Claude se conectan directo con riometrics.info.
 
 **A mano, fuera del repo.** El sitio web que muestra el repo en GitHub, los links fijados en el canal de Telegram y el registro de la prueba de Chrome (más abajo).
 

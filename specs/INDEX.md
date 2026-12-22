@@ -52,7 +52,6 @@ Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 11. **#87.** Ivan lo cerró (18/11/2026 23:13 ART) sin dejar escrito si el `onError` actual alcanza (spec 015).
 12. **#29.** Cerrado sin construir. P-6.1, P-6.2 y P-6.3 no se decidieron. Si se reabre, siguen abiertas (spec 009).
 13. **Ciudades, El Niño y satélite.** El origen de las tres no tiene issue ni una fecha de aprobación de Ivan (specs 013, 014 y 015).
-14. **Links viejos.** Falta que Ivan elija si `riometrics.vercel.app` redirige un tiempo a riometrics.info antes de pasar a dev (spec 002).
-15. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
-16. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
-17. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).
+14. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
+15. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
+16. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).

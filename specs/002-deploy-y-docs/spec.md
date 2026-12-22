@@ -22,7 +22,7 @@ El estado operativo posterior (proyecto `riometrics-server`, cron, secretos por 
 - El redeploy diario lee qué commit volver a publicar en `riometrics.info`, nunca en la dirección de dev.
 - Dev es un Preview de Vercel: pide login y manda `X-Robots-Tag: noindex`.
 - Los dos se publican a mano. `git.deploymentEnabled` sigue en `false`.
-- La dirección de Vercel pasa a dev al final, con el orden de `docs/OPERATIONS.md`.
+- La dirección de Vercel redirige 30 días a riometrics.info, con 307, y después pasa a dev. El orden está en `docs/OPERATIONS.md`.
 
 Criterios:
 
@@ -53,6 +53,5 @@ De #20: Ivan elige el nombre, el plan Hobby, y cuándo apretar Deploy. El domini
 
 ## Preguntas abiertas
 
-- Qué ve quien tiene guardado `riometrics.vercel.app` cuando pase a dev: el login de Vercel, o antes un tiempo de redirección 307 a riometrics.info. Falta que Ivan elija.
 - El issue #20 no tiene un comentario con la fecha del Deploy. El nombre que quedó escrito en el README y en OPERATIONS es `riometrics`, URL https://riometrics.vercel.app.
 - OPERATIONS.md (13/11/2026) dice que `docs/deploy-vercel.md` todavía no documenta el alta de `riometrics-server`.

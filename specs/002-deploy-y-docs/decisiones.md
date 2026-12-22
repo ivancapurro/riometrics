@@ -34,6 +34,10 @@ Ivan no eligió estos puntos: los propone el PR.
 2. **Dev se publica a mano,** como producción. Sigue la decisión 1a.
 3. **Dev queda detrás del login de Vercel,** que ya está prendido en el proyecto para todo lo que no es producción.
 
+## 30 días de redirección antes de dev (Ivan, 21/12/2026 23:42 ART)
+
+Textual, en la tarea: «Redirigir 30 días». La otra opción era pasar la dirección de Vercel a dev enseguida, y quien la tuviera guardada iba a ver el login de Vercel en vez de la altura. Es 307 y no 308 porque la dirección se vuelve a usar.
+
 ## Merge y deploy del PR #173
 
 Solo con OK de Ivan fijado al SHA del head. No hay ninguno todavía.
