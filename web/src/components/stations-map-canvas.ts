@@ -8,7 +8,11 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { OPENFREEMAP_POSITRON_STYLE_URL, STATIONS_MAP_ATTRIBUTION } from "../lib/constants";
+import {
+  OPENFREEMAP_POSITRON_STYLE_URL,
+  STATIONS_MAP_ATTRIBUTION,
+  STATIONS_MAP_LOCALE,
+} from "../lib/constants";
 import type { StationMapItem } from "../lib/ina-stations";
 
 export type StationsMapHandle = {
@@ -225,6 +229,8 @@ export function mountStationsMap(options: {
       container: options.container,
       style: OPENFREEMAP_POSITRON_STYLE_URL,
       attributionControl: false,
+      cooperativeGestures: true,
+      locale: STATIONS_MAP_LOCALE,
     });
   } catch {
     options.onError();

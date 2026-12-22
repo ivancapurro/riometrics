@@ -22,6 +22,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  other: {
+    "text-scale": "scale",
+  },
 };
 
 export const viewport: Viewport = {

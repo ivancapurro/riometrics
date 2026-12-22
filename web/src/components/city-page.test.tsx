@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vitest";
 import { findCity } from "../lib/cities";
+import { LOADING_TEXT } from "../lib/constants";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { buildRiverPageView } from "../lib/river-page-view";
 import type { UpstreamGaugeReading } from "../lib/upstream-stations";
@@ -272,6 +273,38 @@ test("the first HTML shows the default city heading and the loading text, with n
   expect(html).not.toContain('data-testid="river-history"');
 });
 
+test("with a snapshot of the default city, the first HTML shows its height instead of the loading text", () => {
+  const html = renderToStaticMarkup(
+    <CityPage
+      enso={null}
+      satelliteManifest={satelliteDataFixture}
+      snapshot={snapshotOf("paso-de-la-patria")}
+    />,
+  );
+
+  expect(html).toContain("7,77\u00A0m");
+  expect(html).not.toContain(LOADING_TEXT);
+});
+
+test("the default city's snapshot never paints under the city in the URL", async () => {
+  window.history.replaceState(null, "", "/?ciudad=goya");
+  const pending = deferredResponse();
+  vi.stubGlobal("fetch", async () => pending.promise);
+
+  render(
+    <CityPage
+      enso={null}
+      satelliteManifest={satelliteDataFixture}
+      snapshot={snapshotOf("paso-de-la-patria")}
+    />,
+  );
+
+  expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+    "Altura del río en Goya",
+  );
+  expect(document.body.textContent).not.toContain("7,77");
+});
+
 test("switching city leaves one river board on the page, with no trace of the city before", async () => {
   window.history.replaceState(null, "", "/?ciudad=paso-de-la-patria");
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -377,6 +410,15 @@ function formosaSnapshot(gaugeSlug: string | null): CitySnapshot {
       line: "Prefectura: sin dato",
       gauges: gaugeSlug === null ? {} : { [gaugeSlug]: gauge },
     },
+  };
+}
+
+function snapshotOf(slug: string): CitySnapshot {
+  return {
+    city: requireCity(slug),
+    view: buildRiverPageView(pageInput({ verification: null })),
+    prefecturaLine: null,
+    prefectura: { kind: "unavailable", line: "Prefectura: sin dato", gauges: {} },
   };
 }
 

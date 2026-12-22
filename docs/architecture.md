@@ -1,6 +1,6 @@
 # Arquitectura
 
-riometrics es la app Next.js App Router de `web/`. `web/next.config.ts` no usa `output: "export"`: `next build` genera el build ISR en `web/.next`. Las rutas son `/` (`web/src/app/page.tsx`, estática) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, ISR con `revalidate = 1800` para las 13 ciudades de `CITIES` y `dynamicParams = false`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
+riometrics es la app Next.js App Router de `web/`. `web/next.config.ts` no usa `output: "export"`: `next build` genera el build ISR en `web/.next`. Las rutas son `/` (`web/src/app/page.tsx`, ISR con `revalidate = 1800`) y `/ciudad/[slug]` (`web/src/app/ciudad/[slug]/page.tsx`, ISR con `revalidate = 1800` para las 13 ciudades de `CITIES` y `dynamicParams = false`). En `web/` no hay variables de entorno ni secretos. `server/` es el proyecto `riometrics-server`: Prefectura y el cron de Telegram.
 
 ## Lectura del INA
 
@@ -22,15 +22,19 @@ El timeout es `INA_TIMEOUT_MS`: 15 segundos (`INA_TIMEOUT_SECONDS = 15` en `web/
 
 `INA_NETWORK_RETRIES` es 1: un intento más después de un fallo de red o de un timeout. No se reintenta un HTTP que no sea ok, un cuerpo por encima del tope, ni un payload inválido. Si quien llama ya abortó, no hay otro intento.
 
-## Lectura de NOAA en el build
+## Altura en el HTML de `/`
 
-La tarjeta de El Niño / La Niña se arma en el build, no en el navegador. `web/src/app/page.tsx` es un server component async que llama a `loadEnsoCard` (`web/src/lib/load-enso-card.ts`) con el `fetch` de Node. Lee dos páginas públicas de NOAA: el aviso (`NOAA_ENSO_DISCUSSION_URL`) y el RONI (`NOAA_RONI_URL`), con timeout de `NOAA_TIMEOUT_MS`. El resultado va como prop a `CityPage`, así que el HTML estático ya trae la tarjeta.
+`web/src/app/page.tsx` usa el mismo `loadCitySnapshot` que `/ciudad/[slug]`, con la ciudad por defecto. Elige entre INA y Prefectura con la misma regla que el navegador (`resolvePrimaryRiverView`), así que la altura del HTML es la lectura con la que arranca `RiverBoard`. El snapshot se usa solo si la ciudad que se muestra es la suya: con otra ciudad guardada en `localStorage`, el tablero arranca cargando. Si INA y Prefectura fallan en una renovación, el loader lanza un error y Vercel sigue sirviendo la última página buena. Si fallan en el build, `/` sale con el texto de carga.
+
+## Lectura de NOAA en el servidor
+
+La tarjeta de El Niño / La Niña se arma en el servidor, no en el navegador. `web/src/app/page.tsx` es un server component async que llama a `loadEnsoCard` (`web/src/lib/load-enso-card.ts`) con el `fetch` de Node. Lee dos páginas públicas de NOAA: el aviso (`NOAA_ENSO_DISCUSSION_URL`) y el RONI (`NOAA_RONI_URL`), con timeout de `NOAA_TIMEOUT_MS`. El resultado va como prop a `CityPage`, así que el HTML ya trae la tarjeta.
 
 NOAA no se consulta desde el navegador, así que no entra en `connect-src`. Ninguna URL de NOAA queda en el export.
 
-Si el aviso falla (red, HTTP, estado desconocido o fecha que no se encuentra), no hay tarjeta y el build sigue. Si solo falla el RONI, la tarjeta sale sin la palabra de la fuerza. Si falta el porcentaje o la fecha de la próxima discusión, sale sin esa línea. Cada falla se loguea con `console.warn` durante el build.
+Si el aviso falla (red, HTTP, estado desconocido o fecha que no se encuentra), no hay tarjeta y la página sigue. Si solo falla el RONI, la tarjeta sale sin la palabra de la fuerza. Si falta el porcentaje o la fecha de la próxima discusión, sale sin esa línea. Cada falla se loguea con `console.warn`.
 
-La tarjeta se actualiza con cada deploy. Los fixtures de los tests están en `web/src/test/fixtures/noaa-*-2026-11-04.*`; ningún test llama a NOAA.
+La tarjeta se actualiza cuando la página se regenera, cada 30 minutos como mucho. Los fixtures de los tests están en `web/src/test/fixtures/noaa-*-2026-11-04.*`; ningún test llama a NOAA.
 
 ## Hoy contra otros años
 
@@ -61,7 +65,7 @@ La lectura principal entre INA y Prefectura la decide la regla de selección: ga
 
 ## Mapa de estaciones del INA
 
-`riometrics-server` expone `GET /api/ina/stations`, que consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas, y responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). En `web/`, la sección «Cómo viene el río arriba» consulta ese endpoint y carga MapLibre GL con el estilo Positron de OpenFreeMap en diferido (`IntersectionObserver` + `import()` dinámico), manteniendo siempre debajo la lista accesible en texto como fallback. La ciudad de la página muestra la lectura actual compartida; si es de Prefectura, lo dicen el pie y el globo del punto. Las otras estaciones muestran la del INA.
+`riometrics-server` expone `GET /api/ina/stations`, que consulta al INA (`estaciones?tabla=alturas_prefe&format=geojson` y `observaciones` de los últimos 7 días en una sola llamada) con timeout de 8 s, tope de 2 MiB, validación de allowlist (10 estaciones), bounding box y umbrales/lecturas, y responde JSON cacheado (`Cache-Control: public, s-maxage=3600`). En `web/`, la sección «Cómo viene el río arriba» consulta ese endpoint y carga MapLibre GL con el estilo Positron de OpenFreeMap en diferido (`IntersectionObserver` + `import()` dinámico), manteniendo siempre debajo la lista accesible en texto como fallback. El mapa usa `cooperativeGestures`: un dedo o la rueda sola mueven la página, y el mapa pide dos dedos, o Ctrl (⌘ en Mac) y la rueda. Sus textos están en español (`STATIONS_MAP_LOCALE`). La ciudad de la página muestra la lectura actual compartida; si es de Prefectura, lo dicen el pie y el globo del punto. Las otras estaciones muestran la del INA.
 
 
 ## Avisos por Telegram
@@ -102,7 +106,7 @@ El deploy en Vercel Hobby está en [deploy-vercel.md](deploy-vercel.md).
 - render de texto, no de HTML
 - el único dato del usuario es el slug de `?ciudad=`. Se busca en `CITIES` y nunca se renderiza como texto libre; un valor que no está en el catálogo cae al defecto
 - en `localStorage` quedan dos claves sin datos del usuario: la ciudad elegida (`riometrics.ciudad`) y la última lectura válida de cada ciudad (`riometrics.ultimas-lecturas`, altura, fecha y niveles). Al leer se validan contra el catálogo y los rangos; un valor inválido se descarta
-- el contenido es estático o prerenderizado por ISR (13 ciudades cada 30 min son ~18.720 invocaciones/mes, ~1,9 % del cupo de 1 M en Hobby; el riesgo real es el límite de 1 M de requests al CDN)
+- el contenido es estático o prerenderizado por ISR (`/` y 13 ciudades cada 30 min son ~20.160 invocaciones/mes, ~2 % del cupo de 1 M en Hobby; el riesgo real es el límite de 1 M de requests al CDN)
 - `connect-src` tiene cuatro orígenes: `https://alerta.ina.gob.ar`, `https://api.open-meteo.com`, `https://riometrics-server.vercel.app` y `https://tiles.openfreemap.org`
 - `form-action 'none'` y `object-src 'none'`
 

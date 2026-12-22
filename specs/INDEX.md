@@ -22,7 +22,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [015-satelite](015-satelite/spec.md) | Sentinel-2, nivel normal contra última imagen | #87, #163; PRs #51, #54, #57 y #158 sin issue | done |
 | [016-seguridad-dependencias](016-seguridad-dependencias/spec.md) | Dependabot, audit, gitleaks y CodeQL | #90; PRs #146, #147, #150 y #157 sin issue | done |
 | [017-deuda-chica](017-deuda-chica/spec.md) | Deuda post-MVP chica | #77 | done |
-| [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs | #106 | done |
+| [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs, y la altura en el HTML de `/` | #106; PR #168 sin issue | done |
 | [019-mapa-estaciones-ina](019-mapa-estaciones-ina/spec.md) | Mapa de estaciones del INA | #113, #128, #133 | done |
 
 ## Issues cubiertos

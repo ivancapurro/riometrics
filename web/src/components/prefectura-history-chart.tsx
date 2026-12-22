@@ -7,8 +7,8 @@ import {
   buildPrefecturaPlot,
   PLOT_PAD_LEFT,
   PREFECTURA_AXIS_FONT_SIZE,
+  PREFECTURA_LEVEL_FONT_SIZE,
 } from "../lib/prefectura-history-geometry";
-import { LEVEL_LABEL_FONT_SIZE } from "../lib/series-chart-geometry";
 import { useElementWidth } from "./use-element-width";
 
 const DOT_RADIUS = 3;
@@ -88,7 +88,7 @@ export function PrefecturaHistoryChart({
               x={level.x}
               y={level.labelY}
               textAnchor="start"
-              fontSize={LEVEL_LABEL_FONT_SIZE}
+              fontSize={PREFECTURA_LEVEL_FONT_SIZE}
             >
               {level.label}
             </text>

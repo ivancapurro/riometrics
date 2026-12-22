@@ -15,6 +15,10 @@ import {
 } from "./constants";
 
 const BANNED_EXPORT_TEXT = ["happy-dom", "testing-library"] as const;
+const TRACE_MANIFESTS = [
+  "server/app/page.js.nft.json",
+  "server/app/ciudad/[slug]/page.js.nft.json",
+] as const;
 
 type PrerenderRouteEntry = {
   initialRevalidateSeconds?: number | false;
@@ -42,6 +46,12 @@ test("prerender-manifest.json registers all 13 ISR city routes with 1800s revali
     expect(entry?.srcRoute).toBe("/ciudad/[slug]");
     expect(existsSync(join(nextRoot(), "server/app", `ciudad/${city.slug}.html`))).toBe(true);
   }
+});
+
+test("the home page is an ISR route that renews with the city pages", () => {
+  const manifest = readPrerenderManifest();
+
+  expect(manifest.routes["/"]?.initialRevalidateSeconds).toBe(CITY_REVALIDATE_SECONDS);
 });
 
 test("page.tsx revalidate literal stays in sync with CITY_REVALIDATE_SECONDS and the build manifest", () => {
@@ -83,6 +93,19 @@ test("the prerendered home page does not eagerly reference maplibre-gl in initia
   const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
 
   expect(html).not.toContain("maplibre-gl");
+});
+
+test("the prerendered home page asks browsers to follow the phone's text size", () => {
+  const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
+
+  expect(html).toContain('<meta name="text-scale" content="scale"/>');
+});
+
+test("the prerendered home page never shows a made-up height", () => {
+  const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
+
+  expect(html.includes(LOADING_TEXT) || /\d,\d{2}[\u00A0 ]m/.test(html)).toBe(true);
+  expect(html).not.toMatch(/[^\d]0,00[\u00A0 ]m/);
 });
 
 test("the prerendered city page renders full HTML without loading flash or 0,00 m fallback", () => {
@@ -129,9 +152,8 @@ test("robots.txt and sitemap.xml are generated in the build output", () => {
   }
 });
 
-test("the ciudad/[slug] trace manifest includes satellite-data.generated.json without tracing test files", () => {
-  const nftPath = join(nextRoot(), "server/app/ciudad/[slug]/page.js.nft.json");
-  const nft = JSON.parse(readFileSync(nftPath, "utf8")) as { files: string[] };
+test.each(TRACE_MANIFESTS)("%s includes the satellite data and no test files", (nftFile) => {
+  const nft = JSON.parse(readFileSync(join(nextRoot(), nftFile), "utf8")) as { files: string[] };
 
   expect(nft.files.some((file) => file.endsWith("src/lib/satellite-data.generated.json"))).toBe(
     true,

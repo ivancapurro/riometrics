@@ -46,6 +46,7 @@ test("renders the height band under the current height for Corrientes", () => {
   if (morning === null) {
     throw new Error("expected morning line");
   }
+  expect(band.getAttribute("data-band-level")).toBe("alert");
   expect(morning.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(band).getByTestId("river-band-label").textContent).toBe("Alerta");
   expect(within(band).getByTestId("river-band-note").textContent).toBe(

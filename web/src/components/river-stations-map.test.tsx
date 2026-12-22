@@ -9,6 +9,7 @@ import {
   MS_PER_HOUR,
   STATIONS_MAP_ATTRIBUTION,
   STATIONS_MAP_FOOTER_TEXT,
+  STATIONS_MAP_LOCALE,
   STATIONS_MAP_TITLE,
   STATIONS_MAP_UNAVAILABLE_TEXT,
 } from "../lib/constants";
@@ -24,6 +25,7 @@ const now = () => NOW;
 
 const mapLibreMockState = vi.hoisted(() => ({
   attributionCalls: [] as Array<Record<string, unknown>>,
+  mapOptions: [] as Array<Record<string, unknown>>,
   popupNodes: [] as HTMLElement[],
   removed: 0,
   onErrorHandler: null as (() => void) | null,
@@ -35,7 +37,8 @@ const mapLibreMockState = vi.hoisted(() => ({
 
 vi.mock("maplibre-gl", () => {
   class MockMap {
-    constructor() {
+    constructor(options: Record<string, unknown>) {
+      mapLibreMockState.mapOptions.push(options);
       mapLibreMockState.callOrder.push("Map");
     }
     addControl = vi.fn();
@@ -658,6 +661,45 @@ describe("RiverStationsMap", () => {
     expect(workerIdx).toBeGreaterThanOrEqual(0);
     expect(mapIdx).toBeGreaterThan(workerIdx);
     handle?.destroy();
+  });
+
+  test("one finger or the plain wheel scrolls the page, and the map says how to move it in Spanish", () => {
+    // Arrange
+    const container = document.createElement("div");
+
+    // Act
+    const handle = mountStationsMap({ container, items: [], onError: vi.fn() });
+
+    // Assert
+    const options = mapLibreMockState.mapOptions.at(-1);
+    expect(options?.cooperativeGestures).toBe(true);
+    expect(options?.locale).toBe(STATIONS_MAP_LOCALE);
+    handle?.destroy();
+  });
+
+  test("the map is not hidden from a screen reader, since it takes keyboard focus", async () => {
+    // Arrange
+    const loadCanvas = vi.fn(async () => ({
+      mountStationsMap: (): StationsMapHandle => ({ update: vi.fn(), destroy: vi.fn() }),
+    }));
+    render(
+      <RiverStationsMap
+        city={requireCity("corrientes")}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={loadCanvas}
+      />,
+    );
+    await screen.findByText("Posadas");
+
+    // Act
+    await act(async () => {
+      MockIntersectionObserver.triggerIntersect(true);
+      await flushPendingWork();
+    });
+
+    // Assert
+    expect(screen.getByTestId("stations-map-canvas").hasAttribute("aria-hidden")).toBe(false);
   });
 
   test("selects clicked station card, sets aria-pressed, and unhighlights previous card", async () => {

@@ -341,7 +341,6 @@ export function RiverStationsMap(props: RiverStationsMapProps) {
               ref={canvasRef}
               className="stations-map-canvas"
               data-testid="stations-map-canvas"
-              aria-hidden="true"
             />
           ) : null}
           <StationList items={items} currentCitySlug={props.city.slug} onSelect={setSelectedSlug} />

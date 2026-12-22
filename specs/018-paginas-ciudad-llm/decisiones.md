@@ -29,3 +29,11 @@ Solo con OK de Ivan fijado al SHA del head. El deploy pide un OK aparte, tambié
 - **#144** (merge `3fc38fc`, 09/12): `llms.txt`, y cierra #106.
 
 Siguen los criterios ya aprobados. Ninguno cita un OK nuevo de Ivan, tampoco el de `llms.txt`, que la spec dejaba sin decidir.
+
+## `/` trae la altura en el HTML (Ivan, 21/12/2026 21:57 ART)
+
+Pedido directo de Ivan, sin issue. Sale de revisar la web con las guías Modern Web Guidance de Chrome: `/` mostraba «Cargando la lectura del INA…» hasta que respondían los pedidos del navegador. Ante la propuesta, Ivan eligió «Abrir el PR», y a las 22:02 pidió que «los datos de las alturas sean consistentes en todos lados».
+
+- `/` pasa de estática a ISR, con el loader de `/ciudad/{slug}`. No hay una segunda regla para elegir la lectura.
+- NOAA se vuelve a leer en cada renovación de `/` (spec 014).
+- El mismo PR cambia el calendario (spec 008), el mapa (spec 019), los textos (spec 013) y el gráfico (spec 004).

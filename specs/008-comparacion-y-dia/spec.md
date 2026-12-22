@@ -12,6 +12,8 @@ Solo Paso de la Patria, según el README: «Hoy contra otros años» compara con
 
 El día elegido cambia el titular (#76, PR #82) y el título de la comparación a «El DD/MM contra otros años» (#83, seguido de #91 para que la card y el gráfico también se lean como día pasado). La nav móvil usa el mismo título (#84).
 
+El calendario de «Altura de un día» ocupa el ancho de su tarjeta, y los botones de mes miden 44 px (21/12/2026). Al abrirlo, el foco entra en el calendario; con Escape o «Ver altura» vuelve al botón. Para un lector de pantalla, el botón dice «Altura de un día» y la fecha elegida.
+
 ## Criterios de #28
 
 1. El ranking calculado de la serie 18 coincide con los controles del INA: 1983 9,54 m (21/06), 1992 8,90 m, 1998 8,69 m. Si no coinciden, no se publica.

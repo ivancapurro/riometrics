@@ -24,6 +24,7 @@ El README nombra 13 ciudades en el sentido del catálogo. El issue #106 lista lo
 - Una ciudad sin niveles no inventa estado.
 - El selector y los botones de período ocupan el ancho en el celular, con 44 px táctiles. Desde 1024 px, altura y gráfico en dos columnas.
 - Foco visible y `prefers-reduced-motion`.
+- La página pide respetar el tamaño de texto del celular (`<meta name="text-scale" content="scale">`, desde el 21/12/2026). Lo usan Chrome y Edge desde la versión 146; los demás navegadores lo ignoran. Con el texto al doble, a 360 px nada queda cortado ni sale de la pantalla, salvo el nombre largo en el selector de ciudad.
 
 ## Fuera de alcance
 

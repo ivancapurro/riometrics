@@ -8,11 +8,7 @@ import {
 } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
 import type { PrefecturaHistoryLevels, PrefecturaHistoryPoint } from "./prefectura-history";
-import {
-  LEVEL_LABEL_CHAR_EM,
-  LEVEL_LABEL_FONT_SIZE,
-  LEVEL_LABEL_MIN_GAP,
-} from "./series-chart-geometry";
+import { LEVEL_LABEL_CHAR_EM } from "./series-chart-geometry";
 
 const DEFAULT_WIDTH = 328;
 const MIN_WIDTH = 288;
@@ -25,6 +21,9 @@ const PAD_BOTTOM = 24;
 export const PLOT_PAD_LEFT = 46;
 /** CSS pixels. Large enough that a 9 keeps its tail when a wide chart is scaled down. */
 export const PREFECTURA_AXIS_FONT_SIZE = 16;
+/** Smaller than the axis: a wider label margin would make the time ticks overlap on a phone. */
+export const PREFECTURA_LEVEL_FONT_SIZE = 11;
+const LEVEL_LABEL_MIN_GAP = 14;
 const PLOT_PAD_RIGHT = 10;
 const LEVEL_LABEL_AIR = 6;
 const LEVEL_LABEL_TEXT_SHIFT = 4;
@@ -262,7 +261,9 @@ function rightPaddingForLevels(entries: readonly LevelEntry[]): number {
     return PLOT_PAD_RIGHT;
   }
   const longest = Math.max(
-    ...entries.map((entry) => entry.label.length * LEVEL_LABEL_FONT_SIZE * LEVEL_LABEL_CHAR_EM),
+    ...entries.map(
+      (entry) => entry.label.length * PREFECTURA_LEVEL_FONT_SIZE * LEVEL_LABEL_CHAR_EM,
+    ),
   );
   return Math.max(PLOT_PAD_RIGHT, LEVEL_LABEL_AIR + longest);
 }
@@ -278,7 +279,7 @@ function buildPlotLevels(
   for (const entry of sorted) {
     const y = toY(entry.cm);
     const previous = result[result.length - 1];
-    const desiredLabelY = Math.max(y + LEVEL_LABEL_TEXT_SHIFT, LEVEL_LABEL_FONT_SIZE);
+    const desiredLabelY = Math.max(y + LEVEL_LABEL_TEXT_SHIFT, PREFECTURA_LEVEL_FONT_SIZE);
     const labelY = previous
       ? Math.max(desiredLabelY, previous.labelY + LEVEL_LABEL_MIN_GAP)
       : desiredLabelY;

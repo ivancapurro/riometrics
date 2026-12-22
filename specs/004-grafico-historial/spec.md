@@ -34,7 +34,7 @@ De #24:
 6. Si hoy es dato viejo (el issue dice más de 34 h; ver la pregunta de la spec 001), el último punto es la última lectura real, sin inventar un punto de hoy. Desde el PR #162 esa lectura puede ser de Prefectura.
 7. Si falla el historial pero la lectura principal cargó, el gráfico muestra error y Reintentar, y la altura de arriba no cambia.
 
-De #36: en 320 px el eje muestra entre 3 y 5 valores en metros enteros que no pisan líneas ni puntos; el punto más alto y el más bajo se ven enteros.
+De #36: en 320 px el eje muestra entre 3 y 5 valores en metros enteros que no pisan líneas ni puntos; el punto más alto y el más bajo se ven enteros. Desde el 21/12/2026, los números de los ejes miden 14 px y los rótulos de los niveles, 13 px (antes 12 y 11).
 
 De #109: existe el botón «7 días»; 30, 90 y 365 no cambian su ventana; el default sigue en 30.
 

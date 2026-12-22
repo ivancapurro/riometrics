@@ -10,7 +10,7 @@ import { pageSourceLines } from "../lib/page-sources";
 import { loadingPageView } from "../lib/river-page-view";
 import { satelliteViewFor } from "../lib/satellite";
 import type { SatelliteManifest } from "../lib/satellite-data";
-import type { City } from "../lib/types";
+import type { City, RiverPageView } from "../lib/types";
 import { CitySelect } from "./city-select";
 import { EnsoCard } from "./enso-card";
 import { MobileNav } from "./mobile-nav";
@@ -33,6 +33,7 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [hasUpstreamStrip, setHasUpstreamStrip] = useState(false);
   const satelliteView = satelliteViewFor(city, satelliteManifest);
+  const citySnapshot = snapshotOf(city, snapshot);
   return (
     <>
       {fixedCity === undefined ? <title>{cityDocumentTitle(city)}</title> : null}
@@ -49,12 +50,12 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
         <RiverBoard
           key={`river-${city.slug}`}
           city={city}
-          snapshot={snapshot}
+          snapshot={citySnapshot}
           onDayChange={setSelectedDay}
           onUpstreamStrip={setHasUpstreamStrip}
         />
       ) : (
-        <AwaitingCity />
+        <AwaitingCity snapshot={citySnapshot} />
       )}
       <RainForecast />
       <SatelliteCard view={satelliteView} />
@@ -64,8 +65,17 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
   );
 }
 
-function AwaitingCity() {
-  return <RiverStatusPage view={loadingPageView()} onRetry={() => undefined} />;
+/** `/` ships the default city's snapshot; it must never paint under another city. */
+function snapshotOf(city: City, snapshot: CitySnapshot | undefined): CitySnapshot | undefined {
+  return snapshot?.city.slug === city.slug ? snapshot : undefined;
+}
+
+function AwaitingCity({ snapshot }: { snapshot?: CitySnapshot }) {
+  return <RiverStatusPage view={awaitingView(snapshot)} onRetry={() => undefined} />;
+}
+
+function awaitingView(snapshot: CitySnapshot | undefined): RiverPageView {
+  return snapshot?.view.kind === "reading" ? snapshot.view : loadingPageView();
 }
 
 function CityHeading({ city, notice }: { city: City; notice?: ReactNode }) {

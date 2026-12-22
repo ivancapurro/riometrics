@@ -27,6 +27,8 @@ Merge y deploy solo con OK de Ivan fijado al SHA del head. Todo en $0, Vercel Ho
 
 El `/` actual sigue existiendo. No se obliga a quien entra por `/` a mudarse. Quien abre `/?ciudad=<slug>` con una ciudad del catálogo sí pasa a `/ciudad/<slug>`.
 
+Desde el 21/12/2026, el HTML de `/` también trae la altura de la ciudad por defecto. Es ISR con el mismo `revalidate = 1800` y el mismo loader que `/ciudad/{slug}`, así que muestra la misma lectura, del INA o de Prefectura. Si INA y Prefectura fallan en una renovación, sigue la última página buena. Si fallan en el build, `/` sale con el texto de carga. Con otra ciudad elegida antes, la altura de la ciudad por defecto no se muestra bajo su nombre.
+
 ## No entra
 
 Parte 2: servidor MCP, Apps SDK de ChatGPT, Custom GPT. Esas partes no están aprobadas.
@@ -42,7 +44,7 @@ Tampoco: cambios en `server/`, en `riometrics-server` o en el cron de Telegram; 
 5. La URL upstream sale solo del mapa estático. Timeout de unos 8 s, tope de 2 MiB, parsers ya existentes. Un parseo fallido cuenta como fallo. No se loguean cuerpos upstream.
 6. La CSP de `vercel.json` no cambia por el JSON-LD.
 7. Prefectura se llama sin query string (un query da 400).
-8. Costo: 13 ciudades cada 30 minutos son unas 19k invocaciones al mes, contra 1M incluidas. El riesgo que el issue nombra es el millón de requests de CDN.
+8. Costo: 13 ciudades cada 30 minutos son unas 19k invocaciones al mes, contra 1M incluidas. Con `/` como ISR son unas 20k. El riesgo que el issue nombra es el millón de requests de CDN.
 
 El issue cierra además: el sitemap incluye `/`; el JSON-LD vive solo en `web/src/components/json-ld.tsx`, con una excepción estrecha y documentada en `text-only.test.ts`; el redirect se verifica en Preview.
 

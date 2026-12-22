@@ -11,6 +11,7 @@
   --color-border-subtle: #c5d2d9;
   --color-amber: #8a4f00;
   --color-orange: #d98a2b;
+  --color-band-alert: #b8651b;
   --color-red: #9b1c1c;
   --color-green: #1f6d38;
   --color-aguada: #b9dae4;
@@ -102,6 +103,7 @@ a:focus-visible,
 .river-past-day-step:focus-visible,
 .river-past-day-month-step:focus-visible,
 .river-past-day-day:focus-visible,
+.river-past-day-calendar:focus-visible,
 .mobile-nav-toggle:focus-visible,
 .mobile-nav-link:focus-visible,
 .stations-map-button:focus-visible {
@@ -126,6 +128,7 @@ a:focus-visible,
 }
 
 .river-page {
+  container: page / inline-size;
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
@@ -188,6 +191,17 @@ a:focus-visible,
   justify-content: flex-end;
   align-items: center;
   min-height: var(--touch-target);
+}
+
+/* Large system text: what shares a row at the usual size gets a row of its own. */
+@container page (inline-size < 17rem) {
+  .brand {
+    max-width: 100%;
+  }
+
+  .mobile-nav {
+    grid-row: 2;
+  }
 }
 
 .mobile-nav-toggle {
@@ -469,7 +483,7 @@ a:focus-visible,
 }
 
 .river-band[data-band-level="alert"] {
-  --band-accent: var(--color-orange);
+  --band-accent: var(--color-band-alert);
 }
 
 .river-band[data-band-level="evacuation"] {
@@ -651,6 +665,7 @@ a:focus-visible,
 }
 
 .river-past-day-controls {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -659,8 +674,6 @@ a:focus-visible,
 }
 
 .river-past-day-picker {
-  position: relative;
-  z-index: 3;
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
@@ -696,8 +709,9 @@ a:focus-visible,
 }
 
 .river-past-day-calendar {
+  container-type: inline-size;
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   top: calc(100% + var(--space-xs));
   left: 0;
   right: 0;
@@ -722,7 +736,6 @@ a:focus-visible,
   margin: 0;
   font-weight: 700;
   text-align: center;
-  white-space: nowrap;
 }
 
 .river-past-day-month-step {
@@ -753,29 +766,9 @@ a:focus-visible,
 
 .river-past-day-weekday {
   color: var(--color-muted);
-  font-size: var(--text-note);
+  font-size: min(var(--text-note), 8cqi);
   font-weight: 600;
   white-space: nowrap;
-}
-
-@media (max-width: 24rem) {
-  .river-past-day-month {
-    gap: var(--space-xs);
-  }
-
-  .river-past-day-caption {
-    font-size: 0.7rem;
-  }
-
-  .river-past-day-month-step {
-    flex: 0 0 1.5rem;
-    width: 1.5rem;
-    min-height: 1.75rem;
-  }
-
-  .river-past-day-weekday {
-    font-size: 0.7rem;
-  }
 }
 
 .river-past-day-day {
@@ -787,6 +780,7 @@ a:focus-visible,
   background: transparent;
   color: var(--color-text);
   font: inherit;
+  font-size: min(1em, 11cqi);
 }
 
 .river-past-day-day[data-outside="true"] {
@@ -1157,7 +1151,7 @@ a:focus-visible,
 
 .history-periods {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
   gap: var(--space-xs);
   margin: 0 0 var(--space-sm);
   padding: 0;
@@ -2129,7 +2123,7 @@ a:focus-visible,
 
 .stations-map-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-xs);
   margin: 0;
   padding: 0;
@@ -2265,6 +2259,51 @@ a:focus-visible,
   color: var(--color-ink);
 }
 
+@container page (inline-size < 17rem) {
+  .river-past-day-controls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .river-past-day-picker {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .river-past-day-month {
+    flex-wrap: wrap;
+  }
+
+  .river-past-day-caption {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .river-past-day-date,
+  .river-past-day-day {
+    white-space: nowrap;
+  }
+
+  .river-comparison-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .comparison-item-head,
+  .comparison-item-missing,
+  .peak-item-head {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .comparison-date,
+  .comparison-value,
+  .peak-year,
+  .peak-date,
+  .peak-height {
+    white-space: nowrap;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -2302,7 +2341,13 @@ a:focus-visible,
 }
 
 .prefectura-history-header .history-periods {
+  display: flex;
+  flex-wrap: wrap;
   margin: 0;
+}
+
+.prefectura-history-header .history-period-button {
+  width: auto;
 }
 
 .prefectura-history-chart svg {
