@@ -50,6 +50,10 @@ function noaaFixture(name: string): string {
   return readFileSync(new URL(`../test/fixtures/${name}`, import.meta.url), "utf8");
 }
 
+function isNoaaUrl(url: string): boolean {
+  return new URL(url).host === NOAA_HOST;
+}
+
 function stubNoaaFetch(respond: (url: string) => Promise<Response>): string[] {
   const requested: string[] = [];
   vi.stubGlobal("fetch", async (url: string) => {
@@ -61,7 +65,7 @@ function stubNoaaFetch(respond: (url: string) => Promise<Response>): string[] {
 
 function stubNoaaFixtures(): string[] {
   return stubNoaaFetch(async (url) => {
-    if (!url.includes(NOAA_HOST)) {
+    if (!isNoaaUrl(url)) {
       throw new TypeError("sin red en los tests");
     }
     const name = url.endsWith(".shtml") ? NOAA_DISCUSSION_FIXTURE : NOAA_RONI_FIXTURE;
@@ -469,7 +473,7 @@ test("the home page reads NOAA from its two public pages", async () => {
 
   await HomePage();
 
-  expect(requested.filter((url) => url.includes(NOAA_HOST))).toEqual([
+  expect(requested.filter(isNoaaUrl)).toEqual([
     "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml",
     "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt",
   ]);

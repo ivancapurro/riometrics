@@ -179,7 +179,7 @@ function DateButton(props: DateButtonProps) {
       type="button"
       id="past-day-date"
       className="river-past-day-date"
-      aria-labelledby="past-day-label past-day-date"
+      aria-labelledby="past-day-label past-day-value"
       aria-haspopup="dialog"
       aria-expanded={props.open}
       aria-controls="past-day-calendar"
@@ -188,7 +188,7 @@ function DateButton(props: DateButtonProps) {
       data-testid="past-day-date"
       onClick={props.onToggle}
     >
-      {dateButtonLabel(props.day)}
+      <span id="past-day-value">{dateButtonLabel(props.day)}</span>
     </button>
   );
 }
