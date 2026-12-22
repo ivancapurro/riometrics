@@ -1,5 +1,9 @@
 # 018 Páginas para LLMs: decisiones
 
+## El servidor MCP sí (Ivan, 21/12/2026 22:44 ART)
+
+Textual: «me gusta lo de chatgpt y claude» y «hagamos ambos». Cambia la decisión del 23/11/2026 de más abajo solo para el servidor MCP. Está en la spec 021.
+
 ## Parte 1 sí, partes 2 no (Ivan, 23/11/2026 21:09 ART)
 
 Textual en #106: «Apruebo la Parte 1 de Riometrics para LLMs (descubribilidad), post-MVP después de #33». El mismo párrafo dice que 2a y 2b (MCP / app de ChatGPT) no están aprobadas.

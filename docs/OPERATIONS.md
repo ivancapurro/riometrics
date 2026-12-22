@@ -52,7 +52,7 @@ Cada paso espera a que el anterior esté bien. Producción nunca queda sin direc
 
 1. **Dominio.** `riometrics.info` abre con HTTPS y muestra la misma altura que `riometrics.vercel.app`. Si todavía no abre, faltan propagar los DNS: no seguir.
 2. **Merge del PR #173.** Desde ese momento el redeploy diario lee `riometrics.info`. Antes del merge, confirmar en Vercel que `riometrics.info` apunta al deployment de producción.
-3. **Deploy de `web`.** Revisar en riometrics.info el `rel="canonical"` de una ciudad, `/robots.txt`, `/sitemap.xml` y `/llms.txt`: todos nombran riometrics.info.
+3. **Deploy de `web`.** Revisar en riometrics.info el `rel="canonical"` de una ciudad, `/robots.txt`, `/sitemap.xml` y `/llms.txt`: todos nombran riometrics.info. Después, consultar `https://riometrics.info/mcp` y comparar la altura con la de la página.
 4. **Deploy de `server`.** Cambia el link del aviso de Telegram y el `User-Agent`. Revisar que `/api/prefectura/stations` responda 200 y, después de las 14:00, que el aviso del canal traiga el link nuevo.
 5. **Dev.** Recién cuando el redeploy diario (10:00 ART) terminó bien leyendo `riometrics.info`:
    1. Crear la rama `dev` desde `main`.
@@ -63,7 +63,7 @@ Cada paso espera a que el anterior esté bien. Producción nunca queda sin direc
 
 Para deshacer el paso 5, volver a asignar `riometrics.vercel.app` a **Production** y publicar producción de nuevo.
 
-**Los links viejos.** Después del paso 5, quien tenga guardado `riometrics.vercel.app` ve el login de Vercel, no la altura. Queda por decidir si antes hay un tiempo de redirección (spec 002, «Preguntas abiertas»). Si la hay, tiene que ser **307**: el navegador guarda una 308 y después no dejaría entrar a dev. Mientras dure, dev se ve en la dirección que Vercel le da a la rama.
+**Los links viejos.** Después del paso 5, quien tenga guardado `riometrics.vercel.app` ve el login de Vercel, no la altura. Un asistente conectado a `riometrics.vercel.app/mcp` deja de responder, así que ChatGPT y Claude se conectan directo con riometrics.info. Queda por decidir si antes hay un tiempo de redirección (spec 002, «Preguntas abiertas»). Si la hay, tiene que ser **307**: el navegador guarda una 308 y después no dejaría entrar a dev. Mientras dure, dev se ve en la dirección que Vercel le da a la rama.
 
 **A mano, fuera del repo.** El sitio web que muestra el repo en GitHub, los links fijados en el canal de Telegram y el registro de la prueba de Chrome (más abajo).
 
@@ -136,6 +136,30 @@ Para el público, Chrome activa WebMCP solo en los sitios registrados en su prue
 El registro vence. Chrome avisa por mail para renovarlo, y ahí se repiten los pasos 3 y 4. Edge tiene su propia prueba: su valor va en la misma lista.
 
 Para probar sin registro: `chrome://flags/#enable-webmcp-testing` en Chrome de escritorio.
+
+## Servidor MCP
+
+Dirección: `https://riometrics.info/mcp`. No tiene claves ni configuración. Se publica con el deploy de `web`.
+
+**Conectarlo en Claude.** Sirve en todos los planes; el gratis permite un solo conector propio.
+
+1. En la web de Claude, abrir los conectores, **Add** y **Add custom connector**.
+2. Poner la dirección, elegir **No sign-in** y confirmar con **Add**.
+3. En un chat, prenderlo desde **+** > **Connectors**.
+
+**Conectarlo en ChatGPT.** Se agrega solo desde la web.
+
+1. En https://chatgpt.com/plugins, tocar **+** y **Add custom MCP server**.
+2. Poner un nombre y la dirección, y elegir **No authentication**.
+3. Leer el aviso de riesgo, aceptarlo y tocar **Create as a plugin**.
+4. Instalarlo y llamarlo en un chat con `@`.
+
+Los pasos salen de la documentación de Anthropic y OpenAI leída el 21/12/2026. Las páginas de OpenAI no coinciden en los planes: la de ayuda nombra Business, Enterprise y Edu, y la de precios lista el modo desarrollador en Plus y Pro y no en Free ni Go.
+
+**Si alguien abusa.** En Vercel, proyecto `riometrics`, **Firewall** > **Configure** > **New Rule**, con **Request Path** igual a `/mcp`:
+
+- **Deny** lo corta al instante, sin deploy, y la página sigue.
+- **Rate Limit** limita por IP. Hobby incluye una regla y 1 M de pedidos permitidos. ChatGPT y Claude comparten IP entre muchas personas, así que el límite tiene que ser alto.
 
 ## Servicios externos / fuentes de datos
 

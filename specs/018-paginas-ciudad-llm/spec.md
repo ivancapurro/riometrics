@@ -31,7 +31,7 @@ Desde el 21/12/2026, el HTML de `/` también trae la altura de la ciudad por def
 
 ## No entra
 
-Parte 2: servidor MCP, Apps SDK de ChatGPT, Custom GPT. Esas partes no están aprobadas.
+Parte 2: Apps SDK de ChatGPT y Custom GPT. No están aprobadas. El servidor MCP, que también estaba acá, lo pidió Ivan el 21/12/2026 y está en la spec 021.
 
 WebMCP, que Ivan pidió el 21/12/2026, está en la spec 020.
 
@@ -71,5 +71,5 @@ El issue parte el trabajo en cuatro PRs obligatorios (loader, ISR, metadata, red
 
 - **Cerrada (PO y Tech Lead, 02/12/2026):** se mantiene «Dato viejo» (`formatStaleWarning`) con los umbrales vigentes (40 h INA y 34 h Prefectura); no se agrega «Atrasado». El umbral de 40 h frente al README queda en la spec 001.
 - `llms.txt` está en main (PR #144), pero no hay registro de quién aprobó incluirlo.
-- Las partes 2a y 2b no están aprobadas. No se especifican acá.
+- De la parte 2, siguen sin aprobar la app de ChatGPT y el Custom GPT. No se especifican acá.
 - El criterio 8 (308 sin `?ciudad=` en el destino) había que verificarlo en Preview. Los PRs #134 y #144 lo dejaron pendiente y no hay registro de que se haya hecho. El destino lleva `?ciudad=` vacío, y que Vercel lo saque no está documentado.

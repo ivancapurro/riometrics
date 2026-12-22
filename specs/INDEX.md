@@ -25,6 +25,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs, y la altura en el HTML de `/` | #106; PR #168 sin issue | done |
 | [019-mapa-estaciones-ina](019-mapa-estaciones-ina/spec.md) | Mapa de estaciones del INA | #113, #128, #133 | done |
 | [020-webmcp](020-webmcp/spec.md) | Consultas de solo lectura para LLMs por WebMCP | sin issue; PR #171 | done |
+| [021-servidor-mcp](021-servidor-mcp/spec.md) | Servidor MCP remoto para consultar desde ChatGPT y Claude | sin issue; PR #172 | done |
 
 ## Issues cubiertos
 
@@ -41,7 +42,7 @@ Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 1. **#26, lo que falta.** Caudales, niveles y dato viejo por puerto, y P-3.1 (a). Falta que Ivan diga si se hace o se descarta. El issue figura cerrado, al parecer por accidente (spec 006).
 2. **#33, aviso privado.** Está en main sin un OK registrado de Ivan al texto ni de Architect a la variable. No está escrito si `TELEGRAM_PRIVATE_CHAT_ID` ya se cargó en Production. P-10.2 (avisar si el INA no publicó a las 15) no está aprobado (spec 012).
 3. **#88.** Borrador sin aprobar. Ivan dijo «más adelante» (18/11/2026 23:13 ART). Falta qué ciudades entran y si `t.me/Riometrics` es solo Paso de la Patria.
-4. **#106, redirect.** El 308 sin `?ciudad=` quedó sin verificar en Preview. Las partes 2a y 2b no están aprobadas. No hay registro de quién aprobó `llms.txt` (spec 018).
+4. **#106, redirect.** El 308 sin `?ciudad=` quedó sin verificar en Preview. La app de ChatGPT y el Custom GPT no están aprobados. No hay registro de quién aprobó `llms.txt` (spec 018).
 5. **Dato viejo del INA, 34 h o 40 h.** El PR #58 lo subió de 34 a 40 h el 09/11/2026, sin citar un OK de Ivan (spec 001).
 6. **Repo público.** Las specs y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió (spec 016).
 7. **#24 y #109.** P-1.1 (default de 30 días) quedó provisorio, y el OK de «7 días» no tiene fecha (spec 004).
