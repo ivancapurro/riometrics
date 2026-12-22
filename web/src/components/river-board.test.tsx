@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  CITIES,
   FORECAST_ERROR_TEXT,
   HISTORY_ERROR_TEXT,
   INA_CALIBRADOS_PATH,
@@ -49,8 +50,7 @@ const HISTORY_START = "2025-10-22";
 const EXPECTED_OBSERVATIONS_REFRESH_CALLS = 1;
 const EXPECTED_HISTORY_REFRESH_CALLS = 1;
 const PASO_SERIES_ID = 18;
-const ITATI_SERIES_ID = 17;
-const ITATI_SERIES_PATH = `/series/${ITATI_SERIES_ID}/`;
+const SERIES_ID_IN_URL = /\/series\/(\d+)\//;
 const COMPARISON_TEST_YEAR = "1983";
 const PAST_DAY_CHIP_DEC_15 = "Viendo un día pasado · 15/12/2026";
 const COOLDOWN_SUBSET_MS = 500;
@@ -122,7 +122,7 @@ test("when the forecast fails the height and the history stay as they are", asyn
   expect(before).toContain("7,77");
 });
 
-test("the trend and upstream block sits under the height and before a past day", async () => {
+test("the trend block sits under the height and before a past day, with only the history inside", async () => {
   render(
     <RiverBoard
       city={requireCity("paso-de-la-patria")}
@@ -136,19 +136,40 @@ test("the trend and upstream block sits under the height and before a past day",
   const height = await screen.findByTestId("river-height");
   const flow = document.querySelector(".river-flow");
   const history = screen.getByTestId("river-history");
-  const upstream = screen.getByTestId("river-upstream");
   const past = screen.getByTestId("past-day");
   const forecast = screen.getByTestId("river-forecast");
 
   if (flow === null) {
     throw new Error("missing trend block");
   }
-  expect(flow.contains(history)).toBe(true);
-  expect(flow.contains(upstream)).toBe(true);
+  expect([...flow.children]).toEqual([history]);
   expect(comesBefore(height, flow)).toBe(true);
   expect(comesBefore(flow, past)).toBe(true);
   expect(comesBefore(past, forecast)).toBe(true);
 });
+
+test.each(CITIES.map((city) => [city.slug, city] as const))(
+  "%s asks INA for no series but its own and shows no upstream card",
+  async (_slug, city) => {
+    // Arrange
+    const requested: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      requested.push(url);
+      return new Response(rawSeries([rawObservation({ seriesId: city.seriesId })]), {
+        status: 200,
+      });
+    };
+
+    // Act
+    render(<RiverBoard city={city} fetch={fetch} now={now} warn={warn} />);
+    await screen.findByTestId("river-height");
+
+    // Assert
+    const requestedSeries = requested.flatMap((url) => SERIES_ID_IN_URL.exec(url)?.[1] ?? []);
+    expect(new Set(requestedSeries)).toEqual(new Set([String(city.seriesId)]));
+    expect(screen.queryByRole("heading", { name: /^Río arriba:/ })).toBeNull();
+  },
+);
 
 test("when the main reading also fails the page shows the INA unavailable state and draws no axes", async () => {
   const fetch: FetchLike = async () => {
@@ -437,12 +458,11 @@ test.each([
     const height = screen.getByTestId("river-height");
     expect(comesBefore(strip, height)).toBe(true);
     expect(strip.closest("[data-testid='river-history']")).toBeNull();
-    expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
     expect(strip.textContent).toContain(name);
   },
 );
 
-test("a city with an upstream card shows the upstream strip once, above the height", () => {
+test("Paso de la Patria shows the upstream strip once, above the height", () => {
   const city = requireCity("paso-de-la-patria");
   const pending = deferredResponse();
   render(
@@ -458,7 +478,6 @@ test("a city with an upstream card shows the upstream strip once, above the heig
   const strip = onlyStrip();
   const height = screen.getByTestId("river-height");
   expect(comesBefore(strip, height)).toBe(true);
-  expect(strip.closest("[data-testid='river-upstream']")).toBeNull();
   expect(strip.closest("[data-testid='river-history']")).toBeNull();
 });
 
@@ -484,7 +503,6 @@ function snapshotWithGauge(city: CitySnapshot["city"], gaugeSlug: string): CityS
 type BoardDayData = {
   now: Date;
   inaMeters: string;
-  itatiMeters: string;
   prefecturaMeters: number;
   prefecturaObservedAtArt: string;
   itatiGaugeMeters: number;
@@ -497,7 +515,6 @@ type BoardEndpointKind =
   | "prefectura-history"
   | "ina-stations"
   | "forecast"
-  | "upstream"
   | "series-history"
   | "series-observations"
   | "series-past-day"
@@ -506,7 +523,6 @@ type BoardEndpointKind =
 const DAY_ONE_BOARD: BoardDayData = {
   now: new Date("2026-12-16T22:00:00.000Z"),
   inaMeters: "7.21",
-  itatiMeters: "7.80",
   prefecturaMeters: 7.36,
   prefecturaObservedAtArt: "2026-12-16T08:00:00-03:00",
   itatiGaugeMeters: 7.8,
@@ -517,7 +533,6 @@ const DAY_ONE_BOARD: BoardDayData = {
 const DAY_TWO_BOARD: BoardDayData = {
   now: new Date("2026-12-17T21:00:00.000Z"),
   inaMeters: "7.55",
-  itatiMeters: "8.18",
   prefecturaMeters: 7.69,
   prefecturaObservedAtArt: "2026-12-17T15:00:00-03:00",
   itatiGaugeMeters: 8.18,
@@ -550,7 +565,6 @@ function assertDayTwoBoardRendered(): void {
   expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-12-17");
   expect(screen.getByTestId("prefectura-history-chart").textContent).toContain("7,69");
   expect(screen.getByTestId("upstream-strip").textContent).toContain("8,18");
-  expect(screen.getByTestId("upstream-reading").textContent).toContain("8,18");
   expect(screen.getByTestId("forecast-emitted").textContent).toContain("17/12");
   expect(screen.getByTestId("comparison-today").textContent).toContain("17/12/2026: 7,69");
   expect(screen.getAllByTestId("station-map-item")[0]?.textContent).toContain("7,69");
@@ -560,7 +574,6 @@ function assertDayTwoBoardRequests(requestsByKind: Map<BoardEndpointKind, string
   expect(requestsByKind.get("series-observations")?.at(-1)).toContain("timeend=2026-12-17");
   expect(requestsByKind.get("series-history")?.at(-1)).toContain("timeend=2026-12-17");
   expect(requestsByKind.get("series-past-day")?.at(-1)).toContain("timeend=2026-12-17");
-  expect(requestsByKind.get("upstream")?.at(-1)).toContain("timeend=2026-12-17");
   expect(requestsByKind.get("prefectura-stations")?.length).toBeGreaterThanOrEqual(1);
   expect(requestsByKind.get("prefectura-history")?.length).toBeGreaterThanOrEqual(1);
   expect(requestsByKind.get("forecast")?.length).toBeGreaterThanOrEqual(1);
@@ -603,7 +616,6 @@ test("tab focus synchronizes headline, history chart, Prefectura, upstream strip
   expect((await screen.findByTestId("prefectura-line")).textContent).toContain("7,36");
   expect(await screen.findByTestId("prefectura-history-chart")).toBeTruthy();
   expect(screen.getByTestId("upstream-strip").textContent).toContain("7,80");
-  expect((await screen.findByTestId("upstream-reading")).textContent).toContain("7,80");
   expect((await screen.findByTestId("forecast-emitted")).textContent).toContain("16/12");
   expect((await screen.findByTestId("comparison-today")).textContent).toContain("16/12/2026: 7,21");
   expect((await screen.findAllByTestId("station-map-item"))[0]?.textContent).toContain("7,21");
@@ -681,7 +693,6 @@ test("30-minute interval refreshes the board in sync and coalesces concurrent fo
   // Assert: no loading flashes while refresh wave 1 is held open
   expect(screen.queryByTestId("history-loading")).toBeNull();
   expect(screen.queryByTestId("forecast-loading")).toBeNull();
-  expect(screen.queryByTestId("upstream-loading")).toBeNull();
   expect(screen.queryByTestId("comparison-loading")).toBeNull();
   expect(refreshCounts.get("series-history")).toBe(EXPECTED_HISTORY_REFRESH_CALLS);
   expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
@@ -767,7 +778,7 @@ test("back-to-back visibilitychange and focus within cooldown trigger a single b
   expect(refreshCounts.get("series-observations")).toBe(EXPECTED_OBSERVATIONS_REFRESH_CALLS);
 });
 
-test("transient refresh failures keep the rendered headline, comparison, charts, forecast band, upstream reading, map, and Prefectura intact", async () => {
+test("transient refresh failures keep the rendered headline, comparison, charts, forecast band, upstream strip, map, and Prefectura intact", async () => {
   // Arrange
   let failOnRefresh = false;
   const failingOnRefresh = new Set<BoardEndpointKind>([
@@ -776,7 +787,6 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
     "prefectura-stations",
     "prefectura-history",
     "forecast",
-    "upstream",
     "ina-stations",
   ]);
   const failedRefreshCounts = new Map<BoardEndpointKind, number>();
@@ -816,7 +826,6 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
   expect((await screen.findByTestId("prefectura-line")).textContent).toContain("7,36");
   expect(await screen.findByTestId("series-trend-band")).toBeTruthy();
   expect(await screen.findByTestId("prefectura-history-chart")).toBeTruthy();
-  expect((await screen.findByTestId("upstream-reading")).textContent).toContain("7,80");
   expect((await screen.findByTestId("comparison-today")).textContent).toContain("16/12/2026: 7,21");
   expect((await screen.findAllByTestId("station-map-item"))[0]?.textContent).toContain("7,21");
 
@@ -847,7 +856,6 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
   expect(screen.queryByTestId("ina-unavailable")).toBeNull();
   expect(screen.queryByTestId("history-error")).toBeNull();
   expect(screen.queryByTestId("forecast-error")).toBeNull();
-  expect(screen.queryByTestId("upstream-unavailable")).toBeNull();
   expect(screen.queryByText(PREFECTURA_HISTORY_UNAVAILABLE_TEXT)).toBeNull();
   expect(screen.queryByText(STATIONS_MAP_UNAVAILABLE_TEXT)).toBeNull();
   expect(screen.getByTestId("river-height").textContent).toContain("7,21");
@@ -857,7 +865,7 @@ test("transient refresh failures keep the rendered headline, comparison, charts,
   expect(screen.getByTestId("series-trend-band")).toBeTruthy();
   expect(screen.getByTestId("prefectura-line").textContent).toContain("7,36");
   expect(screen.getByTestId("prefectura-history-chart")).toBeTruthy();
-  expect(screen.getByTestId("upstream-reading").textContent).toContain("7,80");
+  expect(screen.getByTestId("upstream-strip").textContent).toContain("7,80");
   expect(screen.getAllByTestId("station-map-item")[0]?.textContent).toContain("7,21");
 });
 
@@ -1027,9 +1035,6 @@ function classifyBoardEndpoint(url: string): BoardEndpointKind {
   if (url.includes(INA_CALIBRADOS_PATH)) {
     return "forecast";
   }
-  if (url.includes(ITATI_SERIES_PATH)) {
-    return "upstream";
-  }
   const params = new URL(url).searchParams;
   const start = params.get("timestart");
   const end = params.get("timeend");
@@ -1068,8 +1073,6 @@ function buildBoardResponse(kind: BoardEndpointKind, data: BoardDayData): Respon
       return jsonOkResponse(buildInaStationsBody(data));
     case "forecast":
       return jsonOkResponse(buildForecastBody(data));
-    case "upstream":
-      return jsonOkResponse(buildUpstreamSeriesBody(data));
     case "comparison-day":
       return new Response("[]", { status: 200 });
     case "series-history":
@@ -1109,31 +1112,6 @@ function buildPasoSeriesBody(data: BoardDayData): string {
         timestart: "2026-12-17T03:00:00.000Z",
         valorText: data.inaMeters,
         seriesId: PASO_SERIES_ID,
-      }),
-    );
-  }
-  return rawSeries(points);
-}
-
-function buildUpstreamSeriesBody(data: BoardDayData): string {
-  const points = [
-    rawObservation({
-      timestart: "2026-12-15T03:00:00.000Z",
-      valorText: "7.50",
-      seriesId: ITATI_SERIES_ID,
-    }),
-    rawObservation({
-      timestart: "2026-12-16T03:00:00.000Z",
-      valorText: DAY_ONE_BOARD.itatiMeters,
-      seriesId: ITATI_SERIES_ID,
-    }),
-  ];
-  if (data.now.getTime() >= DAY_TWO_BOARD.now.getTime()) {
-    points.push(
-      rawObservation({
-        timestart: "2026-12-17T03:00:00.000Z",
-        valorText: data.itatiMeters,
-        seriesId: ITATI_SERIES_ID,
       }),
     );
   }

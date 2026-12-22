@@ -1,5 +1,4 @@
-import { upstreamGaugeOf } from "./cities";
-import { SATELLITE_SOURCES_LINE, UPSTREAM_SOURCE_LEAD } from "./constants";
+import { SATELLITE_SOURCES_LINE } from "./constants";
 import type { EnsoCardView } from "./enso-copy";
 import { forecastSourceText } from "./forecast-view";
 import { formatHistorySource } from "./history-copy";
@@ -30,13 +29,8 @@ function pageSourceTexts(city: City, enso: EnsoCardView | null): string[] {
     formatHistorySource(city),
     formatReferenceLevelsLine(city.levels),
     forecastSourceText(city),
-    upstreamSourceText(city),
     enso?.sourceLine ?? null,
   ].filter(isText);
-}
-
-function upstreamSourceText(city: City): string | null {
-  return upstreamGaugeOf(city) === null ? null : UPSTREAM_SOURCE_LEAD;
 }
 
 function isText(value: string | null): value is string {

@@ -3,7 +3,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { cityFactory } from "../test/builders";
+import type { City } from "../lib/types";
+import { cityFactory, requireCity } from "../test/builders";
 import { MobileNav } from "./mobile-nav";
 
 const NOW = () => new Date("2026-10-22T18:00:00Z");
@@ -30,10 +31,18 @@ test("with today's ART date selected the comparison link still reads Hoy contra 
   expect(comparisonLink().textContent).toBe("Hoy contra otros años");
 });
 
-function renderMobileNav(day: string | null): void {
+test("the sections menu goes from the trend to the past day, with no Río arriba entry", () => {
+  renderMobileNav(null, requireCity("paso-de-la-patria"));
+
+  const labels = screen.getAllByRole("link").map((link) => link.textContent);
+  expect(labels.indexOf("Altura de un día")).toBe(labels.indexOf("Altura y tendencia") + 1);
+  expect(labels.some((label) => label?.startsWith("Río arriba"))).toBe(false);
+});
+
+function renderMobileNav(day: string | null, city: City = cityFactory()): void {
   render(
     <MobileNav
-      city={cityFactory()}
+      city={city}
       day={day}
       hasEnso={false}
       hasSatellite={false}

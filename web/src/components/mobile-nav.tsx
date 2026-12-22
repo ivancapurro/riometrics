@@ -4,7 +4,6 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { artCalendarDate } from "../lib/art-time";
 import { defaultNow } from "../lib/browser-defaults";
-import { upstreamGaugeOf } from "../lib/cities";
 import {
   DEFAULT_CITY_SLUG,
   FORECAST_TITLE,
@@ -15,7 +14,6 @@ import {
   SATELLITE_TITLE,
   SOURCES_TITLE,
   UPSTREAM_STRIP_TITLE,
-  UPSTREAM_TITLE_LEAD,
 } from "../lib/constants";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City } from "../lib/types";
@@ -200,7 +198,6 @@ function buildNavItems(props: MobileNavProps): MobileNavItem[] {
     ...stripNavItem(props),
     { id: "lectura-actual", label: LECTURA_ACTUAL_LABEL },
     { id: "river-history-title", label: HISTORY_TITLE },
-    ...upstreamNavItem(props),
     { id: "past-day-label", label: PAST_DAY_DATE_LABEL },
     ...prefecturaNavItem(props),
     { id: "river-forecast-title", label: FORECAST_TITLE },
@@ -217,14 +214,6 @@ function stripNavItem(props: MobileNavProps): MobileNavItem[] {
     return [];
   }
   return [{ id: "upstream-strip-title", label: UPSTREAM_STRIP_TITLE }];
-}
-
-function upstreamNavItem(props: MobileNavProps): MobileNavItem[] {
-  const upstream = upstreamGaugeOf(props.city);
-  if (upstream === null) {
-    return [];
-  }
-  return [{ id: "river-upstream-title", label: `${UPSTREAM_TITLE_LEAD} ${upstream.name}` }];
 }
 
 function prefecturaNavItem(props: MobileNavProps): MobileNavItem[] {

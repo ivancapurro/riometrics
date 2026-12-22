@@ -113,7 +113,6 @@ a:focus-visible,
 #lectura-actual,
 #past-day-label,
 #enso-card-title,
-#river-upstream-title,
 #river-history-title,
 #river-forecast-title,
 #river-stations-map-title,
@@ -628,7 +627,6 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.river-upstream,
 .enso-card,
 .satellite-card,
 .river-past-day,
@@ -828,7 +826,6 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.river-upstream-title,
 .enso-card-title,
 .satellite-card-title,
 .rain-forecast-title {
@@ -839,42 +836,6 @@ a:focus-visible,
   line-height: 1.2;
 }
 
-.river-upstream .river-upstream-title,
-.river-upstream .river-stale {
-  margin: 0;
-}
-
-.river-upstream-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.river-upstream-header .river-upstream-title {
-  flex: 1 1 12rem;
-  min-width: 0;
-  text-wrap: balance;
-}
-
-.upstream-trend {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0 0 0 auto;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius);
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
-  font-size: var(--text-lead);
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.river-upstream-line,
 .enso-card-text,
 .rain-forecast-line {
   margin: var(--space-xs) 0;
@@ -885,8 +846,6 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.river-upstream-note,
-.river-upstream-source,
 .enso-card-source,
 .satellite-attribution,
 .rain-forecast-source {
@@ -1964,20 +1923,12 @@ a:focus-visible,
   box-shadow: var(--card-shadow);
 }
 
-.river-flow > .river-history,
-.river-flow > .river-upstream {
+.river-flow > .river-history {
   margin: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-}
-
-.river-flow > .river-upstream {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  border-top: 1px solid var(--color-grid);
 }
 
 .river-follow {
@@ -2378,15 +2329,4 @@ a:focus-visible,
   margin: 0;
   color: var(--color-muted);
   font-size: 0.95rem;
-}
-
-.river-upstream .river-upstream-line,
-.river-upstream .river-upstream-note,
-.river-upstream .river-upstream-source {
-  margin: 0;
-}
-
-.upstream-trend .upstream-arrow {
-  width: 1.35rem;
-  height: 1.35rem;
 }
