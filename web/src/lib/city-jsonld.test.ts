@@ -17,6 +17,11 @@ function readingView(overrides: Partial<ReadingPageView> = {}): ReadingPageView 
   return {
     kind: "reading",
     primarySource: "ina",
+    measurement: {
+      centimeters: 727,
+      calendarDate: "2026-11-03",
+      observedAtUtc: "2026-11-03T12:00:00.000Z",
+    },
     observedAt: new Date("2026-11-03T12:00:00.000Z"),
     heightLabel: "7,27\u00A0m",
     heightBand: null,

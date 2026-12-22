@@ -12,11 +12,17 @@ import { artCalendarDate } from "../lib/art-time";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { formatDayMonth } from "../lib/calendar-date";
 import { DEFAULT_CITY_SLUG, EMPTY_READINGS_TEXT } from "../lib/constants";
+import { type CurrentReadingState, NO_CURRENT_READING } from "../lib/current-reading";
 import { formatHeightMeters } from "../lib/height-centimeters";
-import { formatHistorySource } from "../lib/history-copy";
+import { formatCurrentSource } from "../lib/history-copy";
 import { runYearComparison, type YearComparisonResult } from "../lib/load-year-comparison";
-import type { City, FetchLike, SeriesReading } from "../lib/types";
-import type { ComparisonAnchor, ComparisonRow } from "../lib/year-comparison";
+import type { City, FetchLike, PrimarySource, SeriesReading } from "../lib/types";
+import {
+  type ComparisonRow,
+  chosenPastDay,
+  currentAnchor,
+  type DatedAnchor,
+} from "../lib/year-comparison";
 import {
   COMPARISON_LOADING_TEXT,
   COMPARISON_UNAVAILABLE_TEXT,
@@ -28,6 +34,7 @@ import {
   formatPeakRow,
   IN_PROGRESS_LABEL,
   MISSING_DAY_TEXT,
+  PREFECTURA_PEAK_NOTE,
   peaksTitle,
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
@@ -41,6 +48,7 @@ type ComparisonView = YearComparisonResult | { kind: "loading" };
 type ComparisonBindings = {
   city: City;
   day: string | null;
+  current: CurrentReadingState;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
@@ -48,11 +56,11 @@ type ComparisonBindings = {
 };
 
 type ReadyComparison = Extract<YearComparisonResult, { kind: "ready" }>;
-type DatedAnchor = Exclude<ComparisonAnchor, { kind: "none" | "missing" }>;
 
 export type RiverComparisonProps = {
   city: City;
   day?: string | null;
+  current?: CurrentReadingState;
   fetch?: FetchLike;
   now?: () => Date;
   timeoutMs?: number;
@@ -63,9 +71,11 @@ export function RiverComparison(props: RiverComparisonProps) {
   const fetch = props.fetch ?? browserFetch;
   const now = props.now ?? defaultNow;
   const day = props.day ?? null;
+  const current = props.current ?? NO_CURRENT_READING;
   const view = useYearComparison({
     city: props.city,
     day,
+    current,
     fetch,
     now,
     timeoutMs: props.timeoutMs,
@@ -84,16 +94,19 @@ export function RiverComparison(props: RiverComparisonProps) {
         <h2 id="river-comparison-title" className="river-comparison-title">
           {comparisonHeading(day, artCalendarDate(now()))}
         </h2>
-        <ComparisonBody view={view} now={now} day={day} />
+        <ComparisonBody view={view} current={current} now={now} day={day} />
       </div>
       <div className="river-comparison-peaks-block">
-        <PeakList ranking={peakRanking(PASO_ANNUAL_PEAKS.peaks, liveReading(view))} />
+        <PeakList
+          ranking={peakRanking(PASO_ANNUAL_PEAKS.peaks, liveReading(view, current))}
+          current={current}
+        />
       </div>
       <div className="river-comparison-footer">
         <p className="river-comparison-note" data-testid="scale-zero-note">
           {SCALE_ZERO_NOTE}
         </p>
-        <p className="river-comparison-source">{formatHistorySource(props.city)}</p>
+        <p className="river-comparison-source">{formatCurrentSource(props.city, current)}</p>
       </div>
     </section>
   );
@@ -134,15 +147,18 @@ function nextComparisonView(input: {
 }
 
 function useYearComparison(bindings: ComparisonBindings): ComparisonView {
-  const { city, day, fetch, now, timeoutMs, refreshTick } = bindings;
+  const { city, day, current, fetch, now, timeoutMs, refreshTick } = bindings;
   const enabled = city.slug === DEFAULT_CITY_SLUG;
+  const comparesCurrent = chosenPastDay(day, artCalendarDate(now())) === null;
+  const isWaiting = comparesCurrent && current.kind === "loading";
+  const currentDate = comparesCurrent ? calendarDateOf(current) : null;
   const [view, setView] = useState<ComparisonView>({ kind: "loading" });
   const { loadKind, startLoad } = useRefreshQueue({
     scopeKey: `${city.slug}:${day ?? ""}`,
     refreshTick: enabled ? refreshTick : undefined,
   });
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || isWaiting) {
       return;
     }
     if (loadKind === "initial") {
@@ -152,6 +168,7 @@ function useYearComparison(bindings: ComparisonBindings): ComparisonView {
       runYearComparison({
         city,
         day,
+        currentDate,
         fetch,
         now,
         timeoutMs,
@@ -159,18 +176,30 @@ function useYearComparison(bindings: ComparisonBindings): ComparisonView {
         onView: (next) => setView((current) => nextComparisonView({ current, next, loadKind })),
       }),
     );
-  }, [city, day, enabled, fetch, loadKind, now, startLoad, timeoutMs]);
+  }, [city, currentDate, day, enabled, fetch, isWaiting, loadKind, now, startLoad, timeoutMs]);
   return view;
 }
 
-function liveReading(view: ComparisonView): SeriesReading | null {
+function calendarDateOf(current: CurrentReadingState): string | null {
+  return current.kind === "reading" ? current.reading.calendarDate : null;
+}
+
+function liveReading(view: ComparisonView, current: CurrentReadingState): SeriesReading | null {
+  if (current.kind === "reading") {
+    return current.reading;
+  }
   if (view.kind !== "ready") {
     return null;
   }
   return view.live;
 }
 
-function ComparisonBody(props: { view: ComparisonView; now: () => Date; day: string | null }) {
+function ComparisonBody(props: {
+  view: ComparisonView;
+  current: CurrentReadingState;
+  now: () => Date;
+  day: string | null;
+}) {
   switch (props.view.kind) {
     case "loading":
       return <ComparisonLoading />;
@@ -179,7 +208,7 @@ function ComparisonBody(props: { view: ComparisonView; now: () => Date; day: str
     case "empty":
       return <p data-testid="comparison-empty">{EMPTY_READINGS_TEXT}</p>;
     case "ready":
-      return <ReadyRows view={props.view} />;
+      return <ReadyRows view={props.view} current={props.current} now={props.now} />;
     default: {
       const exhaustive: never = props.view;
       return exhaustive;
@@ -202,13 +231,20 @@ function UnavailableToday({ now, day }: { now: () => Date; day: string | null })
   return <p data-testid="comparison-today">{line}</p>;
 }
 
-function ReadyRows({ view }: { view: ReadyComparison }) {
+function ReadyRows(props: {
+  view: ReadyComparison;
+  current: CurrentReadingState;
+  now: () => Date;
+}) {
+  const { view } = props;
   switch (view.anchor.kind) {
     case "missing":
       return <MissingDayList calendarDate={view.anchor.calendarDate} rows={view.rows} />;
     case "today":
     case "last-reading":
-      return <DatedDayList anchor={view.anchor} rows={view.rows} />;
+      return <DatedDayList anchor={view.anchor} source="ina" rows={view.rows} />;
+    case "current":
+      return <CurrentDayList current={props.current} now={props.now} rows={view.rows} />;
     default: {
       const exhaustive: never = view.anchor;
       return exhaustive;
@@ -227,10 +263,28 @@ function MissingDayList(props: { calendarDate: string; rows: readonly Comparison
   );
 }
 
-function DatedDayList(props: { anchor: DatedAnchor; rows: readonly ComparisonRow[] }) {
+function CurrentDayList(props: {
+  current: CurrentReadingState;
+  now: () => Date;
+  rows: readonly ComparisonRow[];
+}) {
+  if (props.current.kind !== "reading") {
+    return <ComparisonLoading />;
+  }
+  const { reading, source } = props.current;
+  return (
+    <DatedDayList anchor={currentAnchor(reading, props.now())} source={source} rows={props.rows} />
+  );
+}
+
+function DatedDayList(props: {
+  anchor: DatedAnchor;
+  source: PrimarySource;
+  rows: readonly ComparisonRow[];
+}) {
   return (
     <>
-      <LastReadingNotice anchor={props.anchor} />
+      <LastReadingNotice anchor={props.anchor} source={props.source} />
       <ul className="river-comparison-list">
         <TodayItem anchor={props.anchor} />
         {props.rows.map((row) => (
@@ -333,18 +387,18 @@ function UnavailableComparisonItem({ label }: { label: string }) {
   );
 }
 
-function LastReadingNotice({ anchor }: { anchor: DatedAnchor }) {
+function LastReadingNotice({ anchor, source }: { anchor: DatedAnchor; source: PrimarySource }) {
   if (anchor.kind !== "last-reading") {
     return null;
   }
   return (
     <p className="river-comparison-notice" data-testid="comparison-notice">
-      {formatLastReadingNotice(anchor.reading.calendarDate)}
+      {formatLastReadingNotice(anchor.reading.calendarDate, source)}
     </p>
   );
 }
 
-function PeakList({ ranking }: { ranking: PeakRanking }) {
+function PeakList({ ranking, current }: { ranking: PeakRanking; current: CurrentReadingState }) {
   return (
     <>
       <h3 id="river-peaks-title" className="river-comparison-subtitle">
@@ -352,7 +406,7 @@ function PeakList({ ranking }: { ranking: PeakRanking }) {
       </h3>
       <ol className="peak-ranking-list" data-testid="peak-ranking">
         {ranking.rows.map((peak) => (
-          <PeakItem key={peak.year} peak={peak} />
+          <PeakItem key={peak.year} peak={peak} note={peakNote(peak, current)} />
         ))}
       </ol>
       <InProgressAside peak={ranking.inProgressNote} />
@@ -360,8 +414,22 @@ function PeakList({ ranking }: { ranking: PeakRanking }) {
   );
 }
 
-function PeakItem({ peak }: { peak: AnnualPeak }) {
-  const note = formatIncompleteNote(peak);
+/** The list title names the INA, so a height that Prefectura measured says so in its own row. */
+function peakNote(peak: AnnualPeak, current: CurrentReadingState): string | null {
+  return isPrefecturaPeak(peak, current) ? PREFECTURA_PEAK_NOTE : formatIncompleteNote(peak);
+}
+
+function isPrefecturaPeak(peak: AnnualPeak, current: CurrentReadingState): boolean {
+  return (
+    peak.inProgress &&
+    current.kind === "reading" &&
+    current.source === "prefectura" &&
+    peak.date === current.reading.calendarDate &&
+    peak.centimeters === current.reading.centimeters
+  );
+}
+
+function PeakItem({ peak, note }: { peak: AnnualPeak; note: string | null }) {
   const percent = barFillPercent(peak.centimeters);
   return (
     <li

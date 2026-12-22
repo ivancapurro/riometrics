@@ -20,11 +20,25 @@ export type ComparisonFound =
   | { kind: "failed" }
   | { kind: "readings"; readings: readonly SeriesReading[] };
 
+/** `current` leaves the height to the page's current reading; the rest carry an INA reading. */
 export type ComparisonAnchor =
   | { kind: "none" }
   | { kind: "missing"; calendarDate: string }
+  | { kind: "current"; calendarDate: string }
+  | DatedAnchor;
+
+export type DatedAnchor =
   | { kind: "today"; reading: SeriesReading }
   | { kind: "last-reading"; reading: SeriesReading };
+
+/** The chosen day when it is a past one. No day, or today, means the page's current reading. */
+export function chosenPastDay(day: string | null, today: string): string | null {
+  return day === today ? null : day;
+}
+
+export function currentAnchor(reading: SeriesReading, now: Date): DatedAnchor {
+  return { kind: freshToday([reading], now) === null ? "last-reading" : "today", reading };
+}
 
 export function comparisonAnchor(readings: readonly SeriesReading[], now: Date): ComparisonAnchor {
   const today = freshToday(readings, now);

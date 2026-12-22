@@ -8,7 +8,7 @@ Dimensionar la crecida contra otros años (story 5, #28) y dejar claro cuando se
 
 ## Alcance en main
 
-Solo Paso de la Patria, según el README: «Hoy contra otros años» compara con la misma fecha de 1983, 1992, 1998, 2014 y 2023. Si ese año no tiene la fecha, la fila dice `sin dato`. El ranking de picos anuales sale de `web/src/lib/annual-peaks.json`, desde 1956. 2026 figura `en curso`. 1956 y 1987 agregan `año incompleto: el pico real pudo ser mayor`. La nota del cero de la escala se ve siempre. Si hoy no hay lectura nueva, compara la última y lo dice. Si el INA no responde, el ranking sigue y la fila de hoy dice `Sin dato del INA`.
+Solo Paso de la Patria, según el README: «Hoy contra otros años» compara con la misma fecha de 1983, 1992, 1998, 2014 y 2023. Si ese año no tiene la fecha, la fila dice `sin dato`. El ranking de picos anuales sale de `web/src/lib/annual-peaks.json`, desde 1956. 2026 figura `en curso`. 1956 y 1987 agregan `año incompleto: el pico real pudo ser mayor`. La nota del cero de la escala se ve siempre. La fila de hoy y la barra de 2026 usan la lectura principal de la página, del INA o de Prefectura, y nombran a Prefectura cuando sale de ahí (Ivan, 21/12/2026). Si hoy no hay lectura nueva, compara la última y lo dice. Si el INA no responde, el ranking sigue y la fila de hoy muestra la lectura de Prefectura o, si tampoco hay, dice `Sin dato del INA`.
 
 El día elegido cambia el titular (#76, PR #82) y el título de la comparación a «El DD/MM contra otros años» (#83, seguido de #91 para que la card y el gráfico también se lean como día pasado). La nav móvil usa el mismo título (#84).
 
@@ -21,7 +21,7 @@ El día elegido cambia el titular (#76, PR #82) y el título de la comparación 
 5. Sin lectura en la fecha: «sin dato», sin interpolar y sin tomar otro día (P-5.2, recomendación de PO, sin OK fechado en el issue).
 6. Si hoy no hay lectura, se compara la última lectura real con la misma fecha de esa lectura, y se dice.
 7. Si la altura de hoy supera un pico, se muestra 2026 «en curso», sin decir «récord» ni «superó».
-8. Si falla el INA, el ranking fijo sigue y la fila de hoy dice «Sin dato del INA».
+8. Si falla el INA, el ranking fijo sigue y la fila de hoy dice «Sin dato del INA». Desde el 21/12/2026, solo si tampoco hay lectura de Prefectura (`decisiones.md`).
 
 P-5.1 (cuántos picos) lo recomienda PO en 10, y el código muestra 10 (`ANNUAL_PEAK_RANK_COUNT`). No hay OK de Ivan en el issue.
 

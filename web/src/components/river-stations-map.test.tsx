@@ -14,7 +14,7 @@ import {
 } from "../lib/constants";
 import type { InaStationRecord } from "../lib/ina-stations";
 import type { FetchLike } from "../lib/types";
-import { requireCity } from "../test/builders";
+import { currentReading, requireCity } from "../test/builders";
 import { deferredResponse, flushPendingWork } from "../test/fetch-stubs";
 import { RiverStationsMap } from "./river-stations-map";
 import { mountStationsMap, type StationsMapHandle } from "./stations-map-canvas";
@@ -28,6 +28,7 @@ const mapLibreMockState = vi.hoisted(() => ({
   removed: 0,
   onErrorHandler: null as (() => void) | null,
   onLoadHandler: null as (() => void) | null,
+  onClickHandler: null as ((event: unknown) => void) | null,
   workerUrls: [] as string[],
   callOrder: [] as string[],
 }));
@@ -48,6 +49,9 @@ vi.mock("maplibre-gl", () => {
       }
       if (event === "load" && typeof cb === "function") {
         mapLibreMockState.onLoadHandler = cb as () => void;
+      }
+      if (event === "click" && typeof cb === "function") {
+        mapLibreMockState.onClickHandler = cb as (event: unknown) => void;
       }
     });
     remove = vi.fn(() => {
@@ -213,6 +217,7 @@ describe("RiverStationsMap", () => {
     mapLibreMockState.removed = 0;
     mapLibreMockState.onErrorHandler = null;
     mapLibreMockState.onLoadHandler = null;
+    mapLibreMockState.onClickHandler = null;
     vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
   });
 
@@ -249,6 +254,61 @@ describe("RiverStationsMap", () => {
     // Assert after intersecting
     expect(loadCanvas).toHaveBeenCalledTimes(1);
     expect(mountStationsMap).toHaveBeenCalledTimes(1);
+  });
+
+  test("the page's city shows the current Prefectura reading and the footer names it", async () => {
+    // Arrange / Act
+    render(
+      <RiverStationsMap
+        city={requireCity("paso-de-la-patria")}
+        current={currentReading({
+          source: "prefectura",
+          centimeters: 861,
+          calendarDate: "2026-11-28",
+          observedAtUtc: "2026-11-28T14:00:00.000Z",
+        })}
+        fetch={okFetch()}
+        now={now}
+        loadCanvas={vi.fn()}
+      />,
+    );
+    await screen.findByText("Posadas");
+
+    // Assert
+    expect(findCardBySlug("paso-de-la-patria").textContent).toContain("8,61");
+    expect(findCardBySlug("posadas").textContent).not.toContain("8,61");
+    expect(
+      screen.getByText(
+        `${STATIONS_MAP_FOOTER_TEXT} Paso de la Patria: Prefectura Naval Argentina.`,
+      ),
+    ).toBeTruthy();
+  });
+
+  test.each(["INA", "Prefectura Naval"])("the map popup names %s as the source", (sourceLabel) => {
+    // Arrange
+    const handle = mountStationsMap({
+      container: document.createElement("div"),
+      items: [],
+      onError: vi.fn(),
+    });
+    mapLibreMockState.onLoadHandler?.();
+    const feature = {
+      geometry: { type: "Point", coordinates: [-58.5, -27.3] },
+      properties: {
+        slug: "itati",
+        name: "Itatí",
+        heightText: "8,61 m",
+        timeText: "28/11",
+        sourceLabel,
+      },
+    };
+
+    // Act
+    mapLibreMockState.onClickHandler?.({ features: [feature] });
+
+    // Assert
+    expect(mapLibreMockState.popupNodes.at(-1)?.textContent).toContain(`${sourceLabel} · 28/11`);
+    handle?.destroy();
   });
 
   test("renders flat accessible station list in allowlist order with 'Sin dato' for missing readings", async () => {

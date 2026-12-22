@@ -12,6 +12,10 @@ El pedido original es de las 20:43 ART del mismo día: sumar el mapa si es legal
 - **02/12/2026 00:28 ART**: Ivan aprueba **OpenFreeMap (instancia pública) + MapLibre GL, estilo Positron**, cargado en diferido (`IntersectionObserver` + `import()` dinámico), con proxy en `riometrics-server` (`GET /api/ina/stations`).
 - **02/12/2026 (cierre de puntos de implementación)**: `levels: null` con lectura vigente usa tono normal y `UPSTREAM_NO_LEVELS_TEXT`; sin entrada en `MobileNav`; lista plana en el orden de la allowlist.
 
+## La ciudad de la página usa la lectura actual (Ivan, 21/12/2026 21:49 ART)
+
+Pedido directo de Ivan, sin issue: «que todo tome del mismo lugar». La estación de la ciudad que se está viendo muestra la misma lectura que la altura principal, del INA o de Prefectura. Si es de Prefectura, el pie agrega «{ciudad}: Prefectura Naval Argentina.» y el globo del punto dice «Prefectura Naval» en lugar de «INA». Las otras estaciones siguen con el INA. La flecha de tendencia sigue siendo la del INA. Detalle en `specs/008-comparacion-y-dia/decisiones.md`.
+
 ## Costo
 
 $0. Sin `tile.openstreetmap.org` en producción fuera de su política, y sin Esri World Imagery. Eso lo dice el relevamiento del issue, no una decisión aparte.

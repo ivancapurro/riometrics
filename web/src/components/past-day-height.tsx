@@ -117,7 +117,11 @@ function DayControls({ day, window, onDay }: DayControlProps) {
   return (
     <div className="river-past-day-controls">
       <StepButton step="previous" day={day} window={window} onDay={onDay} />
-      <PastDayPicker day={day} window={window} onDay={onDay} />
+      <PastDayPicker
+        day={day}
+        window={window}
+        onDay={(chosen) => onDay(pastDayOrToday(chosen, window))}
+      />
       <StepButton step="next" day={day} window={window} onDay={onDay} />
     </div>
   );
@@ -152,10 +156,12 @@ function moveDay(day: string | null, step: PastDayStep, window: PastDayWindow): 
   if (next === null) {
     return day;
   }
-  if (next === window.max) {
-    return null;
-  }
-  return next;
+  return pastDayOrToday(next, window);
+}
+
+/** Today is not a past day: it goes back to the current reading. */
+function pastDayOrToday(day: string | null, window: PastDayWindow): string | null {
+  return day === window.max ? null : day;
 }
 
 function yesterday(window: PastDayWindow): string | null {

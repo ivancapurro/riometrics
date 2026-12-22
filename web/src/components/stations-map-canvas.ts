@@ -8,11 +8,7 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import {
-  INA_SOURCE_LABEL,
-  OPENFREEMAP_POSITRON_STYLE_URL,
-  STATIONS_MAP_ATTRIBUTION,
-} from "../lib/constants";
+import { OPENFREEMAP_POSITRON_STYLE_URL, STATIONS_MAP_ATTRIBUTION } from "../lib/constants";
 import type { StationMapItem } from "../lib/ina-stations";
 
 export type StationsMapHandle = {
@@ -81,6 +77,7 @@ type StationFeatureProperties = {
   tone: string;
   heightText: string;
   timeText: string;
+  sourceLabel: string;
   highlighted: boolean;
 };
 
@@ -105,6 +102,7 @@ function toGeoJson(items: readonly StationMapItem[]): StationGeoJson {
         tone: item.tone,
         heightText: item.heightText,
         timeText: item.timeText ?? "",
+        sourceLabel: item.sourceLabel,
         highlighted: item.highlighted,
       },
     })),
@@ -126,7 +124,8 @@ function buildPopupElement(props: Record<string, unknown>): HTMLElement {
   const meta = document.createElement("div");
   const time =
     typeof props.timeText === "string" && props.timeText.length > 0 ? props.timeText : null;
-  meta.textContent = time === null ? INA_SOURCE_LABEL : `${INA_SOURCE_LABEL} · ${time}`;
+  const source = typeof props.sourceLabel === "string" ? props.sourceLabel : "";
+  meta.textContent = time === null ? source : `${source} · ${time}`;
   root.appendChild(meta);
 
   return root;

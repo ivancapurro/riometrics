@@ -12,7 +12,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [005-pronostico-ina](005-pronostico-ina/spec.md) | Pronóstico / tendencia del INA | #25 | done |
 | [006-aguas-arriba](006-aguas-arriba/spec.md) | Tira «Aguas arriba» y tarjeta «Río arriba» (hechas); lo que falta de #26 (no) | #26; PRs #44, #148, #149, #151 a #154 y #156 sin issue | lo que falta de #26 `blocked`; el resto done |
 | [007-compartir-whatsapp](007-compartir-whatsapp/spec.md) | WhatsApp y PWA: no se hace | #27 | done (cerrada sin construir) |
-| [008-comparacion-y-dia](008-comparacion-y-dia/spec.md) | Otros años, picos, día elegido | #28, #76, #84, #91 | done |
+| [008-comparacion-y-dia](008-comparacion-y-dia/spec.md) | Otros años, picos, día elegido | #28, #76, #84, #91; PR #167 sin issue | done |
 | [009-eventos-observados](009-eventos-observados/spec.md) | Eventos de prensa: cerrado sin construir | #29 | done (cerrada sin construir) |
 | [010-lluvia-prevista](010-lluvia-prevista/spec.md) | Lluvia 7 días, Open-Meteo, solo Paso de la Patria | #30 | done |
 | [011-prefectura](011-prefectura/spec.md) | Línea de Prefectura, dato principal, tendencia e historial | #31, #78, #110, #111, #112, #118; PR #165 sin issue | done |

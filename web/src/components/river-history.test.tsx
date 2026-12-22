@@ -18,10 +18,16 @@ import {
   formatHistorySourceWithPrefectura,
   historyLevelMarks,
 } from "../lib/history-copy";
-import type { PrefecturaReading } from "../lib/prefectura";
 import { buildSeriesPlot, type ChartDatum } from "../lib/series-chart-geometry";
 import type { FetchLike } from "../lib/types";
-import { cityFactory, forecastRun, rawObservation, rawSeries, requireCity } from "../test/builders";
+import {
+  cityFactory,
+  currentReading,
+  forecastRun,
+  rawObservation,
+  rawSeries,
+  requireCity,
+} from "../test/builders";
 import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverHistory } from "./river-history";
 
@@ -640,26 +646,19 @@ test("queues at most one trailing history refresh while a refresh is in flight",
   expect(screen.getByTestId("history-summary").textContent).toContain("6,10");
 });
 
-test("newer Prefectura reading updates the latest point, summary, and source line", async () => {
+test("a current Prefectura reading updates the latest point, summary, and source line", async () => {
   const city = cityFactory();
   const inaBody = rawSeries([
     rawObservation({ timestart: "2026-10-21T03:00:00.000Z", valorText: "5.10" }),
   ]);
-  const latestPrefectura: PrefecturaReading = {
+  const current = currentReading({
+    source: "prefectura",
     centimeters: 580,
-    observedAt: new Date("2026-10-22T12:00:00.000Z"),
-    source: "Prefectura Naval Argentina",
-    trend: null,
-  };
+    calendarDate: "2026-10-22",
+    observedAtUtc: "2026-10-22T12:00:00.000Z",
+  });
 
-  render(
-    <RiverHistory
-      city={city}
-      fetch={okFetch(inaBody)}
-      now={now}
-      latestPrefectura={latestPrefectura}
-    />,
-  );
+  render(<RiverHistory city={city} fetch={okFetch(inaBody)} now={now} current={current} />);
 
   expect((await screen.findByTestId("series-value-label")).textContent).toBe(`5,80${NBSP}m`);
   expect(screen.getByTestId("series-point-latest").getAttribute("data-date")).toBe("2026-10-22");
@@ -667,52 +666,38 @@ test("newer Prefectura reading updates the latest point, summary, and source lin
   expect(document.body.textContent).toContain(formatHistorySourceWithPrefectura(city));
 });
 
-test("Prefectura reading within the 3-hour tie window of ART-midnight INA keeps INA", async () => {
+test("a current INA reading that the series already has keeps the INA-only source line", async () => {
   const city = cityFactory();
   const inaBody = rawSeries([
     rawObservation({ timestart: "2026-10-22T03:00:00.000Z", valorText: "5.10" }),
   ]);
-  const latestPrefectura: PrefecturaReading = {
-    centimeters: 580,
-    observedAt: new Date("2026-10-22T11:00:00.000Z"),
-    source: "Prefectura Naval Argentina",
-    trend: null,
-  };
+  const current = currentReading({
+    source: "ina",
+    centimeters: 510,
+    calendarDate: "2026-10-22",
+    observedAtUtc: "2026-10-22T03:00:00.000Z",
+  });
 
-  render(
-    <RiverHistory
-      city={city}
-      fetch={okFetch(inaBody)}
-      now={now}
-      latestPrefectura={latestPrefectura}
-    />,
-  );
+  render(<RiverHistory city={city} fetch={okFetch(inaBody)} now={now} current={current} />);
 
   expect((await screen.findByTestId("series-value-label")).textContent).toBe(`5,10${NBSP}m`);
   expect(document.body.textContent).toContain(formatHistorySource(city));
   expect(document.body.textContent).not.toContain(formatHistorySourceWithPrefectura(city));
 });
 
-test("stale Prefectura reading outside the 7-day window keeps the INA-only source line", async () => {
+test("a current Prefectura reading outside the 7-day window keeps the INA-only source line", async () => {
   const city = cityFactory();
   const inaBody = rawSeries([
     rawObservation({ timestart: "2026-09-25T03:00:00.000Z", valorText: "4.80" }),
   ]);
-  const stalePrefectura: PrefecturaReading = {
+  const current = currentReading({
+    source: "prefectura",
     centimeters: 580,
-    observedAt: new Date("2026-10-01T12:00:00.000Z"),
-    source: "Prefectura Naval Argentina",
-    trend: null,
-  };
+    calendarDate: "2026-10-01",
+    observedAtUtc: "2026-10-01T12:00:00.000Z",
+  });
 
-  render(
-    <RiverHistory
-      city={city}
-      fetch={okFetch(inaBody)}
-      now={now}
-      latestPrefectura={stalePrefectura}
-    />,
-  );
+  render(<RiverHistory city={city} fetch={okFetch(inaBody)} now={now} current={current} />);
   await screen.findByTestId("history-summary");
   expect(document.body.textContent).toContain(formatHistorySourceWithPrefectura(city));
 

@@ -25,7 +25,7 @@ No entra embeber el visor del INA ni un mapa base pago.
 ## Criterios de aceptación aprobados esa misma hora
 
 1. Cada punto usa el color de sus propios umbrales del INA: normal, alerta o evacuación, y gris si el dato está atrasado.
-2. Al tocar un punto se ven nombre, altura, hora de la lectura e «INA».
+2. Al tocar un punto se ven nombre, altura, hora de la lectura e «INA» (o «Prefectura Naval» en la ciudad de la página cuando su lectura actual sale de ahí, desde el 21/12/2026).
 3. Si el mapa no carga, la página sigue y debajo queda la lista en texto. Un punto sin dato es gris y dice «Sin dato», nunca 0.
 4. Al pie: «Datos: INA. No es una alerta oficial. Ubicaciones aproximadas.» con un link al INA.
 5. A 360 px el mapa se lee sin zoom.

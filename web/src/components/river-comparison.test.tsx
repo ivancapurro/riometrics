@@ -1,19 +1,27 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 
 import { PASO_ANNUAL_PEAKS, peakRanking } from "../lib/annual-peaks";
-import { formatHistorySource } from "../lib/history-copy";
+import { LOADING_CURRENT_READING } from "../lib/current-reading";
+import { formatHistorySource, formatHistorySourceWithPrefectura } from "../lib/history-copy";
 import type { FetchLike } from "../lib/types";
 import {
   COMPARISON_LOADING_TEXT,
   COMPARISON_TITLE,
   COMPARISON_UNAVAILABLE_TEXT,
+  PREFECTURA_PEAK_NOTE,
   peaksTitle,
   SCALE_ZERO_NOTE,
 } from "../lib/year-comparison-copy";
-import { cityFactory, rawObservation, rawSeries, requireCity } from "../test/builders";
+import {
+  cityFactory,
+  currentReading,
+  rawObservation,
+  rawSeries,
+  requireCity,
+} from "../test/builders";
 import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverComparison } from "./river-comparison";
 
@@ -95,6 +103,160 @@ test("a past day with no reading says sin dato and keeps today's peak", async ()
   expect(screen.queryByTestId("comparison-empty")).toBeNull();
   expect(rowText("02/11/1983")).toBe(`02/11/1983: 5,10${NBSP}m`);
   expect(screen.getByTestId("peak-ranking").textContent).toContain("hasta el 12/11");
+});
+
+describe("with the page's current reading", () => {
+  const city = cityFactory();
+  const DEC_21 = new Date("2026-12-22T00:30:00.000Z");
+  const dec21 = () => DEC_21;
+  const recent = recentSeries([
+    { date: "2026-12-19", meters: "8.40" },
+    { date: "2026-12-21", meters: "8.58" },
+  ]);
+  const days = {
+    "2023-12-21": dayBody("2023-12-21", "4.45"),
+    "2023-12-19": dayBody("2023-12-19", "4.30"),
+  };
+
+  test("today's row and the 2026 bar show it, and the sources name Prefectura", async () => {
+    render(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "prefectura", centimeters: 861 })}
+        fetch={comparisonFetch(days, recent)}
+        now={dec21}
+      />,
+    );
+
+    expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+      `21/12/2026: 8,61${NBSP}m`,
+    );
+    expect(rowText("21/12/2023")).toBe(`21/12/2023: 4,45${NBSP}m`);
+    expect(inProgressPeak().textContent).toContain(`8,61${NBSP}m hasta el 21/12`);
+    expect(inProgressPeak().textContent).toContain(PREFECTURA_PEAK_NOTE);
+    const section = screen.getByTestId("river-comparison").textContent;
+    expect(section).toContain(formatHistorySourceWithPrefectura(city));
+    expect(section).not.toContain("8,58");
+  });
+
+  test("an INA reading keeps the INA-only source and adds no Prefectura note", async () => {
+    render(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "ina", centimeters: 858 })}
+        fetch={comparisonFetch(days, recent)}
+        now={dec21}
+      />,
+    );
+
+    expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+      `21/12/2026: 8,58${NBSP}m`,
+    );
+    const section = screen.getByTestId("river-comparison").textContent;
+    expect(section).toContain(formatHistorySource(city));
+    expect(section).not.toContain("Prefectura");
+  });
+
+  test("a past day keeps its INA height while the 2026 bar follows the current reading", async () => {
+    render(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "prefectura", centimeters: 861 })}
+        day="2026-12-19"
+        fetch={comparisonFetch(days, recent)}
+        now={dec21}
+      />,
+    );
+
+    expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+      `19/12/2026: 8,40${NBSP}m`,
+    );
+    expect(rowText("19/12/2023")).toBe(`19/12/2023: 4,30${NBSP}m`);
+    expect(inProgressPeak().textContent).toContain(`8,61${NBSP}m hasta el 21/12`);
+  });
+
+  test("a new height on the same day updates the row without asking INA again", async () => {
+    const seen: string[] = [];
+    const fetch = recordingComparisonFetch(seen, { days, recent });
+    const { rerender } = render(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "ina", centimeters: 858 })}
+        fetch={fetch}
+        now={dec21}
+      />,
+    );
+    await screen.findByTestId("comparison-today");
+    const requestsBefore = seen.length;
+
+    rerender(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "prefectura", centimeters: 861 })}
+        fetch={fetch}
+        now={dec21}
+      />,
+    );
+
+    expect(screen.getByTestId("comparison-today").textContent).toBe(`21/12/2026: 8,61${NBSP}m`);
+    expect(seen).toHaveLength(requestsBefore);
+  });
+
+  test("waits for it instead of showing an INA height of its own", async () => {
+    const seen: string[] = [];
+
+    render(
+      <RiverComparison
+        city={city}
+        current={LOADING_CURRENT_READING}
+        fetch={recordingComparisonFetch(seen, { days, recent })}
+        now={dec21}
+      />,
+    );
+    await act(async () => {
+      await flushPendingWork();
+    });
+
+    expect(screen.getByTestId("comparison-loading").textContent).toBe(COMPARISON_LOADING_TEXT);
+    expect(seen).toEqual([]);
+  });
+
+  test("when INA is down today's row still shows it and only the past years say Sin dato del INA", async () => {
+    const offline: FetchLike = async () => {
+      throw new TypeError("offline");
+    };
+
+    render(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "prefectura", centimeters: 861 })}
+        fetch={offline}
+        now={dec21}
+      />,
+    );
+
+    expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+      `21/12/2026: 8,61${NBSP}m`,
+    );
+    expect(rowText("21/12/2023")).toBe(`21/12/2023: ${COMPARISON_UNAVAILABLE_TEXT}`);
+  });
+
+  test("a reading from an earlier day says so and names its source", async () => {
+    const twoDaysLater = () => new Date("2026-12-23T15:00:00.000Z");
+
+    render(
+      <RiverComparison
+        city={city}
+        current={currentReading({ source: "prefectura" })}
+        fetch={comparisonFetch(days, recent)}
+        now={twoDaysLater}
+      />,
+    );
+
+    expect((await screen.findByTestId("comparison-notice")).textContent).toBe(
+      "Sin lectura de hoy: comparamos el 21/12, la última lectura de Prefectura Naval.",
+    );
+  });
 });
 
 test("when INA fails on a past day the unavailable line names that day", async () => {
@@ -335,6 +497,16 @@ test("near midnight UTC, selecting 2026-11-11 stays Hoy in late ART night and fl
     "El 11/11 contra otros años",
   );
 });
+
+function inProgressPeak(): HTMLElement {
+  const row = screen
+    .getAllByTestId("peak-row")
+    .find((item) => item.getAttribute("data-in-progress") === "true");
+  if (row === undefined) {
+    throw new Error("Missing the in-progress peak");
+  }
+  return row;
+}
 
 function rowText(label: string): string {
   return rowElement(label).textContent ?? "";

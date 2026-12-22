@@ -18,6 +18,16 @@ Los dos PRs se mergearon el 09/12/2026: el #100 (`cb2680a`), la nav, y el #143 (
 
 #91 registra el pedido. El issue nació en Paused y pedía no implementarlo hasta `Ready`. Está cerrado; el PR #93 lo referencia. No hay en el body una segunda fecha de «pasó a Ready».
 
+## La altura actual sale de un solo lugar (Ivan, 21/12/2026 21:49 ART)
+
+Pedido directo de Ivan, sin issue: vio 8,61 m (Prefectura) en la altura principal y 8,58 m (INA) en «Hoy contra otros años» y en la barra de 2026. Textual: «que todo tome del mismo lugar», «asi es consistente».
+
+- La fila de hoy y la barra de 2026 usan la lectura principal de la página (regla de #110 en la spec 011), venga del INA o de Prefectura. La fuente al pie y la barra lo dicen cuando es de Prefectura. Reemplaza lo que el PR #162 había dejado solo con el INA.
+- Los años históricos y los días pasados siguen en el INA, que es el único que los tiene.
+- Si el INA no responde y hay lectura de Prefectura, la fila de hoy la muestra y los años dicen «Sin dato del INA». Ajusta el criterio 8 de #28.
+- Elegir hoy en el calendario vuelve a la lectura actual, igual que la flecha «día siguiente». Antes mostraba la lectura de la mañana del INA.
+- Lo mismo vale para el gráfico (spec 004) y la ciudad de la página en el mapa (spec 019).
+
 ## P-5.1 y P-5.2
 
 Sin OK fechado de Ivan en #28. P-5.2 (fila «sin dato») es lo que el README describe hoy. P-5.1 (10 picos) no.
