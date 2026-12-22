@@ -33,7 +33,6 @@ export type RiverMcpServerDeps = {
   fetch: FetchLike;
   now: () => Date;
   reportFailure: (errorName: string) => void;
-  finishLater: (work: Promise<void>) => void;
 };
 
 type RemoteTool = {
@@ -131,11 +130,7 @@ async function answerTool(
   const reportFailure = (error: unknown) =>
     deps.reportFailure(error instanceof Error ? error.name : typeof error);
   try {
-    return await tool.answer({
-      query: { input, deps: queryDeps(deps) },
-      reportFailure,
-      finishLater: deps.finishLater,
-    });
+    return await tool.answer({ query: { input, deps: queryDeps(deps) }, reportFailure });
   } catch (error) {
     reportFailure(error);
     return tool.failure();

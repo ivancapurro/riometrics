@@ -1,5 +1,6 @@
 import { readCappedBytes } from "../read-capped-body";
 import type { FetchLike } from "../types";
+import { type JoinRequest, type RequestEnding, shareRequest } from "./shared-request";
 
 export type UpstreamCacheDeps = {
   fetch: FetchLike;
@@ -16,32 +17,37 @@ type StoredResponse = {
 };
 
 type CacheEntry = {
-  outcome: Promise<StoredResponse>;
-  /** Infinity while the request is on its way, so simultaneous questions share it. */
+  join: JoinRequest<StoredResponse>;
+  /**
+   * Counted from the question, also while the request is on its way. So an instance that slept
+   * with a request pending does not hand out an answer from before it slept.
+   */
   reusableUntilMs: number;
   failures: number;
 };
 
-const PENDING = Number.POSITIVE_INFINITY;
 /** One failure stays retryable: the INA loader retries once on its own. */
 const FAILURES_BEFORE_REST = 2;
 
 /**
  * A fetch that keeps each source's answer for `freshMs`, in this instance's memory.
  * It never hands out an older answer: past `freshMs` it asks the source again and waits.
+ * Simultaneous questions share one request: a caller that gives up leaves the others waiting.
  */
 export function createUpstreamCache(deps: UpstreamCacheDeps): FetchLike {
   const entries = new Map<string, CacheEntry>();
   return async (url, init) => {
+    const signal = init.signal ?? undefined;
+    signal?.throwIfAborted();
     const nowMs = deps.now().getTime();
     const reusable = reusableEntry(entries.get(url), nowMs);
     if (reusable !== null) {
-      return toResponse(await reusable.outcome);
+      return toResponse(await reusable.join(signal));
     }
-    const entry = startEntry(deps, { url, init, previous: entries.get(url) });
+    const entry = startEntry(deps, { url, init, nowMs, previous: entries.get(url) });
     dropExpired(entries, nowMs - deps.failureRestMs);
     entries.set(url, entry);
-    return toResponse(await entry.outcome);
+    return toResponse(await entry.join(signal));
   };
 }
 
@@ -52,50 +58,49 @@ function reusableEntry(entry: CacheEntry | undefined, nowMs: number): CacheEntry
 type StartInput = {
   url: string;
   init: RequestInit;
+  nowMs: number;
   previous: CacheEntry | undefined;
 };
 
 function startEntry(deps: UpstreamCacheDeps, input: StartInput): CacheEntry {
   const failures = input.previous?.failures ?? 0;
   const entry: CacheEntry = {
-    outcome: requestUpstream(deps, input),
-    reusableUntilMs: PENDING,
+    join: shareRequest({
+      run: async (signal) => await requestUpstream(deps, input, signal),
+      onEnd: (ending) => recordEnding(entry, ending, deps),
+    }),
+    reusableUntilMs: input.nowMs + deps.freshMs,
     failures: failures >= FAILURES_BEFORE_REST ? 0 : failures,
   };
-  void settleEntry(entry, deps); // Runs beside the caller, who awaits `outcome` itself.
   return entry;
 }
 
 async function requestUpstream(
   deps: UpstreamCacheDeps,
-  input: StartInput,
+  { url, init }: StartInput,
+  signal: AbortSignal,
 ): Promise<StoredResponse> {
-  const response = await deps.fetch(input.url, input.init);
+  const response = await deps.fetch(url, { ...init, signal });
   const bytes = await readCappedBytes(response, deps.maxBytes);
   return { status: response.status, bytes: new Uint8Array(bytes) };
 }
 
-async function settleEntry(entry: CacheEntry, deps: UpstreamCacheDeps): Promise<void> {
-  const succeeded = await isSuccess(entry.outcome);
-  const nowMs = deps.now().getTime();
-  if (succeeded) {
+/** Only a good answer stays usable. Two failures in a row also stay, while the source rests. */
+function recordEnding(
+  entry: CacheEntry,
+  ending: RequestEnding<StoredResponse>,
+  deps: UpstreamCacheDeps,
+): void {
+  if (ending.kind === "answered" && isOkStatus(ending.value.status)) {
     entry.failures = 0;
-    entry.reusableUntilMs = nowMs + deps.freshMs;
     return;
   }
-  entry.failures += 1;
+  if (ending.kind !== "abandoned") {
+    entry.failures += 1;
+  }
+  const nowMs = deps.now().getTime();
   entry.reusableUntilMs =
     entry.failures >= FAILURES_BEFORE_REST ? nowMs + deps.failureRestMs : nowMs;
-}
-
-async function isSuccess(outcome: Promise<StoredResponse>): Promise<boolean> {
-  try {
-    const stored = await outcome;
-    return isOkStatus(stored.status);
-  } catch {
-    // The caller gets this same rejection from `outcome` and handles it there.
-    return false;
-  }
 }
 
 function isOkStatus(status: number): boolean {

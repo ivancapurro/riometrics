@@ -43,6 +43,26 @@ Ivan pegó una revisión del PR #176. Se verificó cada punto contra el código.
 6. **Una sola hora por pregunta.** La altura y el historial usan el mismo instante. La serie de 90 días se sigue leyendo dos veces: son 0,5 ms y evitarlo obligaría a pedir el historial después de la altura.
 7. **La letra adentro del documento.** Se queda. El ejemplo de política de la norma no deja cargarla; el chat de referencia de la norma sí. Si se bloquea, sale la letra del sistema.
 
+## Cancelar el historial tardío y leer una sola vez (Ivan, 22/12/2026 11:57 ART)
+
+Ivan pidió los dos puntos que la revisión del PR #176 había dejado afuera. Textual, citando cada uno: «el doble parseo, que cuesta 0,5 ms. ataquemos esto» y «el historial tardío no se cancela [...] Ese arreglo va en otro PR». Reemplaza los puntos 5 y 6 de la sección anterior.
+
+Ivan no eligió cómo hacerlo: lo propone el PR #178.
+
+1. **El pedido es de la memoria, no de quien pregunta primero.** Cada pregunta se suma y se va con su propia señal. El pedido se corta cuando se va la última (`shared-request.ts`).
+2. **Irse no es una falla de la fuente.** No suma para el descanso de 30 segundos ni borra una falla anterior. Lo que la fuente conteste después se ignora.
+3. **Quedarse sin tiempo sí es una falla, y para todas.** La fuente tuvo los 8 s enteros de una pregunta y no contestó. Es lo que ya pasaba: las demás comparten el segundo intento en vez de seguir colgadas del primero.
+4. **Se va `after()`.** Con la cancelación, el historial termina antes de la respuesta y no queda trabajo para después. Un error inesperado del historial se informa igual.
+5. **Lo que se pierde.** Antes, un historial que tardaba de más quedaba listo para la pregunta siguiente. Ahora se pide de nuevo: si el INA tarda en el historial más de 3 s después de tener la altura, esa tarjeta sale sin gráfico y la siguiente arranca de cero.
+6. **Una sola lectura de la altura actual por pregunta.** La altura y el historial comparten el mismo resultado, sin esperar uno al otro.
+
+**Pedidos congelados.** La revisión avisó que una instancia de Vercel puede dormirse con un pedido a medias, que quedaba reusable sin vencimiento. Se revisó:
+
+- La página no usa esta memoria. Solo la usa `/mcp`.
+- En `/mcp` cada pedido lo esperaba la pregunta o lo sostenía `after()`, así que en el uso normal no pasaba. Podía pasar si una pregunta se rompía con un error inesperado mientras otra fuente seguía pendiente.
+- Aun así no quedaba trabado: el límite de 8 s lo cerraba al despertar. Pero si la respuesta llegaba al despertar, se guardaba como recién pedida 5 minutos más.
+- Ahora los 5 minutos corren desde que se pidió, también con el pedido en camino. Uno que quedó dormido más que eso no se reusa.
+
 ## Merge y deploy
 
-Solo con OK de Ivan fijado al SHA del head. El del PR #172 lo dio el 21/12/2026. Para el PR #176 no hay ninguno todavía.
+Solo con OK de Ivan fijado al SHA del head. El del PR #172 lo dio el 21/12/2026. El del PR #176 lo dio el 22/12/2026. Para el PR #178 no hay ninguno todavía.

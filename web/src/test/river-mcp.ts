@@ -14,23 +14,23 @@ const LATEST_REVISION = "2026-07-28";
 export type River = {
   endpoint: McpEndpoint;
   requested: string[];
-  /** Work that the endpoint left for after its answer. */
-  unfinished: Promise<void>[];
   /** Names of the errors that the endpoint reported. */
   failures: string[];
   advance: (ms: number) => void;
 };
 
-type Respond = (url: string) => Response | Promise<Response>;
+type Respond = (
+  url: string,
+  signal: AbortSignal | null | undefined,
+) => Response | Promise<Response>;
 
 export function river(respond: Respond = answerFromSources): River {
   const requested: string[] = [];
   const failures: string[] = [];
-  const unfinished: Promise<void>[] = [];
   let nowMs = MCP_NOW.getTime();
-  const fetch: FetchLike = async (url) => {
+  const fetch: FetchLike = async (url, init) => {
     requested.push(url);
-    return await respond(url);
+    return await respond(url, init.signal);
   };
   const endpoint = createRiverMcpEndpoint({
     fetch,
@@ -38,15 +38,11 @@ export function river(respond: Respond = answerFromSources): River {
     reportFailure: (errorName) => {
       failures.push(errorName);
     },
-    finishLater: (work) => {
-      unfinished.push(work);
-    },
   });
   return {
     endpoint,
     requested,
     failures,
-    unfinished,
     advance: (ms) => {
       nowMs += ms;
     },

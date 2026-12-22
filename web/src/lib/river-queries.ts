@@ -41,11 +41,15 @@ export type PageRiver = {
   prefectura: PrefecturaLoadResult | { kind: "loading" };
 };
 
+export type SnapshotLoader = typeof loadCitySnapshot;
+
 export type RiverQueryDeps = {
   readPage: () => PageRiver;
   fetch: FetchLike;
   now: () => Date;
   timeoutMs?: number;
+  /** Reads the city's current height from the sources. By default, once for each query. */
+  loadSnapshot?: SnapshotLoader;
 };
 
 /** A failure the model can read and correct. Thrown errors reach it without their message. */
@@ -239,8 +243,9 @@ async function currentView(request: CityRequest): Promise<RiverPageView> {
 }
 
 async function loadView(request: CityRequest): Promise<RiverPageView> {
+  const loadSnapshot = request.deps.loadSnapshot ?? loadCitySnapshot;
   try {
-    const snapshot = await loadCitySnapshot({
+    const snapshot = await loadSnapshot({
       ...loaderDeps(request),
       slug: request.city.slug,
       phase: "revalidate",
