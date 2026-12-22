@@ -8,7 +8,7 @@ Actualizado el 21/12/2026 contra main en `177e1a2`. La cola sigue siendo el Proj
 | [001-lectura-ina](001-lectura-ina/spec.md) | Lectura del INA, tendencia, logo, fuentes y refresco automático | #12, #15, #46, #95; PRs #58 y #161 sin issue | done |
 | [002-deploy-y-docs](002-deploy-y-docs/spec.md) | Hobby, deploys manuales, README y arquitectura | #13, #17, #20, #21 | done |
 | [003-limpieza-sin-base](003-limpieza-sin-base/spec.md) | Borrar ingest y DB (la base volvió solo para #112) | #22 | done |
-| [004-grafico-historial](004-grafico-historial/spec.md) | Gráfico 7, 30, 90 y 365 días | #24, #36, #132, #139; PRs #109 y #162 sin issue | done |
+| [004-grafico-historial](004-grafico-historial/spec.md) | Gráfico 7, 30, 90 y 365 días | #24, #36, #132, #139; PRs #109, #162 y #175 sin issue | done |
 | [005-pronostico-ina](005-pronostico-ina/spec.md) | Pronóstico / tendencia del INA | #25 | done |
 | [006-aguas-arriba](006-aguas-arriba/spec.md) | Tira «Aguas arriba» (hecha); tarjeta «Río arriba» (sacada); lo que falta de #26 (no) | #26; PRs #44, #148, #149, #151 a #154, #156, #169 y #170 sin issue | lo que falta de #26 `blocked`; el resto done |
 | [007-compartir-whatsapp](007-compartir-whatsapp/spec.md) | WhatsApp y PWA: no se hace | #27 | done (cerrada sin construir) |
