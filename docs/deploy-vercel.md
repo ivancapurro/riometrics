@@ -68,7 +68,7 @@ curl -sI "https://<dominio>/no-existe"
 `Content-Security-Policy` tiene que ser exactamente este valor, sin directivas de más:
 
 ```text
-default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com https://riometrics-server.vercel.app; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; img-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; connect-src https://alerta.ina.gob.ar https://api.open-meteo.com https://riometrics-server.vercel.app https://tiles.openfreemap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
 ```
 
 También:

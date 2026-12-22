@@ -16,11 +16,17 @@ Issue #101. Se guarda la marca antes de llamar a Telegram. Pérdida aceptada, du
 
 Textual: «#33: reactivar». Fuera de alcance el aviso de «INA no publicó a las 15». El texto privado necesita OK antes del merge. El chat no se documenta.
 
+Implementado en el PR #145 (merge `ebf1894`, 09/12/2026). El body lista como pendientes el OK de Ivan al texto y el de Architect e Ivan a la variable nueva. No hay registro de esos OK en el repo ni en GitHub.
+
 P-10.1 (más de 2 cm, estricto, por dos semanas) está en el body original como ya decidido. El comentario del 18/11 no lo repite ni lo cambia.
 
 ## #88 más adelante (Ivan, 18/11/2026 23:13 ART)
 
 Textual: «#88: más adelante». Queda en fase 2. El 13/11 a las 11:49 ART, según el body, Ivan frenó el link al canal actual porque necesitaba más definición. El cron sigue.
+
+## Estado ilegible: no publicar de nuevo (Ivan, 21/12/2026 20:51 ART)
+
+PR #165, merge `177e1a2`. Ivan aprobó por chat que, si el estado se corrompe, no se publique en el canal y el aviso vaya solo al chat privado. No hay issue.
 
 ## Lo que no está
 

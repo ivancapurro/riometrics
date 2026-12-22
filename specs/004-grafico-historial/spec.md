@@ -1,6 +1,6 @@
 # 004 Gráfico del historial
 
-Estado: en main. Issues #24 y #36 cerrados. El período de 7 días entró por el PR #109, sin issue.
+Estado: en main. Issues #24 y #36 cerrados. El período de 7 días entró por el PR #109, sin issue. El último punto de Prefectura, por el PR #162, sin issue.
 
 ## Por qué
 
@@ -12,11 +12,15 @@ Gráfico de la serie de la ciudad, con períodos y las líneas de alerta y evacu
 
 #36 suma pocas marcas en metros enteros en el eje Y, margen para que el máximo y el mínimo no toquen el borde, y corrige las flechas del slider que estaban invertidas.
 
-El PR #109 agrega el botón «7 días» antes de «30 días». El pedido al INA sigue siendo de 365 días, una vez, y el recorte es en el cliente. El default sigue en 30. Esos 7 días son hoy y los 6 anteriores en calendario ART. El eje no sigue hacia el pronóstico.
+El PR #109 agrega el botón «7 días» antes de «30 días». El pedido al INA sigue siendo de 365 días, una vez, y el recorte es en el cliente. El default sigue en 30. Esos 7 días son hoy y los 6 anteriores en calendario ART. Con 7 días, las marcas del eje van del primer día a hoy y no siguen hacia el pronóstico.
+
+La tendencia del INA se dibuja como banda sobre este gráfico y se puede ocultar con «Ocultar tendencia». El texto con sus fechas y valores va solo en la tarjeta de la tendencia (spec 005): el recuadro «En este período» tiene nada más que el máximo y el mínimo (#139, PR #140).
+
+Cuando Prefectura tiene una lectura más nueva que la del INA, según la regla de #110, esa lectura es el último punto del gráfico y cuenta para el máximo y el mínimo. La línea de fuente la nombra solo si ese punto entra en el período elegido (PR #162).
 
 ## Fuera de alcance
 
-Otras estaciones como serie principal (spec 013), otros años (spec 008), Prefectura en este gráfico (spec 011), descargar los datos. #109 no cambia el tope de 30 días del día pasado ni la lluvia.
+Otras estaciones como serie principal (spec 013), otros años (spec 008), el historial de Prefectura en este gráfico (va aparte, spec 011; acá entra solo su última lectura), descargar los datos. #109 no cambia el tope de 30 días del día pasado ni la lluvia.
 
 ## Criterios de aceptación
 
@@ -27,7 +31,7 @@ De #24:
 3. Si falta un día, la línea no une los dos lados ni inventa un valor.
 4. Si todo el período está debajo de 6,50 m, las líneas de nivel siguen visibles (el eje llega hasta 7,00 m) en Paso de la Patria.
 5. Un punto en 6,50 m dice alerta y uno en 7,00 m dice evacuación (bordes inclusivos).
-6. Si hoy es dato viejo (el issue dice más de 34 h; ver la pregunta de la spec 001), el último punto es la última lectura real, sin inventar un punto de hoy.
+6. Si hoy es dato viejo (el issue dice más de 34 h; ver la pregunta de la spec 001), el último punto es la última lectura real, sin inventar un punto de hoy. Desde el PR #162 esa lectura puede ser de Prefectura.
 7. Si falla el historial pero la lectura principal cargó, el gráfico muestra error y Reintentar, y la altura de arriba no cambia.
 
 De #36: en 320 px el eje muestra entre 3 y 5 valores en metros enteros que no pisan líneas ni puntos; el punto más alto y el más bajo se ven enteros.

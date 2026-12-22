@@ -1,6 +1,6 @@
 # 003 Limpieza: sin ingest ni base en el repo
 
-Estado: en main. Issue #22 cerrado. PR #23, merge citado en `docs/architecture.md` como `736838a`.
+Estado: en main. Issue #22 cerrado. PR #23, merge `736838a`. La base volvió después, solo para el historial de Prefectura en `server/` (#112, spec 011).
 
 ## Por qué
 
@@ -18,9 +18,9 @@ Se borra del repo `src/`, `scripts/`, `db/`, `test/` del paquete raíz, el `pack
 
 - El diff no toca `web/`.
 - CI verde, solo con el job `web` (después se sumó `server/`; eso es posterior y está en OPERATIONS y en la spec 011).
-- Un grep de `src/`, `scripts/`, `db/`, `@neondatabase` y `DATABASE_URL` solo encuentra la línea que dice que ese código se borró y que Neon quedó dormido.
+- Un grep de `src/`, `scripts/`, `db/`, `@neondatabase` y `DATABASE_URL` solo encuentra la línea que dice que ese código se borró y que Neon quedó dormido. Dejó de valer con el PR #121 (02/12/2026), que sumó `server/db/` y `@neondatabase/serverless`.
 - El conteo de tests cambia a propósito: desaparece la suite de la raíz. El issue lo marca como la excepción al punto 10 del autocontrol, cubierta por la decisión de Ivan.
 
 ## Preguntas abiertas
 
-Ninguna en el issue. OPERATIONS sigue listando el proyecto Neon `riometrics` como sin uso en producción.
+Ninguna en el issue. OPERATIONS lista un solo proyecto Neon, el de `prefectura_readings`, y no dice si es el que había quedado dormido o uno nuevo.

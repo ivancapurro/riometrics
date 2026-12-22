@@ -18,6 +18,7 @@ cd server && npm ci && npm run lint && npm run typecheck && npm test
 - **Scope**: No behavior change without Ivan's explicit OK; keep the suite green with the same test count.
 - **Review & release**: Tech Lead reviews every change; Architect reviews security/DB changes; CI is green. Never merge or deploy to production without Ivan's explicit OK tied to the exact PR head SHA (earlier OKs do not cover later pushes). Deploy manually from the box via Vercel CLI or API, never from WSL.
 - **Workflow**: Work only from `Ready` issues on https://github.com/users/ivancapurro/projects/3 (stop and ask Ivan if not). One issue per PR, one git worktree per issue; delete branch and worktree after merge. PR body: `Closes #N` and a short self-check of these rules ticked against the diff.
+- **Specs**: A behavior change updates its `specs/<NNN>-<slug>/` folder in the same PR (see `specs/README.md`).
 - **Cost & account**: Keep hosting at $0 (free plans only; no paid plans without Ivan's OK). Use only personal GitHub account `ivancapurro`.
 
 Product specs live in `specs/` and ops docs in `docs/`; they are not loaded by default.

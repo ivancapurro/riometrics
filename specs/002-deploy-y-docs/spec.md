@@ -8,10 +8,10 @@ Publicar la página estática en el plan gratis, con deploys manuales, y que el 
 
 ## Alcance
 
-- Guía para Ivan en `docs/deploy-vercel.md`: Hobby, repo privado de la cuenta personal, Root Directory `web`, sin env vars en la página, deploy manual y solo con su OK (#13, #20).
+- Guía para Ivan en `docs/deploy-vercel.md`: Hobby, repo de la cuenta personal, Root Directory `web`, sin env vars en la página, deploy manual y solo con su OK (#13, #20).
 - `web/vercel.json`: `git.deploymentEnabled: false`, sin tocar la CSP que ya estaba. `web/package.json`: `engines.node` en `^22.18.0` (#17).
 - README, `CLAUDE.md` como `@AGENTS.md`, y `docs/architecture.md` describen el alcance sin base (#21).
-- El primer deploy lo hace Ivan. Ningún agente usa la MCP, la CLI ni la API de Vercel.
+- El primer deploy lo hace Ivan. En ese alcance, ningún agente usaba la MCP, la CLI ni la API de Vercel. Hoy un deploy a producción puede salir por CLI o API, siempre a mano y con el OK explícito de Ivan (`AGENTS.md`, OPERATIONS y `decisiones.md`). Mergear a main no despliega.
 
 El estado operativo posterior (proyecto `riometrics-server`, cron, secretos por nombre) está en `docs/OPERATIONS.md`, no en el issue #20, que es anterior al backend.
 

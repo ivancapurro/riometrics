@@ -8,11 +8,11 @@ La página no es solo Paso de la Patria. El catálogo `CITIES` define las ciudad
 
 ## Alcance, según el PR #41 y el README
 
-Selector nativo arriba, un grupo por río. La ciudad va en `?ciudad=<slug>` y se recuerda en `localStorage` (`riometrics.ciudad`). Un slug que no está en el catálogo se ignora. El defecto es Paso de la Patria.
+Selector nativo arriba, un grupo por río. En `/`, la ciudad va en `?ciudad=<slug>` y se recuerda en `localStorage` (`riometrics.ciudad`). Desde la spec 018, abrir `/?ciudad=<slug>` redirige a `/ciudad/<slug>`, y elegir otra ciudad ahí adentro lleva a su página. Un slug que no está en el catálogo se ignora. El defecto es Paso de la Patria.
 
 Cada ciudad tiene nombre, río, provincia, serie del INA y, si existen, niveles. Sin niveles se muestra solo la altura, sin estado. El estado, cuando hay niveles, es texto más color.
 
-Títulos: marca «Riometrics», `h1` «Altura del río en <Ciudad>», subtítulo con río y provincia. El `<title>` es «Altura del río en <Ciudad> | Riometrics».
+Títulos: marca «Riometrics», `h1` «Altura del río en <Ciudad>», subtítulo con río y provincia. El `<title>` es «Altura del río en <Ciudad> | Riometrics»; en `/ciudad/<slug>` suma el río.
 
 Al cambiar de ciudad se descarta una respuesta tardía de la ciudad anterior (PR #52).
 
@@ -27,7 +27,7 @@ El README nombra 13 ciudades en el sentido del catálogo. El issue #106 lista lo
 
 ## Fuera de alcance
 
-Las páginas `/ciudad/{slug}` indexables son la spec 018 y no están hechas. Esta spec no las aprueba.
+Las páginas `/ciudad/{slug}` indexables son la spec 018, y están en main.
 
 ## Preguntas abiertas
 
