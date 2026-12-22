@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { currentReadingOf } from "../lib/current-reading";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
-import type { City, FetchLike, ForecastRun } from "../lib/types";
+import { loadingPageView } from "../lib/river-page-view";
+import type { City, FetchLike, ForecastRun, RiverPageView } from "../lib/types";
 import { upstreamStationsFor } from "../lib/upstream-stations";
 import { PastDayHeight } from "./past-day-height";
 import { RiverComparison } from "./river-comparison";
@@ -19,6 +20,7 @@ import { useAppliedPastDay } from "./use-applied-past-day";
 import { useAutoRefreshTick } from "./use-auto-refresh";
 import { useCurrentReading } from "./use-current-reading";
 import { type PrefecturaPanel, usePrefecturaLoad } from "./use-prefectura-load";
+import { useWebMcpTools } from "./use-webmcp-tools";
 
 export type RiverBoardProps = {
   city: City;
@@ -45,6 +47,7 @@ export function RiverBoard(props: RiverBoardProps) {
     refreshTick,
   });
   const { current, onCurrentReading } = useCurrentReading(initialCurrentReading(props.snapshot));
+  const onView = usePageTools(props, prefectura);
   const stations = upstreamOf(prefectura, props.city.slug);
   useReportedStrip(stations.length > 0, props.onUpstreamStrip);
   return (
@@ -60,6 +63,7 @@ export function RiverBoard(props: RiverBoardProps) {
           past={applied.shown}
           onReturnToday={applied.onReturnToday}
           onCurrentReading={onCurrentReading}
+          onView={onView}
           refreshTick={refreshTick}
         >
           <RiverPrefectura panel={prefectura} />
@@ -123,6 +127,23 @@ export function RiverBoard(props: RiverBoardProps) {
       />
     </>
   );
+}
+
+/** A ref, not state: the agent reads the view when it asks, and the page does not render again. */
+function usePageTools(
+  props: RiverBoardProps,
+  prefectura: PrefecturaPanel,
+): (view: RiverPageView) => void {
+  const view = useRef<RiverPageView>(props.snapshot?.view ?? loadingPageView());
+  useWebMcpTools({
+    readPage: () => ({ city: props.city, view: view.current, prefectura }),
+    fetch: props.fetch,
+    now: props.now,
+    timeoutMs: props.timeoutMs,
+  });
+  return useCallback((next: RiverPageView) => {
+    view.current = next;
+  }, []);
 }
 
 function initialCurrentReading(snapshot: CitySnapshot | undefined) {

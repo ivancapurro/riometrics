@@ -37,6 +37,7 @@ type RiverLiveProps = {
   past?: PastDayPresentation | null;
   onReturnToday?: () => void;
   onCurrentReading?: (current: CurrentReadingState) => void;
+  onView?: (view: RiverPageView) => void;
   children?: ReactNode;
 };
 
@@ -69,6 +70,7 @@ export function RiverLive(props: RiverLiveProps) {
     now: bindings.now(),
   });
   useReportedReading(resolvedView, props.onCurrentReading);
+  useReportedView(resolvedView, props.onView);
   return (
     <RiverStatusPage
       view={resolvedView}
@@ -88,6 +90,12 @@ function useReportedReading(
   useEffect(() => {
     onCurrentReading?.(currentReadingOf(view));
   }, [view, onCurrentReading]);
+}
+
+function useReportedView(view: RiverPageView, onView?: (view: RiverPageView) => void): void {
+  useEffect(() => {
+    onView?.(view);
+  }, [view, onView]);
 }
 
 function prefecturaReadingOf(panel: PrefecturaPanel | undefined): PrefecturaReading | null {
