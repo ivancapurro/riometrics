@@ -23,3 +23,11 @@ El mismo 04/12 Ivan vio que la tendencia aparecía tres veces (issue #139, sin h
 Cuando Prefectura Naval tiene una lectura más reciente que la última del INA (usando la misma regla `selectPrimarySource` y el mismo ancla `readingAnchor` que el encabezado principal), el gráfico «Altura y tendencia» incorpora esa lectura como último punto y actualiza el resumen (`máximo`/`mínimo`) para que el encabezado y el gráfico muestren la misma altura actual. La línea de fuente agrega `última lectura: Prefectura Naval Argentina` únicamente cuando ese punto queda incluido en el período graficado.
 
 Actualización (Ivan, 21/12/2026 21:49 ART, «que todo tome del mismo lugar»): el gráfico ya no elige por su cuenta. Recibe la lectura principal de la página, la misma que usan los demás paneles, y la suma como último punto si la serie del INA todavía no la tiene.
+
+## Sin hueco debajo del gráfico en la computadora (Ivan, 21/12/2026 23:33 ART)
+
+Textual, en el chat, con una captura de Paso de la Patria: «aca queda un hueco en la pagina cuando la miro de desktop». Lo hace el PR #175. Sin issue.
+
+El hueco apareció cuando el PR #169 sacó la tarjeta «Río arriba», que iba debajo del gráfico.
+
+Cómo se llena es una propuesta nuestra, y se aprueba con el merge: la tendencia del INA pasa a una fila propia, a todo el ancho, y el gráfico de Prefectura crece hasta donde termina «Altura y tendencia». Se descartó mover «Altura de un día» debajo del gráfico: cerraba bien solo en las ciudades con tendencia.

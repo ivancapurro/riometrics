@@ -9,7 +9,7 @@ import {
   PREFECTURA_AXIS_FONT_SIZE,
   PREFECTURA_LEVEL_FONT_SIZE,
 } from "../lib/prefectura-history-geometry";
-import { useElementWidth } from "./use-element-width";
+import { useElementHeight, useElementWidth } from "./use-element-width";
 
 const DOT_RADIUS = 3;
 const Y_LABEL_X = 2;
@@ -34,12 +34,14 @@ export function PrefecturaHistoryChart({
   testId,
 }: PrefecturaHistoryChartProps): ReactElement | null {
   const { ref, width } = useElementWidth();
+  const room = useElementHeight();
   const plot = buildPrefecturaPlot({
     points: series.points,
     levels: series.levels,
     days,
     now: now(),
     width,
+    room: room.height,
   });
 
   return (
@@ -48,87 +50,89 @@ export function PrefecturaHistoryChart({
       ref={ref}
       data-testid={testId ?? DEFAULT_CHART_TEST_ID}
     >
-      <svg
-        viewBox={`0 0 ${plot.width} ${plot.height}`}
-        width="100%"
-        role="img"
-        aria-label={ariaLabel ?? `Lecturas de Prefectura Naval (${days} días)`}
-      >
-        {plot.yMarks.map((mark) => (
-          <g key={`${mark.label}-${mark.y}`}>
-            <line
-              className="prefectura-history-grid"
-              x1={PLOT_PAD_LEFT}
-              x2={plot.plotRight}
-              y1={mark.y}
-              y2={mark.y}
+      <div className="prefectura-history-canvas" ref={room.ref}>
+        <svg
+          viewBox={`0 0 ${plot.width} ${plot.height}`}
+          width="100%"
+          role="img"
+          aria-label={ariaLabel ?? `Lecturas de Prefectura Naval (${days} días)`}
+        >
+          {plot.yMarks.map((mark) => (
+            <g key={`${mark.label}-${mark.y}`}>
+              <line
+                className="prefectura-history-grid"
+                x1={PLOT_PAD_LEFT}
+                x2={plot.plotRight}
+                y1={mark.y}
+                y2={mark.y}
+              />
+              <text
+                className="prefectura-history-axis-label"
+                x={Y_LABEL_X}
+                y={mark.y + Y_LABEL_DY}
+                fontSize={PREFECTURA_AXIS_FONT_SIZE}
+              >
+                {mark.label}
+              </text>
+            </g>
+          ))}
+
+          {plot.levels.map((level) => (
+            <g key={level.kind}>
+              <line
+                className={`prefectura-history-level-${level.kind}`}
+                x1={PLOT_PAD_LEFT}
+                x2={plot.plotRight}
+                y1={level.y}
+                y2={level.y}
+              />
+              <text
+                className={`prefectura-history-level-label-${level.kind}`}
+                x={level.x}
+                y={level.labelY}
+                textAnchor="start"
+                fontSize={PREFECTURA_LEVEL_FONT_SIZE}
+              >
+                {level.label}
+              </text>
+            </g>
+          ))}
+
+          {plot.segments.map((segment) => (
+            <polyline
+              key={segment.pointsAttr}
+              className="prefectura-history-line"
+              fill="none"
+              points={segment.pointsAttr}
             />
+          ))}
+
+          {plot.points.map((point) => (
+            <circle
+              key={point.observedAt.toISOString()}
+              className="prefectura-history-dot"
+              cx={point.x}
+              cy={point.y}
+              r={DOT_RADIUS}
+            >
+              <title>{point.titleText}</title>
+            </circle>
+          ))}
+
+          {plot.xTicks.map((tick) => (
             <text
+              key={`${tick.x}-${tick.label}`}
               className="prefectura-history-axis-label"
-              x={Y_LABEL_X}
-              y={mark.y + Y_LABEL_DY}
+              x={tick.x}
+              y={plot.height - X_TICK_BOTTOM_PAD}
+              textAnchor={tick.anchor}
               fontSize={PREFECTURA_AXIS_FONT_SIZE}
             >
-              {mark.label}
+              {tick.label}
             </text>
-          </g>
-        ))}
-
-        {plot.levels.map((level) => (
-          <g key={level.kind}>
-            <line
-              className={`prefectura-history-level-${level.kind}`}
-              x1={PLOT_PAD_LEFT}
-              x2={plot.plotRight}
-              y1={level.y}
-              y2={level.y}
-            />
-            <text
-              className={`prefectura-history-level-label-${level.kind}`}
-              x={level.x}
-              y={level.labelY}
-              textAnchor="start"
-              fontSize={PREFECTURA_LEVEL_FONT_SIZE}
-            >
-              {level.label}
-            </text>
-          </g>
-        ))}
-
-        {plot.segments.map((segment) => (
-          <polyline
-            key={segment.pointsAttr}
-            className="prefectura-history-line"
-            fill="none"
-            points={segment.pointsAttr}
-          />
-        ))}
-
-        {plot.points.map((point) => (
-          <circle
-            key={point.observedAt.toISOString()}
-            className="prefectura-history-dot"
-            cx={point.x}
-            cy={point.y}
-            r={DOT_RADIUS}
-          >
-            <title>{point.titleText}</title>
-          </circle>
-        ))}
-
-        {plot.xTicks.map((tick) => (
-          <text
-            key={`${tick.x}-${tick.label}`}
-            className="prefectura-history-axis-label"
-            x={tick.x}
-            y={plot.height - X_TICK_BOTTOM_PAD}
-            textAnchor={tick.anchor}
-            fontSize={PREFECTURA_AXIS_FONT_SIZE}
-          >
-            {tick.label}
-          </text>
-        ))}
-      </svg>
+          ))}
+        </svg>
+      </div>
     </div>
   );
 }

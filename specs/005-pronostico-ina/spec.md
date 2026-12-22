@@ -16,7 +16,7 @@ No se inventa un pronóstico de Paso de la Patria ni se suma o resta la diferenc
 
 La tendencia del INA es de 14 días para el Paraná de Corrientes a Rosario y de 8 días para Formosa. Sale del pronóstico de la estación. Paso de la Patria usa la de Corrientes. El río Uruguay no tiene tendencia: el INA no la publica. El rótulo aclara cuando la tendencia es de otra escala (PR #55, sin issue propio).
 
-La tarjeta se llama «Tendencia del INA (Inst. Nacional del Agua)». Si pasaron más de 8 días desde la emisión, avisa «Tendencia vieja: el INA no publicó una nueva desde el …». Si todas las fechas ya pasaron, dice «No hay una tendencia vigente del INA para esta ciudad». Las fechas, los rangos y el valor medio aparecen solo en esta tarjeta; en el gráfico de la spec 004 queda la banda, sin texto (#139, PR #140).
+La tarjeta se llama «Tendencia del INA (Inst. Nacional del Agua)». Si pasaron más de 8 días desde la emisión, avisa «Tendencia vieja: el INA no publicó una nueva desde el …». Si todas las fechas ya pasaron, dice «No hay una tendencia vigente del INA para esta ciudad». Las fechas, los rangos y el valor medio aparecen solo en esta tarjeta; en el gráfico de la spec 004 queda la banda, sin texto (#139, PR #140). En la computadora la tarjeta ocupa todo el ancho, debajo de los dos gráficos, con las fechas en dos columnas (PR #175, spec 004).
 
 ## Criterios de aceptación del issue #25
 

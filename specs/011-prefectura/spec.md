@@ -1,6 +1,6 @@
 # 011 Prefectura
 
-Estado: en main. La línea aparte es #31 y #78; la lectura principal y su tendencia, #110 y #111 (01/12/2026), que reemplazan P-8.1; los meses en inglés, #118; el historial, #112 (02/12/2026). Después lo ajustaron los PRs #140, #151, #156, #162 y #165.
+Estado: en main. La línea aparte es #31 y #78; la lectura principal y su tendencia, #110 y #111 (01/12/2026), que reemplazan P-8.1; los meses en inglés, #118; el historial, #112 (02/12/2026). Después lo ajustaron los PRs #140, #151, #156, #162, #165 y #175.
 
 ## Por qué
 
@@ -71,6 +71,7 @@ Cómo se ve el gráfico:
 - Si la primera lectura es posterior al inicio de la ventana, dice «Hay datos solo desde el DD/MM» (PR #151).
 - Una fecha del eje sale solo si no pisa a la de al lado (PR #151).
 - Un hueco de más de 6 h entre lecturas corta la línea.
+- En la computadora crece hasta donde termina «Altura y tendencia», que está al lado. Nunca mide menos de 260 px. En el teléfono, el alto sale del ancho, como siempre (PR #175, spec 004).
 
 Criterios que el issue dejó en borrador:
 

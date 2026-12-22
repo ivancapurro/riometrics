@@ -7,34 +7,46 @@ export type ElementWidth = {
   width: number;
 };
 
+export type ElementHeight = {
+  ref: RefObject<HTMLDivElement | null>;
+  height: number;
+};
+
 export function useElementWidth(): ElementWidth {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(DEFAULT_PLOT_WIDTH);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (element === null) {
-      return undefined;
-    }
-    return observeWidth(element, setWidth);
-  }, []);
+  useLayoutEffect(
+    () =>
+      observeSize(ref.current, (element) => {
+        if (element.clientWidth > 0) {
+          setWidth(element.clientWidth);
+        }
+      }),
+    [],
+  );
   return { ref, width };
 }
 
-function observeWidth(element: HTMLElement, onWidth: (width: number) => void): () => void {
-  reportContentWidth(element, onWidth);
-  if (typeof ResizeObserver === "undefined") {
-    return () => undefined;
-  }
-  const observer = new ResizeObserver(() => {
-    reportContentWidth(element, onWidth);
-  });
-  observer.observe(element);
-  return () => observer.disconnect();
+/** 0 while the element has no box of its own, for example under `display: contents`. */
+export function useElementHeight(): ElementHeight {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => observeSize(ref.current, (element) => setHeight(element.clientHeight)), []);
+  return { ref, height };
 }
 
-function reportContentWidth(element: HTMLElement, onWidth: (width: number) => void): void {
-  const measured = element.clientWidth;
-  if (measured > 0) {
-    onWidth(measured);
+function observeSize(
+  element: HTMLElement | null,
+  onSize: (element: HTMLElement) => void,
+): (() => void) | undefined {
+  if (element === null) {
+    return undefined;
   }
+  onSize(element);
+  if (typeof ResizeObserver === "undefined") {
+    return undefined;
+  }
+  const observer = new ResizeObserver(() => onSize(element));
+  observer.observe(element);
+  return () => observer.disconnect();
 }

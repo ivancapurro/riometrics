@@ -248,7 +248,6 @@ test("from 64 rem the height spans the top and text is capped at 55ch", () => {
 
 test("from 64 rem the data cards sit beside the trend block and the reading column cannot collapse", () => {
   const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
-  const forecast = cssDeclarations(css, ".river-forecast");
 
   expect(css).toContain("--reading-column-min: 28rem");
   expect(cssDeclarations(css, ".river-page")).toContain(
@@ -257,9 +256,30 @@ test("from 64 rem the data cards sit beside the trend block and the reading colu
   expect(cssDeclarations(css, ".river")).toContain("grid-column: 1 / -1");
   expect(cssDeclarations(css, ".river-follow")).toContain("grid-column: 1");
   expect(cssDeclarations(css, ".river-flow")).toContain("grid-column: 2");
-  expect(cssDeclarations(css, ".river-flow")).toContain("align-self: start");
-  expect(forecast).not.toContain("grid-column");
-  expect(forecast).not.toContain("grid-row");
+});
+
+test("from 64 rem both columns end level and the INA trend spans the row under them", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  const forecast = cssDeclarations(css, ".river-forecast");
+
+  expect(cssDeclarations(css, ".river-columns")).toContain("align-items: stretch");
+  expect(cssDeclarations(css, ".river-flow")).not.toContain("align-self");
+  expect(cssDeclarations(css, ".river-follow")).not.toContain("align-self");
+  expect(forecast).toContain("grid-column: 1 / -1");
+  expect(forecast).toContain("grid-row: 4");
+});
+
+test("the Prefectura chart keeps its usual height on phones and fills its card from 64 rem", () => {
+  const css = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  const desktop = css.slice(css.lastIndexOf("@media (min-width: 64rem)"));
+  const phones = css.slice(0, css.length - desktop.length);
+
+  expect(cssDeclarations(phones, ".prefectura-history-canvas")).toContain("display: contents");
+  expect(cssDeclarations(phones, ".prefectura-history-chart svg")).toContain("height: auto");
+  expect(cssDeclarations(desktop, ".river-prefectura-history")).toContain("flex: 1 1 auto");
+  expect(cssDeclarations(desktop, ".prefectura-history-chart")).toContain("min-height: 16.25rem");
+  expect(cssDeclarations(desktop, ".prefectura-history-canvas")).toContain("position: absolute");
+  expect(cssDeclarations(desktop, ".prefectura-history-canvas svg")).toContain("height: 100%");
 });
 
 test("from 64 rem the upstream strip sits above the height, and only the board fixes that row", () => {

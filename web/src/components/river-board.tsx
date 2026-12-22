@@ -98,15 +98,15 @@ export function RiverBoard(props: RiverBoardProps) {
             timeoutMs={props.timeoutMs}
             refreshTick={refreshTick}
           />
-          <RiverForecast
-            city={props.city}
-            fetch={props.fetch}
-            now={props.now}
-            timeoutMs={props.timeoutMs}
-            onRun={setForecast}
-            refreshTick={refreshTick}
-          />
         </div>
+        <RiverForecast
+          city={props.city}
+          fetch={props.fetch}
+          now={props.now}
+          timeoutMs={props.timeoutMs}
+          onRun={setForecast}
+          refreshTick={refreshTick}
+        />
       </div>
       <RiverStationsMap
         city={props.city}
