@@ -114,7 +114,8 @@ function giveDocumentLayout(): void {
 }
 
 function labelsMeasure(width: number): void {
-  Object.defineProperty(SVGElement.prototype, "getComputedTextLength", {
+  const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  Object.defineProperty(Object.getPrototypeOf(label), "getComputedTextLength", {
     configurable: true,
     value: () => width,
   });
@@ -287,7 +288,9 @@ describe("the answer", () => {
     deliver(toolResult(answerWithTarjeta()));
     await flushPendingWork();
 
-    const labels = [...cardElement().querySelectorAll(".chart-text[textLength]")];
+    const labels = [...cardElement().querySelectorAll(".chart-text")].filter(
+      (label) => label.getAttribute("textLength") !== null,
+    );
     expect(labels).toHaveLength(narrowed);
     for (const label of labels) {
       const end = Number(label.getAttribute("x")) + Number(label.getAttribute("textLength"));
