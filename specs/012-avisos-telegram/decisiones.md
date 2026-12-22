@@ -30,7 +30,9 @@ PR #165, merge `177e1a2`. Ivan aprobó por chat que, si el estado se corrompe, n
 
 ## Interruptores, apagados por defecto (Ivan, 22/12/2026 12:11 ART)
 
-PR #179, sin issue. Textual: «El Telegram por ahora no va a salir a producción, así que podemos ponerle bajo alguna especie de feature flag o algo de eso». El canal público ya estaba publicando desde el 13/11/2026, con el último aviso el 16/12/2026. Ivan no aclaró si hablaba del canal, del aviso privado o de los dos, así que hay un interruptor para cada uno.
+PR #179, sin issue. Textual: «El Telegram por ahora no va a salir a producción, así que podemos ponerle bajo alguna especie de feature flag o algo de eso». El canal público ya estaba publicando desde el 13/11/2026, con el último aviso el 16/12/2026. Hay un interruptor para el canal y otro para el aviso privado.
+
+El mismo día a las 12:28 ART, a la pregunta de apagar el canal público o dejarlo prendido, Ivan contestó que lo apague. Al deployar, los dos quedan apagados y no se carga ninguna de las dos variables.
 
 ## Lo que no está
 
