@@ -121,7 +121,7 @@ describe("createPrefecturaHistoryHandler", () => {
     ]);
   });
 
-  test("returns 200 with Cache-Control, Vary: Origin, CORS only for ALLOWED_ORIGINS, and ordered readings", async () => {
+  test("returns 200 with Cache-Control, no Vary, CORS * for every Origin, and ordered readings", async () => {
     // Arrange
     const readings: StoredPrefecturaReading[] = [
       {
@@ -155,11 +155,11 @@ describe("createPrefecturaHistoryHandler", () => {
     // Assert
     expect(allowedRes.status).toBe(200);
     expect(allowedRes.headers.get("cache-control")).toBe(HISTORY_CACHE_CONTROL);
-    expect(allowedRes.headers.get("vary")).toBe("Origin");
-    expect(allowedRes.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGINS[0]);
+    expect(allowedRes.headers.get("vary")).toBeNull();
+    expect(allowedRes.headers.get("access-control-allow-origin")).toBe("*");
 
     expect(disallowedRes.status).toBe(200);
-    expect(disallowedRes.headers.get("access-control-allow-origin")).toBeNull();
+    expect(disallowedRes.headers.get("access-control-allow-origin")).toBe("*");
 
     const body = (await allowedRes.json()) as PrefecturaHistoryResponse;
     expect(body).toEqual({
@@ -207,12 +207,12 @@ describe("createPrefecturaHistoryHandler", () => {
     // Assert
     expect([500, 503]).toContain(missingRes.status);
     expect(missingRes.headers.get("cache-control")).toBe("no-store");
-    expect(missingRes.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGINS[0]);
+    expect(missingRes.headers.get("access-control-allow-origin")).toBe("*");
     expect(logMissing).toHaveBeenCalledTimes(1);
 
     expect([500, 503]).toContain(dbFailRes.status);
     expect(dbFailRes.headers.get("cache-control")).toBe("no-store");
-    expect(dbFailRes.headers.get("access-control-allow-origin")).toBe(ALLOWED_ORIGINS[0]);
+    expect(dbFailRes.headers.get("access-control-allow-origin")).toBe("*");
     expect(logDbFail).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(logDbFail.mock.calls);
     expect(logged).not.toContain("secret_reader_pw");

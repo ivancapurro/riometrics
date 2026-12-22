@@ -11,6 +11,10 @@ import type {
 } from "./types.js";
 
 const STATE_CONFLICT_LOG = "Telegram alert run skipped: state updated by another run";
+const STATE_REBASELINE_LOG =
+  "Telegram alert state was unusable: saved a new baseline without posting";
+export const STATE_REBASELINE_PRIVATE_TEXT =
+  "Aviso interno: el estado de los avisos no se pudo leer. Guardé la lectura de hoy como nueva base y no publiqué nada en el canal.";
 
 export type AlertDelivery = {
   key: string;
@@ -70,6 +74,9 @@ export async function runTelegramAlerts(deps: RunTelegramDeps): Promise<RunTeleg
     readings,
     today: artCalendarDate(deps.now()),
   });
+  if (loaded.recovered === true) {
+    return await saveRecoveredBaseline({ deps, decision, version: loaded.version });
+  }
   const outcome = await deliverAlertsWithState(deliveryFrom(decision, loaded, deps));
   if (!outcome.conflicted) {
     await maybeNotifyDiscrepancy({
@@ -80,6 +87,39 @@ export async function runTelegramAlerts(deps: RunTelegramDeps): Promise<RunTeleg
     });
   }
   return { sent: outcome.sent };
+}
+
+// A stored state that cannot be read would look like a first run and post the day's
+// state message again. Save the new baseline as already delivered instead, and tell
+// only the private chat.
+async function saveRecoveredBaseline(input: {
+  deps: RunTelegramDeps;
+  decision: DecideAlertsResult;
+  version: string | null;
+}): Promise<RunTelegramResult> {
+  const { deps, decision, version } = input;
+  if (decision.next === null) {
+    return { sent: 0 };
+  }
+  const readingAt = readingMarkerAt(decision.next.latestReading);
+  try {
+    await deps.store.save({
+      state: { ...decision.next, delivered: markers(readingAt, decision.messageKeys) },
+      expectedVersion: version,
+      signal: deps.signal,
+    });
+  } catch (error) {
+    if (error instanceof StateConflictError) {
+      console.warn(STATE_CONFLICT_LOG);
+      return { sent: 0 };
+    }
+    throw error;
+  }
+  console.warn(STATE_REBASELINE_LOG);
+  if (deps.sendPrivate !== undefined) {
+    await deps.sendPrivate(STATE_REBASELINE_PRIVATE_TEXT, deps.signal);
+  }
+  return { sent: 0 };
 }
 
 export async function deliverAlerts(input: DeliverAlertsInput): Promise<number> {

@@ -8,8 +8,11 @@ import type { PrefecturaIngestRow, PrefecturaIngestStore } from "./types.js";
 
 const FIXTURE_NOW = new Date("2026-11-11T15:00:00.000Z");
 
-function buildIngestRequest(method = "POST"): Request {
-  return new Request("https://server.local/api/prefectura/ingest", { method });
+function buildIngestRequest(
+  method = "POST",
+  headers: Record<string, string> = { "ce-type": "com.vercel.schedule.v1beta" },
+): Request {
+  return new Request("https://server.local/api/prefectura/ingest", { method, headers });
 }
 
 function buildOkFetch(html: string): FetchLike {
@@ -21,6 +24,32 @@ function buildOkFetch(html: string): FetchLike {
 }
 
 describe("createPrefecturaIngestHandler", () => {
+  test("rejects a POST that is not a schedule run without fetching or writing", async () => {
+    // Arrange
+    const fetchSpy = vi.fn(buildOkFetch(loadPrefecturaAlturasFixture()));
+    const store: PrefecturaIngestStore = { saveAndPrune: vi.fn() };
+    const logged: string[] = [];
+    const handler = createPrefecturaIngestHandler({
+      fetch: fetchSpy,
+      store,
+      region: EXPECTED_REGION,
+      now: () => FIXTURE_NOW,
+      logError: (_tag, reason) => {
+        logged.push(reason);
+      },
+    });
+
+    // Act
+    const response = await handler(buildIngestRequest("POST", {}));
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(store.saveAndPrune).not.toHaveBeenCalled();
+    expect(logged).toEqual(["not_a_schedule_run"]);
+  });
+
   test("fetches HTML, parses, calls store.saveAndPrune once with rows and AbortSignal, and returns 200 no-store", async () => {
     // Arrange
     const html = loadPrefecturaAlturasFixture();

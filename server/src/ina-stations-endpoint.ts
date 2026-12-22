@@ -21,7 +21,6 @@ import {
 type JsonErrorOptions = {
   status: number;
   message: string;
-  origin: string | null;
   allowGetOnly?: boolean;
 };
 
@@ -29,7 +28,6 @@ function buildJsonErrorResponse(options: JsonErrorOptions): Response {
   return new Response(JSON.stringify({ error: options.message }), {
     status: options.status,
     headers: buildResponseHeaders({
-      origin: options.origin,
       cacheControl: "no-store",
       allowGetOnly: options.allowGetOnly,
     }),
@@ -66,23 +64,20 @@ export function createInaStationsEndpoint(
   deps: InaStationsHandlerDeps = {},
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
-    const origin = request.headers.get("origin");
     if (request.method !== "GET") {
       return buildJsonErrorResponse({
         status: 405,
         message: ERROR_MESSAGE_METHOD_NOT_ALLOWED,
-        origin,
         allowGetOnly: true,
       });
     }
     if (hasQueryString(request.url)) {
-      return buildJsonErrorResponse({ status: 400, message: ERROR_MESSAGE_BAD_REQUEST, origin });
+      return buildJsonErrorResponse({ status: 400, message: ERROR_MESSAGE_BAD_REQUEST });
     }
     if (isWrongRegion(deps.region)) {
       return buildJsonErrorResponse({
         status: 502,
         message: INA_STATIONS_ERROR_BAD_GATEWAY,
-        origin,
       });
     }
 
@@ -102,7 +97,6 @@ export function createInaStationsEndpoint(
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: buildResponseHeaders({
-          origin,
           cacheControl: `public, s-maxage=${INA_STATIONS_CACHE_MAX_AGE_SECONDS}`,
         }),
       });
@@ -110,7 +104,6 @@ export function createInaStationsEndpoint(
       return buildJsonErrorResponse({
         status: 502,
         message: INA_STATIONS_ERROR_BAD_GATEWAY,
-        origin,
       });
     }
   };

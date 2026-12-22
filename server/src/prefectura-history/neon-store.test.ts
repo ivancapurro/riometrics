@@ -40,7 +40,7 @@ function buildFakeSqlExecutor(
 }
 
 describe("neon-store", () => {
-  test("saveAndPrune executes INSERT ON CONFLICT DO NOTHING and 12-month DELETE in one transaction call with parameterized bindings", async () => {
+  test("saveAndPrune executes INSERT ON CONFLICT DO UPDATE (missing levels only) and 12-month DELETE in one transaction call with parameterized bindings", async () => {
     // Arrange
     const sql = buildFakeSqlExecutor();
     const store = createNeonIngestStore(sql);
@@ -71,9 +71,9 @@ describe("neon-store", () => {
     const deleteStmt = statements?.[1];
     expect(insertStmt?.text).toMatch(/INSERT\s+INTO\s+prefectura_readings/i);
     expect(insertStmt?.text).toMatch(
-      /ON\s+CONFLICT\s*\(\s*station_slug\s*,\s*observed_at\s*\)\s*DO\s+NOTHING/i,
+      /ON\s+CONFLICT\s*\(\s*station_slug\s*,\s*observed_at\s*\)\s*DO\s+UPDATE/i,
     );
-    expect(insertStmt?.text).toMatch(/RETURNING\s+1/i);
+    expect(insertStmt?.text).toMatch(/RETURNING\s+\(xmax\s*=\s*0\)\s+AS\s+inserted/i);
     expect(insertStmt?.params.length).toBeGreaterThan(0);
 
     expect(deleteStmt?.text).toMatch(/DELETE\s+FROM\s+prefectura_readings/i);
@@ -95,6 +95,25 @@ describe("neon-store", () => {
     // Assert
     expect(insertedResult).toEqual({ insertedCount: 2 });
     expect(duplicateResult).toEqual({ insertedCount: 0 });
+  });
+
+  test("saveAndPrune fills missing levels on an existing reading without counting it as inserted", async () => {
+    // Arrange
+    const sql = buildFakeSqlExecutor([], [[{ inserted: true }, { inserted: false }], []]);
+    const store = createNeonIngestStore(sql);
+    const rows = [buildIngestRow(), buildIngestRow({ stationSlug: "paso-de-la-patria" })];
+
+    // Act
+    const result = await store.saveAndPrune(rows);
+
+    // Assert
+    expect(result).toEqual({ insertedCount: 1 });
+    const insertText = sql.transactionCalls[0]?.[0]?.text ?? "";
+    expect(insertText).toContain("DO UPDATE SET");
+    expect(insertText).toContain(
+      "COALESCE(prefectura_readings.alert_level_m, EXCLUDED.alert_level_m)",
+    );
+    expect(insertText).not.toMatch(/height_m\s*=/);
   });
 
   test("readStationHistory runs parameterized SELECT with $1/$2 placeholders and maps TIMESTAMPTZ/NUMERIC rows to StoredPrefecturaReading", async () => {

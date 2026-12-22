@@ -138,3 +138,6 @@ export const HISTORY_CACHE_CONTROL = "public, s-maxage=600, stale-while-revalida
 export const ERROR_MESSAGE_DB_CONFIG = "Prefectura history database is not configured.";
 export const ERROR_MESSAGE_DB_UNAVAILABLE = "Prefectura history database is unavailable.";
 export const ERROR_MESSAGE_BAD_QUERY = "Invalid query parameters.";
+export const ERROR_MESSAGE_NOT_SCHEDULE_RUN = "Not a scheduled run.";
+/** CloudEvents type that Vercel Schedules sends to function targets. */
+export const SCHEDULE_EVENT_TYPE = "com.vercel.schedule.v1beta";

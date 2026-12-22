@@ -50,7 +50,7 @@ function buildJsonResponse(body: string, status = 200): Response {
 }
 
 describe("GET /api/ina/stations handler", () => {
-  test("returns 200 with validated JSON, s-maxage=3600, nosniff, and echoes allowed Origin", async () => {
+  test("returns 200 with validated JSON, s-maxage=3600, nosniff, and sends Access-Control-Allow-Origin *", async () => {
     // Arrange
     for (const origin of ALLOWED_ORIGINS) {
       const fetchMock: FetchLike = async (url) => {
@@ -75,8 +75,8 @@ describe("GET /api/ina/stations handler", () => {
         `public, s-maxage=${INA_STATIONS_CACHE_MAX_AGE_SECONDS}`,
       );
       expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
-      expect(response.headers.get("Vary")).toBe("Origin");
-      expect(response.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+      expect(response.headers.get("Vary")).toBeNull();
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
       expect(body.source).toBe("INA");
       expect(body.stations).toHaveLength(10);
     }
@@ -113,7 +113,7 @@ describe("GET /api/ina/stations handler", () => {
     expect(response.status).toBe(200);
   });
 
-  test("omits CORS headers when Origin is absent or not in ALLOWED_ORIGINS", async () => {
+  test("sends the same CORS headers when Origin is absent or not in ALLOWED_ORIGINS", async () => {
     // Arrange
     const fetchMock: FetchLike = async (url) =>
       String(url).includes("estaciones")
@@ -132,8 +132,8 @@ describe("GET /api/ina/stations handler", () => {
     );
 
     // Assert
-    expect(noOriginResponse.headers.get("Access-Control-Allow-Origin")).toBeNull();
-    expect(foreignOriginResponse.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(noOriginResponse.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(foreignOriginResponse.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
   test("sends HTTPS upstream requests with INA_USER_AGENT and ART [today - 7d, today + 1d] window", async () => {

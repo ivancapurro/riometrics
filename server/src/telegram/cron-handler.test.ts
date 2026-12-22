@@ -295,7 +295,7 @@ describe("GET /api/cron/telegram", () => {
     expect(store.events).toEqual([]);
   });
 
-  test("treats corrupt stored state as missing and announces the current height once", async () => {
+  test("replaces a corrupt stored state with a new baseline without posting to the channel", async () => {
     vi.mocked(get).mockResolvedValue(storedBlob("{not-json"));
     vi.mocked(put).mockResolvedValue({
       pathname: "telegram/alert-state.json",
@@ -315,10 +315,13 @@ describe("GET /api/cron/telegram", () => {
     const response = await handler(cronRequest("GET", `Bearer ${SECRET}`));
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ sent: 1 });
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain("Estado actual: 7,74 m");
-    expect(sent[0]).not.toContain("Entró en");
+    expect(await response.json()).toEqual({ sent: 0 });
+    expect(sent).toEqual([]);
+    expect(put).toHaveBeenCalledWith(
+      "telegram/alert-state.json",
+      expect.stringContaining('"centimeters":774'),
+      expect.objectContaining({ allowOverwrite: true, ifMatch: "etag" }),
+    );
   });
 
   test("sends only one message when the same reading is fetched on two cron runs", async () => {

@@ -69,6 +69,8 @@ export type DiscrepancyDecision = {
 export type LoadedAlertState = {
   state: TelegramAlertState | null;
   version: string | null;
+  /** True when a stored state existed but could not be read (corrupt JSON or old schema). */
+  recovered?: boolean;
 };
 
 export type SaveAlertStateInput = {

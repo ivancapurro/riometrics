@@ -73,7 +73,7 @@ function buildHtmlResponse(
 }
 
 describe("GET /api/prefectura handler", () => {
-  test("returns 200 with validated JSON, s-maxage=600, nosniff, and echoes allowed Origin", async () => {
+  test("returns 200 with validated JSON, s-maxage=600, nosniff, and sends Access-Control-Allow-Origin *", async () => {
     // Arrange
     const allowedOrigins = ["https://riometrics.vercel.app", "https://riometrics.ar"];
 
@@ -93,9 +93,9 @@ describe("GET /api/prefectura handler", () => {
         `public, s-maxage=${CACHE_MAX_AGE_SECONDS}`,
       );
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(response.headers.get("access-control-allow-methods")).toBe("GET");
-      expect(response.headers.get("vary")).toBe("Origin");
+      expect(response.headers.get("vary")).toBeNull();
       expect(body).toEqual({
         height_m: 7.09,
         observed_at_art: "2026-11-09T14:00:00-03:00",
@@ -104,7 +104,7 @@ describe("GET /api/prefectura handler", () => {
     }
   });
 
-  test("omits Access-Control-Allow-Origin when Origin is missing or disallowed", async () => {
+  test("sends the same Access-Control-Allow-Origin * whatever the Origin", async () => {
     // Arrange
     const originsToTest = [undefined, "https://evil.com", "http://localhost:3000"];
 
@@ -118,8 +118,8 @@ describe("GET /api/prefectura handler", () => {
 
       // Assert
       expect(response.status).toBe(200);
-      expect(response.headers.get("access-control-allow-origin")).toBeNull();
-      expect(response.headers.get("access-control-allow-methods")).toBeNull();
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      expect(response.headers.get("access-control-allow-methods")).toBe("GET");
     }
   });
 
@@ -311,7 +311,7 @@ describe("GET /api/prefectura handler", () => {
       expect(response.headers.get("allow")).toBe("GET");
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(response.headers.get("access-control-allow-origin")).toBe(allowedOrigin);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(response.headers.get("access-control-allow-methods")).toBe("GET");
       expect(body).toEqual({ error: ERROR_MESSAGE_METHOD_NOT_ALLOWED });
       expect(mockFetch).not.toHaveBeenCalled();
@@ -371,9 +371,7 @@ describe("GET /api/prefectura handler", () => {
       expect(response.status).toBe(400);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(response.headers.get("access-control-allow-origin")).toBe(
-        "https://riometrics.vercel.app",
-      );
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(body).toEqual({ error: ERROR_MESSAGE_BAD_REQUEST });
       expect(mockFetch).not.toHaveBeenCalled();
     }
@@ -381,7 +379,7 @@ describe("GET /api/prefectura handler", () => {
 });
 
 describe("GET /api/prefectura/stations handler", () => {
-  test("returns 200 with all 13 allowlisted stations, s-maxage=600, nosniff, and echoes allowed Origin", async () => {
+  test("returns 200 with all 13 allowlisted stations, s-maxage=600, nosniff, and sends Access-Control-Allow-Origin *", async () => {
     // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
     const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
@@ -399,11 +397,9 @@ describe("GET /api/prefectura/stations handler", () => {
     expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
     expect(response.headers.get("cache-control")).toBe(`public, s-maxage=${CACHE_MAX_AGE_SECONDS}`);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("access-control-allow-origin")).toBe(
-      "https://riometrics.vercel.app",
-    );
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
     expect(response.headers.get("access-control-allow-methods")).toBe("GET");
-    expect(response.headers.get("vary")).toBe("Origin");
+    expect(response.headers.get("vary")).toBeNull();
     expect(body.source).toBe(SOURCE_ATTRIBUTION);
     expect(Object.keys(body.stations)).toHaveLength(13);
     expect(body.stations["paso-de-la-patria"]).toEqual({
@@ -445,9 +441,7 @@ describe("GET /api/prefectura/stations handler", () => {
       expect(response.status).toBe(400);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(response.headers.get("access-control-allow-origin")).toBe(
-        "https://riometrics.vercel.app",
-      );
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
       expect(body).toEqual({ error: ERROR_MESSAGE_BAD_REQUEST });
       expect(mockFetch).not.toHaveBeenCalled();
     }
@@ -633,7 +627,7 @@ describe("GET /api/prefectura/stations handler", () => {
     }
   });
 
-  test("omits Access-Control-Allow-Origin for disallowed origins and never sends *", async () => {
+  test("sends Access-Control-Allow-Origin * for any Origin", async () => {
     // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
     const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
@@ -648,8 +642,7 @@ describe("GET /api/prefectura/stations handler", () => {
 
       // Assert
       expect(response.status).toBe(200);
-      expect(response.headers.get("access-control-allow-origin")).toBeNull();
-      expect(response.headers.get("access-control-allow-origin")).not.toBe("*");
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
     }
   });
 
@@ -671,7 +664,7 @@ describe("GET /api/prefectura/stations handler", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  test("echoes Access-Control-Allow-Origin for both production origins", async () => {
+  test("sends Access-Control-Allow-Origin * to both production origins", async () => {
     // Arrange
     const fixtureHtml = loadPrefecturaAlturasFixture();
     const mockFetch: FetchLike = async () => buildHtmlResponse(fixtureHtml);
@@ -685,7 +678,7 @@ describe("GET /api/prefectura/stations handler", () => {
     for (const origin of ALLOWED_ORIGINS) {
       const response = await handler(buildPrefecturaStationsRequest({ origin }));
       expect(response.status).toBe(200);
-      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
     }
   });
 
