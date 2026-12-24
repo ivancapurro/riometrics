@@ -14,6 +14,10 @@ Después de esa poda casi ningún PR de código actualizó su spec.
 
 Pedido directo, sin issue. Ivan aprobó un PR que pone las specs al día y suma un aviso en el CI cuando cambia el código sin tocar su spec. El aviso no bloquea el merge.
 
+## Documentación de librerías y APIs (Ivan, 24/12/2026 11:16 ART)
+
+Pedido directo, sin issue. `AGENTS.md` suma la sección «Documentation» con el texto de Ivan: usar Context7 y la documentación oficial, en la versión exacta del proyecto, y no dar por hecho que una API existe sin verificarla.
+
 ## Qué no se decidió en el alta
 
 - No se levantaba el stop de desarrollo que decían los issues #110, #111, #112 y #113. Ivan lo levantó después, el 01/12/2026 23:49 ART (spec 019).
