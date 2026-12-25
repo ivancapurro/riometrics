@@ -12,7 +12,7 @@ Selector nativo arriba, un grupo por río. En `/`, la ciudad va en `?ciudad=<slu
 
 Cada ciudad tiene nombre, río, provincia, serie del INA y, si existen, niveles. Sin niveles se muestra solo la altura, sin estado. El estado, cuando hay niveles, es texto más color.
 
-Títulos: marca «Riometrics», `h1` «Altura del río en <Ciudad>», subtítulo con río y provincia. El `<title>` es «Altura del río en <Ciudad> | Riometrics»; en `/ciudad/<slug>` suma el río.
+Títulos: marca «Riometrics», `h1` «Altura del río en <Ciudad>», subtítulo con río y provincia. El `<title>` de `/` es «Altura de los ríos hoy: Paraná, Paraguay y Uruguay | Riometrics»; si ahí se elige otra ciudad, pasa a «Altura del río en <Ciudad> | Riometrics». El de `/ciudad/<slug>` está en la spec 018.
 
 Al cambiar de ciudad se descarta una respuesta tardía de la ciudad anterior (PR #52).
 

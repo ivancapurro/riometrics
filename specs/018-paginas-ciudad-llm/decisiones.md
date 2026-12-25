@@ -41,3 +41,12 @@ Pedido directo de Ivan, sin issue. Sale de revisar la web con las guías Modern 
 - `/` pasa de estática a ISR, con el loader de `/ciudad/{slug}`. No hay una segunda regla para elegir la lectura.
 - NOAA se vuelve a leer en cada renovación de `/` (spec 014).
 - El mismo PR cambia el calendario (spec 008), el mapa (spec 019), los textos (spec 013) y el gráfico (spec 004).
+
+## Aparecer en Google (Ivan, 25/12/2026 20:47 ART)
+
+Pedido directo de Ivan, sin issue: «Objetivo: que el sitio aparezca en Google», con título y descripción claros en cada página y datos estructurados. Pidió no inventar URLs ni datos.
+
+- Títulos y descripciones nuevos en `/` y en las 13 ciudades. Las frases son una propuesta: Ivan todavía no dio la lista de búsquedas.
+- Links a las 13 ciudades en todas las páginas.
+- Sin hreflang: hay un solo idioma.
+- Sin `sameAs` ni link a Telegram. El canal está en `docs/OPERATIONS.md`, pero el link en el sitio es parte de #88, sin aprobar.

@@ -13,6 +13,7 @@ import {
   SITE_ORIGIN,
   UNOFFICIAL_NOTICE_TEXT,
 } from "./constants";
+import { HOME_META_TITLE } from "./home-metadata";
 
 const BANNED_EXPORT_TEXT = ["happy-dom", "testing-library"] as const;
 const TRACE_MANIFESTS = [
@@ -132,6 +133,17 @@ test("prerendered city pages include canonical link, OpenGraph tags, one title, 
     expect(html).toContain(`property="og:url"`);
     expect(html.match(/<script type="application\/ld\+json">/g)).toHaveLength(1);
     expect(html.match(/<title>/g)).toHaveLength(1);
+  }
+});
+
+test("the prerendered home page has one general title, its own canonical, one JSON-LD script, and a link to every city", () => {
+  const html = readFileSync(join(nextRoot(), "server/app/index.html"), "utf8");
+
+  expect(html.match(/<title>[^<]*/g)).toEqual([`<title>${HOME_META_TITLE}`]);
+  expect(html).toMatch(new RegExp(`rel="canonical" href="${SITE_ORIGIN}/?"`));
+  expect(html.match(/<script type="application\/ld\+json">/g)).toHaveLength(1);
+  for (const city of CITIES) {
+    expect(html).toContain(`href="/ciudad/${city.slug}"`);
   }
 });
 

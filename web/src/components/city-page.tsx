@@ -3,14 +3,20 @@
 import { type ReactNode, useState } from "react";
 
 import { cityDocumentTitle, cityHeadline, cityRiverLine } from "../lib/cities";
-import { CITY_OFFICIAL_REFERRAL_TEXT, UNOFFICIAL_NOTICE_TEXT } from "../lib/constants";
+import {
+  CITY_OFFICIAL_REFERRAL_TEXT,
+  DEFAULT_CITY_SLUG,
+  UNOFFICIAL_NOTICE_TEXT,
+} from "../lib/constants";
 import type { EnsoCardView } from "../lib/enso-copy";
+import { HOME_META_TITLE } from "../lib/home-metadata";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { pageSourceLines } from "../lib/page-sources";
 import { loadingPageView } from "../lib/river-page-view";
 import { satelliteViewFor } from "../lib/satellite";
 import type { SatelliteManifest } from "../lib/satellite-data";
 import type { City, RiverPageView } from "../lib/types";
+import { CityLinks } from "./city-links";
 import { CitySelect } from "./city-select";
 import { EnsoCard } from "./enso-card";
 import { MobileNav } from "./mobile-nav";
@@ -36,7 +42,7 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
   const citySnapshot = snapshotOf(city, snapshot);
   return (
     <>
-      {fixedCity === undefined ? <title>{cityDocumentTitle(city)}</title> : null}
+      {fixedCity === undefined ? <title>{homeDocumentTitle(city)}</title> : null}
       <MobileNav
         city={city}
         day={selectedDay}
@@ -60,9 +66,15 @@ export function CityPage({ enso, satelliteManifest, fixedCity, snapshot }: CityP
       <RainForecast />
       <SatelliteCard view={satelliteView} />
       <EnsoCard card={enso} />
+      <CityLinks current={fixedCity} />
       <SourcesFooter lines={pageSourceLines(city, enso, satelliteManifest)} />
     </>
   );
+}
+
+/** `/` is about every river until another city is chosen, so it does not compete with a city page. */
+function homeDocumentTitle(city: City): string {
+  return city.slug === DEFAULT_CITY_SLUG ? HOME_META_TITLE : cityDocumentTitle(city);
 }
 
 /** `/` ships the default city's snapshot; it must never paint under another city. */

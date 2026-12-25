@@ -221,6 +221,7 @@ export const PAST_DAY_ERROR_TEXT = "No se pudo leer la altura del INA.";
 export const MORNING_READING_PHRASE = "por la mañana";
 export const CLOCK_READING_LEAD = "a las";
 export const SOURCES_TITLE = "Fuentes y siglas";
+export const CITY_LINKS_TITLE = "Altura del río por ciudad";
 export const TREND_RISE_TEXT = "Subió";
 export const TREND_FALL_TEXT = "Bajó";
 export const TREND_LEVEL_TEXT = "Igual desde el";

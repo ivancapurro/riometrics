@@ -22,6 +22,7 @@ import {
   VERIFICATION_LABEL,
 } from "../lib/constants";
 import { CitySnapshotUnavailableError } from "../lib/errors";
+import { HOME_META_TITLE } from "../lib/home-metadata";
 import { buildRiverPageView, loadingPageView, unavailablePageView } from "../lib/river-page-view";
 import { formatStaleWarning } from "../lib/stale-warning";
 import { formatVerificationLine } from "../lib/verification-line";
@@ -389,7 +390,7 @@ test("the brand sits on top, the city selector under it, and the city title unde
 
 function noop(): void {}
 
-test("the city headline is visible above the reading and the document title names the city", async () => {
+test("the city headline is visible above the reading and the document title covers every river", async () => {
   const view = buildRiverPageView(
     pageInput({
       trendBase: reading({ height: "7,65", calendarDate: "2026-10-21" }),
@@ -409,7 +410,7 @@ test("the city headline is visible above the reading and the document title name
   expect(html).toContain(`<h1 class="city-title">${CITY_HEADLINE}</h1>`);
   expect(html).not.toContain("sr-only");
   expect(title).toBeLessThan(height);
-  expect(html).toContain("<title>Altura del río en Paso de la Patria | Riometrics</title>");
+  expect(html).toContain(`<title>${HOME_META_TITLE}</title>`);
 });
 
 test("loading shows no numbers", () => {
