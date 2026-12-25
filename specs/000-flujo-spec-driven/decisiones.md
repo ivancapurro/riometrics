@@ -18,6 +18,8 @@ Pedido directo, sin issue. Ivan aprobó un PR que pone las specs al día y suma 
 
 Pedido directo, sin issue. `AGENTS.md` suma la sección «Documentation» con el texto de Ivan: usar Context7 y la documentación oficial, en la versión exacta del proyecto, y no dar por hecho que una API existe sin verificarla.
 
+El 25/12/2026 Ivan pidió que el repo configure Context7. Quedan `.mcp.json` (Claude Code) y `.cursor/mcp.json` (Cursor) con el servidor remoto, sin clave. Los agentes de Cursor en la nube no leen ese archivo: ahí se agrega en su dashboard.
+
 ## Qué no se decidió en el alta
 
 - No se levantaba el stop de desarrollo que decían los issues #110, #111, #112 y #113. Ivan lo levantó después, el 01/12/2026 23:49 ART (spec 019).
