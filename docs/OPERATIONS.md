@@ -1,7 +1,7 @@
 # Operaciones — riometrics
 
 > Solo nombres y ubicaciones; nunca valores de secretos.  
-> Última actualización: 21/12/2026 (ART)
+> Última actualización: 22/12/2026 (ART)
 
 ## Enlaces y cuentas
 
@@ -12,6 +12,48 @@
 - **Cuenta dueña (GitHub y Vercel):** `ivancapurro` (cuenta personal de GitHub; Vercel Hobby, scope/team `ivancapurro`, sin tarjeta ni add-ons pagos; costo total $0)
 - **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (F10, issue #33) no se documenta acá.
 - **Neon:** proyecto Free sin medio de pago cargado para `prefectura_readings`, historial de Prefectura Naval en `riometrics-server`.
+
+## Del PR a producción
+
+Flujo que aprobó Ivan el 22/12/2026. Mergear no publica nada: los deploys desde git están apagados y cada uno se crea a mano, con el conector, la API o la CLI de Vercel.
+
+| Qué cambia el PR | Copia de prueba | Qué hace falta |
+|---|---|---|
+| `web/` | Sí | CI, CodeRabbit y un OK de Ivan para ese commit |
+| `server/` | Todavía no | CI, CodeRabbit y el OK de Ivan |
+| Solo docs | No | CI, CodeRabbit y el OK de Ivan para mergear. No se deploya nada |
+
+Si un PR cambia `web/` y `server/`, la copia muestra la web nueva con el server que ya está en producción.
+
+### Un cambio en la web
+
+1. **PR.** CI en verde y review de CodeRabbit. Se le pide con un comentario que dice solo `@coderabbitai review`, porque en este repo no revisa por su cuenta.
+2. **Prueba.** La rama se publica aparte y producción no se toca.
+   1. Si `main` cambió `web/` después de que salió la rama, mergear `main` en la rama y esperar el CI. Si no, lo que se prueba no es lo que se publica.
+   2. Crear el deployment: proyecto `riometrics`, `gitSource` con la rama en `ref` y el SHA del head, sin `target`. Sin `target`, Vercel lo hace Preview.
+   3. Cuando está `READY`, confirmar que es de ese SHA y pasarle a Ivan el link de ese deployment, `riometrics-<id>-ivancapurro.vercel.app`. Se abre con su sesión de Vercel.
+3. **OK.** Ivan mira la copia y da un solo OK, para ese commit. Cubre el merge, el deploy de la web y volver atrás si falla. Un commit nuevo necesita otra copia y otro OK.
+4. **Producción.**
+   1. Anotar qué deployment sirve hoy `riometrics.info`, por si hay que volver.
+   2. Mergear ese SHA. Después, `git fetch origin && git diff <sha-aprobado> origin/main -- web` no tiene que mostrar nada. Si muestra algo, no publicar: hace falta otra copia y otro OK.
+   3. Crear el deployment del commit de `main` con `target: "production"`.
+   4. Revisar https://riometrics.info: que sirva ese commit, que se vea la altura, que ande lo que cambió el PR y que la consola no tenga errores.
+   5. Si falla, volver atrás.
+
+**Qué no muestra la copia.** Pide login en todas sus rutas, así que Claude y ChatGPT no pueden conectarse a su `/mcp`. Un cambio ahí se prueba con los tests y, ya publicado, con una consulta a `https://riometrics.info/mcp`.
+
+### Un cambio en el server
+
+`riometrics-server` no tiene copia de prueba. Vercel le da a sus Preview el mismo token de Blob que a producción, así que una copia podría escribir en los archivos de producción. Tampoco les da las direcciones de la base (revisado en Vercel el 22/12/2026). No crear un Preview de ese proyecto hasta separar los datos. Mientras tanto, sale con CI, CodeRabbit y el OK de Ivan atado al SHA.
+
+### Volver atrás
+
+Hay dos formas. Salen de la [documentación de Vercel](https://vercel.com/docs/instant-rollback) y no hay registro de que se hayan probado en este proyecto.
+
+- **Instant Rollback.** Tarda segundos y sirve recién publicado: en Hobby se puede volver únicamente al deployment de producción inmediato anterior. Después, Vercel deja de pasar `riometrics.info` a los deployments nuevos. El redeploy diario termina en verde pero no se ve, y el próximo deploy tampoco, hasta promover uno con `vercel promote <deployment>` o con **Manage**, en el panel del proyecto.
+- **Deployar el commit anterior.** Crear un deployment de producción con el último commit de `main` que andaba. Tarda lo que un build y los deploys siguientes funcionan como siempre. Es la que sirve si ya corrió el redeploy diario, porque entonces el deployment anterior puede ser del mismo commit que falla.
+
+En los dos casos `main` se queda con el cambio que falló. Se arregla o se revierte en otro PR, con este mismo flujo.
 
 ## Producción y dev
 
@@ -24,27 +66,25 @@ Decisión de Ivan del 21/12/2026: el dominio propio es producción y la direcci�
 | Entorno de Vercel | Production | Preview, con el dominio asignado a la rama `dev` |
 | Quién entra | Cualquiera | Quien inicia sesión en Vercel con acceso al proyecto |
 | Buscadores | Sí | No: pide login y manda `X-Robots-Tag: noindex` (`web/next.config.ts`) |
-| OK de Ivan | En cada deploy, atado al SHA | No hace falta: no toca producción |
+| OK de Ivan | Uno por PR, atado al SHA. Cubre el merge y el deploy de la web | No hace falta: no toca producción |
 
-**Estado:** pasos 1 a 5 hechos. Desde el 22/12/2026 a las 11:11 ART, `riometrics.vercel.app` redirige a riometrics.info. El 21/01/2027 pasa a ser dev, con el OK de Ivan (paso 6). Hasta entonces, dev se ve en la dirección que Vercel le da a la rama: `riometrics-git-dev-ivancapurro.vercel.app`. Actualizar esta línea al hacer el paso 6.
+**Estado:** pasos 1 a 5 hechos. Desde el 22/12/2026 a las 11:11 ART, `riometrics.vercel.app` redirige a riometrics.info. El 21/01/2027 pasa a ser dev, con el OK de Ivan (paso 6). Hasta entonces, cada PR se prueba en el link de su deployment. Actualizar esta línea al hacer el paso 6.
 
 **El dominio.** Ivan compró `riometrics.info` en Vercel el 21/12/2026. Vence el 21/12/2027 y tiene la renovación automática prendida. Los DNS los maneja Vercel. Es el único gasto: el hosting sigue en $0.
 
 **Qué comparten.** Dev es solo la página. Lee las mismas fuentes y la misma API (`riometrics-server`) que producción. No hay un `riometrics-server` de dev, así que un cambio en `server/` no se prueba ahí. Los links canónicos y el sitemap de dev apuntan a riometrics.info.
 
-### Publicar en dev
+### Dev y las copias de prueba
 
-`dev` es una rama descartable: apunta al commit que se está probando. Nadie trabaja en ella y no se mergea a `main`.
+Hasta el 21/01/2027 dev no hace falta para probar: cada PR se mira en el link de su deployment. Desde ese día el flujo es el mismo, y la copia se ve además en una dirección fija, https://riometrics.vercel.app.
+
+`dev` es una rama descartable: apunta al commit que se está probando. Nadie trabaja en ella y no se mergea a `main`. Para que la copia salga en esa dirección:
 
 1. Llevar la rama al commit del PR: `git push --force origin <sha>:refs/heads/dev`.
-2. Crear el deployment con la API o el conector de Vercel: proyecto `riometrics`, `gitSource` con `ref: "dev"` y ese SHA, sin `target`. Sin `target`, Vercel lo hace Preview.
+2. Crear el deployment de la prueba con `ref: "dev"` y ese SHA, en vez de la rama del PR.
 3. Abrir la dirección de dev con la sesión de Vercel y confirmar que el deployment es de ese SHA.
 
-### Publicar en producción
-
-1. Con el OK de Ivan atado al SHA del head, mergear el PR a `main`. El merge no publica nada.
-2. Con su OK para publicar, crear el deployment del commit de `main` con `target: "production"`.
-3. Revisar https://riometrics.info: la altura, y que la consola no tenga errores.
+Dev muestra un PR a la vez. Si hay dos en prueba, cada uno se mira en el link de su deployment.
 
 ### El cambio, en orden
 
@@ -58,12 +98,12 @@ Cada paso espera a que el anterior esté bien. Los pasos en Vercel y los deploys
    1. Es una regla de ruteo del proyecto `riometrics` en Vercel, no la redirección del dominio, que el conector no puede editar. No está en el repo ni en `web/vercel.json`, y sigue activa en cada deploy.
    2. Se llama «Redirigir riometrics.vercel.app a riometrics.info» (id `67acfec3-23c9-40bc-a9a5-d84a8201e151`). Con host `riometrics.vercel.app`, manda `^/(.*)$` a `https://riometrics.info/$1` con código **307**. Con 308 el navegador guarda la redirección y después no dejaría entrar a dev.
    3. `curl -sI https://riometrics.vercel.app/ciudad/goya` responde 307 con `Location: https://riometrics.info/ciudad/goya`.
-   4. Si hace falta dev en ese tiempo, crear la rama `dev` desde `main` y publicar en dev.
+   4. En ese tiempo no hace falta dev: ver «Dev y las copias de prueba».
 6. **Dev, el 21/01/2027:**
    1. Crear la rama `dev` desde `main`, si no existe.
    2. Sacar primero la regla del paso 5. Vale para todos los entornos, así que si queda, dev también redirige. Con la Vercel CLI: `vercel routes disable 67acfec3-23c9-40bc-a9a5-d84a8201e151 --project riometrics` y después `vercel routes publish --project riometrics`. Sin publicar, el cambio queda preparado y la regla sigue activa.
    3. En Vercel, `riometrics` > **Settings** > **Domains** > `riometrics.vercel.app` > **Edit**: pasarlo a **Preview** con la rama `dev`.
-   4. Publicar en dev. Vercel no mueve el dominio hasta que hay un deployment nuevo de esa rama.
+   4. Publicar en dev, como dice «Dev y las copias de prueba». Vercel no mueve el dominio hasta que hay un deployment nuevo de esa rama.
    5. Sin sesión de Vercel, https://riometrics.vercel.app tiene que pedir login. Con sesión, la respuesta trae `X-Robots-Tag: noindex`.
    6. https://riometrics.info sigue igual.
 
@@ -89,9 +129,9 @@ Para deshacer el paso 5, sacar la regla como en el paso 6. Para deshacer el paso
   - Creado por Ivan el 11/11/2026; producción deployada con OK de Ivan el 13/11/2026 (commit `2bed71c`).
 - **Cómo corren los deploys:**
   - Los deploys a producción de ambos proyectos NO son automáticos.
-  - Solo los hace el Tech Lead, con el OK explícito de Ivan en cada deploy, desde la Vercel CLI del box (sesión de la cuenta de Ivan, `--prod --scope ivancapurro`, deploy desde un `git archive` del commit) o la API de Vercel.
+  - Solo los hace el Tech Lead, con el OK explícito de Ivan atado al SHA, desde la Vercel CLI del box (sesión de la cuenta de Ivan, `--prod --scope ivancapurro`, deploy desde un `git archive` del commit), la API o el conector de Vercel. Los pasos están en «Del PR a producción».
   - No se despliega desde WSL (no tiene auth de Vercel).
-  - **Rollback:** re-promover un deployment anterior desde el dashboard de Vercel (a confirmar).
+  - **Rollback:** ver «Volver atrás».
 
 ## Secretos y variables
 

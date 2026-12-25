@@ -43,3 +43,16 @@ La redirección arrancó el 22/12/2026 a las 11:11 ART, después de que el redep
 ## Merge y deploy del PR #173 (Ivan, 21/12/2026 23:46 ART)
 
 Textual: «mandale», a mergear `cd73844` y publicar `web` y `server` cuando abriera riometrics.info. El merge es `9f87d9e`. Los dos deploys salieron esa noche.
+
+## Prueba antes de publicar (Ivan, 22/12/2026 12:55 ART)
+
+Ivan preguntó cómo se pasaba del merge a producción y pidió, textual: «Deberíamos construir un flujo para eso antes de mergear el PR», por el PR #178. Hasta ahí se mergeaba a `main` y se publicaba directo. Se le propusieron cuatro pasos: PR con CI y CodeRabbit, copia de prueba de la rama en un link aparte, un solo OK para ese commit, y merge con deploy y revisión, volviendo a la versión anterior si algo falla. El server quedaba afuera de la prueba hasta separarle los datos. Contestó «Ok, hagamos eso».
+
+Sin issue. PR #180.
+
+Ivan no eligió estos puntos: los propone el PR.
+
+1. **La rama se pone al día con `main` antes de la prueba,** si `main` cambió `web/`. Después del merge se compara `web/` con el commit aprobado. Así lo publicado es lo que Ivan miró.
+2. **El link es el del deployment y no el de la rama,** que cambia con cada commit.
+3. **Dev pasa a ser la dirección fija de la misma prueba** desde el 21/01/2027. No suma un paso.
+4. **Hay dos formas de volver atrás,** porque después de un Instant Rollback los deploys nuevos no llegan al dominio, y porque el redeploy diario puede dejar como anterior un deployment del mismo commit.
