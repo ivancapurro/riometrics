@@ -22,3 +22,10 @@ cd server && npm ci && npm run lint && npm run typecheck && npm test
 - **Cost & account**: Keep hosting at $0 (free plans only; no paid plans without Ivan's OK). Use only personal GitHub account `ivancapurro`.
 
 Product specs live in `specs/` and ops docs in `docs/`; they are not loaded by default.
+
+## Documentation
+
+- Use Context7 MCP when working with external libraries, frameworks, SDKs or APIs.
+- Prefer documentation matching the exact version used by the project.
+- Do not assume APIs exist without verification.
+- Use official documentation when available.
