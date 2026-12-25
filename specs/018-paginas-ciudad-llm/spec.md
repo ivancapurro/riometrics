@@ -34,7 +34,7 @@ Desde el PR de búsquedas (25/12/2026):
 - `/` tiene título, descripción, OG y JSON-LD (`WebSite` y `Organization`) propios. Habla de los tres ríos, para no competir con `/ciudad/paso-de-la-patria`. Si en `/` se elige otra ciudad, el título sigue nombrando esa ciudad.
 - Título de cada ciudad: «Altura del <Río> hoy en <Ciudad> | Riometrics».
 - Todas las páginas enlazan a las 13 ciudades con links comunes («Altura del río por ciudad»). Un buscador no sigue las opciones de un `<select>`.
-- `Organization` no lleva `sameAs`: falta que Ivan confirme los perfiles oficiales.
+- `Organization` no lleva `sameAs`: no hay perfiles oficiales confirmados. Telegram no se muestra en ninguna página ni en los metadatos.
 
 ## No entra
 

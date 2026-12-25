@@ -49,4 +49,5 @@ Pedido directo de Ivan, sin issue: «Objetivo: que el sitio aparezca en Google»
 - Títulos y descripciones nuevos en `/` y en las 13 ciudades. Las frases son una propuesta: Ivan todavía no dio la lista de búsquedas.
 - Links a las 13 ciudades en todas las páginas.
 - Sin hreflang: hay un solo idioma.
-- Sin `sameAs` ni link a Telegram. El canal está en `docs/OPERATIONS.md`, pero el link en el sitio es parte de #88, sin aprobar.
+- Sin `sameAs`: no hay perfiles oficiales confirmados.
+- Nada de Telegram a la vista en el sitio: ni links, ni textos, ni datos estructurados (Ivan, 25/12/2026 20:57 ART: «no quiero que se vea nada telegram related»). El bot y `server/` no cambian.
