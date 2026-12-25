@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { rawObservation, rawSeries, requireCity } from "../../test/builders";
-import { deferredResponse } from "../../test/fetch-stubs";
+import { deferredResponse, hang } from "../../test/fetch-stubs";
 import {
   answerFromSources,
   earlierRequest,
@@ -19,9 +19,10 @@ import {
   HISTORY_ERROR_TEXT,
   INA_UNAVAILABLE_TEXT,
   PREFECTURA_API_PATH,
+  SERVER_FETCH_TIMEOUT_MS,
   UNOFFICIAL_NOTICE_TEXT,
 } from "../constants";
-import { seriesHistoryUrl } from "../ina-urls";
+import { seriesHistoryUrl, seriesObservationsUrl } from "../ina-urls";
 import { isRecord } from "../prefectura";
 import { loadingPageView } from "../river-page-view";
 import { CURRENT_HEIGHT_QUERY, type RiverQueryDeps } from "../river-queries";
@@ -33,6 +34,8 @@ import { MCP_APPS_EXTENSION, RIVER_CARD_MIME_TYPE, RIVER_CARD_URI } from "./rive
 import { createRiverMcpEndpoint } from "./river-mcp-endpoint";
 
 const HISTORY_URL = seriesHistoryUrl(requireCity(MCP_CITY).seriesId, MCP_NOW);
+const HEIGHT_URL = seriesObservationsUrl(requireCity(MCP_CITY).seriesId, MCP_NOW);
+const HISTORY_QUERY = "consultar_historial_altura";
 const HEIGHT_CALL = {
   method: "tools/call",
   params: { name: CURRENT_HEIGHT_QUERY, arguments: { ciudad: MCP_CITY } },
@@ -226,9 +229,8 @@ describe("a slow history", () => {
   });
 
   test("does not hold the height for longer than the wait", async () => {
-    const late = deferredResponse();
-    const { endpoint, unfinished } = river(async (url) =>
-      url === HISTORY_URL ? await late.promise : answerFromSources(url),
+    const { endpoint, unfinished } = river(async (url, signal) =>
+      url === HISTORY_URL ? await hang(signal) : answerFromSources(url),
     );
 
     const pending = askHeight(endpoint);
@@ -236,15 +238,20 @@ describe("a slow history", () => {
     const result = await pending;
 
     expect(answerText(result)).toMatchObject({ altura_m: 7.31 });
-    expect(cardOf(result)).toMatchObject({ grafico: null });
+    expect(cardOf(result)).toMatchObject({ grafico: null, sin_grafico: HISTORY_ERROR_TEXT });
     expect(unfinished).toHaveLength(1);
   });
 
   test("goes on after the answer, and the next question has its chart", async () => {
     const late = deferredResponse();
-    const { endpoint, unfinished, requested } = river(async (url) =>
-      url === HISTORY_URL ? await late.promise : answerFromSources(url),
-    );
+    const historySignals: (AbortSignal | null | undefined)[] = [];
+    const { endpoint, unfinished } = river(async (url, signal) => {
+      if (url !== HISTORY_URL) {
+        return answerFromSources(url);
+      }
+      historySignals.push(signal);
+      return await late.promise;
+    });
     const first = askHeight(endpoint);
     await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
     await first;
@@ -254,24 +261,56 @@ describe("a slow history", () => {
     const second = await askHeight(endpoint);
 
     expect(cardOf(second)).toMatchObject({ grafico: { lineas: [expect.any(String)] } });
-    expect(requested.filter((url) => url === HISTORY_URL)).toHaveLength(1);
+    expect(historySignals.map((signal) => signal?.aborted)).toEqual([false]);
   });
-});
 
-describe("a history that nobody waits for", () => {
-  test("still reports an error that nobody expected", async () => {
+  test("ends at its own time limits when the INA never answers", async () => {
+    const historySignals: (AbortSignal | null | undefined)[] = [];
+    const { endpoint, unfinished, failures } = river(async (url, signal) => {
+      if (url !== HISTORY_URL) {
+        return answerFromSources(url);
+      }
+      historySignals.push(signal);
+      return await hang(signal);
+    });
+    const pending = askHeight(endpoint);
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
+    await pending;
+
+    await vi.advanceTimersByTimeAsync(2 * SERVER_FETCH_TIMEOUT_MS);
+    await Promise.all(unfinished);
+
+    expect(historySignals.map((signal) => signal?.aborted)).toEqual([true, true]);
+    expect(failures).toEqual([]);
+  });
+
+  test("still reports a bug that shows up after the answer", async () => {
     const broken = new RangeError(SECRET_BODY);
     const reported: unknown[] = [];
-    const unfinished: Promise<void>[] = [];
-
-    const result = await answerWithCard({
-      query: { input: { ciudad: MCP_CITY }, deps: depsWithBrokenHistory(broken) },
+    const unfinished: Promise<unknown>[] = [];
+    const late = deferredResponse();
+    const clock = new Date(MCP_NOW);
+    const pending = answerWithCard({
+      query: {
+        input: { ciudad: MCP_CITY },
+        deps: {
+          ...closedPage(),
+          now: () => clock,
+          fetch: async (url) => (url === HISTORY_URL ? await late.promise : answerFromSources(url)),
+        },
+      },
       reportFailure: (error) => reported.push(error),
       finishLater: (work) => unfinished.push(work),
     });
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
+    const result = await pending;
+    vi.spyOn(clock, "getTime").mockImplementation(() => {
+      throw broken;
+    });
+    late.resolve(answerFromSources(HISTORY_URL));
     await Promise.all(unfinished);
 
-    expect(result.isError).toBe(true);
+    expect(answerText(result)).toMatchObject({ altura_m: 7.31 });
     expect(reported).toEqual([broken]);
   });
 
@@ -279,35 +318,145 @@ describe("a history that nobody waits for", () => {
     const refused = new Error("outside a request");
     const reported: unknown[] = [];
 
-    const result = await answerWithCard({
-      query: { input: { ciudad: MCP_CITY }, deps: depsWithBrokenHistory(new RangeError()) },
+    const pending = answerWithCard({
+      query: {
+        input: { ciudad: MCP_CITY },
+        deps: {
+          ...closedPage(),
+          fetch: async (url, { signal }) =>
+            url === HISTORY_URL ? await hang(signal) : answerFromSources(url),
+        },
+      },
       reportFailure: (error) => reported.push(error),
       finishLater: () => {
         throw refused;
       },
     });
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS);
 
-    expect(result.structuredContent).toMatchObject({ error: INA_UNAVAILABLE_TEXT });
-    expect(reported).toContain(refused);
+    expect(answerText(await pending)).toMatchObject({ altura_m: 7.31 });
+    expect(reported).toEqual([refused]);
+  });
+
+  test("goes on for another question that still waits for it", async () => {
+    const late = deferredResponse();
+    const { endpoint, requested } = river(async (url) =>
+      url === HISTORY_URL ? await late.promise : answerFromSources(url),
+    );
+    const first = askHeight(endpoint);
+    await vi.advanceTimersByTimeAsync(MCP_CARD_HISTORY_WAIT_MS - 1_000);
+    const second = askHeight(endpoint);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const withoutChart = await first;
+    late.resolve(answerFromSources(HISTORY_URL));
+
+    const withChart = await second;
+
+    expect(cardOf(withoutChart)).toMatchObject({ grafico: null });
+    expect(cardOf(withChart)).toMatchObject({ grafico: { lineas: [expect.any(String)] } });
+    expect(requested.filter((url) => url === HISTORY_URL)).toHaveLength(1);
   });
 });
 
-/** Both sources are down, and the history, which starts first, hits a bug of ours. */
-function depsWithBrokenHistory(broken: Error): RiverQueryDeps {
-  let reads = 0;
-  return {
-    fetch: async () => sourcesDown(),
-    now: () => MCP_NOW,
-    readPage: () => {
-      reads += 1;
-      if (reads === 1) {
-        throw broken;
+describe("a height with no data", () => {
+  test("does not take the history from another question that waits for it", async () => {
+    const late = deferredResponse();
+    const { endpoint, requested } = river(async (url) =>
+      url === HISTORY_URL ? await late.promise : sourcesDown(),
+    );
+    const historyCall = {
+      method: "tools/call",
+      params: { name: HISTORY_QUERY, arguments: { ciudad: MCP_CITY } },
+    };
+    const history = endpoint(latestRequest(historyCall, HISTORY_QUERY));
+
+    const height = await askHeight(endpoint);
+    late.resolve(answerFromSources(HISTORY_URL));
+    const historyResult = await resultOf(await history);
+
+    expect(height.isError).toBe(true);
+    expect(historyResult.isError).toBe(false);
+    expect(requested.filter((url) => url === HISTORY_URL)).toHaveLength(1);
+  });
+
+  test("stops its history before it answers", async () => {
+    const histories: (AbortSignal | null | undefined)[] = [];
+    const { endpoint, failures, unfinished } = river(async (url, signal) => {
+      if (url !== HISTORY_URL) {
+        return sourcesDown();
       }
-      return {
-        city: requireCity(MCP_CITY),
-        view: loadingPageView(),
-        prefectura: { kind: "loading" },
-      };
+      histories.push(signal);
+      return await hang(signal);
+    });
+
+    const result = await askHeight(endpoint);
+
+    expect(result.structuredContent).toMatchObject({ error: INA_UNAVAILABLE_TEXT });
+    expect(histories.map((signal) => signal?.aborted)).toEqual([true]);
+    expect(unfinished).toEqual([]);
+    expect(failures).toEqual([]);
+  });
+
+  test("still reports a bug in the history that nobody expected", async () => {
+    const broken = new RangeError(SECRET_BODY);
+    const reported: unknown[] = [];
+
+    const result = await answerWithCard({
+      query: {
+        input: cityWithBrokenDays(broken),
+        deps: { ...closedPage(), fetch: async () => sourcesDown() },
+      },
+      reportFailure: (error) => reported.push(error),
+      finishLater: () => undefined,
+    });
+
+    expect(result.isError).toBe(true);
+    expect(reported).toEqual([broken]);
+  });
+});
+
+describe("the height and its history", () => {
+  test("read the current height once between the two", async () => {
+    const requested: string[] = [];
+
+    const result = await answerWithCard({
+      query: {
+        input: { ciudad: MCP_CITY },
+        deps: {
+          ...closedPage(),
+          fetch: async (url) => {
+            requested.push(url);
+            return answerFromSources(url);
+          },
+        },
+      },
+      reportFailure: () => undefined,
+      finishLater: () => undefined,
+    });
+
+    expect(cardOf(result)).toMatchObject({ grafico: { lineas: [expect.any(String)] } });
+    expect(requested.filter((url) => url === HEIGHT_URL)).toHaveLength(1);
+    expect(requested.filter((url) => url.endsWith(PREFECTURA_API_PATH))).toHaveLength(1);
+  });
+});
+
+function closedPage(): Pick<RiverQueryDeps, "now" | "readPage"> {
+  return {
+    now: () => MCP_NOW,
+    readPage: () => ({
+      city: requireCity(MCP_CITY),
+      view: loadingPageView(),
+      prefectura: { kind: "loading" },
+    }),
+  };
+}
+
+/** Only the history reads the days, so only the history breaks. */
+function cityWithBrokenDays(broken: Error): object {
+  return {
+    ciudad: MCP_CITY,
+    get dias(): number {
+      throw broken;
     },
   };
 }

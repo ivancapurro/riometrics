@@ -9,7 +9,7 @@ export type RiverMcpEndpointDeps = {
   fetch: FetchLike;
   now: () => Date;
   reportFailure: (errorName: string) => void;
-  finishLater: (work: Promise<void>) => void;
+  finishLater: (work: Promise<unknown>) => void;
 };
 
 /** One endpoint per instance: every question it gets shares the same upstream answers. */

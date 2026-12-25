@@ -43,6 +43,28 @@ Ivan pegó una revisión del PR #176. Se verificó cada punto contra el código.
 6. **Una sola hora por pregunta.** La altura y el historial usan el mismo instante. La serie de 90 días se sigue leyendo dos veces: son 0,5 ms y evitarlo obligaría a pedir el historial después de la altura.
 7. **La letra adentro del documento.** Se queda. El ejemplo de política de la norma no deja cargarla; el chat de referencia de la norma sí. Si se bloquea, sale la letra del sistema.
 
+## Cancelar el historial tardío y leer una sola vez (Ivan, 22/12/2026 11:57 ART)
+
+Ivan pidió los dos puntos que la revisión del PR #176 había dejado afuera. Textual, citando cada uno: «el doble parseo, que cuesta 0,5 ms. ataquemos esto» y «el historial tardío no se cancela [...] Ese arreglo va en otro PR». Reemplaza los puntos 5 y 6 de la sección anterior.
+
+Ivan eligió el punto 4. El resto lo propone el PR #178.
+
+1. **El pedido es de la memoria, no de quien pregunta primero.** Cada pregunta se suma y se va con su propia señal. El pedido se corta cuando se va la última (`shared-request.ts`).
+2. **Irse no es una falla de la fuente.** No suma para el descanso de 30 segundos ni borra una falla anterior. Lo que la fuente conteste después se ignora.
+3. **Quedarse sin tiempo sí es una falla, y para todas.** La fuente tuvo los 8 s enteros de una pregunta y no contestó. Es lo que ya pasaba: las demás comparten el segundo intento en vez de seguir colgadas del primero.
+4. **El historial lento no se cancela (Ivan, 22/12/2026 12:09 ART).** La primera versión del PR lo cancelaba a los 3 s. Con el INA lento, cada pregunta empezaba de cero y la tarjeta podía quedarse siempre sin gráfico. Se le propuso dejar que termine y cancelar solo si falla la altura, y contestó «Sí, las dos», por este ajuste y por el PR #177.
+5. **Sigue `after()`.** Mantiene viva la función hasta que termina el historial lento, con sus dos intentos de 8 s. Un error inesperado que llega tarde se informa. Si falla la altura no queda trabajo para después: el historial se cancela y termina antes de la respuesta.
+6. **Una sola lectura de la altura actual por pregunta.** La altura y el historial comparten el mismo resultado, sin esperar uno al otro.
+
+**Pedidos congelados.** La revisión avisó que una instancia de Vercel puede dormirse con un pedido a medias, que quedaba reusable sin vencimiento. Se revisó:
+
+- La página no usa esta memoria. Solo la usa `/mcp`.
+- En `/mcp` cada pedido lo esperaba la pregunta o lo sostenía `after()`, así que en el uso normal no pasaba. Podía pasar si una pregunta se rompía con un error inesperado mientras otra fuente seguía pendiente.
+- Aun así no quedaba trabado: el límite de 8 s lo cerraba al despertar. Pero si la respuesta llegaba al despertar, se guardaba como recién pedida 5 minutos más.
+- Ahora los 5 minutos corren desde que se pidió, también con el pedido en camino. Uno que quedó dormido más que eso no se reusa.
+
+**Revisión de CodeRabbit.** Ivan pidió su revisión del PR #178 el 22/12/2026 12:16 ART. Marcó dos puntos y los dos valían. Cada renovación retenía en memoria todas las respuestas anteriores: medido, 1 MiB más por renovación con respuestas de 1 MiB. Ahora queda solo la última, y un test lo fija. En `docs/architecture.md` faltaba la excepción del punto 3.
+
 ## Merge y deploy
 
-Solo con OK de Ivan fijado al SHA del head. El del PR #172 lo dio el 21/12/2026. Para el PR #176 no hay ninguno todavía.
+Solo con OK de Ivan fijado al SHA del head. El del PR #172 lo dio el 21/12/2026. El del PR #176 lo dio el 22/12/2026. Para el PR #178 no hay ninguno todavía.

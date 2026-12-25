@@ -33,7 +33,7 @@ export type RiverMcpServerDeps = {
   fetch: FetchLike;
   now: () => Date;
   reportFailure: (errorName: string) => void;
-  finishLater: (work: Promise<void>) => void;
+  finishLater: (work: Promise<unknown>) => void;
 };
 
 type RemoteTool = {
