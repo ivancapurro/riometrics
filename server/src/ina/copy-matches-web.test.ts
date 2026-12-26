@@ -6,14 +6,7 @@ import { describe, expect, test } from "vitest";
 const SERVER_INA = dirname(fileURLToPath(import.meta.url));
 const WEB_LIB = join(SERVER_INA, "../../../web/src/lib");
 
-const SERVER_OWNED = new Set([
-  "constants.ts",
-  "daily-from-series.ts",
-  "errors.ts",
-  "fetch-paso.ts",
-  "paso-url.ts",
-  "types.ts",
-]);
+const SERVER_OWNED = new Set(["constants.ts", "errors.ts"]);
 
 const DROPPED_DECLARATIONS = [
   "morningAnchor",

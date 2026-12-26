@@ -18,7 +18,7 @@ El estado operativo posterior (proyecto `riometrics-server`, cron, secretos por 
 ## Producción y dev (PR #173)
 
 - Producción es https://riometrics.info, desde `main`. Dev es https://riometrics.vercel.app, desde la rama `dev`.
-- Todo lo público nombra riometrics.info: canónicos, `robots.txt`, sitemap, JSON-LD, `llms.txt`, el campo `pagina` de las consultas, el aviso de Telegram y el `User-Agent`.
+- Todo lo público nombra riometrics.info: canónicos, `robots.txt`, sitemap, JSON-LD, `llms.txt`, el campo `pagina` de las consultas y el `User-Agent`.
 - El redeploy diario lee qué commit volver a publicar en `riometrics.info`, nunca en la dirección de dev.
 - Dev es un Preview de Vercel: pide login y manda `X-Robots-Tag: noindex`.
 - Los dos se publican a mano. `git.deploymentEnabled` sigue en `false`.

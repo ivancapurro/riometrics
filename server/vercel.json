@@ -3,12 +3,6 @@
   "git": {
     "deploymentEnabled": false
   },
-  "crons": [
-    {
-      "path": "/api/cron/telegram",
-      "schedule": "0 17 * * *"
-    }
-  ],
   "functions": {
     "api/prefectura/ingest.ts": {
       "experimentalTriggers": [
