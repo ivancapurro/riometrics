@@ -42,7 +42,7 @@ Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 1. **#26, lo que falta.** Caudales, niveles y dato viejo por puerto, y P-3.1 (a). Falta que Ivan diga si se hace o se descarta. El issue figura cerrado, al parecer por accidente (spec 006).
 2. **#106, redirect.** El 308 sin `?ciudad=` quedó sin verificar en Preview. La app de ChatGPT y el Custom GPT no están aprobados. No hay registro de quién aprobó `llms.txt` (spec 018).
 3. **Dato viejo del INA, 34 h o 40 h.** El PR #58 lo subió de 34 a 40 h el 09/11/2026, sin citar un OK de Ivan (spec 001).
-4. **Repo público.** Las specs y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió (spec 016).
+4. **Repo público.** Ivan contó que estaba público para CodeRabbit (22/12/2026). Falta que diga si queda público (spec 016).
 5. **#24 y #109.** P-1.1 (default de 30 días) quedó provisorio, y el OK de «7 días» no tiene fecha (spec 004).
 6. **#25, P-2.1.** El código avisa a los 8 días de la emisión, sin un OK de Ivan fechado (spec 005).
 7. **#28, P-5.1.** El ranking muestra 10 picos, como recomendó PO, sin un OK de Ivan (spec 008).

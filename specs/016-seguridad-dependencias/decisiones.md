@@ -8,6 +8,12 @@ Dependabot alerts y security updates ya estaban prendidos en Settings ese 14/11.
 
 El issue pedía tomarlo recién en `Ready`, con la pausa todavía puesta. Después se cerró con el PR #97.
 
+## CodeRabbit a pedido en cada PR (Ivan, 22/12/2026 12:16 ART)
+
+CodeRabbit dejó de revisar por su cuenta el 16/12/2026: el repo tiene menos de 10 estrellas. A la propuesta de pedirle la review con un comentario en cada PR, Ivan contestó «si hagamos eso». Los pasos están en `AGENTS.md` y en el README.
+
+El mismo día, sobre el repo público: «el repo estaba público para que CodeRabbit haga un scan». No dijo si queda público.
+
 ## Más chequeos gratis (diciembre de 2026)
 
 - **#146** (merge `5382b0d`, 09/12): cooldown y grupos solo minor y patch. El body no cita un OK de Ivan.
