@@ -50,4 +50,4 @@ Pedido directo de Ivan, sin issue: «Objetivo: que el sitio aparezca en Google»
 - Links a las 13 ciudades en todas las páginas.
 - Sin hreflang: hay un solo idioma.
 - Sin `sameAs`: no hay perfiles oficiales confirmados.
-- Nada de Telegram a la vista en el sitio: ni links, ni textos, ni datos estructurados (Ivan, 25/12/2026 20:57 ART: «no quiero que se vea nada telegram related»). El bot y `server/` no cambian.
+- Nada de Telegram a la vista en el sitio: ni links, ni textos, ni datos estructurados (Ivan, 25/12/2026 20:57 ART: «no quiero que se vea nada telegram related»). Sacar el código de Telegram va en otro PR.
