@@ -30,7 +30,7 @@ Es informativa: no reemplaza los avisos oficiales de Defensa Civil ni de Prefect
 
 Si el INA no responde y este navegador ya vio una altura de la ciudad, muestra esa última altura con el aviso `El INA no responde. Mostramos la última altura que vimos en este dispositivo.`, el aviso `Dato viejo: …` y un botón **Reintentar**. Si no hay ninguna guardada, el texto es `INA no responde. No se pudo leer la altura del río.` con el mismo botón. Si la respuesta llega y no hay lecturas usables, dice `El INA no tiene lecturas recientes`. El detalle está en [docs/deploy-vercel.md](docs/deploy-vercel.md).
 
-El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`, y la lluvia prevista de Paso de la Patria a `https://api.open-meteo.com`. Prefectura, el mapa de estaciones y los avisos de Telegram pasan por `riometrics-server` (`server/`), que guarda en Neon solo el historial de Prefectura. La página no tiene secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
+El navegador pide la serie de la ciudad elegida al INA directo, en `https://alerta.ina.gob.ar`, y la lluvia prevista de Paso de la Patria a `https://api.open-meteo.com`. Prefectura y el mapa de estaciones pasan por `riometrics-server` (`server/`), que guarda en Neon solo el historial de Prefectura. La página no tiene secretos. El diseño está en [docs/architecture.md](docs/architecture.md).
 
 En un navegador con WebMCP, la página le ofrece a su asistente cuatro consultas de solo lectura: altura actual, puertos aguas arriba, historial y tendencia del INA. Responden con los mismos datos que se ven en la página. El detalle está en [specs/020-webmcp](specs/020-webmcp/spec.md).
 

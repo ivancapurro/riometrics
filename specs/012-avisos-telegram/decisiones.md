@@ -1,5 +1,9 @@
 # 012 Telegram: decisiones
 
+## Se saca todo (Ivan, 25/12/2026 20:59 ART)
+
+Textual: «saquemos todo del codigo lo de telegram». Un rato antes: «no quiero que se vea nada telegram related». Se borran el cron, los avisos y lo que usaban solo ellos. No hay issue. Lo que sigue es historia: ninguna decisión de abajo rige.
+
 ## Post-MVP y después entregado
 
 El 11/11/2026 un comentario de #32 lo deja para después del cierre del MVP. El PR #81 después lo cierra (`Closes #32`) y está mergeado. La decisión que manda para el canal público es la que quedó en main, no esa pausa.

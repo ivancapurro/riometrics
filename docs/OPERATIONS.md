@@ -10,7 +10,6 @@
 - **Issues:** https://github.com/ivancapurro/riometrics/issues
 - **Notion archivado (histórico, solo lectura):** https://app.notion.com/p/413303816f1781bfafe5fad75dc0cb7d
 - **Cuenta dueña (GitHub y Vercel):** `ivancapurro` (cuenta personal de GitHub; Vercel Hobby, scope/team `ivancapurro`, sin tarjeta ni add-ons pagos; costo total $0)
-- **Telegram:** bot `riometrics_alertas_bot` (creado con `@BotFather`, administrador del canal) y canal público https://t.me/Riometrics (aviso diario F9, issue #32). El chat privado de avisos internos (F10, issue #33) no se documenta acá.
 - **Neon:** proyecto Free sin medio de pago cargado para `prefectura_readings`, historial de Prefectura Naval en `riometrics-server`.
 
 ## Producción y dev
@@ -53,7 +52,7 @@ Cada paso espera a que el anterior esté bien. Los pasos en Vercel y los deploys
 1. **Dominio.** `riometrics.info` abre con HTTPS y muestra la misma altura que `riometrics.vercel.app`. Si todavía no abre, faltan propagar los DNS: no seguir.
 2. **Merge del PR #173.** Desde ese momento el redeploy diario lee `riometrics.info`. Antes del merge, confirmar en Vercel que `riometrics.info` apunta al deployment de producción.
 3. **Deploy de `web`.** Revisar en riometrics.info el `rel="canonical"` de una ciudad, `/robots.txt`, `/sitemap.xml` y `/llms.txt`: todos nombran riometrics.info. Después, consultar `https://riometrics.info/mcp` y comparar la altura con la de la página.
-4. **Deploy de `server`.** Cambia el link del aviso de Telegram y el `User-Agent`. Revisar que `/api/prefectura/stations` responda 200 y, después de las 14:00, que el aviso del canal traiga el link nuevo.
+4. **Deploy de `server`.** Cambia el `User-Agent`. Revisar que `/api/prefectura/stations` responda 200.
 5. **Redirección, 30 días.** Recién cuando el redeploy diario (10:00 ART) terminó bien leyendo `riometrics.info`:
    1. Es una regla de ruteo del proyecto `riometrics` en Vercel, no la redirección del dominio, que el conector no puede editar. No está en el repo ni en `web/vercel.json`, y sigue activa en cada deploy.
    2. Se llama «Redirigir riometrics.vercel.app a riometrics.info» (id `67acfec3-23c9-40bc-a9a5-d84a8201e151`). Con host `riometrics.vercel.app`, manda `^/(.*)$` a `https://riometrics.info/$1` con código **307**. Con 308 el navegador guarda la redirección y después no dejaría entrar a dev.
@@ -71,7 +70,7 @@ Para deshacer el paso 5, sacar la regla como en el paso 6. Para deshacer el paso
 
 **Los links viejos.** Durante los 30 días, quien tenga guardado `riometrics.vercel.app` llega solo a riometrics.info. Después del paso 6 ve el login de Vercel, no la altura. Un asistente conectado a `riometrics.vercel.app/mcp` también deja de responder ahí, así que ChatGPT y Claude se conectan directo con riometrics.info.
 
-**A mano, fuera del repo.** El sitio web que muestra el repo en GitHub, los links fijados en el canal de Telegram y el registro de la prueba de Chrome (más abajo).
+**A mano, fuera del repo.** El sitio web que muestra el repo en GitHub y el registro de la prueba de Chrome (más abajo).
 
 ## Hosting y deploys
 
@@ -83,7 +82,7 @@ Para deshacer el paso 5, sacar la regla como en el paso 6. Para deshacer el paso
   - CSP en `web/vercel.json` permite `connect-src` a `alerta.ina.gob.ar`, `api.open-meteo.com`, `riometrics-server.vercel.app` y `tiles.openfreemap.org`.
 - **Proyecto Vercel `riometrics-server` (`server/`):**
   - URL: https://riometrics-server.vercel.app
-  - Root Directory: `server` (funciones Vercel: `server/api/cron/telegram.ts`, `server/api/prefectura*`)
+  - Root Directory: `server` (funciones Vercel: `server/api/prefectura*`, `server/api/ina/stations.ts`)
   - Región: `gru1`
   - `git.deploymentEnabled: false`
   - Creado por Ivan el 11/11/2026; producción deployada con OK de Ivan el 13/11/2026 (commit `2bed71c`).
@@ -101,22 +100,11 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
 |---|---|---|---|
 | `VERCEL_TOKEN` (token «riometrics-redeploy», scope: proyecto `riometrics`) | GitHub Actions secret del repo `ivancapurro/riometrics` | n/a | Creado 09/11/2026; vence 09/11/2027 (recordatorio en el calendario de Ivan el 19/10/2027) |
 | `VERCEL_TEAM_ID` | GitHub Actions variable del repo `ivancapurro/riometrics` (no secreta, opcional) | n/a | No vence |
-| `CRON_SECRET` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar |
-| `TELEGRAM_BOT_TOKEN` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | desconocido, completar (Telegram no lo vence; se rota a mano en `@BotFather`) |
-| `TELEGRAM_CHANNEL_ID` | Vercel, proyecto `riometrics-server` (solo Production) | `encrypted` | No vence |
-| `TELEGRAM_PRIVATE_CHAT_ID` | Vercel, proyecto `riometrics-server` (solo Production); a confirmar si ya se cargó | a confirmar | No vence |
-| `BLOB_READ_WRITE_TOKEN` | Vercel, proyecto `riometrics-server` (inyectado por Vercel al vincular el Blob store privado) | `sensitive` | desconocido, completar |
-| `BLOB_STORE_ID` | Vercel, proyecto `riometrics-server` | `plain` | No vence |
-| `BLOB_WEBHOOK_PUBLIC_KEY` | Vercel, proyecto `riometrics-server` | `plain` | desconocido, completar |
 | `PREFECTURA_DB_WRITE_URL` | Vercel, proyecto `riometrics-server` (solo Production) | `sensitive` | Rol `prefectura_ingest`; rotar en consola de Neon |
 | `PREFECTURA_DB_READ_URL` | Vercel, proyecto `riometrics-server` (solo Production, pooled) | `sensitive` | Rol `prefectura_reader`; rotar en consola de Neon |
 
 ## Cron y automatizaciones
 
-- **Vercel Cron (`server/vercel.json`, proyecto `riometrics-server`):**
-  - Endpoint: `/api/cron/telegram`, horario `0 17 * * *` UTC (14:00 ART).
-  - Exige `Authorization: Bearer <CRON_SECRET>` (sin eso responde `401`; otro método responde `405`).
-  - Registrado en producción el 13/11/2026. Publica el aviso diario en https://t.me/Riometrics.
 - **Vercel Schedule (`server/vercel.json`, proyecto `riometrics-server`):**
   - Schedule `prefectura-ingest`: `0 */2 * * *` (`America/Argentina/Buenos_Aires`, `jitter: 15`) hacia la función privada `api/prefectura/ingest.ts` (`schedule/v1beta`, región `gru1`).
 - **GitHub Action `redeploy-diario` (`.github/workflows/redeploy-diario.yml`):**
@@ -128,7 +116,7 @@ Ninguno de estos valores se guarda en el repositorio. El proyecto `riometrics` (
   - Abre o cierra el issue «INA sin dato hoy» si la serie 18 de Paso de la Patria no publicó lectura.
 - **GitHub Action `ci.yml`:**
   - Corre en cada `pull_request` (`lint`, `typecheck`, `test`, `build`, `test:export`, `npm audit --audit-level=high` en `web` y `server`, y `gitleaks` sobre los commits del PR), sin secrets. El job `specs` avisa, sin fallar, si cambia código de `web/` o `server/` y no `specs/`.
-- **Dependabot:** configurado en `.github/dependabot.yml` con actualizaciones semanales agrupadas (1 PR por ecosistema/directorio: `/web` npm, `/server` npm y `github-actions`, límite 2). `server/package.json` mantiene un `overrides` de `zod` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`.
+- **Dependabot:** configurado en `.github/dependabot.yml` con actualizaciones semanales agrupadas (1 PR por ecosistema/directorio: `/web` npm, `/server` npm y `github-actions`, límite 2).
 
 ## Prueba de WebMCP en Chrome
 
@@ -188,7 +176,6 @@ Todas las fuentes operan sin API key:
 - Nunca mergear ni deployar a producción sin el OK explícito de Ivan.
 - No desplegar desde WSL (no hay autenticación de Vercel).
 - No pasar de planes gratuitos ($0) a planes pagos sin el OK de Ivan.
-- No documentar el chat privado de avisos internos (F10, issue #33).
 
 ## Tablero (Project): Status y workflows
 
@@ -205,8 +192,4 @@ Todas las fuentes operan sin API key:
 
 ## Pendientes por completar
 
-- `CRON_SECRET`: vencimiento / rotación (`desconocido, completar`).
-- `TELEGRAM_BOT_TOKEN`: vencimiento / política de rotación (`desconocido, completar`).
-- `BLOB_READ_WRITE_TOKEN`: vencimiento / rotación (`desconocido, completar`).
-- `BLOB_WEBHOOK_PUBLIC_KEY`: vencimiento / rotación (`desconocido, completar`).
 - `docs/deploy-vercel.md` describe solo el proyecto web («no hay backend»); falta documentar ahí el alta de `riometrics-server` (por ahora la fuente es este archivo).

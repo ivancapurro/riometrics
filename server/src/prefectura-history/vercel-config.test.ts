@@ -4,7 +4,6 @@ import { describe, expect, test } from "vitest";
 import * as ingestEntry from "../../api/prefectura/ingest.js";
 
 type VercelConfig = {
-  crons?: Array<{ path: string; schedule: string }>;
   schedules?: Record<
     string,
     {
@@ -23,7 +22,7 @@ type VercelConfig = {
 };
 
 describe("server/vercel.json and ingest entrypoint", () => {
-  test("declares prefectura-ingest schedule and schedule/v1beta trigger while keeping telegram cron", () => {
+  test("declares prefectura-ingest schedule and schedule/v1beta trigger", () => {
     // Arrange
     const configPath = resolve(import.meta.dirname, "../../vercel.json");
     const raw = readFileSync(configPath, "utf-8");
@@ -32,12 +31,6 @@ describe("server/vercel.json and ingest entrypoint", () => {
     const config = JSON.parse(raw) as VercelConfig;
 
     // Assert
-    expect(config.crons).toEqual([
-      {
-        path: "/api/cron/telegram",
-        schedule: "0 17 * * *",
-      },
-    ]);
     expect(config.schedules?.["prefectura-ingest"]).toEqual({
       schedule: "0 */2 * * *",
       timezone: "America/Argentina/Buenos_Aires",

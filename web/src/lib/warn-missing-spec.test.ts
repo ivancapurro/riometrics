@@ -15,7 +15,7 @@ function warnFor(changedFiles: readonly string[]) {
 }
 
 describe("warn-missing-spec.sh", () => {
-  test.each([SOURCE_FILE, "server/src/telegram/levels.ts", "server/vercel.json"])(
+  test.each([SOURCE_FILE, "server/src/parse-prefectura.ts", "server/vercel.json"])(
     "warns without failing when only %s changes",
     (file) => {
       const result = warnFor([file]);

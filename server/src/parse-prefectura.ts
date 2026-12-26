@@ -15,8 +15,6 @@ import {
   VARIATION_MAX_ABS_METERS,
 } from "./constants.js";
 import { PrefecturaParseError } from "./errors.js";
-import { parseHeightCentimeters } from "./ina/height-centimeters.js";
-import type { DailyReading } from "./ina/types.js";
 import { PREFECTURA_GAUGE_CATALOG } from "./prefectura-gauges.js";
 import type {
   PrefecturaEstado,
@@ -26,8 +24,6 @@ import type {
   PrefecturaStationSpec,
   PrefecturaStationsResponse,
 } from "./types.js";
-
-const ISO_CALENDAR_DATE_LENGTH = 10;
 
 type DateTimeComponents = {
   year: number;
@@ -292,20 +288,6 @@ export function parsePrefecturaHtml(html: string): PrefecturaReading {
     height_m,
     observed_at_art,
     source: SOURCE_ATTRIBUTION,
-  };
-}
-
-export function parsePrefecturaPasoDailyReading(html: string): DailyReading {
-  const row = findPasoRow(html);
-  const rawHeight = extractRowHeightText(row);
-  parseHeightText(rawHeight);
-  const observedAtArt = extractRowObservedAt(row);
-  const parsedCentimeters = parseHeightCentimeters(rawHeight.trim());
-  const centimeters = Object.is(parsedCentimeters, -0) ? 0 : parsedCentimeters;
-
-  return {
-    calendarDate: observedAtArt.slice(0, ISO_CALENDAR_DATE_LENGTH),
-    centimeters,
   };
 }
 

@@ -32,4 +32,4 @@ Secret scanning con push protection de GitHub (no era gratis con el repo privado
 
 - El repo figura público en GitHub al 21/12/2026, y #90 y OPERATIONS lo daban por privado. No está registrado cuándo cambió ni quién lo decidió. Si es a propósito, el push protection de GitHub pasa a ser gratis y se puede volver a evaluar.
 
-OPERATIONS menciona un `overrides` de `zod` en `server/package.json` hasta que `@vercel/oidc` 3.x actualice `@vercel/cli-config`. Eso es una nota operativa, no una decisión nueva de #90.
+El `overrides` de `zod` en `server/package.json` se sacó con los avisos de Telegram: solo hacía falta por `@vercel/blob`.
