@@ -29,6 +29,13 @@ El `/` actual sigue existiendo. No se obliga a quien entra por `/` a mudarse. Qu
 
 Desde el 21/12/2026, el HTML de `/` también trae la altura de la ciudad por defecto. Es ISR con el mismo `revalidate = 1800` y el mismo loader que `/ciudad/{slug}`, así que muestra la misma lectura, del INA o de Prefectura. Si INA y Prefectura fallan en una renovación, sigue la última página buena. Si fallan en el build, `/` sale con el texto de carga. Con otra ciudad elegida antes, la altura de la ciudad por defecto no se muestra bajo su nombre.
 
+Desde el PR de búsquedas (25/12/2026):
+
+- `/` tiene título, descripción, OG y JSON-LD (`WebSite` y `Organization`) propios. Habla de los tres ríos, para no competir con `/ciudad/paso-de-la-patria`. Si en `/` se elige otra ciudad, el título sigue nombrando esa ciudad.
+- Título de cada ciudad: «Altura del <Río> hoy en <Ciudad> | Riometrics».
+- Todas las páginas enlazan a las 13 ciudades con links comunes («Altura del río por ciudad»). Un buscador no sigue las opciones de un `<select>`.
+- `Organization` no lleva `sameAs`: no hay perfiles oficiales confirmados. Telegram no se muestra en ninguna página ni en los metadatos.
+
 ## No entra
 
 Parte 2: Apps SDK de ChatGPT y Custom GPT. No están aprobadas. El servidor MCP, que también estaba acá, lo pidió Ivan el 21/12/2026 y está en la spec 021.

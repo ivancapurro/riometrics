@@ -1,22 +1,25 @@
 import type { Metadata } from "next";
 
-import { cityHeadline } from "./cities";
 import { BRAND_NAME, SITE_ORIGIN, UNOFFICIAL_NOTICE_TEXT } from "./constants";
 import type { City } from "./types";
 
-const OPEN_GRAPH_LOCALE = "es_AR";
-const OPEN_GRAPH_TYPE = "website";
+export const OPEN_GRAPH_LOCALE = "es_AR";
+export const OPEN_GRAPH_TYPE = "website";
+
+export function cityPath(slug: string): string {
+  return `/ciudad/${slug}`;
+}
 
 export function cityCanonicalUrl(slug: string): string {
-  return `${SITE_ORIGIN}/ciudad/${slug}`;
+  return `${SITE_ORIGIN}${cityPath(slug)}`;
 }
 
 export function cityMetaTitle(city: City): string {
-  return `${cityHeadline(city)} (${city.river}) | ${BRAND_NAME}`;
+  return `Altura del ${city.river} hoy en ${city.name} | ${BRAND_NAME}`;
 }
 
 export function cityMetaDescription(city: City): string {
-  return `Altura actual del ${city.river} en ${city.name}, ${city.province}, niveles de referencia y antigüedad de la lectura. ${UNOFFICIAL_NOTICE_TEXT}`;
+  return `Altura del ${city.river} hoy en ${city.name}, ${city.province}: última lectura, tendencia y niveles de alerta y evacuación. ${UNOFFICIAL_NOTICE_TEXT}`;
 }
 
 export function buildCityMetadata(city: City): Metadata {
