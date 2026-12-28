@@ -127,7 +127,7 @@ Para el público, Chrome activa WebMCP solo en los sitios registrados en su prue
 3. Copiar el valor que da Chrome y sumarlo a `ORIGIN_TRIAL_REGISTRATIONS`, en `web/src/lib/constants.ts`, en un PR. Va en el HTML de la página, así que no es un secreto.
 4. Deployar `web`, con el OK de Ivan.
 
-El registro vence. Chrome avisa por mail para renovarlo, y ahí se repiten los pasos 3 y 4. Edge tiene su propia prueba: su valor va en la misma lista.
+El registro de Chrome cargado hoy vence el 24/05/2027 a las 21:00 ART. Chrome avisa por mail para renovarlo, y ahí se repiten los pasos 3 y 4. Edge tiene su propia prueba: su valor va en la misma lista.
 
 Para probar sin registro: `chrome://flags/#enable-webmcp-testing` en Chrome de escritorio.
 
