@@ -36,7 +36,7 @@ Los nombres y los campos son un contrato público: un asistente o el servidor MC
 
 ## La prueba de Chrome
 
-En Chrome, WebMCP es una «origin trial»: para el público funciona solo si el HTML trae el registro del sitio. El registro lo saca Ivan (pasos en `docs/OPERATIONS.md`) y va en `ORIGIN_TRIAL_REGISTRATIONS`, en `web/src/lib/constants.ts`. Hoy la lista está vacía.
+En Chrome, WebMCP es una «origin trial»: para el público funciona solo si el HTML trae el registro del sitio. El registro lo saca Ivan (pasos en `docs/OPERATIONS.md`) y va en `ORIGIN_TRIAL_REGISTRATIONS`, en `web/src/lib/constants.ts`. Está cargado el de Chrome para `https://riometrics.info`, que vence el 24/05/2027 a las 21:00 ART. El de Edge no está.
 
 ## No entra
 

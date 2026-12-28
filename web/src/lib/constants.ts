@@ -80,7 +80,10 @@ export const SITE_ORIGIN = "https://riometrics.info";
  * WebMCP trial registrations for SITE_ORIGIN, one string per browser. They go in the page's HTML,
  * so they are public, and they expire. How to get one: docs/OPERATIONS.md.
  */
-export const ORIGIN_TRIAL_REGISTRATIONS: readonly string[] = [];
+export const ORIGIN_TRIAL_REGISTRATIONS: readonly string[] = [
+  // Chrome, expires 2027-05-25 00:00 UTC.
+  "AvMi/4F6PWO75QKbMluaRCEdp2cjXJ20PHbvt1LonEDyMfkt6KW4VWL4ZvIkc/qQxMKY4ICjrBAMejY3B/L0zQUAAABPeyJvcmlnaW4iOiJodHRwczovL3Jpb21ldHJpY3MuaW5mbzo0NDMiLCJmZWF0dXJlIjoiV2ViTUNQIiwiZXhwaXJ5IjoxODExMjAzMjAwfQ==",
+];
 export const SERVER_FETCH_TIMEOUT_MS = 8_000;
 export const CITY_REVALIDATE_SECONDS = 1800;
 export const UNOFFICIAL_NOTICE_TEXT = "No es una alerta oficial.";
