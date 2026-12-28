@@ -9,6 +9,7 @@ This repository is public, so its standard runners are free and **do not use** t
 - Every job is rounded up to a whole minute: a 5-second job costs 1 minute.
 - A job that fails or is cancelled still costs the time it ran.
 - One Windows minute uses about 1.7 Linux minutes, and one macOS minute about 10.
+- The GitHub spending limit is $0 and stays there. Do not suggest paying or changing the plan.
 - Source: [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
 ## Working on a pull request
@@ -24,7 +25,7 @@ This repository is public, so its standard runners are free and **do not use** t
 
 Only with Ivan's OK.
 
-- Do not create a separate job for something that takes seconds: add it as a step of another job.
+- Group the small checks. One that takes seconds goes as a step of another job, not as its own job.
 - Cancel the old runs of a pull request with `concurrency` and `cancel-in-progress: true`. Do not use it on jobs that publish or write data.
 - Set `timeout-minutes` on every job. Without it, a stuck job can run for 6 hours.
 - Use the dependency cache, and path filters when a change does not touch what the job tests.
