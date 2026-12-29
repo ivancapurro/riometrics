@@ -117,9 +117,9 @@ El backlog es una meta CSP con hashes por página, generados en un paso de postb
 
 ## Rollback
 
-Para volver a un deployment que ya estuvo en producción, en el overview del proyecto: tile **Production Deployment**, **Instant Rollback**. En Hobby solo se puede volver al deployment de producción inmediato anterior ([Instant Rollback](https://vercel.com/docs/instant-rollback)).
+Para volver a un deployment que ya estuvo en producción, en el overview del proyecto: tile **Production Deployment**, **Instant Rollback**. En Hobby solo se puede volver al deployment de producción inmediato anterior ([Instant Rollback](https://vercel.com/docs/instant-rollback)). Después de usarlo, los deploys nuevos no llegan al dominio hasta promover uno. Cuándo conviene y qué hacer después está en [OPERATIONS.md](OPERATIONS.md#volver-atrás).
 
-Para promover un preview: **Deployments**, menú del deployment, **Promote to Production** ([Promoting Deployments](https://vercel.com/docs/deployments/promoting-a-deployment)).
+En este repo un preview no se promueve: se mergea el PR y se deploya `main` ([OPERATIONS.md](OPERATIONS.md#del-pr-a-producción)). La opción existe igual: **Deployments**, menú del deployment, **Promote to Production** ([Promoting Deployments](https://vercel.com/docs/deployments/promoting-a-deployment)).
 
 Para cortar la conexión con Git: **Settings → Git → Connected Git Repository → Disconnect** ([Git settings](https://vercel.com/docs/project-configuration/git-settings)). Esa página no dice que desconectar baje el sitio. Para borrar el proyecto y sus deployments: **Settings → General → Delete Project** ([Managing projects](https://vercel.com/docs/projects/managing-projects)).
 
