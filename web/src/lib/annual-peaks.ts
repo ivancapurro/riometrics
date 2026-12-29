@@ -1,6 +1,6 @@
-import peaksFile from "./annual-peaks.json";
+import rankedFile from "./annual-peaks-ranked.json";
 import { isCalendarDate, parseCalendarDate } from "./calendar-date";
-import { LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants";
+import { CENTIMETERS_PER_METER, LEVEL_MIN_CM, PAST_LEVEL_MAX_CM } from "./constants";
 import type { SeriesReading } from "./types";
 
 export class AnnualPeaksError extends Error {
@@ -19,10 +19,18 @@ export type AnnualPeak = {
   throughDate: string | null;
 };
 
+/** An INA reading left out because it stands far above the day before and the day after. */
+export type DiscardedReading = {
+  date: string;
+  centimeters: number;
+};
+
 export type AnnualPeakCatalog = {
   source: string;
   seriesId: number;
   fromYear: number;
+  missingYears: readonly number[];
+  discarded: readonly DiscardedReading[];
   peaks: readonly AnnualPeak[];
 };
 
@@ -35,18 +43,29 @@ export const ANNUAL_PEAK_RANK_COUNT = 10;
 
 const IN_PROGRESS_YEAR_COUNT = 1;
 
-/** INA series 18 peaks since 1956. `scripts/annual-peaks.mjs` regenerates the file. */
-export const PASO_ANNUAL_PEAKS = parseAnnualPeaks(peaksFile);
+/** By city slug. `scripts/annual-peaks.mjs` writes the file and leaves out who does not qualify. */
+const RANKED_CATALOGS: ReadonlyMap<string, AnnualPeakCatalog> = parseCatalogs(rankedFile);
+
+export function annualPeaksFor(citySlug: string): AnnualPeakCatalog | null {
+  return RANKED_CATALOGS.get(citySlug) ?? null;
+}
+
+export function parseCatalogs(value: unknown): ReadonlyMap<string, AnnualPeakCatalog> {
+  const entries = Object.entries(requiredRecord(value));
+  return new Map(entries.map(([slug, catalog]) => [slug, parseAnnualPeaks(catalog)]));
+}
 
 export function parseAnnualPeaks(value: unknown): AnnualPeakCatalog {
   const record = requiredRecord(value);
   const fromYear = requiredInt(record.fromYear, "fromYear");
-  const peaks = requiredArray(record.peaks).map(parsePeak);
+  const peaks = requiredPeaks(record.peaks).map(parsePeak);
   assertCatalog(peaks, fromYear);
   return {
     source: requiredSource(record.source),
     seriesId: requiredInt(record.seriesId, "seriesId"),
     fromYear,
+    missingYears: requiredArray(record.missingYears).map((year) => requiredInt(year, "year")),
+    discarded: requiredArray(record.discarded).map(parseDiscarded),
     peaks,
   };
 }
@@ -56,6 +75,12 @@ export function peakRanking(peaks: readonly AnnualPeak[], live: SeriesReading | 
   const highest = [...adjusted].sort(byPeakRank).slice(0, ANNUAL_PEAK_RANK_COUNT);
   const rows = highest.sort(byPeakYearAsc);
   return { rows, inProgressNote: inProgressAside(rows, adjusted) };
+}
+
+/** Bars go up to the whole metre above the highest peak of the city. */
+export function barScaleMaxCm(ranking: PeakRanking): number {
+  const heights = ranking.rows.map((peak) => peak.centimeters);
+  return Math.ceil(Math.max(0, ...heights) / CENTIMETERS_PER_METER) * CENTIMETERS_PER_METER;
 }
 
 function withLivePeak(peak: AnnualPeak, live: SeriesReading | null): AnnualPeak {
@@ -149,6 +174,14 @@ function parsePeak(value: unknown): AnnualPeak {
   });
 }
 
+function parseDiscarded(value: unknown): DiscardedReading {
+  const record = requiredRecord(value);
+  return {
+    date: requiredDate(record.date),
+    centimeters: requiredCentimeters(record.centimeters),
+  };
+}
+
 function assertPeak(peak: AnnualPeak): AnnualPeak {
   assertDateYear(peak.date, peak.year);
   assertThroughDate(peak);
@@ -180,7 +213,7 @@ function assertDateYear(date: string, year: number): void {
 
 function requiredCentimeters(value: unknown): number {
   const centimeters = requiredInt(value, "centimeters");
-  if (centimeters < LEVEL_MIN_CM || centimeters > LEVEL_MAX_CM) {
+  if (centimeters < LEVEL_MIN_CM || centimeters > PAST_LEVEL_MAX_CM) {
     throw new AnnualPeaksError(`Centimeters ${centimeters} are outside the INA range`);
   }
   return centimeters;
@@ -193,9 +226,17 @@ function requiredSource(value: unknown): string {
   return value;
 }
 
-function requiredArray(value: unknown): unknown[] {
-  if (!Array.isArray(value) || value.length === 0) {
+function requiredPeaks(value: unknown): unknown[] {
+  const peaks = requiredArray(value);
+  if (peaks.length === 0) {
     throw new AnnualPeaksError("Annual peaks need at least one year");
+  }
+  return peaks;
+}
+
+function requiredArray(value: unknown): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new AnnualPeaksError("Annual peaks need lists");
   }
   return value;
 }

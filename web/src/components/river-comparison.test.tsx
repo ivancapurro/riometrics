@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { PASO_ANNUAL_PEAKS, peakRanking } from "../lib/annual-peaks";
+import { annualPeaksFor, peakRanking } from "../lib/annual-peaks";
 import { LOADING_CURRENT_READING } from "../lib/current-reading";
 import { formatHistorySource, formatHistorySourceWithPrefectura } from "../lib/history-copy";
 import type { FetchLike } from "../lib/types";
@@ -13,11 +13,12 @@ import {
   COMPARISON_UNAVAILABLE_TEXT,
   PREFECTURA_PEAK_NOTE,
   peaksTitle,
-  SCALE_ZERO_NOTE,
+  scaleZeroNote,
 } from "../lib/year-comparison-copy";
 import {
   cityFactory,
   currentReading,
+  pasoCatalogOnNov9,
   rawObservation,
   rawSeries,
   requireCity,
@@ -25,6 +26,19 @@ import {
 import { deferredResponse, flushPendingWork, hang } from "../test/fetch-stubs";
 import { RiverComparison } from "./river-comparison";
 
+vi.mock("../lib/annual-peaks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/annual-peaks")>();
+  return {
+    ...actual,
+    annualPeaksFor: (slug: string) => {
+      const catalog = actual.annualPeaksFor(slug);
+      return catalog?.seriesId === 18 ? pasoCatalogOnNov9(catalog) : catalog;
+    },
+  };
+});
+
+const SCALE_ZERO_NOTE = scaleZeroNote(cityFactory(), 1956);
+const CITY_WITHOUT_PEAKS = cityFactory({ slug: "ciudad-sin-picos", name: "Ciudad sin picos" });
 const NBSP = "\u00A0";
 const NOW = new Date("2026-11-09T15:00:00.000Z");
 const now = () => NOW;
@@ -296,7 +310,10 @@ test("Paso shows today's height against the same date, and sin dato when that ye
   expect(screen.getByRole("heading", { name: COMPARISON_TITLE }).textContent).toBe(
     COMPARISON_TITLE,
   );
-  const peaksHeading = peaksTitle(peakRanking(PASO_ANNUAL_PEAKS.peaks, null).rows);
+  const peaksHeading = peaksTitle(
+    cityFactory(),
+    peakRanking(annualPeaksFor("paso-de-la-patria")?.peaks ?? [], null).rows,
+  );
   expect(screen.getByRole("heading", { name: peaksHeading }).textContent).toBe(peaksHeading);
   expect(screen.getByTestId("river-comparison").textContent).toContain(
     formatHistorySource(cityFactory()),
@@ -366,16 +383,57 @@ test("when today has no reading, the section compares the last one and says so",
   expect(rowText("07/11/1983")).toBe("07/11/1983: sin dato");
 });
 
-test("another city does not show the Paso comparison and does not ask INA for it", () => {
+test("a city without annual peaks shows no section and does not ask INA for it", () => {
   const seen: string[] = [];
   const fetch: FetchLike = async (url) => {
     seen.push(url);
     return new Response("[]", { status: 200 });
   };
-  render(<RiverComparison city={requireCity("corrientes")} fetch={fetch} now={now} />);
+  render(<RiverComparison city={CITY_WITHOUT_PEAKS} fetch={fetch} now={now} />);
 
   expect(screen.queryByTestId("river-comparison")).toBeNull();
   expect(seen).toEqual([]);
+});
+
+test("Concordia shows its own peaks, series, notes and past days over 15 m", async () => {
+  const concordia = requireCity("concordia");
+  const july23 = () => new Date("2026-07-23T15:00:00.000Z");
+  const days = { "1983-07-23": dayBody("1983-07-23", "15.49", concordia.seriesId) };
+
+  render(
+    <RiverComparison
+      city={concordia}
+      fetch={comparisonFetch(days, dayBody("2026-07-23", "9.00", concordia.seriesId))}
+      now={july23}
+    />,
+  );
+
+  expect((await screen.findByTestId("comparison-today")).textContent).toBe(
+    `23/07/2026: 9,00${NBSP}m`,
+  );
+  expect(rowText("23/07/1983")).toBe(`23/07/1983: 15,49${NBSP}m`);
+  expect(barFillOf(screen.getByTestId("comparison-today"))).toBe("50%");
+  const section = screen.getByTestId("river-comparison").textContent ?? "";
+  expect(section).toContain("en Concordia (desde 1941)");
+  expect(section).toContain(`1959: 17,82${NBSP}m (16/04)`);
+  expect(section).toContain(scaleZeroNote(concordia, 1931));
+  expect(section).toContain(formatHistorySource(concordia));
+  expect(screen.getByTestId("peak-data-note").textContent).toContain(`15,62${NBSP}m el 13/04/1986`);
+  expect(section).not.toContain("Paso de la Patria");
+  expect(section).not.toMatch(BANNED_FLOOD_WORDS);
+});
+
+test("Paso de la Patria keeps its 10 m bars and shows no data notes", async () => {
+  render(
+    <RiverComparison
+      city={cityFactory()}
+      fetch={comparisonFetch({}, dayBody("2026-11-09", "7.00"))}
+      now={now}
+    />,
+  );
+
+  expect(barFillOf(await screen.findByTestId("comparison-today"))).toBe("70%");
+  expect(screen.queryByTestId("peak-data-note")).toBeNull();
 });
 
 test("returning to today via day={null} restores the Hoy heading and today's reading", async () => {
@@ -508,6 +566,12 @@ function inProgressPeak(): HTMLElement {
   return row;
 }
 
+function barFillOf(row: HTMLElement): string | undefined {
+  return row
+    .querySelector<HTMLElement>(".comparison-bar-fill")
+    ?.style.getPropertyValue("--bar-fill");
+}
+
 function rowText(label: string): string {
   return rowElement(label).textContent ?? "";
 }
@@ -522,12 +586,12 @@ function rowElement(label: string): HTMLElement {
   return row;
 }
 
-function dayBody(date: string, meters: string): string {
+function dayBody(date: string, meters: string, seriesId = cityFactory().seriesId): string {
   return rawSeries([
     rawObservation({
       timestart: `${date}T03:00:00.000Z`,
       valorText: meters,
-      seriesId: 18,
+      seriesId,
     }),
   ]);
 }
@@ -713,7 +777,6 @@ test("partial refresh failure keeps valid historical year rows intact instead of
 test("skips fetches on a non-comparison city and reloads once when returning to Paso de la Patria", async () => {
   // Arrange
   const paso = requireCity("paso-de-la-patria");
-  const corrientes = requireCity("corrientes");
   const fixture = pasoComparisonFixture();
   const delegate = comparisonFetch(fixture.days, fixture.recent);
   let calls = 0;
@@ -728,10 +791,10 @@ test("skips fetches on a non-comparison city and reloads once when returning to 
   const initialCalls = calls;
   expect(initialCalls).toBeGreaterThan(0);
 
-  // Act: switch to Corrientes and advance refreshTick while comparison is disabled
-  rerender(<RiverComparison city={corrientes} fetch={fetch} now={now} refreshTick={1} />);
+  // Act: switch to a city without peaks and advance refreshTick while comparison is disabled
+  rerender(<RiverComparison city={CITY_WITHOUT_PEAKS} fetch={fetch} now={now} refreshTick={1} />);
   expect(screen.queryByTestId("river-comparison")).toBeNull();
-  rerender(<RiverComparison city={corrientes} fetch={fetch} now={now} refreshTick={2} />);
+  rerender(<RiverComparison city={CITY_WITHOUT_PEAKS} fetch={fetch} now={now} refreshTick={2} />);
   await act(async () => {
     await flushPendingWork();
   });

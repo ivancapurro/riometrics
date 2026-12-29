@@ -1,5 +1,5 @@
 import { artCalendarDate } from "./art-time";
-import { LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants";
+import { LEVEL_MAX_CM, LEVEL_MIN_CM, PAST_LEVEL_MAX_CM } from "./constants";
 import { InaPayloadError, InvalidClockError, InvalidHeightError } from "./errors";
 import { parseHeightCentimeters } from "./height-centimeters";
 import { quoteValorNumbers } from "./quote-valor";
@@ -11,11 +11,26 @@ export function parseSeriesText(
   seriesId: number,
   now: Date,
 ): readonly SeriesReading[] {
+  return seriesReadings(body, { seriesId, now, maxCm: LEVEL_MAX_CM });
+}
+
+/** For the days of past years: big floods on the Uruguay went over the limit of today's page. */
+export function parsePastYearText(
+  body: string,
+  seriesId: number,
+  now: Date,
+): readonly SeriesReading[] {
+  return seriesReadings(body, { seriesId, now, maxCm: PAST_LEVEL_MAX_CM });
+}
+
+type AcceptedRows = { seriesId: number; now: Date; maxCm: number };
+
+function seriesReadings(body: string, accepted: AcceptedRows): SeriesReading[] {
   const payload = parsePayload(body);
   if (!Array.isArray(payload)) {
     throw new InaPayloadError("INA series payload must be an array");
   }
-  return collectReadings(payload, seriesId, now);
+  return collectReadings(payload, accepted);
 }
 
 function parsePayload(body: string): unknown {
@@ -29,14 +44,10 @@ function parsePayload(body: string): unknown {
   }
 }
 
-function collectReadings(
-  payload: readonly unknown[],
-  seriesId: number,
-  now: Date,
-): SeriesReading[] {
+function collectReadings(payload: readonly unknown[], accepted: AcceptedRows): SeriesReading[] {
   const readings: SeriesReading[] = [];
   for (const item of payload) {
-    const reading = acceptItem(item, seriesId, now);
+    const reading = acceptItem(item, accepted);
     if (reading !== null) {
       readings.push(reading);
     }
@@ -47,16 +58,16 @@ function collectReadings(
 
 type SeriesRow = { series_id: number; timestart: string; valor: unknown };
 
-function acceptItem(item: unknown, seriesId: number, now: Date): SeriesReading | null {
+function acceptItem(item: unknown, accepted: AcceptedRows): SeriesReading | null {
   const row = seriesRow(item);
-  if (row.series_id !== seriesId) {
+  if (row.series_id !== accepted.seriesId) {
     return null;
   }
   const observedAtUtc = observedAt(row.timestart);
-  if (observedAtUtc === null || isFuture(observedAtUtc, now)) {
+  if (observedAtUtc === null || isFuture(observedAtUtc, accepted.now)) {
     return null;
   }
-  const centimeters = centimetersInRange(row.valor);
+  const centimeters = centimetersInRange(row.valor, accepted.maxCm);
   if (centimeters === null) {
     return null;
   }
@@ -103,16 +114,16 @@ function isFuture(observedAtUtc: string, now: Date): boolean {
   return new Date(observedAtUtc).getTime() > nowMs;
 }
 
-function centimetersInRange(valor: unknown): number | null {
+function centimetersInRange(valor: unknown, maxCm: number): number | null {
   if (typeof valor !== "string") {
     return null;
   }
-  return rangedCentimeters(valor);
+  return rangedCentimeters(valor, maxCm);
 }
 
-function rangedCentimeters(text: string): number | null {
+function rangedCentimeters(text: string, maxCm: number): number | null {
   const centimeters = strictCentimeters(text);
-  if (centimeters === null || centimeters < LEVEL_MIN_CM || centimeters > LEVEL_MAX_CM) {
+  if (centimeters === null || centimeters < LEVEL_MIN_CM || centimeters > maxCm) {
     return null;
   }
   return centimeters;

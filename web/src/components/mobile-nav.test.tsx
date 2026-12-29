@@ -39,6 +39,17 @@ test("the sections menu goes from the trend to the past day, with no Río arriba
   expect(labels.some((label) => label?.startsWith("Río arriba"))).toBe(false);
 });
 
+test("another city with annual peaks has both links, and a city without them has none", () => {
+  renderMobileNav(null, requireCity("concordia"));
+  expect(comparisonLink().textContent).toBe("Hoy contra otros años");
+  expect(screen.getByRole("link", { name: /^Picos anuales del INA/ })).toBeTruthy();
+  cleanup();
+
+  renderMobileNav(null, cityFactory({ slug: "ciudad-sin-picos" }));
+  expect(screen.queryByRole("link", { name: /contra otros años/ })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Picos anuales/ })).toBeNull();
+});
+
 function renderMobileNav(day: string | null, city: City = cityFactory()): void {
   render(
     <MobileNav

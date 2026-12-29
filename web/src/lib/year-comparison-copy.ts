@@ -1,8 +1,8 @@
-import type { AnnualPeak } from "./annual-peaks";
+import type { AnnualPeak, AnnualPeakCatalog, DiscardedReading } from "./annual-peaks";
 import { formatDayMonth, parseCalendarDate } from "./calendar-date";
 import { PREFECTURA_PRIMARY_SOURCE_LABEL } from "./constants";
 import { formatHeightMeters } from "./height-centimeters";
-import type { PrimarySource } from "./types";
+import type { City, PrimarySource } from "./types";
 import { type ComparisonValue, chosenPastDay } from "./year-comparison";
 
 export const COMPARISON_TITLE = "Hoy contra otros años";
@@ -18,18 +18,55 @@ export function comparisonHeading(day: string | null, today: string): string {
   return `${SELECTED_DAY_TITLE_LEAD}${formatDayMonth(pastDay)}${SELECTED_DAY_TITLE_TAIL}`;
 }
 
-const PEAKS_TITLE_LEAD = "Picos anuales del INA (Inst. Nacional del Agua) en Paso de la Patria";
+export const PEAKS_TITLE = "Picos anuales del INA (Inst. Nacional del Agua)";
 
-export function peaksTitle(rows: readonly { year: number }[]): string {
+export function peaksTitle(city: City, rows: readonly { year: number }[]): string {
+  const lead = `${PEAKS_TITLE} en ${city.name}`;
   const first = rows[0];
   if (first === undefined) {
-    return PEAKS_TITLE_LEAD;
+    return lead;
   }
-  return `${PEAKS_TITLE_LEAD} (desde ${first.year})`;
+  return `${lead} (desde ${first.year})`;
 }
 
-export const SCALE_ZERO_NOTE =
-  "No está confirmado que el cero de la escala de Paso de la Patria sea el mismo desde 1956. Las alturas de años viejos pueden no ser comparables con las de hoy.";
+export function scaleZeroNote(city: City, fromYear: number): string {
+  return `No está confirmado que el cero de la escala de ${city.name} sea el mismo desde ${fromYear}. Las alturas de años viejos pueden no ser comparables con las de hoy.`;
+}
+
+/** What the ranking could not count, so that nobody reads a silent gap as a quiet river. */
+export function peakDataNotes(catalog: AnnualPeakCatalog): string[] {
+  const notes: string[] = [];
+  if (catalog.missingYears.length > 0) {
+    notes.push(
+      `El INA no tiene lecturas de ${yearRanges(catalog.missingYears)}: esos años no están en la lista.`,
+    );
+  }
+  if (catalog.discarded.length > 0) {
+    notes.push(`${DISCARDED_LEAD}: ${catalog.discarded.map(discardedLabel).join("; ")}.`);
+  }
+  return notes;
+}
+
+const DISCARDED_LEAD =
+  "No contamos lecturas del INA que están más de 1 m por encima del día anterior y del siguiente, porque parecen errores";
+
+function discardedLabel(reading: DiscardedReading): string {
+  return `${formatHeightMeters(reading.centimeters)} el ${formatDayMonthYear(reading.date)}`;
+}
+
+function yearRanges(years: readonly number[]): string {
+  const ranges: { from: number; to: number }[] = [];
+  for (const year of years) {
+    const last = ranges.at(-1);
+    if (last !== undefined && last.to === year - 1) {
+      last.to = year;
+    } else {
+      ranges.push({ from: year, to: year });
+    }
+  }
+  return ranges.map(({ from, to }) => (from === to ? `${from}` : `${from} a ${to}`)).join(", ");
+}
+
 export const MISSING_DAY_TEXT = "sin dato";
 export const COMPARISON_UNAVAILABLE_TEXT = "Sin dato del INA";
 export const INCOMPLETE_YEAR_NOTE = "año incompleto: el pico real pudo ser mayor";

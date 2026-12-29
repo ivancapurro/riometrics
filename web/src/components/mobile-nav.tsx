@@ -2,10 +2,10 @@
 
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
+import { annualPeaksFor } from "../lib/annual-peaks";
 import { artCalendarDate } from "../lib/art-time";
 import { defaultNow } from "../lib/browser-defaults";
 import {
-  DEFAULT_CITY_SLUG,
   FORECAST_TITLE,
   HISTORY_TITLE,
   PAST_DAY_DATE_LABEL,
@@ -17,7 +17,7 @@ import {
 } from "../lib/constants";
 import { isPrefecturaAllowlistedCity } from "../lib/prefectura";
 import type { City } from "../lib/types";
-import { comparisonHeading } from "../lib/year-comparison-copy";
+import { comparisonHeading, PEAKS_TITLE } from "../lib/year-comparison-copy";
 
 const ESCAPE_KEY = "Escape";
 const DISMISS_EVENTS = ["keydown", "pointerdown"] as const;
@@ -28,7 +28,6 @@ const MENU_CLOSE_LABEL = "Cerrar menú de secciones";
 const MENU_BUTTON_TEXT = "Secciones";
 const LECTURA_ACTUAL_LABEL = "Lectura actual";
 const EL_NINO_NAV_LABEL = "El Niño";
-const PEAKS_NAV_LABEL = "Picos anuales del INA (Inst. Nacional del Agua)";
 
 type MenuState = "open" | "closed";
 
@@ -224,12 +223,12 @@ function prefecturaNavItem(props: MobileNavProps): MobileNavItem[] {
 }
 
 function comparisonNavItems(props: MobileNavProps): MobileNavItem[] {
-  if (props.city.slug !== DEFAULT_CITY_SLUG) {
+  if (annualPeaksFor(props.city.slug) === null) {
     return [];
   }
   return [
     { id: "river-comparison-title", label: comparisonLabel(props) },
-    { id: "river-peaks-title", label: PEAKS_NAV_LABEL },
+    { id: "river-peaks-title", label: PEAKS_TITLE },
   ];
 }
 

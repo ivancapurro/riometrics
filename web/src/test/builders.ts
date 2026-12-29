@@ -1,3 +1,4 @@
+import type { AnnualPeak, AnnualPeakCatalog } from "../lib/annual-peaks";
 import { findCity } from "../lib/cities";
 import type { CityStore } from "../lib/city-storage";
 import { DEFAULT_CITY_SLUG, MS_PER_HOUR } from "../lib/constants";
@@ -186,5 +187,19 @@ export function currentReading(
       observedAtUtc: "2026-12-22T00:00:00.000Z",
       ...reading,
     },
+  };
+}
+
+const PEAK_ON_NOV_9: Partial<AnnualPeak> = {
+  centimeters: 777,
+  date: "2026-10-23",
+  throughDate: "2026-11-09",
+};
+
+/** Paso de la Patria's catalog as it was on 09/11/2026, so new INA data does not move the tests. */
+export function pasoCatalogOnNov9(catalog: AnnualPeakCatalog): AnnualPeakCatalog {
+  return {
+    ...catalog,
+    peaks: catalog.peaks.map((peak) => (peak.inProgress ? { ...peak, ...PEAK_ON_NOV_9 } : peak)),
   };
 }
