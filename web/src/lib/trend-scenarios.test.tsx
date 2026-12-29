@@ -2,14 +2,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { RiverStatusPage } from "../components/river-status-page";
-import { cityFactory, memoryCityStore, rawObservation, rawSeries } from "../test/builders";
+import {
+  cityFactory,
+  memoryCityStore,
+  rawObservation,
+  rawSeries,
+  requireCity,
+} from "../test/builders";
 import { morningAnchor } from "./art-time";
 import { INA_READING_NOTE_TAIL, MS_PER_HOUR, STALE_READING_AFTER_HOURS } from "./constants";
 import { lastReadingStore } from "./last-reading";
 import { loadRiverPage } from "./load-river-page";
 import { formatNumberUnit } from "./number-unit";
 import { formatStaleWarning } from "./stale-warning";
-import type { ReadingPageView } from "./types";
+import type { City, ReadingPageView } from "./types";
 
 const NOW_ON_22_OCT = new Date("2026-10-22T18:00:00.000Z");
 const SHOWN_ON_22_OCT = "2026-10-22";
@@ -19,7 +25,7 @@ const LEVEL_770 = "7.70";
 const LEVEL_765 = "7.65";
 const LEVEL_775 = "7.75";
 const LEVEL_750 = "7.50";
-const REJECTED_LEVEL = "15.01";
+const REJECTED_LEVEL = "20.01";
 const ONE_MS_PAST_STALE = 1;
 const STALE_SHOWN_DATE = "2026-10-20";
 const NBSP = "\u00A0";
@@ -153,13 +159,32 @@ test("Una lectura rechazada entre medio no sirve de base; se usa la anterior vá
   expect(view.trendLine).not.toContain("21/10");
 });
 
+test("Santo Tomé: a flood of 16,33 m is shown as the current height", async () => {
+  const santoTome = requireCity("santo-tome");
+  const body = rawSeries([
+    rawObservation({
+      timestart: morningAnchor(SHOWN_ON_22_OCT).toISOString(),
+      valorText: "16.33",
+      seriesId: santoTome.seriesId,
+    }),
+  ]);
+
+  const view = await readingOn(body, NOW_ON_22_OCT, santoTome);
+
+  expect(view.heightLabel).toBe(`16,33${NBSP}m`);
+});
+
 function point(calendarDate: string, valorText: string): string {
   return rawObservation({ timestart: morningAnchor(calendarDate).toISOString(), valorText });
 }
 
-async function readingOn(body: string, now: Date): Promise<ReadingPageView> {
+async function readingOn(
+  body: string,
+  now: Date,
+  city: City = cityFactory(),
+): Promise<ReadingPageView> {
   const view = await loadRiverPage({
-    city: cityFactory(),
+    city,
     fetch: async () => new Response(body, { status: 200 }),
     now: () => now,
     warn: () => undefined,

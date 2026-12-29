@@ -59,18 +59,18 @@ describe("parseSeriesText", () => {
     expect(1.15 * 100).toBeLessThan(115);
   });
 
-  test("keeps inclusive bounds and discards levels outside -2..15 m", () => {
+  test("keeps inclusive bounds and discards levels outside -2..20 m", () => {
     const readings = parseReadings(
       rawSeries([
         rawObservation({ timestart: "2026-10-19T03:00:00.000Z", valorText: "-2" }),
-        rawObservation({ timestart: "2026-10-20T03:00:00.000Z", valorText: "15.00" }),
+        rawObservation({ timestart: "2026-10-20T03:00:00.000Z", valorText: "20.00" }),
         rawObservation({ timestart: "2026-10-21T03:00:00.000Z", valorText: "-2.01" }),
-        rawObservation({ timestart: "2026-10-22T03:00:00.000Z", valorText: "15.01" }),
+        rawObservation({ timestart: "2026-10-22T03:00:00.000Z", valorText: "20.01" }),
       ]),
       NOW,
     );
 
-    expect(readings.map((reading) => reading.centimeters)).toEqual([-200, 1500]);
+    expect(readings.map((reading) => reading.centimeters)).toEqual([-200, 2000]);
   });
 
   test("discards exponents, wrong series, missing zones, and future rows", () => {

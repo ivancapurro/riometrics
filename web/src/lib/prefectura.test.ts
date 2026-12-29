@@ -249,12 +249,12 @@ describe("parsePrefecturaStationsPayload", () => {
     // Arrange
     const slightlyNegative = requirePasoReading({ height_m: -0.2 });
     const atMinimum = requirePasoReading({ height_m: -2 });
-    const atMaximum = requirePasoReading({ height_m: 15 });
+    const atMaximum = requirePasoReading({ height_m: 20 });
 
     // Act & Assert
     expect(slightlyNegative.centimeters).toBe(-20);
     expect(atMinimum.centimeters).toBe(-200);
-    expect(atMaximum.centimeters).toBe(1500);
+    expect(atMaximum.centimeters).toBe(2000);
   });
 
   test("rejects arrays, undefined, and non-finite heights on the live stations path", () => {
@@ -272,10 +272,10 @@ describe("parsePrefecturaStationsPayload", () => {
     );
   });
 
-  test("rejects heights outside [-2, 15] or with more than 2 decimals", () => {
+  test("rejects heights outside [-2, 20] or with more than 2 decimals", () => {
     // Arrange
     const belowRange = pasoPayload({ height_m: -2.01 });
-    const aboveRange = pasoPayload({ height_m: 15.01 });
+    const aboveRange = pasoPayload({ height_m: 20.01 });
     const extraDecimals = pasoPayload({ height_m: 6.981 });
     const thousandth = pasoPayload({ height_m: 0.001 });
 
@@ -362,8 +362,8 @@ describe("parsePrefecturaStationsPayload", () => {
       { variation_m: Number.NaN, period_h: 12 },
       { variation_m: Number.POSITIVE_INFINITY, period_h: 12 },
       { variation_m: 0.123, period_h: 12 },
-      { variation_m: 17.01, period_h: 12 },
-      { variation_m: -17.01, period_h: 12 },
+      { variation_m: 22.01, period_h: 12 },
+      { variation_m: -22.01, period_h: 12 },
       { variation_m: 0.11, period_h: 0 },
       { variation_m: 0.11, period_h: -2 },
       { variation_m: 0.11, period_h: 2.5 },

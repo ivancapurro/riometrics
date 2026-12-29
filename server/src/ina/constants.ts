@@ -1,6 +1,6 @@
 export const CENTIMETERS_PER_METER = 100;
 export const LEVEL_MIN_METERS = -2;
-export const LEVEL_MAX_METERS = 15;
+export const LEVEL_MAX_METERS = 20;
 
 /** America/Argentina/Buenos_Aires is UTC−3 year-round (no DST since 2009). */
 export const ART_OFFSET_MINUTES = 180;

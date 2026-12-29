@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 
 import {
   type AnnualPeak,
-  PASO_ANNUAL_PEAKS,
+  type AnnualPeakCatalog,
+  annualPeaksFor,
+  barScaleMaxCm,
   type PeakRanking,
   peakRanking,
 } from "../lib/annual-peaks";
 import { artCalendarDate } from "../lib/art-time";
 import { browserFetch, defaultNow } from "../lib/browser-defaults";
 import { formatDayMonth } from "../lib/calendar-date";
-import { DEFAULT_CITY_SLUG, EMPTY_READINGS_TEXT } from "../lib/constants";
+import { EMPTY_READINGS_TEXT } from "../lib/constants";
 import { type CurrentReadingState, NO_CURRENT_READING } from "../lib/current-reading";
 import { formatHeightMeters } from "../lib/height-centimeters";
 import { formatCurrentSource } from "../lib/history-copy";
@@ -35,12 +37,12 @@ import {
   IN_PROGRESS_LABEL,
   MISSING_DAY_TEXT,
   PREFECTURA_PEAK_NOTE,
+  peakDataNotes,
   peaksTitle,
-  SCALE_ZERO_NOTE,
+  scaleZeroNote,
 } from "../lib/year-comparison-copy";
 import { keepReadyOnRefresh, type LoadKind, useRefreshQueue } from "./use-auto-refresh";
 
-const BAR_SCALE_MAX_CM = 1000;
 const PERCENT_UNIT = "%";
 
 type ComparisonView = YearComparisonResult | { kind: "loading" };
@@ -81,9 +83,12 @@ export function RiverComparison(props: RiverComparisonProps) {
     timeoutMs: props.timeoutMs,
     refreshTick: props.refreshTick,
   });
-  if (props.city.slug !== DEFAULT_CITY_SLUG) {
+  const catalog = annualPeaksFor(props.city.slug);
+  if (catalog === null) {
     return null;
   }
+  const ranking = peakRanking(catalog.peaks, liveReading(view, current));
+  const scaleMaxCm = barScaleMaxCm(ranking);
   return (
     <section
       className="river-comparison"
@@ -94,22 +99,28 @@ export function RiverComparison(props: RiverComparisonProps) {
         <h2 id="river-comparison-title" className="river-comparison-title">
           {comparisonHeading(day, artCalendarDate(now()))}
         </h2>
-        <ComparisonBody view={view} current={current} now={now} day={day} />
+        <ComparisonBody view={view} current={current} now={now} day={day} scaleMaxCm={scaleMaxCm} />
       </div>
       <div className="river-comparison-peaks-block">
-        <PeakList
-          ranking={peakRanking(PASO_ANNUAL_PEAKS.peaks, liveReading(view, current))}
-          current={current}
-        />
+        <PeakList city={props.city} ranking={ranking} current={current} scaleMaxCm={scaleMaxCm} />
       </div>
       <div className="river-comparison-footer">
         <p className="river-comparison-note" data-testid="scale-zero-note">
-          {SCALE_ZERO_NOTE}
+          {scaleZeroNote(props.city, catalog.fromYear)}
         </p>
+        <PeakDataNotes catalog={catalog} />
         <p className="river-comparison-source">{formatCurrentSource(props.city, current)}</p>
       </div>
     </section>
   );
+}
+
+function PeakDataNotes({ catalog }: { catalog: AnnualPeakCatalog }) {
+  return peakDataNotes(catalog).map((note) => (
+    <p key={note} className="river-comparison-source" data-testid="peak-data-note">
+      {note}
+    </p>
+  ));
 }
 
 function preserveValidComparisonRows(
@@ -148,7 +159,7 @@ function nextComparisonView(input: {
 
 function useYearComparison(bindings: ComparisonBindings): ComparisonView {
   const { city, day, current, fetch, now, timeoutMs, refreshTick } = bindings;
-  const enabled = city.slug === DEFAULT_CITY_SLUG;
+  const enabled = annualPeaksFor(city.slug) !== null;
   const comparesCurrent = chosenPastDay(day, artCalendarDate(now())) === null;
   const isWaiting = comparesCurrent && current.kind === "loading";
   const currentDate = comparesCurrent ? calendarDateOf(current) : null;
@@ -199,6 +210,7 @@ function ComparisonBody(props: {
   current: CurrentReadingState;
   now: () => Date;
   day: string | null;
+  scaleMaxCm: number;
 }) {
   switch (props.view.kind) {
     case "loading":
@@ -208,7 +220,14 @@ function ComparisonBody(props: {
     case "empty":
       return <p data-testid="comparison-empty">{EMPTY_READINGS_TEXT}</p>;
     case "ready":
-      return <ReadyRows view={props.view} current={props.current} now={props.now} />;
+      return (
+        <ReadyRows
+          view={props.view}
+          current={props.current}
+          now={props.now}
+          scaleMaxCm={props.scaleMaxCm}
+        />
+      );
     default: {
       const exhaustive: never = props.view;
       return exhaustive;
@@ -235,16 +254,32 @@ function ReadyRows(props: {
   view: ReadyComparison;
   current: CurrentReadingState;
   now: () => Date;
+  scaleMaxCm: number;
 }) {
-  const { view } = props;
+  const { view, scaleMaxCm } = props;
   switch (view.anchor.kind) {
     case "missing":
-      return <MissingDayList calendarDate={view.anchor.calendarDate} rows={view.rows} />;
+      return (
+        <MissingDayList
+          calendarDate={view.anchor.calendarDate}
+          rows={view.rows}
+          scaleMaxCm={scaleMaxCm}
+        />
+      );
     case "today":
     case "last-reading":
-      return <DatedDayList anchor={view.anchor} source="ina" rows={view.rows} />;
+      return (
+        <DatedDayList anchor={view.anchor} source="ina" rows={view.rows} scaleMaxCm={scaleMaxCm} />
+      );
     case "current":
-      return <CurrentDayList current={props.current} now={props.now} rows={view.rows} />;
+      return (
+        <CurrentDayList
+          current={props.current}
+          now={props.now}
+          rows={view.rows}
+          scaleMaxCm={scaleMaxCm}
+        />
+      );
     default: {
       const exhaustive: never = view.anchor;
       return exhaustive;
@@ -252,12 +287,16 @@ function ReadyRows(props: {
   }
 }
 
-function MissingDayList(props: { calendarDate: string; rows: readonly ComparisonRow[] }) {
+function MissingDayList(props: {
+  calendarDate: string;
+  rows: readonly ComparisonRow[];
+  scaleMaxCm: number;
+}) {
   return (
     <ul className="river-comparison-list">
       <MissingSelectedItem label={formatDayMonthYear(props.calendarDate)} />
       {props.rows.map((row) => (
-        <ComparisonItem key={row.label} row={row} />
+        <ComparisonItem key={row.label} row={row} scaleMaxCm={props.scaleMaxCm} />
       ))}
     </ul>
   );
@@ -267,13 +306,19 @@ function CurrentDayList(props: {
   current: CurrentReadingState;
   now: () => Date;
   rows: readonly ComparisonRow[];
+  scaleMaxCm: number;
 }) {
   if (props.current.kind !== "reading") {
     return <ComparisonLoading />;
   }
   const { reading, source } = props.current;
   return (
-    <DatedDayList anchor={currentAnchor(reading, props.now())} source={source} rows={props.rows} />
+    <DatedDayList
+      anchor={currentAnchor(reading, props.now())}
+      source={source}
+      rows={props.rows}
+      scaleMaxCm={props.scaleMaxCm}
+    />
   );
 }
 
@@ -281,24 +326,25 @@ function DatedDayList(props: {
   anchor: DatedAnchor;
   source: PrimarySource;
   rows: readonly ComparisonRow[];
+  scaleMaxCm: number;
 }) {
   return (
     <>
       <LastReadingNotice anchor={props.anchor} source={props.source} />
       <ul className="river-comparison-list">
-        <TodayItem anchor={props.anchor} />
+        <TodayItem anchor={props.anchor} scaleMaxCm={props.scaleMaxCm} />
         {props.rows.map((row) => (
-          <ComparisonItem key={row.label} row={row} />
+          <ComparisonItem key={row.label} row={row} scaleMaxCm={props.scaleMaxCm} />
         ))}
       </ul>
     </>
   );
 }
 
-function TodayItem({ anchor }: { anchor: DatedAnchor }) {
+function TodayItem({ anchor, scaleMaxCm }: { anchor: DatedAnchor; scaleMaxCm: number }) {
   const label = formatDayMonthYear(anchor.reading.calendarDate);
   const height = formatHeightMeters(anchor.reading.centimeters);
-  const percent = barFillPercent(anchor.reading.centimeters);
+  const percent = barFillPercent(anchor.reading.centimeters, scaleMaxCm);
   return (
     <li className="comparison-item comparison-item-today" data-testid="comparison-today">
       <div className="comparison-item-head">
@@ -315,10 +361,16 @@ function TodayItem({ anchor }: { anchor: DatedAnchor }) {
   );
 }
 
-function ComparisonItem({ row }: { row: ComparisonRow }) {
+function ComparisonItem({ row, scaleMaxCm }: { row: ComparisonRow; scaleMaxCm: number }) {
   switch (row.value.kind) {
     case "height":
-      return <MeasuredComparisonItem label={row.label} centimeters={row.value.centimeters} />;
+      return (
+        <MeasuredComparisonItem
+          label={row.label}
+          centimeters={row.value.centimeters}
+          scaleMaxCm={scaleMaxCm}
+        />
+      );
     case "missing":
       return <MissingComparisonItem label={row.label} />;
     case "unavailable":
@@ -330,9 +382,9 @@ function ComparisonItem({ row }: { row: ComparisonRow }) {
   }
 }
 
-function MeasuredComparisonItem(props: { label: string; centimeters: number }) {
+function MeasuredComparisonItem(props: { label: string; centimeters: number; scaleMaxCm: number }) {
   const height = formatHeightMeters(props.centimeters);
-  const percent = barFillPercent(props.centimeters);
+  const percent = barFillPercent(props.centimeters, props.scaleMaxCm);
   return (
     <li className="comparison-item comparison-item-measured" data-testid="comparison-row">
       <div className="comparison-item-head">
@@ -398,15 +450,26 @@ function LastReadingNotice({ anchor, source }: { anchor: DatedAnchor; source: Pr
   );
 }
 
-function PeakList({ ranking, current }: { ranking: PeakRanking; current: CurrentReadingState }) {
+function PeakList(props: {
+  city: City;
+  ranking: PeakRanking;
+  current: CurrentReadingState;
+  scaleMaxCm: number;
+}) {
+  const { city, ranking, current, scaleMaxCm } = props;
   return (
     <>
       <h3 id="river-peaks-title" className="river-comparison-subtitle">
-        {peaksTitle(ranking.rows)}
+        {peaksTitle(city, ranking.rows)}
       </h3>
       <ol className="peak-ranking-list" data-testid="peak-ranking">
         {ranking.rows.map((peak) => (
-          <PeakItem key={peak.year} peak={peak} note={peakNote(peak, current)} />
+          <PeakItem
+            key={peak.year}
+            peak={peak}
+            note={peakNote(peak, current)}
+            scaleMaxCm={scaleMaxCm}
+          />
         ))}
       </ol>
       <InProgressAside peak={ranking.inProgressNote} />
@@ -429,8 +492,9 @@ function isPrefecturaPeak(peak: AnnualPeak, current: CurrentReadingState): boole
   );
 }
 
-function PeakItem({ peak, note }: { peak: AnnualPeak; note: string | null }) {
-  const percent = barFillPercent(peak.centimeters);
+function PeakItem(props: { peak: AnnualPeak; note: string | null; scaleMaxCm: number }) {
+  const { peak, note } = props;
+  const percent = barFillPercent(peak.centimeters, props.scaleMaxCm);
   return (
     <li
       className="peak-item"
@@ -472,9 +536,9 @@ function peakDateLabel(peak: AnnualPeak): string {
   return ` (${formatDayMonth(peak.date)})`;
 }
 
-function barFillPercent(centimeters: number): number {
-  const clamped = Math.max(0, Math.min(centimeters, BAR_SCALE_MAX_CM));
-  return Math.round((clamped / BAR_SCALE_MAX_CM) * 100);
+function barFillPercent(centimeters: number, scaleMaxCm: number): number {
+  const clamped = Math.max(0, Math.min(centimeters, scaleMaxCm));
+  return Math.round((clamped / scaleMaxCm) * 100);
 }
 
 /** Set through CSSOM, not through a style attribute, so the CSP keeps working. */

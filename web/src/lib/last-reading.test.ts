@@ -41,6 +41,14 @@ describe("the last reading of each city", () => {
     expect(readLastReading(store, GOYA)?.centimeters).toBe(520);
   });
 
+  test("a flood of 16,33 m is remembered", () => {
+    const store = memoryCityStore();
+
+    rememberLastReading(store, PASO, { ...READING, centimeters: 1633 });
+
+    expect(readLastReading(store, PASO)?.centimeters).toBe(1633);
+  });
+
   test("a slug outside the catalog is never stored", () => {
     const store = memoryCityStore();
 
@@ -83,7 +91,7 @@ describe("stored values that are not a valid reading", () => {
     ["a JSON array", "[]"],
     ["centimeters as text", stored({ centimeters: "777" })],
     ["centimeters with a fraction", stored({ centimeters: 7.77 })],
-    ["centimeters outside the range", stored({ centimeters: 1600 })],
+    ["centimeters outside the range", stored({ centimeters: 2001 })],
     ["a date that is not a day", stored({ calendarDate: "2026-02-31" })],
     ["a date in another format", stored({ calendarDate: "22/10/2026" })],
     ["levels that are not numbers", stored({ levels: { alertCm: "650", evacuationCm: 700 } })],

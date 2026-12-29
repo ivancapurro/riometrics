@@ -2,7 +2,8 @@ import type { City } from "./types";
 
 export const CENTIMETERS_PER_METER = 100;
 export const LEVEL_MIN_METERS = -2;
-export const LEVEL_MAX_METERS = 15;
+/** Floods on the Uruguay go over 15 m: 17,82 m in Concordia (1959), 16,33 m in Santo Tomé (2023). */
+export const LEVEL_MAX_METERS = 20;
 export const LEVEL_MIN_CM = LEVEL_MIN_METERS * CENTIMETERS_PER_METER;
 export const LEVEL_MAX_CM = LEVEL_MAX_METERS * CENTIMETERS_PER_METER;
 

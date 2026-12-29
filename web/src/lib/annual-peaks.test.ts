@@ -1,16 +1,23 @@
 import { describe, expect, test } from "vitest";
 
+import { pasoCatalogOnNov9 } from "../test/builders";
 import {
   ANNUAL_PEAK_RANK_COUNT,
   type AnnualPeak,
   AnnualPeaksError,
-  PASO_ANNUAL_PEAKS,
+  annualPeaksFor,
+  barScaleMaxCm,
   parseAnnualPeaks,
+  parseCatalogs,
   peakRanking,
 } from "./annual-peaks";
+import allYearsFile from "./annual-peaks.json";
+import { CITIES } from "./constants";
 import type { SeriesReading } from "./types";
 import { formatIncompleteNote, formatPeakRow, INCOMPLETE_YEAR_NOTE } from "./year-comparison-copy";
 
+const ALL_YEARS = parseCatalogs(allYearsFile);
+const PASO_ANNUAL_PEAKS = pasoCatalogOnNov9(allYearsOf("paso-de-la-patria"));
 const NBSP = "\u00A0";
 const BANNED_FLOOD_WORDS = /récord|máximo histórico|la mayor|superó/i;
 const RANKED_YEARS = [1966, 1982, 1983, 1990, 1992, 1997, 1998, 2015, 2016, 2026];
@@ -61,7 +68,14 @@ describe("the Paso de la Patria peak catalog", () => {
     };
 
     expect(() =>
-      parseAnnualPeaks({ source: "INA", seriesId: 18, fromYear: 1956, peaks: [closed] }),
+      parseAnnualPeaks({
+        source: "INA",
+        seriesId: 18,
+        fromYear: 1956,
+        missingYears: [],
+        discarded: [],
+        peaks: [closed],
+      }),
     ).toThrow(AnnualPeaksError);
   });
 });
@@ -121,6 +135,61 @@ describe("peakRanking", () => {
     expect(formatPeakRow(requiredPeak(ranking.inProgressNote))).toContain("(en curso)");
   });
 });
+
+describe("the catalog of every city", () => {
+  test.each(CITIES.map((city) => [city.slug, city] as const))(
+    "%s: the page file ranks the same as all its years, from its own series",
+    (slug, city) => {
+      const allYears = allYearsOf(slug);
+      const shown = annualPeaksFor(slug);
+
+      expect(shown?.seriesId).toBe(city.seriesId);
+      expect(shown?.source).toContain(`escala ${city.name}, serie ${city.seriesId}.`);
+      expect(shown?.fromYear).toBe(allYears.peaks[0]?.year);
+      expect(peakRanking(shown?.peaks ?? [], null)).toEqual(peakRanking(allYears.peaks, null));
+      expect(shown?.peaks.length).toBeLessThanOrEqual(ANNUAL_PEAK_RANK_COUNT + 1);
+    },
+  );
+
+  test("the years without readings are listed and have no peak", () => {
+    const { missingYears, peaks } = allYearsOf("paso-de-los-libres");
+
+    expect(missingYears).toEqual([2010, 2011, 2012]);
+    expect(peaks.some((peak) => missingYears.includes(peak.year))).toBe(false);
+  });
+
+  test("a reading that looks like an error stays out of the ranking and is kept to show it", () => {
+    const goya = annualPeaksFor("goya");
+
+    expect(goya?.discarded).toEqual([{ date: "2017-03-28", centimeters: 659 }]);
+    expect(goya?.peaks.some((peak) => peak.centimeters === 659)).toBe(false);
+  });
+
+  test("a city outside the file has no peaks", () => {
+    expect(annualPeaksFor("ciudad-sin-serie")).toBeNull();
+  });
+});
+
+describe("barScaleMaxCm", () => {
+  test("Paso de la Patria keeps its 10 m scale", () => {
+    expect(barScaleMaxCm(peakRanking(PASO_ANNUAL_PEAKS.peaks, null))).toBe(1000);
+  });
+
+  test.each([
+    ["concordia", 1800],
+    ["gualeguaychu", 500],
+  ])("%s goes up to the whole metre above its highest peak", (slug, scale) => {
+    expect(barScaleMaxCm(peakRanking(allYearsOf(slug).peaks, null))).toBe(scale);
+  });
+});
+
+function allYearsOf(slug: string) {
+  const catalog = ALL_YEARS.get(slug);
+  if (catalog === undefined) {
+    throw new Error(`No annual peaks for ${slug}`);
+  }
+  return catalog;
+}
 
 function peakOf(year: number): AnnualPeak {
   return requiredPeak(PASO_ANNUAL_PEAKS.peaks.find((peak) => peak.year === year));

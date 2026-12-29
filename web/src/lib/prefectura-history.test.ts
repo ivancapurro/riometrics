@@ -130,12 +130,12 @@ describe("parsePrefecturaHistoryPayload", () => {
       }),
     ],
     [
-      "height above 15 m",
+      "height above 20 m",
       buildPayload({
         readings: [
           {
             observed_at_art: "2026-11-11T12:00:00-03:00",
-            height_m: 15.01,
+            height_m: 20.01,
             alert_level_m: null,
             evacuation_level_m: null,
           },

@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { PREFECTURA_STATION_ALLOWLIST, PREFECTURA_STATIONS_MAX_ROWS } from "../constants.js";
+import {
+  PREFECTURA_STATION_ALLOWLIST,
+  PREFECTURA_STATIONS_MAX_ROWS,
+  STORED_HEIGHT_MAX_METERS,
+} from "../constants.js";
 import { PrefecturaParseError } from "../errors.js";
 import { buildHtmlDocument, loadPrefecturaAlturasFixture } from "../test/builders.js";
 import { parsePrefecturaIngestHtml } from "./parse-ingest.js";
@@ -212,6 +217,28 @@ describe("parsePrefecturaIngestHtml", () => {
     expect(paranaRows).toHaveLength(1);
     expect(paranaRows[0]?.observedAtIso).toBe("2026-11-11T12:15:00-03:00");
     expect(rows.filter((row) => row.stationSlug === "paso-de-la-patria")).toHaveLength(2);
+  });
+
+  test("a height the table does not accept is left out and the other stations are saved", () => {
+    // Arrange
+    const migration = readFileSync(
+      new URL("../../db/migrations/0001_prefectura_readings.sql", import.meta.url),
+      "utf8",
+    );
+    const html = buildHtmlDocument(
+      [
+        buildIngestRowHtml({ port: "GOYA", stationId: "170", height: "16.33", prevHeight: "S/E" }),
+        buildIngestRowHtml({ port: "PASO DE LA PATRIA", stationId: "120", height: "3.50" }),
+      ].join(""),
+    );
+
+    // Act
+    const rows = parsePrefecturaIngestHtml(html, FIXTURE_NOW);
+
+    // Assert
+    expect(migration).toContain(`height_m <= ${STORED_HEIGHT_MAX_METERS})`);
+    expect(rows.some((row) => row.stationSlug === "goya")).toBe(false);
+    expect(rows.some((row) => row.stationSlug === "paso-de-la-patria")).toBe(true);
   });
 
   test("deduplicates identical (stationSlug, observedAtIso) keeping current reading metadata", () => {

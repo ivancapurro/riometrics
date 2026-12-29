@@ -192,7 +192,7 @@ function parseStationRow(
   }
 }
 
-export function parseHeightText(raw: string): number {
+export function parseHeightText(raw: string, maxMeters = HEIGHT_MAX_METERS): number {
   const trimmed = raw.trim();
   const decimalRegex = /^-?\d+(?:\.\d+)?$/;
   if (!decimalRegex.test(trimmed)) {
@@ -200,9 +200,9 @@ export function parseHeightText(raw: string): number {
   }
 
   const height = Number(trimmed);
-  if (!Number.isFinite(height) || height < HEIGHT_MIN_METERS || height > HEIGHT_MAX_METERS) {
+  if (!Number.isFinite(height) || height < HEIGHT_MIN_METERS || height > maxMeters) {
     throw new PrefecturaParseError(
-      `Height ${height} out of range [${HEIGHT_MIN_METERS}, ${HEIGHT_MAX_METERS}]`,
+      `Height ${height} out of range [${HEIGHT_MIN_METERS}, ${maxMeters}]`,
     );
   }
 

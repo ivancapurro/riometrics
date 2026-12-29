@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { rawObservation, rawSeries, requireCity } from "../test/builders";
-import { PASO_ANNUAL_PEAKS, peakRanking } from "./annual-peaks";
+import { type AnnualPeakCatalog, annualPeaksFor, peakRanking } from "./annual-peaks";
 import { seriesDayUrl, seriesObservationsUrl } from "./ina-urls";
 import { loadYearComparison, runYearComparison } from "./load-year-comparison";
 import type { FetchLike, SeriesReading } from "./types";
@@ -23,8 +23,9 @@ import {
   INCOMPLETE_YEAR_NOTE,
   MISSING_DAY_TEXT,
   PREFECTURA_PEAK_NOTE,
+  peakDataNotes,
   peaksTitle,
-  SCALE_ZERO_NOTE,
+  scaleZeroNote,
 } from "./year-comparison-copy";
 
 const NBSP = "\u00A0";
@@ -48,7 +49,7 @@ const COMPARISON_SOURCES = [
 describe("comparison copy", () => {
   test("the approved texts stay exact", () => {
     expect(COMPARISON_TITLE).toBe("Hoy contra otros años");
-    expect(SCALE_ZERO_NOTE).toBe(
+    expect(scaleZeroNote(PASO, 1956)).toBe(
       "No está confirmado que el cero de la escala de Paso de la Patria sea el mismo desde 1956. Las alturas de años viejos pueden no ser comparables con las de hoy.",
     );
     expect(MISSING_DAY_TEXT).toBe("sin dato");
@@ -66,20 +67,49 @@ describe("comparison copy", () => {
   });
 
   test("title year equals the first shown year with current catalog", () => {
-    const ranking = peakRanking(PASO_ANNUAL_PEAKS.peaks, null);
+    const peaks = annualPeaksFor(PASO.slug)?.peaks ?? [];
+    const ranking = peakRanking(peaks, null);
     const firstShownYear = ranking.rows[0]?.year;
 
     expect(firstShownYear).toEqual(expect.any(Number));
-    expect(PASO_ANNUAL_PEAKS.peaks.some((peak) => peak.year === firstShownYear)).toBe(true);
-    expect(peaksTitle(ranking.rows)).toBe(`${PEAKS_TITLE_LEAD} (desde ${firstShownYear})`);
+    expect(peaks.some((peak) => peak.year === firstShownYear)).toBe(true);
+    expect(peaksTitle(PASO, ranking.rows)).toBe(`${PEAKS_TITLE_LEAD} (desde ${firstShownYear})`);
   });
 
   test("peaksTitle uses rows[0].year so a different first year changes the title", () => {
-    expect(peaksTitle([{ year: 1975 }])).toBe(`${PEAKS_TITLE_LEAD} (desde 1975)`);
+    expect(peaksTitle(PASO, [{ year: 1975 }])).toBe(`${PEAKS_TITLE_LEAD} (desde 1975)`);
   });
 
   test("peaksTitle omits desde when the peak list is empty", () => {
-    expect(peaksTitle([])).toBe(PEAKS_TITLE_LEAD);
+    expect(peaksTitle(PASO, [])).toBe(PEAKS_TITLE_LEAD);
+  });
+
+  test("another city gets its own name and start year", () => {
+    const goya = requireCity("goya");
+
+    expect(peaksTitle(goya, [{ year: 1905 }])).toBe(
+      "Picos anuales del INA (Inst. Nacional del Agua) en Goya (desde 1905)",
+    );
+    expect(scaleZeroNote(goya, 1903)).toContain("la escala de Goya sea el mismo desde 1903.");
+  });
+
+  test("a catalog with nothing left out has no data notes", () => {
+    expect(peakDataNotes(catalogWith({}))).toEqual([]);
+  });
+
+  test("the data notes group the missing years and name each reading left out", () => {
+    const notes = peakDataNotes(
+      catalogWith({
+        missingYears: [1961, 1962, 1963, 1970],
+        discarded: [{ date: "2014-06-27", centimeters: 910 }],
+      }),
+    );
+
+    expect(notes).toEqual([
+      "El INA no tiene lecturas de 1961 a 1963, 1970: esos años no están en la lista.",
+      `No contamos lecturas del INA que están más de 1 m por encima del día anterior y del siguiente, porque parecen errores: 9,10${NBSP}m el 27/06/2014.`,
+    ]);
+    expect(notes.join(" ")).not.toMatch(BANNED_FLOOD_WORDS);
   });
 
   test("comparisonHeading keeps Hoy contra otros años for null or today and formats past dates", () => {
@@ -214,6 +244,41 @@ describe("loadYearComparison", () => {
     });
   });
 
+  test("a past day shows its reading taken at 06:00", async () => {
+    const rows = await rowsOnDec29({
+      "1983-12-28T09:00:00.000Z": "5.18",
+      "1983-12-29T09:00:00.000Z": "5.25",
+      "1983-12-30T09:00:00.000Z": "5.28",
+    });
+
+    expect(rows.get("29/12/1983")).toEqual({ kind: "height", centimeters: 525 });
+  });
+
+  test("a past day with several readings shows the last one of that ART day", async () => {
+    const rows = await rowsOnDec29({
+      "2014-12-29T03:00:00.000Z": "3.34",
+      "2014-12-30T02:59:00.000Z": "3.36",
+      "2014-12-30T03:00:00.000Z": "3.38",
+    });
+
+    expect(rows.get("29/12/2014")).toEqual({ kind: "height", centimeters: 336 });
+  });
+
+  test("a past day without readings says sin dato and never borrows a neighbour", async () => {
+    const rows = await rowsOnDec29({
+      "1992-12-29T02:59:00.000Z": "5.10",
+      "1992-12-30T03:00:00.000Z": "4.85",
+    });
+
+    expect(rows.get("29/12/1992")).toEqual({ kind: "missing" });
+  });
+
+  test("a past day over 15 m keeps its height", async () => {
+    const rows = await rowsOnDec29({ "1983-12-29T10:00:00.000Z": "17.20" });
+
+    expect(rows.get("29/12/1983")).toEqual({ kind: "height", centimeters: 1720 });
+  });
+
   test("with the day of the current reading asks INA only for the past years", async () => {
     const seen: string[] = [];
 
@@ -261,7 +326,7 @@ describe("loadYearComparison", () => {
     const result = await loadYearComparison({
       city: PASO,
       fetch: async (url) => {
-        if (new URL(url).searchParams.get("timestart") === "1983-11-09") {
+        if (new URL(url).searchParams.get("timestart")?.startsWith("1983-11-09")) {
           return new Response("no", { status: 500 });
         }
         return new Response(dayBody(ANCHOR, "7.09"), { status: 200 });
@@ -464,6 +529,41 @@ function requiredDay(anchorDate: string, year: number): string {
   return day;
 }
 
+async function rowsOnDec29(heights: Record<string, string>) {
+  const result = await loadYearComparison({
+    city: PASO,
+    currentDate: "2026-12-29",
+    fetch: inaRangeFetch(heights),
+    now: () => new Date("2026-12-29T15:00:00.000Z"),
+  });
+  if (result.kind !== "ready") {
+    throw new Error("Expected a comparison");
+  }
+  return new Map(result.rows.map((row) => [row.label, row.value]));
+}
+
+/** Answers like INA: only what was measured between the two instants. A bare date is 00:00 ART. */
+function inaRangeFetch(heights: Record<string, string>): FetchLike {
+  return async (url) => {
+    const params = new URL(url).searchParams;
+    const from = inaInstant(params.get("timestart"));
+    const to = inaInstant(params.get("timeend"));
+    const inRange = Object.entries(heights).filter(([timestart]) => {
+      const instant = Date.parse(timestart);
+      return instant >= from && instant <= to;
+    });
+    const rows = inRange.map(([timestart, valorText]) =>
+      rawObservation({ timestart, valorText, seriesId: PASO.seriesId }),
+    );
+    return new Response(rawSeries(rows), { status: 200 });
+  };
+}
+
+function inaInstant(value: string | null): number {
+  const text = value ?? "";
+  return Date.parse(text.length === 10 ? `${text}T00:00:00-03:00` : text);
+}
+
 function recordingFetch(
   seen: string[],
   input: { recentDate?: string; recentBody?: string; days: Record<string, string> },
@@ -471,12 +571,24 @@ function recordingFetch(
   return async (url) => {
     seen.push(url);
     const params = new URL(url).searchParams;
-    const start = params.get("timestart");
-    const end = params.get("timeend");
+    const start = params.get("timestart")?.slice(0, 10) ?? null;
+    const end = params.get("timeend")?.slice(0, 10) ?? null;
     if (start !== null && start === end) {
       return new Response(input.days[start] ?? "[]", { status: 200 });
     }
     const recent = input.recentBody ?? dayBody(input.recentDate ?? ANCHOR, "7.09");
     return new Response(recent, { status: 200 });
+  };
+}
+
+function catalogWith(overrides: Partial<AnnualPeakCatalog>): AnnualPeakCatalog {
+  return {
+    source: "INA",
+    seriesId: 18,
+    fromYear: 1956,
+    missingYears: [],
+    discarded: [],
+    peaks: [],
+    ...overrides,
   };
 }
