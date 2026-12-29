@@ -43,7 +43,7 @@ Solo Paso de la Patria. `RiverComparison` (`web/src/components/river-comparison.
 
 No pide la serie completa. Si la lectura actual no es de hoy, compara esa y dice de qué día y de qué fuente es. Si el INA no responde, el ranking sigue (es un JSON), los años dicen `Sin dato del INA` y la fila de hoy muestra la lectura de Prefectura; sin Prefectura, dice `Sin dato del INA`. La fuente al pie suma `última lectura: Prefectura Naval Argentina` y la barra de 2026 dice `lectura de Prefectura Naval` cuando la altura sale de ahí.
 
-Los picos están en `web/src/lib/annual-peaks.json`. Los regenera `web/scripts/annual-peaks.mjs` desde la serie 18; el build no lo corre. 1956 y 1987 van marcados incompletos. La nota del cero de la escala se renderiza con el ranking. Esos pedidos van a `https://alerta.ina.gob.ar`.
+Los picos de cada ciudad salen de su serie completa del INA. `web/scripts/annual-peaks.mjs` pide las 13 series de a una (unos 125 MB) y escribe dos archivos; el build no lo corre. `web/src/lib/annual-peaks.json` tiene todos los años, para revisar los datos, y no va al navegador. `web/src/lib/annual-peaks-ranked.json` tiene lo que muestra la página: por ciudad, los 10 años cerrados más altos y el que está en curso. Las reglas (qué ciudad entra, año incompleto, lectura aislada) están en `web/scripts/annual-peaks-catalog.mjs` y en la spec 008. Una ciudad que no está en el archivo no muestra la sección ni le pide nada al INA. La nota del cero de la escala se renderiza con el ranking. Esos pedidos van a `https://alerta.ina.gob.ar`.
 
 ## Lluvia prevista
 

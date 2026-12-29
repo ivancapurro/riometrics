@@ -32,6 +32,18 @@ Pedido directo de Ivan, sin issue: vio 8,61 m (Prefectura) en la altura principa
 
 Pedido directo de Ivan, sin issue: eligió «Abrir el PR» con las mejoras de la revisión con Modern Web Guidance (detalle en `specs/018-paginas-ciudad-llm/decisiones.md`). A 360 px el calendario medía 190 px, y cada día, 22 px de ancho. Ahora mide 294 px, y cada día, 37 px.
 
+## Picos anuales en cada ciudad (Ivan, 29/12/2026 02:43 ART)
+
+Pedido directo de Ivan, sin issue, con una captura de los picos de Paso de la Patria. Textual: «quiero ver esto por cada ciudad when possible». Reemplaza el «solo Paso de la Patria» de #28.
+
+Lo que sigue lo decidió Claude al implementarlo, para que Ivan lo revise en el PR #192:
+
+- Va la sección entera: también «Hoy contra otros años».
+- Las reglas de `spec.md`, «Picos anuales por ciudad». El límite de 40 días es el que deja a Paso de la Patria igual que antes: marca 1956 y 1987, y no 1957, que tiene 37 días sin lectura.
+- La regla de 1 m saca 10 lecturas que serían el pico de su año, y 8 de ellas entrarían entre las 10 más altas de su ciudad. Por ejemplo, Goya el 28/03/2017: 3,60 m, 6,59 m y 3,52 m en lecturas seguidas. No cambia ningún año de Paso de la Patria.
+- Los 70 años cerrados de Paso de la Patria (1956 a 2025) dan la misma altura y la misma fecha que antes.
+- Los números #1 a #10 siguen en orden de año.
+
 ## P-5.1 y P-5.2
 
 Sin OK fechado de Ivan en #28. P-5.2 (fila «sin dato») es lo que el README describe hoy. P-5.1 (10 picos) no.
