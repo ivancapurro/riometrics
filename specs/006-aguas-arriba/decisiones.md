@@ -38,6 +38,12 @@ Los chips más chicos y con los mismos datos los pidió Ivan. Que vayan debajo d
 
 Se descartó una fila que se desliza de costado: esconde puertos fuera de la pantalla. La computadora queda como estaba, porque el pedido fue por el teléfono.
 
+## El río Paraguay (Ivan, 29/12/2026 00:52 ART)
+
+Textual, en el chat: «Nos faltó sumar la altura del río Paraguay. El río Paraguay funciona como tranquera del río Paraná en Paso de la Patria, Isla del Cerrito, en Corrientes también. Tenemos que tener en cuenta eso. Sumémoslo al informe.» Lo hace el PR #191. Sin issue.
+
+Son propuestas nuestras, que se aprueban con el merge: los cuatro puertos, que el grupo vaya aparte y solo en esas dos ciudades, los dos campos nuevos de `consultar_aguas_arriba` (spec 020) y que la página no diga qué río frena al otro. Sobre lo último: en la crecida de diciembre de 2026 la prensa describe el efecto al revés, con el Paraná frenando al Paraguay ([Diario Norte, 23/12/2026](https://www.diarionorte.com/338788-el-parana-podria-frenar-su-ascenso-hacia-navidad-pero-preocupa-la-creciente-del-paraguay)).
+
 ## Lo que no está decidido
 
 Lo que falta de #26 y P-3.1. Ver `Preguntas abiertas` en `spec.md`.

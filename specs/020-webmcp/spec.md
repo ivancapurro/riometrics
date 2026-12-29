@@ -15,7 +15,7 @@ Todas son de solo lectura (`readOnlyHint`). `ciudad` es opcional y acepta los sl
 | Nombre | Argumentos | Qué responde |
 |---|---|---|
 | `consultar_altura_actual` | `ciudad` | `altura_m`, `estado`, `fecha`, `hora_art`, `fuente`, `dato_viejo`, `aviso_dato_viejo`, `variacion_ina`, `variacion_prefectura` |
-| `consultar_aguas_arriba` | `ciudad` | `puertos` (`puerto`, `altura_m`, `movimiento`, `variacion_m`, `fecha`, `hora_art`, `dato_viejo`), `orden`, `nota`, `fuente` |
+| `consultar_aguas_arriba` | `ciudad` | `puertos` (`puerto`, `altura_m`, `movimiento`, `variacion_m`, `fecha`, `hora_art`, `dato_viejo`), `orden`, `puertos_rio_paraguay` (los mismos campos que `puertos`; vacío salvo en Paso de la Patria y Corrientes), `nota_rio_paraguay`, `nota`, `fuente` |
 | `consultar_historial_altura` | `ciudad`, `dias` (7, 30, 90 o 365; 30 si falta) | `dias`, `desde`, `hasta`, `maximo`, `minimo`, `faltan_dias`, `lectura_actual`, `fuente`, `lecturas` (`fecha`, `altura_m`) |
 | `consultar_tendencia_ina` | `ciudad` | `escala`, `emitida`, `aviso_tendencia_vieja`, `puntos` (`fecha`, `minimo_m`, `medio_m`, `maximo_m`), `nota_escala`, `fuente`, `informe` |
 

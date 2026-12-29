@@ -1,4 +1,6 @@
 import {
+  PARAGUAY_GROUP_HINT,
+  PARAGUAY_GROUP_TITLE,
   SOURCE_LINE_SEPARATOR,
   UPSTREAM_SOURCE_LINE,
   UPSTREAM_STRIP_HINT,
@@ -16,9 +18,10 @@ const TREND_SEPARATOR = SOURCE_LINE_SEPARATOR.trim();
 
 type UpstreamStripProps = {
   stations: readonly UpstreamStationView[];
+  paraguayStations: readonly UpstreamStationView[];
 };
 
-export function UpstreamStrip({ stations }: UpstreamStripProps) {
+export function UpstreamStrip({ stations, paraguayStations }: UpstreamStripProps) {
   if (stations.length === 0) {
     return null;
   }
@@ -30,14 +33,43 @@ export function UpstreamStrip({ stations }: UpstreamStripProps) {
         </h3>
         <p className="upstream-strip-hint">{UPSTREAM_STRIP_HINT}</p>
       </div>
-      {/* biome-ignore lint/a11y/noRedundantRoles: Safari removes list semantics on <ol> with list-style: none */}
-      <ol className="upstream-strip-list" role="list" aria-labelledby="upstream-strip-title">
-        {stations.map((station) => (
-          <UpstreamChip key={station.slug} station={station} />
-        ))}
-      </ol>
+      <UpstreamChips stations={stations} titleId="upstream-strip-title" />
+      <ParaguayGroup stations={paraguayStations} />
       <p className="upstream-source">{UPSTREAM_SOURCE_LINE}</p>
     </div>
+  );
+}
+
+function ParaguayGroup({ stations }: { stations: readonly UpstreamStationView[] }) {
+  if (stations.length === 0) {
+    return null;
+  }
+  return (
+    <div className="upstream-paraguay" data-testid="upstream-paraguay">
+      <div className="upstream-strip-heading">
+        <h4 id="upstream-paraguay-title" className="upstream-strip-title">
+          {PARAGUAY_GROUP_TITLE}
+        </h4>
+        <p className="upstream-strip-hint">{PARAGUAY_GROUP_HINT}</p>
+      </div>
+      <UpstreamChips stations={stations} titleId="upstream-paraguay-title" />
+    </div>
+  );
+}
+
+type UpstreamChipsProps = {
+  stations: readonly UpstreamStationView[];
+  titleId: string;
+};
+
+function UpstreamChips({ stations, titleId }: UpstreamChipsProps) {
+  return (
+    // biome-ignore lint/a11y/noRedundantRoles: Safari removes list semantics on <ol> with list-style: none
+    <ol className="upstream-strip-list" role="list" aria-labelledby={titleId}>
+      {stations.map((station) => (
+        <UpstreamChip key={station.slug} station={station} />
+      ))}
+    </ol>
   );
 }
 
