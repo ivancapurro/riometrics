@@ -66,6 +66,35 @@ describe("Prefectura upstream gauges", () => {
     expect(gauges.bouvier).toBeUndefined();
   });
 
+  test("reads the Paraguay ports down to its mouth from the fixture", () => {
+    // Arrange
+    const fixtureHtml = loadPrefecturaAlturasFixture();
+
+    // Act
+    const { gauges } = parsePrefecturaStationsHtml(fixtureHtml);
+
+    // Assert
+    expect(gauges.formosa?.height_m).toBe(5.13);
+    expect(gauges["puerto-bermejo"]).toEqual({
+      height_m: 5.67,
+      estado: "BAJA",
+      variation_m: -0.05,
+      observed_at_art: "2026-11-11T12:00:00-03:00",
+    });
+    expect(gauges["las-palmas"]).toEqual({
+      height_m: 6.72,
+      estado: "ESTACIONARIO",
+      variation_m: 0,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+    });
+    expect(gauges["isla-del-cerrito"]).toEqual({
+      height_m: 7.25,
+      estado: "ESTACIONARIO",
+      variation_m: 0,
+      observed_at_art: "2026-11-11T18:00:00-03:00",
+    });
+  });
+
   test("keeps a gauge whose height is above the city scale when trend state is present", () => {
     // Arrange
     const html = buildHtmlDocument(

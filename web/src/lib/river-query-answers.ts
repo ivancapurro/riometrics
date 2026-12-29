@@ -5,6 +5,7 @@ import {
   CITY_OFFICIAL_REFERRAL_TEXT,
   FORECAST_REPORT_URL,
   type HistoryPeriodDays,
+  PARAGUAY_GROUP_HINT,
   PREFECTURA_SOURCE,
   UNOFFICIAL_NOTICE_TEXT,
   UPSTREAM_ARROW_DOWN_LABEL,
@@ -86,6 +87,9 @@ export type UpstreamAnswer = CityHeader &
   AnswerNotice & {
     puertos: readonly UpstreamPortAnswer[];
     orden: string;
+    /** Empty for a city away from the confluence of the Paraná and the Paraguay. */
+    puertos_rio_paraguay: readonly UpstreamPortAnswer[];
+    nota_rio_paraguay: string | null;
     nota: string;
     fuente: string;
   };
@@ -170,17 +174,20 @@ export function currentHeightAnswer(input: CurrentHeightInput): CurrentHeightAns
 export type UpstreamInput = {
   city: City;
   stations: readonly UpstreamStationView[];
+  paraguayStations: readonly UpstreamStationView[];
   gauges: Readonly<Record<string, UpstreamGaugeReading>>;
   now: Date;
 };
 
 export function upstreamAnswer(input: UpstreamInput): UpstreamAnswer {
+  const portOf = (station: UpstreamStationView) =>
+    portAnswer(station, input.gauges[station.slug], input.now);
   return {
     ...cityHeader(input.city),
-    puertos: input.stations.map((station) =>
-      portAnswer(station, input.gauges[station.slug], input.now),
-    ),
+    puertos: input.stations.map(portOf),
     orden: UPSTREAM_ORDER_TEXT,
+    puertos_rio_paraguay: input.paraguayStations.map(portOf),
+    nota_rio_paraguay: input.paraguayStations.length === 0 ? null : `${PARAGUAY_GROUP_HINT}.`,
     nota: UPSTREAM_SCALE_NOTE_TEXT,
     fuente: PREFECTURA_SOURCE,
     ...answerNotice(input.city),

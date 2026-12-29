@@ -220,6 +220,23 @@ describe("the ports upstream", () => {
     expect(requested).toEqual([]);
   });
 
+  test("come with the Paraguay ports next to the confluence", async () => {
+    const { answer } = await ask(UPSTREAM, { page: { prefectura: loadedGauges() } });
+
+    expect(answer).toMatchObject({
+      puertos_rio_paraguay: [{ puerto: "Isla del Cerrito", altura_m: 8.4, movimiento: "sube" }],
+      nota_rio_paraguay: "Se junta con el Paraná en la Isla del Cerrito.",
+    });
+  });
+
+  test("come without Paraguay ports away from the confluence", async () => {
+    const { answer } = await ask(UPSTREAM, {
+      page: { city: requireCity("goya"), prefectura: loadedGauges() },
+    });
+
+    expect(answer).toMatchObject({ puertos_rio_paraguay: [], nota_rio_paraguay: null });
+  });
+
   test("say so when Prefectura does not answer", async () => {
     const { answer } = await ask(UPSTREAM, { input: { ciudad: "goya" } });
 
@@ -388,6 +405,12 @@ function loadedGauges(): PageRiver["prefectura"] {
         observedAt: new Date("2026-11-03T03:00:00.000Z"),
       },
       iguazu: { heightM: null, estado: "ESTACIONARIO", variationM: null, observedAt: null },
+      "isla-del-cerrito": {
+        heightM: 8.4,
+        estado: "CRECE",
+        variationM: 0.05,
+        observedAt: new Date("2026-11-03T03:00:00.000Z"),
+      },
     },
   };
 }

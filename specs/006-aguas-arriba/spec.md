@@ -1,6 +1,6 @@
 # 006 Aguas arriba
 
-Estado: hecha la tira «Aguas arriba», con puertos de Prefectura, en las 13 ciudades (PRs #148, #152, #154, #156 y #170). La tarjeta «Río arriba», con una sola escala del INA (PR #44), salió en el PR #169. Lo que pedía el issue #26 se hizo solo en parte: ver más abajo.
+Estado: hecha la tira «Aguas arriba», con puertos de Prefectura, en las 13 ciudades (PRs #148, #152, #154, #156 y #170). Paso de la Patria y Corrientes suman el grupo «Río Paraguay» (PR #191). La tarjeta «Río arriba», con una sola escala del INA (PR #44), salió en el PR #169. Lo que pedía el issue #26 se hizo solo en parte: ver más abajo.
 
 ## Por qué
 
@@ -30,6 +30,12 @@ Cada puerto muestra nombre, altura, una flecha con su texto (`sube`, `baja` o `q
 
 Los datos vienen en el campo `gauges` de `/api/prefectura/stations`, el mismo pedido de la spec 011. No hay un pedido al INA para la tira.
 
+## El grupo «Río Paraguay»
+
+Solo en Paso de la Patria y Corrientes, al lado de la confluencia. Va dentro de la tira, debajo de los puertos del Paraná, con su propio título y la bajada «Se junta con el Paraná en la Isla del Cerrito». Usa los mismos chips y los mismos datos de Prefectura. Los puertos van en el sentido del río, hasta la desembocadura: Formosa, Puerto Bermejo (en Prefectura, «BERMEJO»), Las Palmas e Isla del Cerrito.
+
+Va aparte porque el Paraguay no está aguas arriba de Paso de la Patria: se junta con el Paraná un poco más abajo. Con los dos ríos altos, cada altura depende también del otro río. La página muestra las alturas y dónde se juntan, y no dice cuál frena a cuál: eso cambia con cada crecida y no sale de estos datos.
+
 ## La tarjeta «Río arriba» (sacada)
 
 Mostraba debajo del gráfico la escala del INA más cercana sobre el mismo río. La sacó el PR #169 porque repetía, desde otra fuente, un puerto que la tira ya muestra, y las dos alturas podían no coincidir. Con ella se fueron su entrada en el menú de secciones, su pedido al INA y el campo `upstream` de `CITIES`.
@@ -45,6 +51,7 @@ La tira no dice si un puerto está en alerta o evacuación. Ese estado se ve en 
 5. En el teléfono van dos columnas, de izquierda a derecha y después hacia abajo. A 320 px, una. Cada puerto ocupa dos renglones: nombre y altura; flecha, variación y hora. Si no entra, el texto baja de renglón y no se corta.
 6. En un teléfono de 360 × 640 la altura se ve sin bajar, y la tira, aunque llegue tarde, no la mueve.
 7. Ninguna ciudad muestra la tarjeta «Río arriba» ni le pide al INA la serie de otra escala para mostrarla.
+8. El grupo «Río Paraguay» sale solo en Paso de la Patria y Corrientes, y solo con los puertos que Prefectura trae. Si no trae ninguno, no aparece. Si la tira no aparece, el grupo tampoco.
 
 ## Lo que pedía #26 y no se hizo
 

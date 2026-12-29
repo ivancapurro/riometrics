@@ -6,7 +6,11 @@ import { currentReadingOf } from "../lib/current-reading";
 import type { CitySnapshot } from "../lib/load-city-snapshot";
 import { loadingPageView } from "../lib/river-page-view";
 import type { City, FetchLike, ForecastRun, RiverPageView } from "../lib/types";
-import { upstreamStationsFor } from "../lib/upstream-stations";
+import {
+  paraguayStationsFor,
+  type UpstreamGaugeReading,
+  upstreamStationsFor,
+} from "../lib/upstream-stations";
 import { PastDayHeight } from "./past-day-height";
 import { RiverComparison } from "./river-comparison";
 import { RiverForecast } from "./river-forecast";
@@ -48,7 +52,8 @@ export function RiverBoard(props: RiverBoardProps) {
   });
   const { current, onCurrentReading } = useCurrentReading(initialCurrentReading(props.snapshot));
   const onView = usePageTools(props, prefectura);
-  const stations = upstreamOf(prefectura, props.city.slug);
+  const gauges = gaugesOf(prefectura);
+  const stations = upstreamStationsFor(props.city.slug, gauges);
   useReportedStrip(stations.length > 0, props.onUpstreamStrip);
   return (
     <>
@@ -68,7 +73,10 @@ export function RiverBoard(props: RiverBoardProps) {
         >
           <RiverPrefectura panel={prefectura} />
         </RiverLive>
-        <UpstreamStrip stations={stations} />
+        <UpstreamStrip
+          stations={stations}
+          paraguayStations={paraguayStationsFor(props.city.slug, gauges)}
+        />
         <div className="river-flow">
           <RiverHistory
             city={props.city}
@@ -150,14 +158,14 @@ function initialCurrentReading(snapshot: CitySnapshot | undefined) {
   return snapshot === undefined ? undefined : currentReadingOf(snapshot.view);
 }
 
-function upstreamOf(panel: PrefecturaPanel, citySlug: string) {
+function gaugesOf(panel: PrefecturaPanel): Readonly<Record<string, UpstreamGaugeReading>> {
   switch (panel.kind) {
     case "loading":
     case "none":
-      return [];
+      return {};
     case "ready":
     case "unavailable":
-      return panel.gauges === undefined ? [] : upstreamStationsFor(citySlug, panel.gauges);
+      return panel.gauges ?? {};
     default: {
       const exhaustive: never = panel;
       return exhaustive;

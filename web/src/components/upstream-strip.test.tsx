@@ -2,7 +2,11 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { upstreamStationsFor } from "../lib/upstream-stations";
+import {
+  paraguayStationsFor,
+  type UpstreamGaugeReading,
+  upstreamStationsFor,
+} from "../lib/upstream-stations";
 import { UpstreamStrip } from "./upstream-strip";
 
 const NBSP = "\u00A0";
@@ -38,7 +42,7 @@ test("each upstream chip shows height, trend, and time, ordered toward the city"
       observedAt: null,
     },
   });
-  render(<UpstreamStrip stations={stations} />);
+  render(<UpstreamStrip stations={stations} paraguayStations={[]} />);
   const strip = screen.getByTestId("upstream-strip");
   const text = strip.textContent ?? "";
   expect(text.indexOf("Andresito")).toBeLessThan(text.indexOf("Iguazú"));
@@ -70,3 +74,40 @@ test("each upstream chip shows height, trend, and time, ordered toward the city"
   expect(text).toContain("Fuente: Prefectura Naval Argentina");
   expect(strip.querySelector(".upstream-arrow-up")?.getAttribute("aria-hidden")).toBe("true");
 });
+
+test("the Paraguay ports go in their own list, under the ports upstream", () => {
+  const gauges = {
+    itati: steadyGauge(7.21),
+    formosa: steadyGauge(5.13),
+    "isla-del-cerrito": steadyGauge(7.25),
+  };
+
+  render(
+    <UpstreamStrip
+      stations={upstreamStationsFor("paso-de-la-patria", gauges)}
+      paraguayStations={paraguayStationsFor("paso-de-la-patria", gauges)}
+    />,
+  );
+
+  const upstream = screen.getByRole("list", { name: "Aguas arriba" });
+  const paraguay = screen.getByRole("list", { name: "Río Paraguay" });
+  expect(upstream.textContent).toContain("Itatí");
+  expect(upstream.textContent).not.toContain("Isla del Cerrito");
+  expect(paraguay.textContent).toContain(`Isla del Cerrito7,25${NBSP}m`);
+  expect(screen.getByTestId("upstream-paraguay").textContent).toContain(
+    "Se junta con el Paraná en la Isla del Cerrito",
+  );
+});
+
+test("without Paraguay ports there is no Paraguay group", () => {
+  const stations = upstreamStationsFor("goya", { empedrado: steadyGauge(6) });
+
+  render(<UpstreamStrip stations={stations} paraguayStations={[]} />);
+
+  expect(screen.getByTestId("upstream-strip")).toBeTruthy();
+  expect(screen.queryByTestId("upstream-paraguay")).toBeNull();
+});
+
+function steadyGauge(heightM: number): UpstreamGaugeReading {
+  return { heightM, estado: "ESTACIONARIO", variationM: 0, observedAt: null };
+}

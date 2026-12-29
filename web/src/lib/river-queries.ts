@@ -32,7 +32,11 @@ import {
   upstreamAnswer,
 } from "./river-query-answers";
 import type { City, FetchLike, RiverPageView } from "./types";
-import { type UpstreamGaugeReading, upstreamStationsFor } from "./upstream-stations";
+import {
+  paraguayStationsFor,
+  type UpstreamGaugeReading,
+  upstreamStationsFor,
+} from "./upstream-stations";
 
 /** What the open page shows right now. Queries about its city answer from here. */
 export type PageRiver = {
@@ -123,7 +127,7 @@ export const RIVER_QUERIES: readonly RiverQuery[] = [
     name: "consultar_aguas_arriba",
     title: "Puertos aguas arriba",
     description:
-      "Da la última lectura de Prefectura en los puertos río arriba de una ciudad, del más lejano al más cercano: altura en metros, si sube, baja o está quieto, cuánto varió y a qué hora. Usala para ver si viene más o menos agua. Al responder, decí la fecha y que no es una alerta oficial.",
+      "Da la última lectura de Prefectura en los puertos río arriba de una ciudad, del más lejano al más cercano: altura en metros, si sube, baja o está quieto, cuánto varió y a qué hora. En Paso de la Patria y Corrientes suma los puertos del río Paraguay hasta la Isla del Cerrito, donde se junta con el Paraná. Usala para ver si viene más o menos agua. Al responder, decí la fecha y que no es una alerta oficial.",
     inputSchema: CITY_SCHEMA,
     run: withCity(answerUpstream),
   },
@@ -178,7 +182,13 @@ async function answerUpstream(request: CityRequest): Promise<object> {
   if (stations.length === 0) {
     return failure(city, PREFECTURA_UNAVAILABLE_TEXT);
   }
-  return upstreamAnswer({ city, stations, gauges, now: deps.now() });
+  return upstreamAnswer({
+    city,
+    stations,
+    paraguayStations: paraguayStationsFor(city.slug, gauges),
+    gauges,
+    now: deps.now(),
+  });
 }
 
 async function answerHistory(

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { CITIES, PREFECTURA_SOURCE, UPSTREAM_SOURCE_LINE } from "./constants";
 import {
+  paraguayStationsFor,
   parseUpstreamGauges,
   upstreamStationSlugs,
   upstreamStationsFor,
@@ -95,6 +96,40 @@ describe("upstream station lists", () => {
       arrowLabel: "baja",
       variationLabel: `-0,01${NBSP}m`,
     });
+  });
+});
+
+describe("the Paraguay ports", () => {
+  const gauges = Object.fromEntries(
+    ["isla-del-cerrito", "las-palmas", "puerto-bermejo", "formosa"].map((slug) => [
+      slug,
+      { heightM: 5, estado: "CRECE" as const, variationM: 0.1, observedAt: NOON_ART },
+    ]),
+  );
+
+  test.each(["paso-de-la-patria", "corrientes"])("reach %s in order, down to the mouth", (slug) => {
+    expect(paraguayStationsFor(slug, gauges).map((station) => station.name)).toEqual([
+      "Formosa",
+      "Puerto Bermejo",
+      "Las Palmas",
+      "Isla del Cerrito",
+    ]);
+  });
+
+  test("are not listed for the other cities", () => {
+    const listed = CITIES.filter((city) => paraguayStationsFor(city.slug, gauges).length > 0);
+
+    expect(listed.map((city) => city.slug)).toEqual(["paso-de-la-patria", "corrientes"]);
+  });
+
+  test("skip a port with no reading", () => {
+    const { "las-palmas": _missing, ...rest } = gauges;
+
+    expect(paraguayStationsFor("corrientes", rest).map((station) => station.slug)).toEqual([
+      "formosa",
+      "puerto-bermejo",
+      "isla-del-cerrito",
+    ]);
   });
 });
 

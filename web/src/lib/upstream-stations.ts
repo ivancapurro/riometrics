@@ -120,6 +120,17 @@ const UPSTREAM_STATIONS: Readonly<Record<string, readonly UpstreamStationRef[]>>
   ],
 };
 
+/** The Paraguay down to its mouth, farthest first. It is not upstream of Paso de la Patria. */
+const PARAGUAY_STATIONS: readonly UpstreamStationRef[] = [
+  station("formosa", "Formosa"),
+  station("puerto-bermejo", "Puerto Bermejo"),
+  station("las-palmas", "Las Palmas"),
+  station("isla-del-cerrito", "Isla del Cerrito"),
+];
+
+/** Cities next to the confluence, where the level depends on both rivers. */
+const CONFLUENCE_CITY_SLUGS: readonly string[] = ["paso-de-la-patria", "corrientes"];
+
 export function upstreamStationSlugs(citySlug: string): readonly string[] {
   return (UPSTREAM_STATIONS[citySlug] ?? []).map((item) => item.slug);
 }
@@ -128,7 +139,21 @@ export function upstreamStationsFor(
   citySlug: string,
   gauges: Readonly<Record<string, UpstreamGaugeReading>>,
 ): UpstreamStationView[] {
-  const listed = UPSTREAM_STATIONS[citySlug] ?? [];
+  return stationViews(UPSTREAM_STATIONS[citySlug] ?? [], gauges);
+}
+
+/** Empty for a city away from the confluence of the Paraná and the Paraguay. */
+export function paraguayStationsFor(
+  citySlug: string,
+  gauges: Readonly<Record<string, UpstreamGaugeReading>>,
+): UpstreamStationView[] {
+  return CONFLUENCE_CITY_SLUGS.includes(citySlug) ? stationViews(PARAGUAY_STATIONS, gauges) : [];
+}
+
+function stationViews(
+  listed: readonly UpstreamStationRef[],
+  gauges: Readonly<Record<string, UpstreamGaugeReading>>,
+): UpstreamStationView[] {
   const views: UpstreamStationView[] = [];
   for (const item of listed) {
     const gauge = gauges[item.slug];
