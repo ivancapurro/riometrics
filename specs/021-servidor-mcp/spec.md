@@ -1,6 +1,6 @@
 # 021 Servidor MCP para ChatGPT y Claude
 
-Estado: PR #172, sin issue. Pedido directo de Ivan del 21/12/2026 22:44 ART. La tarjeta es el PR #176, pedido del 22/12/2026 00:01 ART.
+Estado: PR #172, sin issue. Pedido directo de Ivan del 21/12/2026 22:44 ART. La tarjeta es el PR #176, pedido del 22/12/2026 00:01 ART. La cancelación de pedidos es el PR #178, pedido del 22/12/2026 11:57 ART.
 
 ## Por qué
 
@@ -29,17 +29,20 @@ La respuesta de texto (`content`) no cambia. La tarjeta viaja en `structuredCont
 3. Si las fuentes fallan, la respuesta es un error que dice que no hay dato. Nunca una altura inventada ni una guardada de antes sin avisar.
 4. Los argumentos se validan contra el esquema antes de pedirle algo a una fuente. No hay texto libre que llegue a una URL.
 5. Un pedido de más de 16 KiB responde 413. Un `Origin` mal formado responde 403.
-6. Cada fuente se consulta como mucho una vez cada 5 minutos por instancia, aunque lleguen muchas preguntas juntas. Si falla dos veces seguidas, descansa 30 segundos.
+6. Una respuesta buena de una fuente se usa 5 minutos por instancia, contados desde que se pidió, y las preguntas simultáneas comparten el pedido. Si la fuente falla dos veces seguidas, descansa 30 segundos.
 7. Pasados los 5 minutos se vuelve a pedir y se espera la respuesta. No se sirve la anterior mientras tanto.
 8. Timeout de 8 s y tope de 2 MiB por fuente. Prefectura va sin query string. No se loguean cuerpos ni argumentos, solo el nombre del error.
 9. Funciona con la revisión 2026-07-28 de MCP y con las de 2025.
 10. Es la única ruta de servidor de `web/`. Un test lo fija.
 11. La altura de la tarjeta es la del texto de la misma respuesta. Si el último punto del gráfico no es esa lectura, con su día y su altura, el gráfico no sale. La altura y el historial son dos direcciones del INA que se renuevan por separado, así que una puede traer una lectura más nueva que la otra.
-12. La tarjeta nunca frena ni rompe la altura. El gráfico tiene 3 s desde que la altura está lista; si el historial falla o no llega, la tarjeta sale sin gráfico, dice por qué y da los niveles en palabras. El historial que llega tarde sigue después de la respuesta y queda listo para la pregunta siguiente. Si la tarjeta no se puede armar, queda el texto.
+12. La tarjeta nunca frena ni rompe la altura. El gráfico tiene 3 s desde que la altura está lista; si el historial falla o no llega, la tarjeta sale sin gráfico, dice por qué y da los niveles en palabras. El historial que llega tarde sigue después de la respuesta, con su propio límite de tiempo, y queda listo para la pregunta siguiente. Si no hay altura, el historial se cancela, salvo que otra pregunta lo esté esperando. Si la tarjeta no se puede armar, queda el texto.
 13. Sin dato, la tarjeta muestra el error y el aviso, nunca una altura. También cuando el servidor falla de una forma que nadie esperaba.
 14. Los datos entran a la tarjeta como texto, nunca como HTML. No pide nada a otros sitios: estilos, código y letras van adentro del documento.
 15. Se lee desde 320 px de ancho, sigue el tema claro u oscuro del chat y el gráfico tiene descripción para lectores de pantalla. El aviso va antes del gráfico, por si un chat corta el final. Sin gráfico, ocupa todo el ancho. Si el chat bloquea la letra de la tarjeta, las etiquetas de los niveles se angostan y no se salen.
 16. Leer la tarjeta no consulta a las fuentes.
+17. Una pregunta que se va no corta a las otras que esperan el mismo pedido. El pedido a la fuente se corta cuando no lo espera nadie. Uno cortado así no se guarda ni cuenta como falla de la fuente.
+18. Si a una pregunta se le terminan los 8 s, el pedido cuenta como falla para todas las que lo esperan, y el segundo intento lo comparten.
+19. La tarjeta y su gráfico salen de una sola lectura de la altura actual: se pide y se interpreta una vez por pregunta.
 
 ## De qué protege y de qué no
 
@@ -48,7 +51,7 @@ La respuesta de texto (`content`) no cambia. La tarjeta viaja en `structuredCont
 - **La memoria es de cada instancia.** Con muchas instancias a la vez, los pedidos a las fuentes suben en proporción.
 - **El cupo de Vercel es compartido.** Hobby incluye por mes 1 M de invocaciones y 4 h de CPU para toda la cuenta. Quien mande tráfico de sobra gasta el mismo cupo que usan la página y `riometrics-server`. No genera un cobro: al pasarse, Vercel pausa.
 - **Cómo cortarlo.** Una regla del firewall de Vercel sobre `/mcp` lo bloquea sin deploy. Hobby también permite una regla de límite por IP. Ninguna está puesta. Los pasos están en `docs/OPERATIONS.md`.
-- **La tarjeta suma un pedido al INA.** Cada pregunta por la altura pide también el historial, aunque el chat no muestre tarjetas. Vale el mismo tope de una vez cada 5 minutos.
+- **La tarjeta suma un pedido al INA.** Cada pregunta por la altura pide también el historial, aunque el chat no muestre tarjetas. Vale la misma memoria de 5 minutos.
 - **El modelo puede resumir mal.** Las instrucciones le piden decir fecha, fuente y aviso, pero lo que escribe el asistente no se controla desde acá. Cada respuesta trae el link a la página.
 
 ## No entra
@@ -59,5 +62,4 @@ App de ChatGPT, Custom GPT, publicarlo en un directorio o registro, tarjetas par
 
 - Falta probarlo conectado a ChatGPT y a Claude, que necesitan la dirección publicada.
 - Falta ver la tarjeta en Claude y en ChatGPT reales.
-- Falta que la memoria de 5 minutos maneje sus propios pedidos. Hoy quien pide primero le presta su límite de tiempo a los que se suman, y nadie puede cancelar sin cortar a los demás. Va en otro PR.
 - Falta decidir si se pone la regla de límite por IP en Vercel.

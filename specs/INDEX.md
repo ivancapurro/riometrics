@@ -25,7 +25,7 @@ Actualizado el 29/12/2026 contra main en `dcc87da`. La cola sigue siendo el Proj
 | [018-paginas-ciudad-llm](018-paginas-ciudad-llm/spec.md) | Parte 1: `/ciudad/{slug}` para LLMs, la altura en el HTML de `/`, y títulos y links para los buscadores | #106; PR #168 y PR #185 sin issue | done |
 | [019-mapa-estaciones-ina](019-mapa-estaciones-ina/spec.md) | Mapa de estaciones del INA | #113, #128, #133 | done |
 | [020-webmcp](020-webmcp/spec.md) | Consultas de solo lectura para LLMs por WebMCP | sin issue; PR #171 | done |
-| [021-servidor-mcp](021-servidor-mcp/spec.md) | Servidor MCP remoto para consultar desde ChatGPT y Claude, con tarjeta de la altura | sin issue; PRs #172 y #176 | done |
+| [021-servidor-mcp](021-servidor-mcp/spec.md) | Servidor MCP remoto para consultar desde ChatGPT y Claude, con tarjeta de la altura | sin issue; PRs #172, #176 y #178 | done |
 
 ## Issues cubiertos
 

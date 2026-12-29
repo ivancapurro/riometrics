@@ -1,35 +1,40 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 
 import { CITY_OFFICIAL_REFERRAL_TEXT, UNOFFICIAL_NOTICE_TEXT } from "../constants";
-import { type QueryFailure, queryCurrentHeight, queryHistory } from "../river-queries";
+import { type CitySnapshot, loadCitySnapshot } from "../load-city-snapshot";
+import {
+  type QueryFailure,
+  queryCurrentHeight,
+  queryHistory,
+  type SnapshotLoader,
+} from "../river-queries";
 import type { CurrentHeightAnswer, HistoryAnswer } from "../river-query-answers";
 import { MCP_CARD_HISTORY_WAIT_MS, MCP_FAILURE_TEXT } from "./mcp-constants";
 import { buildRiverCard, type RiverCard } from "./river-card";
 import { RIVER_CARD_LINK } from "./river-card-resource";
 import { type ToolRequest, textResult } from "./tool-answer";
 
-type SettledHistory = PromiseSettledResult<HistoryAnswer | QueryFailure>;
-
 /**
  * The height's own text answer, plus the card for chats that can show one. The height never
  * depends on the card: with no history, or with a bug in the card, the text still goes out.
  */
 export async function answerWithCard(received: ToolRequest): Promise<CallToolResult> {
-  const request = atOneInstant(received);
-  const pendingHistory = settledHistory(request);
-  const height = await queryCurrentHeight(request.query);
+  const request = asOneQuestion(received);
+  const cancellation = new AbortController();
+  const pendingHeight = queryCurrentHeight(request.query);
+  const pendingHistory = historyForCard(request, cancellation.signal);
+  const height = await heightOrCancel(pendingHeight, cancellation);
   if ("error" in height) {
-    leaveForLater(pendingHistory, request);
+    await pendingHistory; // Ends at once: it was cancelled.
     return { ...textResult(height), structuredContent: height, _meta: RIVER_CARD_LINK };
   }
-  const settled = await arrivedWithin(pendingHistory, MCP_CARD_HISTORY_WAIT_MS);
-  if (settled === null) {
+  const history = await arrivedWithin(pendingHistory, MCP_CARD_HISTORY_WAIT_MS);
+  if (history === undefined) {
     leaveForLater(pendingHistory, request);
   }
-  const history = settled === null ? null : readableHistory(settled, request);
   return {
     ...textResult(height),
-    structuredContent: { ...height, tarjeta: cardOrNull(height, history, request) },
+    structuredContent: { ...height, tarjeta: cardOrNull(height, history ?? null, request) },
     _meta: RIVER_CARD_LINK,
   };
 }
@@ -47,40 +52,74 @@ export function failureWithCard(): CallToolResult {
   };
 }
 
-/** Both queries read the same clock, so they ask for the same days. */
-function atOneInstant(request: ToolRequest): ToolRequest {
+/**
+ * Both queries read the same clock, so they ask for the same days, and the same snapshot, so the
+ * current height is read from the sources and parsed once.
+ */
+function asOneQuestion(request: ToolRequest): ToolRequest {
   const { query } = request;
   const instant = query.deps.now();
-  return { ...request, query: { ...query, deps: { ...query.deps, now: () => instant } } };
+  const loadSnapshot = loadOnce(query.deps.loadSnapshot ?? loadCitySnapshot);
+  return {
+    ...request,
+    query: { ...query, deps: { ...query.deps, now: () => instant, loadSnapshot } },
+  };
 }
 
-async function settledHistory({ query }: ToolRequest): Promise<SettledHistory> {
-  const [settled] = await Promise.allSettled([queryHistory(query)]);
-  return settled;
+/** For one question, which names one city. The height asks first, so no one can cancel it. */
+function loadOnce(load: SnapshotLoader): SnapshotLoader {
+  let loading: Promise<CitySnapshot> | undefined;
+  return async (deps) => {
+    loading ??= load(deps);
+    return await loading;
+  };
+}
+
+/** With no height there is no card, so nobody needs its history. */
+async function heightOrCancel(
+  pendingHeight: Promise<CurrentHeightAnswer | QueryFailure>,
+  history: AbortController,
+): Promise<CurrentHeightAnswer | QueryFailure> {
+  try {
+    const height = await pendingHeight;
+    if ("error" in height) {
+      history.abort();
+    }
+    return height;
+  } catch (error) {
+    history.abort();
+    throw error;
+  }
 }
 
 /**
- * The history that nobody waits for is not aborted: other questions may share its request in the
- * upstream cache. It ends with its own timeout, and leaves the chart ready for the next question.
+ * A slow history is not cancelled: it ends with its own time limits, after the answer, and leaves
+ * the chart ready for the next question.
  */
 function leaveForLater(
-  pendingHistory: Promise<SettledHistory>,
+  pendingHistory: Promise<HistoryAnswer | null>,
   { finishLater, reportFailure }: ToolRequest,
 ): void {
   try {
-    finishLater(reportRejection(pendingHistory, reportFailure));
+    finishLater(pendingHistory);
   } catch (error) {
     reportFailure(error);
   }
 }
 
-async function reportRejection(
-  pendingHistory: Promise<SettledHistory>,
-  reportFailure: ToolRequest["reportFailure"],
-): Promise<void> {
-  const settled = await pendingHistory;
-  if (settled.status === "rejected") {
-    reportFailure(settled.reason);
+/** Null with no history, whether it failed or was cancelled. It never rejects. */
+async function historyForCard(
+  { query, reportFailure }: ToolRequest,
+  signal: AbortSignal,
+): Promise<HistoryAnswer | null> {
+  try {
+    const history = await queryHistory({ ...query, signal });
+    return "error" in history ? null : history;
+  } catch (error) {
+    if (!signal.aborted || error !== signal.reason) {
+      reportFailure(error);
+    }
+    return null;
   }
 }
 
@@ -97,21 +136,14 @@ function cardOrNull(
   }
 }
 
-function readableHistory(
-  settled: SettledHistory,
-  { reportFailure }: ToolRequest,
-): HistoryAnswer | null {
-  if (settled.status === "rejected") {
-    reportFailure(settled.reason);
-    return null;
-  }
-  return "error" in settled.value ? null : settled.value;
-}
-
-async function arrivedWithin<Value>(work: Promise<Value>, waitMs: number): Promise<Value | null> {
+/** Undefined when the time ran out first. */
+async function arrivedWithin<Value>(
+  work: Promise<Value>,
+  waitMs: number,
+): Promise<Value | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), waitMs);
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), waitMs);
   });
   try {
     return await Promise.race([work, expired]);

@@ -15,22 +15,25 @@ export type River = {
   endpoint: McpEndpoint;
   requested: string[];
   /** Work that the endpoint left for after its answer. */
-  unfinished: Promise<void>[];
+  unfinished: Promise<unknown>[];
   /** Names of the errors that the endpoint reported. */
   failures: string[];
   advance: (ms: number) => void;
 };
 
-type Respond = (url: string) => Response | Promise<Response>;
+type Respond = (
+  url: string,
+  signal: AbortSignal | null | undefined,
+) => Response | Promise<Response>;
 
 export function river(respond: Respond = answerFromSources): River {
   const requested: string[] = [];
   const failures: string[] = [];
-  const unfinished: Promise<void>[] = [];
+  const unfinished: Promise<unknown>[] = [];
   let nowMs = MCP_NOW.getTime();
-  const fetch: FetchLike = async (url) => {
+  const fetch: FetchLike = async (url, init) => {
     requested.push(url);
-    return await respond(url);
+    return await respond(url, init.signal);
   };
   const endpoint = createRiverMcpEndpoint({
     fetch,
