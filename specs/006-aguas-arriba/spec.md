@@ -47,7 +47,7 @@ La tira no dice si un puerto está en alerta o evacuación. Ese estado se ve en 
 1. Los puertos y el orden son los de la tabla.
 2. Un puerto que Prefectura no trae no se muestra. Si no trae ninguno, la tira no aparece y el resto de la página no cambia.
 3. Un puerto sin altura válida se ve igual, sin altura. Nunca 0 ni un valor inventado.
-4. Una altura de hasta 60 m es válida: Iguazú y Salto Grande pasan los 15 m de las ciudades.
+4. Una altura de hasta 60 m es válida: Iguazú y Salto Grande pasan los 20 m de las ciudades.
 5. En el teléfono van dos columnas, de izquierda a derecha y después hacia abajo. A 320 px, una. Cada puerto ocupa dos renglones: nombre y altura; flecha, variación y hora. Si no entra, el texto baja de renglón y no se corta.
 6. En un teléfono de 360 × 640 la altura se ve sin bajar, y la tira, aunque llegue tarde, no la mueve.
 7. Ninguna ciudad muestra la tarjeta «Río arriba» ni le pide al INA la serie de otra escala para mostrarla.

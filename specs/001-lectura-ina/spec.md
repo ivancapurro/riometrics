@@ -34,7 +34,7 @@ De #12, más el comentario de PO del 2026-10-23:
 
 1. `next build` produce un sitio estático, sin route handlers ni server actions. Reemplazado por el GO a ISR de la spec 018 (Architect, 23/11/2026).
 2. El fetch usa `credentials: 'omit'`, timeout con `AbortSignal`, un reintento ante error de red, tope de tamaño antes de parsear, y siempre https.
-3. Parser puro: decimal estricto, rango -2..15 m, timestamps UTC, lo inválido se descarta. 7,00 m son 700 cm.
+3. Parser puro: decimal estricto, rango -2..20 m (era 15 hasta el PR #192, pendiente del OK de Ivan), timestamps UTC, lo inválido se descarta. 7,00 m son 700 cm.
 4. Estados distintos: cargando, INA no responde (con Reintentar, sin números), sin dato («El INA no tiene lecturas recientes», nunca 0 m), dato viejo, y ok.
 5. Todo texto. Sin `dangerouslySetInnerHTML` ni `innerHTML`.
 6. Headers en `web/vercel.json`, con CSP y `Referrer-Policy: no-referrer`. Si `script-src` necesita `'unsafe-inline'`, queda documentado el riesgo (está en `docs/architecture.md`).

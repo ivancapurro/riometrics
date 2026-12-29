@@ -1,6 +1,8 @@
 // Pure rules that turn one INA series into a list of annual peaks. No network, no files.
 // The rules are the same for every city: specs/008-comparacion-y-dia/spec.md.
 
+import { CENTIMETERS_PER_METER, LEVEL_MAX_CM, LEVEL_MIN_CM } from "../src/lib/constants.ts";
+
 export const RANKED_PEAK_COUNT = 10;
 /** A city qualifies with this many closed years that have no long gap. */
 export const MIN_COMPLETE_YEARS = 10;
@@ -10,9 +12,6 @@ export const MAX_GAP_DAYS = 40;
 export const ISOLATED_RISE_CM = 100;
 
 const NEIGHBOR_MAX_DAYS = 3;
-const HEIGHT_MIN_CM = -200;
-const HEIGHT_MAX_CM = 2000;
-const CENTIMETERS_PER_METER = 100;
 const ART_OFFSET_MS = 180 * 60 * 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const HEIGHT_TEXT = /^-?(?:0|[1-9]\d{0,2})(?:[.,]\d{1,2})?$/;
@@ -65,7 +64,7 @@ export function qualifies(catalog) {
 export function rankedCatalog(catalog) {
   const closed = catalog.peaks.filter((peak) => !peak.inProgress);
   const highest = [...closed].sort(byHeight).slice(0, RANKED_PEAK_COUNT);
-  const lowestRanked = highest.at(-1)?.centimeters ?? HEIGHT_MIN_CM;
+  const lowestRanked = highest.at(-1)?.centimeters ?? LEVEL_MIN_CM;
   return {
     ...catalog,
     discarded: catalog.discarded.filter((reading) => reading.centimeters >= lowestRanked),
@@ -98,7 +97,7 @@ function centimetersOf(valor) {
     return null;
   }
   const centimeters = Math.round(Number(valor.replace(",", ".")) * CENTIMETERS_PER_METER);
-  return centimeters < HEIGHT_MIN_CM || centimeters > HEIGHT_MAX_CM ? null : centimeters;
+  return centimeters < LEVEL_MIN_CM || centimeters > LEVEL_MAX_CM ? null : centimeters;
 }
 
 function readingsPerDay(readings) {

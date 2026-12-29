@@ -1056,8 +1056,8 @@ function classifyBoardEndpoint(url: string): BoardEndpointKind {
     return "forecast";
   }
   const params = new URL(url).searchParams;
-  const start = params.get("timestart");
-  const end = params.get("timeend");
+  const start = params.get("timestart")?.slice(0, 10) ?? null;
+  const end = params.get("timeend")?.slice(0, 10) ?? null;
   if (start !== null && start === end) {
     return "comparison-day";
   }

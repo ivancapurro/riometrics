@@ -111,9 +111,20 @@ describe("parsePrefecturaHtml", () => {
     expect(() => parsePrefecturaHtml(wrongRiverHtml)).toThrow(PrefecturaParseError);
   });
 
+  test("accepts heights up to 20 m", () => {
+    for (const [height, expected] of [
+      ["16.33", 16.33],
+      ["20.00", 20],
+    ] as const) {
+      expect(parsePrefecturaHtml(buildHtmlDocument(buildPasoRowHtml({ height }))).height_m).toBe(
+        expected,
+      );
+    }
+  });
+
   test("rejects non-decimal height values or heights out of bounds", () => {
     // Arrange
-    const invalidHeights = ["1 Mts", "7,09", "S/D", "", "-", "-2.01", "15.01", "99.5"];
+    const invalidHeights = ["1 Mts", "7,09", "S/D", "", "-", "-2.01", "20.01", "99.5"];
 
     for (const height of invalidHeights) {
       const html = buildHtmlDocument(buildPasoRowHtml({ height }));
@@ -393,7 +404,7 @@ describe("parsePrefecturaStationsHtml", () => {
       port: "ROSARIO",
       river: "PARANA",
       stationId: "280",
-      height: "19.00",
+      height: "21.00",
     });
     const badDateRow = buildStationRowHtml({
       port: "PARANA",
@@ -553,7 +564,7 @@ describe("parsePrefecturaStationsHtml", () => {
 
   test("returns null trend fields for out-of-bounds or >2-decimal Variacion and normalizes -0.00 to 0", () => {
     // Arrange
-    const outOfBounds = ["17.01", "-17.01", "0.123"];
+    const outOfBounds = ["22.01", "-22.01", "0.123"];
 
     for (const variation of outOfBounds) {
       const html = buildHtmlDocument(buildStationRowHtml({ variation, period: "2" }));

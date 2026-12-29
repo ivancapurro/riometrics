@@ -51,6 +51,5 @@ Siguen en cada spec. Resumen, solo con las que siguen abiertas:
 10. **Ciudades, El Niño y satélite.** El origen de las tres no tiene issue ni una fecha de aprobación de Ivan (specs 013, 014 y 015).
 11. **#20, el click del alta.** El issue no tiene un comentario con la fecha en que Ivan apretó Deploy (spec 002).
 12. **`docs/deploy-vercel.md`.** OPERATIONS dice que esa guía no documenta el alta de `riometrics-server` (spec 002).
-13. **Alturas de más de 15 m.** La lectura actual las descarta, y en Santo Tomé y Concordia el río ya las pasó. Falta que Ivan diga si se sube el límite (spec 008).
-14. **`sin dato` de más en «Hoy contra otros años».** 1983, 1992 y 1998 tienen lecturas que la consulta de un solo día no trae. Falta el OK de Ivan para arreglarlo (spec 008).
-15. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).
+13. **Día entero y límite de 20 m.** Están en el PR #192 sin el OK de Ivan. El historial de Prefectura sigue en 15 m hasta que se migre la tabla (specs 001, 008 y 011).
+14. **#77.** Cerrado por el PR #80. La spec no recontrasta cada ítem de deuda contra el código (spec 017).

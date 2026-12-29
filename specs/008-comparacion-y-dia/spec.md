@@ -22,10 +22,14 @@ Las reglas están en `web/scripts/annual-peaks-catalog.mjs` y son las mismas par
 2. **Año incompleto.** Tiene más de 40 días seguidos sin lectura.
 3. **Lectura aislada.** Está más de 1 m por encima de la última lectura del día anterior y de la primera del siguiente (días con dato, a 3 días como mucho). No cuenta como pico: parece un error de carga. No se borra: queda en `annual-peaks.json`, y si su altura entraba entre las 10, la página dice cuál es y por qué no cuenta.
 4. **Años sin ninguna lectura.** No se completan. La página dice cuáles faltan.
-5. **Alturas posibles.** De −2 a 20 m, con dos decimales como mucho. El límite de 15 m de la lectura actual no sirve para el río Uruguay: el INA tiene 17,82 m en Concordia (16/04/1959) y 17,38 m en Santo Tomé (02/07/2014). Los años pasados de «Hoy contra otros años» usan el mismo límite de 20 m.
+5. **Alturas posibles.** De −2 a 20 m, con dos decimales como mucho: el mismo límite que la lectura actual (`LEVEL_MAX_METERS`). El INA tiene 17,82 m en Concordia (16/04/1959) y 17,38 m en Santo Tomé (02/07/2014).
 6. **Barras.** Llegan hasta el metro entero que sigue al pico más alto de la ciudad. En Paso de la Patria da 10 m, como antes.
 
 El título, el año de inicio, la nota del cero de la escala y la fuente nombran a la ciudad y su serie.
+
+## El día de cada año (pendiente del OK de Ivan, PR #192)
+
+La fila de un año pasado mira el día entero de Argentina (UTC−3), de 00:00:00 a 23:59:59. Antes pedía el día con una sola fecha, el INA devolvía solo lo medido a las 00:00 y 1983, 1992 y 1998 salían siempre `sin dato`. Control: Paso de la Patria, 29/12/1983, 5,25 m a las 06:00. Si el día tiene varias lecturas, muestra la última, la misma regla del resto de la página (`latestReadingPerDay`). Si no tiene ninguna, sigue en `sin dato`: no toma la del día anterior ni la del siguiente.
 
 ## Criterios de #28
 
@@ -57,6 +61,7 @@ El dataset de Copernicus en pantalla, cifras de la prensa, y decir que una creci
 
 ## Preguntas abiertas
 
-- La lectura actual sigue con el límite de 15 m (`LEVEL_MAX_METERS`, también en `server/`). En Santo Tomé el INA midió 16,33 m el 22/11/2023: con una altura así, la página no mostraría esa lectura. Falta que Ivan diga si se sube.
-- «Hoy contra otros años» dice `sin dato` en días que sí tienen lectura. Pide un solo día (`timestart` igual a `timeend`), y el INA devuelve solo lo medido a las 00:00. Las lecturas de 1983, 1992 y 1998, y casi todas las de 2014, tienen otra hora: por ejemplo, Paso de la Patria el 29/12/1983 midió 5,25 m a las 06:00. Ya pasaba antes del PR #192. Pedir también el día siguiente lo arregla, pero cambia lo que muestra la página: falta el OK de Ivan. Al arreglarlo, hay que decidir qué muestra la fila si la lectura es aislada (27/06/2014 en Concepción del Uruguay: 9,10 m).
+- Los dos arreglos del 29/12/2026 (el día entero y el límite de 20 m) no tienen todavía el OK de Ivan (`decisiones.md`).
+- El historial de Prefectura sigue guardando hasta 15 m: lo exige la tabla de la base (`CHECK (height_m <= 15)`). Subirlo es una migración en Neon y necesita el OK de Ivan.
+- Si una lectura aislada cae en 1983, 1992, 1998, 2014 o 2023, la fila de «Hoy contra otros años» muestra el valor del INA tal cual. Pasa, por ejemplo, el 27/06 en Concepción del Uruguay (2014: 9,10 m). Falta decidir si se avisa ahí también.
 - P-5.1 no tiene OK de Ivan en el issue.

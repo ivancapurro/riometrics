@@ -213,11 +213,19 @@ describe("parseInaStationsGeoJson + assembleInaStationsResponse", () => {
 });
 
 describe("parseInaObservations", () => {
+  test("keeps a flood over 15 m", () => {
+    const rows = [
+      buildObservationRow({ seriesId: 20, valor: 16.33, timestart: "2026-11-28T15:00:00.000Z" }),
+    ];
+
+    expect(parseInaObservations(JSON.stringify(rows), NOW).get(20)?.meters).toBe(16.33);
+  });
+
   test("ignores out-of-range, non-finite, invalid ISO, and future observations", () => {
     // Arrange
     const rows = [
       buildObservationRow({ seriesId: 14, valor: -2.01 }),
-      buildObservationRow({ seriesId: 15, valor: 15.01 }),
+      buildObservationRow({ seriesId: 15, valor: 20.01 }),
       buildObservationRow({ seriesId: 17, valor: "4.5" }),
       buildObservationRow({ seriesId: 18, timestart: "not-a-date" }),
       buildObservationRow({ seriesId: 19, timestart: "2026-11-28T15:00:01.000Z" }),

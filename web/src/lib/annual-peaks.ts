@@ -1,6 +1,6 @@
 import rankedFile from "./annual-peaks-ranked.json";
 import { isCalendarDate, parseCalendarDate } from "./calendar-date";
-import { CENTIMETERS_PER_METER, LEVEL_MIN_CM, PAST_LEVEL_MAX_CM } from "./constants";
+import { CENTIMETERS_PER_METER, LEVEL_MAX_CM, LEVEL_MIN_CM } from "./constants";
 import type { SeriesReading } from "./types";
 
 export class AnnualPeaksError extends Error {
@@ -213,7 +213,7 @@ function assertDateYear(date: string, year: number): void {
 
 function requiredCentimeters(value: unknown): number {
   const centimeters = requiredInt(value, "centimeters");
-  if (centimeters < LEVEL_MIN_CM || centimeters > PAST_LEVEL_MAX_CM) {
+  if (centimeters < LEVEL_MIN_CM || centimeters > LEVEL_MAX_CM) {
     throw new AnnualPeaksError(`Centimeters ${centimeters} are outside the INA range`);
   }
   return centimeters;

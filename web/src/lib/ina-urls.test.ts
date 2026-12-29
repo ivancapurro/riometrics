@@ -99,14 +99,14 @@ describe("seriesPastDayUrl", () => {
 });
 
 describe("seriesDayUrl", () => {
-  test("asks INA for one calendar day, with the same start and end", () => {
+  test("asks INA for the whole ART day, from its first to its last second", () => {
     const url = new URL(seriesDayUrl(PASO_SERIES_ID, "1983-06-21"));
 
     expect(url.origin).toBe(INA_ORIGIN);
     expect(url.protocol).toBe("https:");
     expect(url.pathname).toBe(PASO_OBSERVATIONS_PATH);
-    expect(url.searchParams.get("timestart")).toBe("1983-06-21");
-    expect(url.searchParams.get("timeend")).toBe("1983-06-21");
+    expect(url.searchParams.get("timestart")).toBe("1983-06-21T00:00:00-03:00");
+    expect(url.searchParams.get("timeend")).toBe("1983-06-21T23:59:59-03:00");
   });
 });
 

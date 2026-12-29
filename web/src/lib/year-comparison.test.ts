@@ -244,6 +244,41 @@ describe("loadYearComparison", () => {
     });
   });
 
+  test("a past day shows its reading taken at 06:00", async () => {
+    const rows = await rowsOnDec29({
+      "1983-12-28T09:00:00.000Z": "5.18",
+      "1983-12-29T09:00:00.000Z": "5.25",
+      "1983-12-30T09:00:00.000Z": "5.28",
+    });
+
+    expect(rows.get("29/12/1983")).toEqual({ kind: "height", centimeters: 525 });
+  });
+
+  test("a past day with several readings shows the last one of that ART day", async () => {
+    const rows = await rowsOnDec29({
+      "2014-12-29T03:00:00.000Z": "3.34",
+      "2014-12-30T02:59:00.000Z": "3.36",
+      "2014-12-30T03:00:00.000Z": "3.38",
+    });
+
+    expect(rows.get("29/12/2014")).toEqual({ kind: "height", centimeters: 336 });
+  });
+
+  test("a past day without readings says sin dato and never borrows a neighbour", async () => {
+    const rows = await rowsOnDec29({
+      "1992-12-29T02:59:00.000Z": "5.10",
+      "1992-12-30T03:00:00.000Z": "4.85",
+    });
+
+    expect(rows.get("29/12/1992")).toEqual({ kind: "missing" });
+  });
+
+  test("a past day over 15 m keeps its height", async () => {
+    const rows = await rowsOnDec29({ "1983-12-29T10:00:00.000Z": "17.20" });
+
+    expect(rows.get("29/12/1983")).toEqual({ kind: "height", centimeters: 1720 });
+  });
+
   test("with the day of the current reading asks INA only for the past years", async () => {
     const seen: string[] = [];
 
@@ -291,7 +326,7 @@ describe("loadYearComparison", () => {
     const result = await loadYearComparison({
       city: PASO,
       fetch: async (url) => {
-        if (new URL(url).searchParams.get("timestart") === "1983-11-09") {
+        if (new URL(url).searchParams.get("timestart")?.startsWith("1983-11-09")) {
           return new Response("no", { status: 500 });
         }
         return new Response(dayBody(ANCHOR, "7.09"), { status: 200 });
@@ -494,6 +529,41 @@ function requiredDay(anchorDate: string, year: number): string {
   return day;
 }
 
+async function rowsOnDec29(heights: Record<string, string>) {
+  const result = await loadYearComparison({
+    city: PASO,
+    currentDate: "2026-12-29",
+    fetch: inaRangeFetch(heights),
+    now: () => new Date("2026-12-29T15:00:00.000Z"),
+  });
+  if (result.kind !== "ready") {
+    throw new Error("Expected a comparison");
+  }
+  return new Map(result.rows.map((row) => [row.label, row.value]));
+}
+
+/** Answers like INA: only what was measured between the two instants. A bare date is 00:00 ART. */
+function inaRangeFetch(heights: Record<string, string>): FetchLike {
+  return async (url) => {
+    const params = new URL(url).searchParams;
+    const from = inaInstant(params.get("timestart"));
+    const to = inaInstant(params.get("timeend"));
+    const inRange = Object.entries(heights).filter(([timestart]) => {
+      const instant = Date.parse(timestart);
+      return instant >= from && instant <= to;
+    });
+    const rows = inRange.map(([timestart, valorText]) =>
+      rawObservation({ timestart, valorText, seriesId: PASO.seriesId }),
+    );
+    return new Response(rawSeries(rows), { status: 200 });
+  };
+}
+
+function inaInstant(value: string | null): number {
+  const text = value ?? "";
+  return Date.parse(text.length === 10 ? `${text}T00:00:00-03:00` : text);
+}
+
 function recordingFetch(
   seen: string[],
   input: { recentDate?: string; recentBody?: string; days: Record<string, string> },
@@ -501,8 +571,8 @@ function recordingFetch(
   return async (url) => {
     seen.push(url);
     const params = new URL(url).searchParams;
-    const start = params.get("timestart");
-    const end = params.get("timeend");
+    const start = params.get("timestart")?.slice(0, 10) ?? null;
+    const end = params.get("timeend")?.slice(0, 10) ?? null;
     if (start !== null && start === end) {
       return new Response(input.days[start] ?? "[]", { status: 200 });
     }

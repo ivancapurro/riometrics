@@ -85,7 +85,8 @@ Las carga Ivan manualmente desde el dashboard de Vercel. Ninguna connection stri
 - **Fetch seguro:** URL fija `PREFECTURA_URL` (sin SSRF), timeout `PREFECTURA_TIMEOUT_MS` (8 s) con `AbortSignal`, tope de cuerpo `PREFECTURA_MAX_BYTES` (2 MiB) y tope de filas `PREFECTURA_STATIONS_MAX_ROWS` (500).
 - **Validación antes de escribir (fail-closed):**
   - Solo entran estaciones presentes en `PREFECTURA_STATION_ALLOWLIST`.
-  - Se descartan lecturas `S/E`, valores no numéricos y alturas fuera de `[HEIGHT_MIN_METERS, HEIGHT_MAX_METERS]` (`[-2, 15]` m).
+  - Se descartan lecturas `S/E`, valores no numéricos y alturas fuera de `[HEIGHT_MIN_METERS, STORED_HEIGHT_MAX_METERS]` (`[-2, 15]` m).
+    - *Actualización (2026-12-29, PR #192):* la lectura en vivo acepta hasta 20 m (`HEIGHT_MAX_METERS`), pero la ingesta sigue en 15 m porque lo exige el `CHECK` de `height_m`: una fila más alta haría fallar la transacción entera. Para guardar más hay que migrar la tabla primero.
   - Se descartan timestamps inválidos o en el futuro (con tolerancia acotada de reloj de hasta 15 minutos).
   - Si el HTML no se reconoce o no se obtiene ninguna estación válida de la allowlist, la corrida **falla cerrada**: devuelve `5xx`, no escribe nada en Neon y loguea solo el motivo técnico (nunca el HTML completo ni connection strings).
 - **Deduplicación idempotente:** todas las lecturas válidas de la corrida se insertan en una única transacción con `INSERT INTO prefectura_readings (...) VALUES (...) ON CONFLICT (station_slug, observed_at) DO NOTHING`.

@@ -1,4 +1,8 @@
-import { INGEST_MAX_FUTURE_SKEW_MS, PREFECTURA_STATION_ALLOWLIST } from "../constants.js";
+import {
+  INGEST_MAX_FUTURE_SKEW_MS,
+  PREFECTURA_STATION_ALLOWLIST,
+  STORED_HEIGHT_MAX_METERS,
+} from "../constants.js";
 import { PrefecturaParseError } from "../errors.js";
 import {
   assertStationsRowCount,
@@ -32,7 +36,7 @@ function parseOptionalLevel(rowHtml: string, labelPattern: string): number | nul
     return null;
   }
   try {
-    return parseHeightText(raw);
+    return parseHeightText(raw, STORED_HEIGHT_MAX_METERS);
   } catch (error) {
     if (error instanceof PrefecturaParseError) {
       return null;
@@ -58,7 +62,7 @@ function parseReadingPair(
     return null;
   }
   try {
-    const heightM = parseHeightText(heightRaw);
+    const heightM = parseHeightText(heightRaw, STORED_HEIGHT_MAX_METERS);
     const observedAtIso = parseObservedAtText(dateRaw);
     if (!isWithinFutureSkew(observedAtIso, now)) {
       return null;

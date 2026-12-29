@@ -12,6 +12,9 @@ import {
 } from "./constants";
 import { InaUrlError } from "./errors";
 
+const ART_DAY_START = "T00:00:00-03:00";
+const ART_DAY_END = "T23:59:59-03:00";
+
 export function seriesObservationsUrl(seriesId: number, now: Date): string {
   return seriesRangeUrl(seriesId, now, OBSERVATIONS_LOOKBACK_DAYS);
 }
@@ -24,10 +27,11 @@ export function seriesPastDayUrl(seriesId: number, now: Date): string {
   return seriesRangeUrl(seriesId, now, PAST_DAY_LOOKBACK_DAYS + PAST_DAY_FETCH_EXTRA_DAYS);
 }
 
+/** The whole ART day. A bare date means 00:00 to INA, and most old readings have another hour. */
 export function seriesDayUrl(seriesId: number, calendarDate: string): string {
   const url = new URL(`${INA_SERIES_PATH}/${seriesId}/observaciones`, INA_ORIGIN);
-  url.searchParams.set("timestart", calendarDate);
-  url.searchParams.set("timeend", calendarDate);
+  url.searchParams.set("timestart", `${calendarDate}${ART_DAY_START}`);
+  url.searchParams.set("timeend", `${calendarDate}${ART_DAY_END}`);
   assertHttpsUrl(url);
   return url.toString();
 }

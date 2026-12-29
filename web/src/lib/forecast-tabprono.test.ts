@@ -53,13 +53,13 @@ test("a value of 6.84 m is kept as 684 cm without correction", () => {
 
 test("the range limits are accepted", () => {
   const edges: ForecastHour[] = [
-    { timestart: "2026-11-03T03:00:00.000Z", lower: -2, mean: -2, upper: 15 },
+    { timestart: "2026-11-03T03:00:00.000Z", lower: -2, mean: -2, upper: 20 },
   ];
   const text = forecastPayload([forecastCorrida(NEWER_EMISSION, forecastBands(edges))]);
 
   const [point] = parseTabpronoCentral(text).points;
 
-  expect(point).toEqual({ date: "2026-11-03", lowerCm: -200, meanCm: -200, upperCm: 1500 });
+  expect(point).toEqual({ date: "2026-11-03", lowerCm: -200, meanCm: -200, upperCm: 2000 });
 });
 
 test.each([
@@ -70,7 +70,7 @@ test.each([
   ["the corrida has no forecast_date", '[{"corrida":{"series":[]}}]'],
   ["the medio series is missing", missingSeriesPayload("medio")],
   ["a point has no superior value", pointWithoutSuperiorPayload()],
-  ["a value is above the range", payloadWithMean(15.01)],
+  ["a value is above the range", payloadWithMean(20.01)],
   ["a value is below the range", payloadWithMean(-2.01)],
   ["a value is not a number", payloadWithMean("6.84")],
 ])("when %s the parser throws InaPayloadError", (_label, text) => {

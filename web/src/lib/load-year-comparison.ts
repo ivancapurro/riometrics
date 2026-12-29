@@ -2,7 +2,7 @@ import { artCalendarDate } from "./art-time";
 import { isInaReadFailure } from "./ina-failure";
 import { fetchInaText, type InaFetchDeps, type InaRequest } from "./ina-fetch";
 import { seriesDayUrl, seriesObservationsUrl } from "./ina-urls";
-import { parsePastYearText, parseSeriesText } from "./parse-series";
+import { parseSeriesText } from "./parse-series";
 import type { City, SeriesReading } from "./types";
 import {
   COMPARISON_YEARS,
@@ -126,7 +126,7 @@ function rowFromText(
   anchorDate: string,
   year: number,
 ): ComparisonRow {
-  const readings = parsePastYearText(text, deps.city.seriesId, deps.now());
+  const readings = parseSeriesText(text, deps.city.seriesId, deps.now());
   return comparisonRowFor(anchorDate, year, { kind: "readings", readings });
 }
 

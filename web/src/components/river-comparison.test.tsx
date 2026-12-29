@@ -622,8 +622,8 @@ function recordingComparisonFetch(
 function comparisonFetch(days: Record<string, string>, recent: string): FetchLike {
   return async (url) => {
     const params = new URL(url).searchParams;
-    const start = params.get("timestart");
-    const end = params.get("timeend");
+    const start = params.get("timestart")?.slice(0, 10) ?? null;
+    const end = params.get("timeend")?.slice(0, 10) ?? null;
     if (start !== null && start === end) {
       return new Response(days[start] ?? "[]", { status: 200 });
     }
@@ -654,7 +654,8 @@ test("incrementing refreshTick updates today and historical rows across a day ch
   const dayTwoRecentGate = deferredResponse();
   const fetch: FetchLike = async (url, init) => {
     const params = new URL(url).searchParams;
-    const isDayRequest = params.get("timestart") === params.get("timeend");
+    const isDayRequest =
+      params.get("timestart")?.slice(0, 10) === params.get("timeend")?.slice(0, 10);
     if (refreshPhase) {
       if (!isDayRequest) {
         return await dayTwoRecentGate.promise;

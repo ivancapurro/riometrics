@@ -44,6 +44,14 @@ Lo que sigue lo decidió Claude al implementarlo, para que Ivan lo revise en el 
 - Los 70 años cerrados de Paso de la Patria (1956 a 2025) dan la misma altura y la misma fecha que antes.
 - Los números #1 a #10 siguen en orden de año.
 
+## Pendiente del OK de Ivan: día entero y límite de 20 m (29/12/2026)
+
+No está aprobado. Son dos problemas que ya estaban en el sitio y que Claude encontró al hacer el PR #192. El coordinador del proyecto, que también es Claude, decidió sumarlos al mismo PR porque se pueden sacar antes de mergear.
+
+- «Hoy contra otros años» mira el día entero de cada año, no solo las 00:00. En Paso de la Patria, 1983, 1992 y 1998 dejan de decir `sin dato`.
+- El límite de una altura válida sube de 15 a 20 m en la web y en el servidor. Santo Tomé llegó a 16,33 m el 22/11/2023, y con el límite anterior la página no mostraba esa lectura.
+- Quedan como estaban: el historial de Prefectura (15 m, por la tabla de la base) y los puertos de «Aguas arriba» (60 m).
+
 ## P-5.1 y P-5.2
 
 Sin OK fechado de Ivan en #28. P-5.2 (fila «sin dato») es lo que el README describe hoy. P-5.1 (10 picos) no.
